@@ -83,15 +83,37 @@ function hasTime(value?: string) {
   return !/T00:00(:00)?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/.test(value);
 }
 
+function zonedParts(value: string, timeZone?: string) {
+  if (!timeZone) return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      calendar: 'gregory', numberingSystem: 'latn', timeZone,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(date);
+    const get = (type: string) => parts.find(part => part.type === type)?.value;
+    const year = get('year'); const month = get('month'); const day = get('day');
+    const hour = get('hour'); const minute = get('minute');
+    if (!year || !month || !day || !hour || !minute) return undefined;
+    return { day: `${year}-${month}-${day}`, clock: `${hour}:${minute}` };
+  } catch { return undefined; }
+}
+
 /** Даты без времени сохраняют свой день; моменты времени относятся к локальному дню. */
-export function calendarDay(value?: string): string | undefined {
+export function calendarDay(value?: string, timeZone?: string): string | undefined {
   if (!value) return undefined;
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const zoned = zonedParts(value, timeZone);
+  if (zoned) return zoned.day;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? undefined : dateKey(date);
 }
 
-function clock(value: string) {
+function clock(value: string, timeZone?: string) {
+  const zoned = zonedParts(value, timeZone);
+  if (zoned) return zoned.clock;
   const date = new Date(value);
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
@@ -107,31 +129,31 @@ function plusMinutes(time: string, minutes: number) {
 }
 
 /** Базовая запись задачи; многодневный период разворачивается только для отображения. */
-export function calendarItem(quest: Quest): CalendarItem | undefined {
+export function calendarItem(quest: Quest, timeZone?: string): CalendarItem | undefined {
   const base = quest.dueAt || quest.startsAt;
   if (!base) return undefined;
-  const day = calendarDay(base);
+  const day = calendarDay(base, timeZone);
   if (!day) return undefined;
   const item: CalendarItem = { quest, day };
-  const spanStartDay = calendarDay(quest.startsAt);
-  const spanEndDay = calendarDay(quest.dueAt);
+  const spanStartDay = calendarDay(quest.startsAt, timeZone);
+  const spanEndDay = calendarDay(quest.dueAt, timeZone);
   if (spanStartDay && spanEndDay && spanStartDay < spanEndDay) {
     item.spanStartDay = spanStartDay;
     item.spanEndDay = spanEndDay;
-    if (quest.startsAt && hasTime(quest.startsAt)) item.spanStartTime = clock(quest.startsAt);
-    if (quest.dueAt && hasTime(quest.dueAt)) item.spanEndTime = clock(quest.dueAt);
+    if (quest.startsAt && hasTime(quest.startsAt)) item.spanStartTime = clock(quest.startsAt, timeZone);
+    if (quest.dueAt && hasTime(quest.dueAt)) item.spanEndTime = clock(quest.dueAt, timeZone);
     return item;
   }
   const startsTimed = hasTime(quest.startsAt) && quest.startsAt;
   const dueTimed = hasTime(quest.dueAt) && quest.dueAt;
-  if (startsTimed && dueTimed && calendarDay(startsTimed) === calendarDay(dueTimed)) {
-    item.start = clock(startsTimed);
-    item.end = clock(dueTimed);
+  if (startsTimed && dueTimed && calendarDay(startsTimed, timeZone) === calendarDay(dueTimed, timeZone)) {
+    item.start = clock(startsTimed, timeZone);
+    item.end = clock(dueTimed, timeZone);
   } else if (dueTimed) {
-    item.start = clock(dueTimed);
+    item.start = clock(dueTimed, timeZone);
     item.end = plusMinutes(item.start, 60);
   } else if (startsTimed) {
-    item.start = clock(startsTimed);
+    item.start = clock(startsTimed, timeZone);
     item.end = plusMinutes(item.start, 60);
   }
   if (item.start && item.end && minutesOf(item.end) <= minutesOf(item.start)) {
@@ -141,7 +163,7 @@ export function calendarItem(quest: Quest): CalendarItem | undefined {
 }
 
 export function calendarItems(quests: Quest[]): CalendarItem[] {
-  return quests.filter((q) => !q.planning?.archivedAt).map(calendarItem).filter((item): item is CalendarItem => !!item);
+  return quests.filter((q) => !q.planning?.archivedAt).map((quest) => calendarItem(quest)).filter((item): item is CalendarItem => !!item);
 }
 
 export type CalendarLinkSnapshot = {
@@ -191,7 +213,7 @@ export function tickTickCalendarItems(incoming: IncomingTask[]): CalendarItem[] 
       notes: fields.notes,
       priority: fields.priority,
     };
-    const item = calendarItem(quest);
+    const item = calendarItem(quest, remote.timeZone ?? undefined);
     return item ? [{ ...item, source: 'ticktick' as const, remoteId: remote.id }] : [];
   });
 }

@@ -11,6 +11,8 @@ export type RemoteTask = {
   content?: string;
   startDate?: string | null;
   dueDate?: string | null;
+  /** Source timezone from TickTick; calendar entries should remain identical across browser locales. */
+  timeZone?: string | null;
   priority?: number;
   status?: number;
   /** RRULE активного повторения TickTick, та же задача меняет dueDate при наступлении следующего повтора (Open API v1 не выдаёт отдельный экземпляр). */

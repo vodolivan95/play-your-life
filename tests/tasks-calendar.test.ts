@@ -144,6 +144,35 @@ test('календарь показывает новые датированны�
   assert.equal(items[0].quest.xp, 0, 'календарная проекция не выдаёт игровую награду');
 });
 
+test('календарь TickTick сохраняет исходные Europe/Moscow даты и часы независимо от зоны браузера', () => {
+  const previousTimezone = process.env.TZ;
+  process.env.TZ = 'UTC';
+  try {
+    const items = tickTickCalendarItems([
+      { projectId: 'work', sphere: 'health', remote: {
+        id: 'doctor', projectId: 'work', title: 'Запись к врачу',
+        startDate: '2026-11-05T12:00:17+0300', dueDate: '2026-11-05T14:30:17+0300', timeZone: 'Europe/Moscow',
+      } },
+      { projectId: 'work', sphere: 'health', remote: {
+        id: 'early', projectId: 'work', title: 'Ранняя встреча',
+        dueDate: '2026-11-05T02:30:00+0300', timeZone: 'Europe/Moscow',
+      } },
+      { projectId: 'work', sphere: 'health', remote: {
+        id: 'all-day', projectId: 'work', title: 'Весь день',
+        dueDate: '2026-11-05T00:00:00+0300', timeZone: 'Europe/Moscow',
+      } },
+    ]);
+    assert.deepEqual(items.map(item => [item.day, item.start, item.end]), [
+      ['2026-11-05', '12:00', '14:30'],
+      ['2026-11-05', '02:30', '03:30'],
+      ['2026-11-05', undefined, undefined],
+    ]);
+  } finally {
+    if (previousTimezone === undefined) delete process.env.TZ;
+    else process.env.TZ = previousTimezone;
+  }
+});
+
 test('многодневная запись TickTick отображается сегментом в каждом покрытом дне и остаётся read-only', () => {
   const [item] = tickTickCalendarItems([
     { projectId: 'work', sphere: 'health', remote: {

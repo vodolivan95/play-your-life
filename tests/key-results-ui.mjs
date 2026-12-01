@@ -86,12 +86,13 @@ try {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
 
+      await page.clock.install({ time: new Date('2026-11-15T12:00:00+03:00') });
       await page.goto(url);
       const seed = await page.evaluate(async (theme) => {
         const { initialState } = await import('/src/game.ts');
         const { monthKey, moveMonth } = await import('/src/monthly.ts');
         const { patchSphereReview, saveReview } = await import('/src/keyResults.ts');
-        const now = new Date(); // Текущий месяц всегда реальный, не замороженный в старом fixture.
+        const now = new Date(); // Тест использует стабильную дату, заданную page.clock.
         const current = monthKey(now);
         const previous = moveMonth(current, -1);
         const previousOther = moveMonth(current, -2);

@@ -65,6 +65,7 @@ async function context(width) {
     calls.push({uid,path,method});
     let status = 200, result;
     if(path === '/status') result = {connected:a.connected};
+    else if(path === '/calendar/completed') result = {items:[]};
     else if(path === '/habits') result = {items:[],sections:[]};
     else if(path === '/habits/links') result = {revision:0,links:{},sectionMap:{},lookbackDays:90,imported:[]};
     else if(path === '/authorize') result = {url:'https://ticktick.com/oauth/authorize?state=' + uid};

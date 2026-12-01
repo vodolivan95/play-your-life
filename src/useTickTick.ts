@@ -192,10 +192,26 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
           if (project) projectIds.add(project);
         }
       }
+      let calendarHistoryLoaded = !calendar || projectIds.size === 0;
       for (const projectId of projectIds) {
         const data = await request<{ tasks?: RemoteTask[] }>(c, `/api/project/${encodeURIComponent(projectId)}/data`);
         if (!Array.isArray(data?.tasks)) throw new Error('TickTick не вернул список задач.');
         byProject[projectId] = data.tasks;
+      }
+      if (calendar && projectIds.size) {
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const query = new URLSearchParams({ projectIds: [...projectIds].join(','), timeZone });
+        try {
+          const history = await request<{ items?: RemoteTask[] }>(c, `/calendar/completed?${query.toString()}`);
+          if (!Array.isArray(history?.items)) throw new Error('TickTick не вернул историю завершённых задач.');
+          for (const task of history.items) {
+            if (!task?.projectId || !projectIds.has(task.projectId)) continue;
+            (byProject[task.projectId] ??= []).push(task);
+          }
+          calendarHistoryLoaded = true;
+        } catch (error) {
+          setInboxError(`Архив календаря не обновлён; показаны последние сохранённые записи. ${error instanceof Error ? error.message : ''}`.trim());
+        }
       }
       // Передаём идентичность локальных задач: метка [PYL:id] сама по себе не делает копию новой.
       const localTasks = new Map(latest.current.state.quests.map(q => [q.id, { name: q.name, notes: q.notes }]));
@@ -224,7 +240,8 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
           }
         }
         setLinkedCalendar(confirmed);
-        setCalendarTasks(findTickTickCalendarTasks(c, byProject, localTasks, [...projectIds]));
+        if (calendarHistoryLoaded)
+          setCalendarTasks(findTickTickCalendarTasks(c, byProject, localTasks, [...projectIds]));
       }
       // Подгружаем только новое: уже известные задачи остаются как есть, исчезнувшие из TickTick убираются.
       const known = new Set(latest.current.incoming.map(i => i.remote.id));

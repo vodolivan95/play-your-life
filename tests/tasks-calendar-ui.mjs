@@ -48,7 +48,7 @@ try {
       { id: "cal-today", name: "Задача TickTick на весь день", sphere: "sport", xp: 20, done: false, difficulty: "Medium", dueAt: today },
       { id: "cal-timed", name: "Задача TickTick с временем", sphere: "sport", xp: 20, done: false, difficulty: "Medium", startsAt: start.toISOString(), dueAt: end.toISOString() },
     );
-    const rangeStart = new Date(); rangeStart.setDate(2); rangeStart.setMonth(rangeStart.getMonth() + 1); rangeStart.setHours(9, 15, 0, 0);
+    const rangeStart = new Date(); rangeStart.setDate(1); rangeStart.setMonth(rangeStart.getMonth() + 1); rangeStart.setDate(8); rangeStart.setHours(9, 15, 0, 0);
     const rangeEnd = new Date(rangeStart); rangeEnd.setDate(rangeStart.getDate() + 2); rangeEnd.setHours(16, 45, 0, 0);
     s.quests.push({ id: "cal-range", name: "Многодневная задача", sphere: "sport", xp: 20, done: false, difficulty: "Medium", startsAt: rangeStart.toISOString(), dueAt: rangeEnd.toISOString() });
     localStorage.setItem("play-your-life-v1", JSON.stringify(s));
@@ -143,7 +143,8 @@ try {
   await win.getByRole("button", { name: "Сохранить", exact: true }).click();
   await win.waitFor({ state: "detached" });
 
-  await calendar.getByRole("button", { name: "Неделя", exact: true }).click();
+  await calendar.getByRole('button', { name: 'Неделя', exact: true }).click();
+  await calendar.getByRole('button', { name: 'Вперёд' }).click();
   for (const [day, part] of [[rangeDays.start, "start"], [rangeDays.middle, "middle"], [rangeDays.end, "end"]]) {
     const segment = calendar.locator(`.tcal-allday > div[data-day="${day}"] .tcal-chip`).filter({ hasText: "Многодневная задача" });
     assert.equal(await segment.count(), 1, `недельный вид показывает сегмент ${part}`);
@@ -151,8 +152,7 @@ try {
   }
   assert.equal(await calendar.locator(".tcal-event").filter({ hasText: "Многодневная задача" }).count(), 0, "междневный период не схлопывается в однодневное timed-событие");
 
-  await calendar.getByRole("button", { name: "День", exact: true }).click();
-  await calendar.getByRole("button", { name: "Вперёд" }).click();
+  await calendar.getByRole('button', { name: 'День', exact: true }).click();
   const dayRange = calendar.locator(`.tcal-allday > div[data-day="${rangeDays.start}"] .tcal-chip`).filter({ hasText: "Многодневная задача" });
   assert.equal(await dayRange.count(), 1, "дневной вид показывает часть диапазона, покрывающую выбранный день");
   assert.match(await dayRange.getAttribute("class"), /is-range-start/);

@@ -240,7 +240,6 @@ export function findTickTickCalendarTasks(
   const linked = new Set(Object.values(connection.links).map((link) => link.remoteId));
   const seen = new Set<string>();
   const classify = gameOwnedFilter(connection, remoteByProject, localTasks);
-  const hasContentPeer = duplicateContentFilter(remoteByProject);
   const found: IncomingTask[] = [];
   for (const projectId of calendarProjects) {
     const sphere = spheres.find(s => connection.sphereLists?.[s.id] === projectId);
@@ -249,7 +248,9 @@ export function findTickTickCalendarTasks(
         linked.has(remote.id) || typeof remote.title !== 'string' || !remote.title.trim() ||
         ((remote.status ?? 0) !== 0 && remote.status !== 2)) continue;
       const ownership = classify(remote);
-      if (ownership.gameOwned || ownership.possibleDuplicate || (!ownership.changedFromSource && hasContentPeer(projectId, remote))) continue;
+      // In the calendar each distinct TickTick ID is an event, even when title and notes repeat.
+      // Keep excluding entries identified as PYL-owned to avoid duplicating game-managed tasks.
+      if (ownership.gameOwned) continue;
       let fields: ReturnType<typeof remoteFields>;
       try { fields = remoteFields(remote); } catch { continue; }
       if (!fields.dueAt && !fields.startsAt) continue;

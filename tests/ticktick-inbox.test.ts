@@ -153,7 +153,7 @@ test('копия задачи в TickTick с той же меткой [PYL] по
   const expected = ['copy-of-linked', 'twin-1', 'twin-2', 'orphan'];
   assert.deepEqual(findIncomingTasks(connection, tasks, local).map((item) => item.remote.id), expected);
   assert.deepEqual(findIncomingTasks(connection, tasks, local).filter((item) => item.possibleDuplicate).map((item) => item.remote.id), ['twin-1', 'twin-2']);
-  assert.deepEqual(findTickTickCalendarTasks(connection, tasks, local).map((item) => item.remote.id), ['copy-of-linked', 'orphan']);
+  assert.deepEqual(findTickTickCalendarTasks(connection, tasks, local).map((item) => item.remote.id), expected);
   // Без списка игровых задач «осиротевшая» метка по-прежнему считается своей.
   assert.deepEqual(findIncomingTasks(connection, tasks).map((item) => item.remote.id), expected.slice(0, 3));
 });
@@ -193,7 +193,7 @@ test('копия с изменённым названием или описан�
     ['copy-notes', undefined],
     ['copy-same', true],
   ]);
-  assert.deepEqual(findTickTickCalendarTasks(connection, tasks).map((item) => item.remote.id), ['copy-name', 'copy-notes']);
+  assert.deepEqual(findTickTickCalendarTasks(connection, tasks).map((item) => item.remote.id), ['copy-name', 'copy-notes', 'copy-same']);
 });
 
 test('совпадающие заголовки и пользовательские заметки — возможные дубли даже с разными PYL ID и вложениями', () => {
@@ -215,6 +215,15 @@ test('совпадающие заголовки и пользовательск�
     ['lesson-b', true],
   ]);
   assert.deepEqual(findTickTickCalendarTasks(connection, tasks).map((item) => item.remote.id), []);
+});
+
+test('календарь показывает отдельные задачи с одинаковым названием и заметками на разных датах', () => {
+  const { connection } = setup();
+  const tasks = byProject([
+    remote('shift-1', { title: 'Рабочая смена', content: 'Работа', dueDate: '2026-11-02T10:00:00+0300', status: 2 }),
+    remote('shift-2', { title: 'Рабочая смена', content: 'Работа', dueDate: '2026-11-03T10:00:00+0300', status: 2 }),
+  ]);
+  assert.deepEqual(findTickTickCalendarTasks(connection, tasks).map((item) => item.remote.id), ['shift-1', 'shift-2']);
 });
 
 test('копия со своей сохранённой связью не скрывается, если исходника нет в активном ответе TickTick', () => {

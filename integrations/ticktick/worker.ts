@@ -56,13 +56,7 @@ async function body(request: Request, limit = 65000): Promise<Record<string, unk
   }
 }
 function completedTaskItems(value: unknown, allowedProjects: Set<string>) {
-  const envelope = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as { result?: unknown; tasks?: unknown; items?: unknown }
-    : undefined;
-  const items = Array.isArray(value) ? value :
-    Array.isArray(envelope?.result) ? envelope.result :
-      Array.isArray(envelope?.tasks) ? envelope.tasks :
-        Array.isArray(envelope?.items) ? envelope.items : [];
+  const items = completedTaskRows(value);
   const seen = new Set<string>();
   return items.filter((item): item is Record<string, unknown> => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
@@ -74,6 +68,18 @@ function completedTaskItems(value: unknown, allowedProjects: Set<string>) {
     return true;
   });
 }
+function completedTaskRows(value: unknown): unknown[] {
+  const envelope = value && typeof value === 'object' && !Array.isArray(value)
+    ? value as { result?: unknown; tasks?: unknown; items?: unknown }
+    : undefined;
+  return Array.isArray(value) ? value :
+    Array.isArray(envelope?.result) ? envelope.result :
+      Array.isArray(envelope?.tasks) ? envelope.tasks :
+        Array.isArray(envelope?.items) ? envelope.items : [];
+}
+// The TickTick MCP history tool has no pagination and caps a response at 200 tasks.
+const COMPLETED_HISTORY_RESPONSE_LIMIT = 200;
+const COMPLETED_HISTORY_CACHE_TTL_MS = 30000;
 function userTaskText(value: unknown) {
   return typeof value === 'string'
     ? value.split('\n\n— PLAY YOUR LIFE —')[0].replace(/\n?\[PYL:[\w-]+\]/g, '').trim()
@@ -271,6 +277,41 @@ export class TickTickAccount {
     if (textPart === undefined) return {};
     try { return JSON.parse(textPart); } catch { throw failed(); }
   }
+  private async completedCalendarHistory(
+    projectIds: string[],
+    timeZone: string,
+    startDate: string,
+    endDate: string,
+    depth = 0,
+  ): Promise<Record<string, unknown>[]> {
+    const allowedProjects = new Set(projectIds);
+    const response = await this.mcp('list_completed_tasks_by_date', {
+      search: { projectIds, startDate, endDate },
+      client_timezone: timeZone,
+    }, 'calendar history');
+    const rows = completedTaskRows(response);
+    if (rows.length < COMPLETED_HISTORY_RESPONSE_LIMIT)
+      return completedTaskItems(rows, allowedProjects);
+
+    const start = Date.parse(startDate);
+    const end = Date.parse(endDate);
+    const midpoint = Math.floor((start + end) / 2);
+    if (depth >= 32 || !Number.isFinite(start) || !Number.isFinite(end) || midpoint <= start || midpoint >= end)
+      throw new BridgeError(
+        'В одном коротком интервале слишком много завершённых задач TickTick. История не обновлена полностью; попробуй позже.',
+        502,
+        undefined,
+        'TICKTICK_CALENDAR_HISTORY_RANGE_LIMIT',
+      );
+
+    // Оба запроса захватывают midpoint с запасом 1 мс: задача на границе не теряется,
+    // а возможные повторы безопасно удаляются по ID при объединении.
+    const leftEnd = new Date(Math.min(end, midpoint + 1)).toISOString();
+    const rightStart = new Date(Math.max(start, midpoint - 1)).toISOString();
+    const left = await this.completedCalendarHistory(projectIds, timeZone, startDate, leftEnd, depth + 1);
+    const right = await this.completedCalendarHistory(projectIds, timeZone, rightStart, endDate, depth + 1);
+    return [...new Map([...left, ...right].map(task => [task.id as string, task])).values()];
+  }
   private async habitSections(): Promise<HabitSection[]> {
     return normalizeSections(await this.mcp('list_habit_sections', {}));
   }
@@ -365,18 +406,16 @@ export class TickTickAccount {
       const projectKey = await digest(`${projectIds.sort().join(',')}|${timeZone}`);
       const cached = await this.storage.get<{ key: string; fetchedAt: number; items: Record<string, unknown>[] }>('completedCalendarHistory');
       let items: Record<string, unknown>[];
-      if (cached?.key === projectKey && Date.now() - cached.fetchedAt < 180000) {
+      const forceRefresh = url.searchParams.get('fresh') === '1';
+      if (!forceRefresh && cached?.key === projectKey && Date.now() - cached.fetchedAt < COMPLETED_HISTORY_CACHE_TTL_MS) {
         items = cached.items;
       } else {
-        const history = await this.mcp('list_completed_tasks_by_date', {
-          search: {
-            projectIds,
-            startDate: '1970-01-01T00:00:00Z',
-            endDate: new Date().toISOString(),
-          },
-          client_timezone: timeZone,
-        }, 'calendar history');
-        items = completedTaskItems(history, new Set(projectIds));
+        items = await this.completedCalendarHistory(
+          projectIds,
+          timeZone,
+          '1970-01-01T00:00:00Z',
+          new Date().toISOString(),
+        );
         await this.storage.put('completedCalendarHistory', { key: projectKey, fetchedAt: Date.now(), items });
       }
       return json({ items });

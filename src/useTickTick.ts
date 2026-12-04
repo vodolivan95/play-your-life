@@ -7,7 +7,7 @@ import type { TickTickConnection } from './ticktick';
 import { emptyTickTickSettings, validateTickTickSettings } from './ticktickSettings';
 import type { TickTickSettings } from './ticktickSettings';
 import type { TickTickManager } from './tickTickContext';
-import { acceptIncomingTask, dismissIncomingTask, findIncomingTasks, findTickTickCalendarTasks, mappedProjectIds } from './ticktickInbox';
+import { acceptIncomingTask, dismissIncomingTask, findIncomingTasks, findTickTickCalendarTasks, mappedProjectIds, mergeCalendarTasksAfterRefresh } from './ticktickInbox';
 import type { IncomingChoice, IncomingTask } from './ticktickInbox';
 import type { CalendarLinkSnapshot } from './tasksCalendar';
 import { isTickTickAutoSyncDue, TICKTICK_AUTO_SYNC_INTERVAL_MS } from './ticktickScheduler';
@@ -174,7 +174,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     if (held && !automatic) await sync(taskIds, false, window.confirm(describeHeldRemovals(held)) ? 'confirm' : 'keep');
   }
   // Входящие: новые задачи сопоставленных списков. В игру они попадают только после выбора сферы, цели и этапа.
-  async function loadIncoming(calendar = false) {
+  async function loadIncoming(calendar = false, forceCalendarRefresh = false) {
     const current = latest.current;
     if (working.current || !current.connection || !current.connected || current.dirty || current.state.profile.mode === 'demo') return;
     if (!navigator.onLine) return;
@@ -201,6 +201,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       if (calendar && projectIds.size) {
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
         const query = new URLSearchParams({ projectIds: [...projectIds].join(','), timeZone });
+        if (forceCalendarRefresh) query.set('fresh', '1');
         try {
           const history = await request<{ items?: RemoteTask[] }>(c, `/calendar/completed?${query.toString()}`);
           if (!Array.isArray(history?.items)) throw new Error('TickTick не вернул историю завершённых задач.');
@@ -240,8 +241,8 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
           }
         }
         setLinkedCalendar(confirmed);
-        if (calendarHistoryLoaded)
-          setCalendarTasks(findTickTickCalendarTasks(c, byProject, localTasks, [...projectIds]));
+        const freshCalendarTasks = findTickTickCalendarTasks(c, byProject, localTasks, [...projectIds]);
+        setCalendarTasks(previous => mergeCalendarTasksAfterRefresh(previous, freshCalendarTasks, calendarHistoryLoaded));
       }
       // Подгружаем только новое: уже известные задачи остаются как есть, исчезнувшие из TickTick убираются.
       const known = new Set(latest.current.incoming.map(i => i.remote.id));
@@ -253,7 +254,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     } finally { working.current = false; setBusy(false); setInboxBusy(false); }
   }
   // «Обновить»: изменения и удаления в обе стороны только по связанным задачам, затем новые задачи из списков.
-  async function refreshAll() { await sync(); await loadIncoming(true); }
+  async function refreshAll() { await sync(); await loadIncoming(true, true); }
   async function acceptIncoming(remoteId: string, choice: IncomingChoice): Promise<string> {
     const current = latest.current;
     const item = incoming.find(i => i.remote.id === remoteId);

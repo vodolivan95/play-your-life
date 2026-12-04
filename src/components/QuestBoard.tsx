@@ -25,6 +25,7 @@ import TickTickInbox from "./TickTickInbox";
 import { TickTickCalendarTask } from "./TickTickInboxDialog";
 import { TickTickContext } from "../tickTickContext";
 import type { IncomingTask } from "../ticktickInbox";
+import { TICKTICK_CALENDAR_REFRESH_INTERVAL_MS } from "../ticktickScheduler";
 import "./QuestBoard.css";
 import "./TasksAside.css";
 
@@ -102,7 +103,7 @@ export default function QuestBoard({
         reading = true;
         try { await current.loadIncoming(true); } finally { reading = false; }
       }
-      if (!stopped) timer = setTimeout(read, busy ? 1000 : 60000);
+      if (!stopped) timer = setTimeout(read, busy ? 1000 : TICKTICK_CALENDAR_REFRESH_INTERVAL_MS);
     };
     timer = setTimeout(read, 0);
     window.addEventListener("focus", read);

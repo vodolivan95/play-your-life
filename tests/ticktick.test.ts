@@ -13,7 +13,7 @@ import {
   TICKTICK_AUTO_LINK_FROM,
 } from '../src/ticktick.ts';
 import type { RemoteTask } from '../src/ticktick.ts';
-import { isTickTickAutoSyncDue, TICKTICK_AUTO_SYNC_INTERVAL_MS } from '../src/ticktickScheduler.ts';
+import { isTickTickAutoSyncDue, TICKTICK_AUTO_SYNC_INTERVAL_MS, TICKTICK_CALENDAR_REFRESH_INTERVAL_MS } from '../src/ticktickScheduler.ts';
 function setup() {
   const state = initialState();
   state.profile = {
@@ -115,6 +115,9 @@ test('фоновая автосинхронизация TickTick выдержи�
   assert.equal(isTickTickAutoSyncDue(lastSync, lastSync + TICKTICK_AUTO_SYNC_INTERVAL_MS - 1), false);
   assert.equal(isTickTickAutoSyncDue(lastSync, lastSync + TICKTICK_AUTO_SYNC_INTERVAL_MS), true);
   assert.equal(isTickTickAutoSyncDue(0, lastSync), true);
+});
+test('автоматическая сверка открытого календаря TickTick выполняется каждые 15 минут', () => {
+  assert.equal(TICKTICK_CALENDAR_REFRESH_INTERVAL_MS, 15 * 60 * 1000);
 });
 test('подключение принимает только корневой HTTPS адрес и создаёт случайный ключ', () => {
   assert.throws(() => newConnection('http://example.com'));

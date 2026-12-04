@@ -67,7 +67,7 @@ test('календарная история TickTick доступна тольк
   await f.storage.put('token', { access_token: 'provider-token', expiresAt: Date.now() + 3600000 });
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
-  const completed = { id: 'done-1', projectId: 'life', title: 'Прошлая задача', status: 2, dueDate: '2026-11-17T00:00:00+0300' };
+  let completed: Record<string, unknown> = { id: 'done-1', projectId: 'life', title: 'Прошлая задача', status: 2, dueDate: '2026-11-17T00:00:00+0300' };
   let calls = 0;
   globalThis.fetch = async (_input, init) => {
     calls++;
@@ -88,8 +88,51 @@ test('календарная история TickTick доступна тольк
   const cached = await worker.fetch(request('/calendar/completed?projectIds=run%2Clife&timeZone=Europe%2FMoscow'), f.env);
   assert.equal(cached.status, 200);
   assert.equal(calls, 3, 'повторный запрос в пределах TTL не вызывает TickTick снова');
+  completed = { ...completed, title: 'Перенесено в TickTick', dueDate: '2026-11-18T00:00:00+0300' };
+  const refreshed = await worker.fetch(request('/calendar/completed?projectIds=life%2Crun&timeZone=Europe%2FMoscow&fresh=1'), f.env);
+  assert.equal(refreshed.status, 200);
+  assert.deepEqual(await refreshed.json(), { items: [completed] });
+  assert.equal(calls, 6, 'fresh=1 обращается к TickTick, несмотря на свежий серверный кэш');
   const invalid = await worker.fetch(request('/calendar/completed?projectIds=../../other'), f.env);
   assert.equal(invalid.status, 400);
+});
+test('календарь делит архивные диапазоны при лимите 200 записей и объединяет всю историю', async (t) => {
+  const f = fixture();
+  f.env.TICKTICK_MCP_URL = 'https://mcp.example/';
+  await f.storage.put('token', { access_token: 'provider-token', expiresAt: Date.now() + 3600000 });
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const tasks = Array.from({ length: 250 }, (_, index) => {
+    const completedTime = new Date(Date.UTC(2026, 0, 1 + index, 12)).toISOString();
+    return { id: `done-${index}`, projectId: 'life', title: `Завершённая задача ${index}`, status: 2, completedTime };
+  });
+  const ranges: { startDate: string; endDate: string }[] = [];
+  globalThis.fetch = async (_input, init) => {
+    const payload = JSON.parse(String(init?.body)) as { id?: number; method?: string; params?: { name?: string; arguments?: { search?: { startDate?: string; endDate?: string } } } };
+    if (payload.method === 'initialize') return Response.json({ jsonrpc: '2.0', id: payload.id, result: {} }, { headers: { 'Mcp-Session-Id': 'test-session' } });
+    if (payload.method === 'notifications/initialized') return new Response(null, { status: 202 });
+    assert.equal(payload.params?.name, 'list_completed_tasks_by_date');
+    const search = payload.params?.arguments?.search;
+    const startDate = search?.startDate ?? '';
+    const endDate = search?.endDate ?? '';
+    ranges.push({ startDate, endDate });
+    const start = Date.parse(startDate);
+    const end = Date.parse(endDate);
+    const matching = tasks.filter(task => {
+      const completed = Date.parse(task.completedTime);
+      return completed >= start && completed <= end;
+    });
+    // Simulate TickTick's unpaginated response cap: newer records are silently omitted.
+    return Response.json({ jsonrpc: '2.0', id: payload.id, result: { structuredContent: { result: matching.slice(0, 200) } } });
+  };
+
+  const response = await worker.fetch(request('/calendar/completed?projectIds=life&timeZone=Europe%2FMoscow'), f.env);
+  assert.equal(response.status, 200);
+  const body = await response.json() as { items: { id: string }[] };
+  assert.equal(body.items.length, 250);
+  assert.equal(new Set(body.items.map(task => task.id)).size, 250);
+  assert.ok(ranges.length > 1, 'history request is split into date subranges after reaching the cap');
+  assert.ok(ranges.some(range => range.startDate > '1970-01-01T00:00:00Z'));
 });
 test('OAuth state одноразовый, просроченный и чужой state не дают доступ', async () => {
   const f = fixture();

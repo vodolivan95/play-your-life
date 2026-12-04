@@ -15,6 +15,7 @@ import {
   dismissIncomingTask,
   findIncomingTasks,
   findTickTickCalendarTasks,
+  mergeCalendarTasksAfterRefresh,
   formatIncomingDate,
   incomingForScope,
   goalsForSphere,
@@ -325,6 +326,25 @@ test('календарь TickTick включает дальние датиров
   ]);
   assert.equal(findIncomingTasks(connection, tasks).some((item) => item.remote.id === 'far'), true, 'далёкая задача доступна для разбора во входящих');
   assert.deepEqual(findTickTickCalendarTasks(connection, tasks).map((item) => item.remote.id), ['far', 'completed', 'dismissed']);
+});
+
+test('обновление календаря заменяет перенесённые и удаляет исчезнувшие активные задачи даже при сбое архива', () => {
+  const { connection } = setup();
+  const previous = findTickTickCalendarTasks(connection, byProject([
+    remote('moved', { dueDate: '2026-12-07' }),
+    remote('deleted', { dueDate: '2026-12-07' }),
+    remote('old-completed', { dueDate: '2026-12-06', status: 2 }),
+  ]));
+  const fresh = findTickTickCalendarTasks(connection, byProject([
+    remote('moved', { dueDate: '2026-12-08' }),
+  ]));
+
+  const partial = mergeCalendarTasksAfterRefresh(previous, fresh, false);
+  assert.deepEqual(partial.map(item => item.remote.id), ['moved', 'old-completed']);
+  assert.equal(partial.find(item => item.remote.id === 'moved')?.remote.dueDate, '2026-12-08');
+  assert.equal(partial.some(item => item.remote.id === 'deleted'), false);
+
+  assert.deepEqual(mergeCalendarTasksAfterRefresh(previous, fresh, true).map(item => item.remote.id), ['moved']);
 });
 
 test('входящие в scope: фильтр использует список сферы, а не подсказку item.sphere', () => {

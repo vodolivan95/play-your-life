@@ -261,6 +261,25 @@ export function findTickTickCalendarTasks(
   return found;
 }
 
+/**
+ * Обновляет внешний календарь по свежим спискам даже если архивный endpoint недоступен.
+ * При ошибке архива не теряем завершённые записи, но активные всегда берём только из свежего ответа.
+ */
+export function mergeCalendarTasksAfterRefresh(
+  previous: IncomingTask[],
+  fresh: IncomingTask[],
+  historyLoaded: boolean,
+): IncomingTask[] {
+  if (historyLoaded) return fresh;
+  const liveIds = new Set(fresh.map(item => item.remote.id));
+  const merged = new Map(fresh.map(item => [item.remote.id, item]));
+  for (const item of previous) {
+    if (item.remote.status === 2 && !liveIds.has(item.remote.id))
+      merged.set(item.remote.id, item);
+  }
+  return [...merged.values()];
+}
+
 /** Входящие, срок или начало которых приходится на точный локальный календарный день сегодня. */
 export function incomingForToday(incoming: IncomingTask[], now: Date = new Date()): IncomingTask[] {
   const today = dateKey(now);

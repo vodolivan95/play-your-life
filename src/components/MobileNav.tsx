@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { GameState } from '../game';
 import { navigation } from '../navigation';
 import { menuIconSrc } from '../menuIcons';
@@ -12,42 +12,41 @@ import { lifeModeOf, ourNavigation } from '../ourLife';
 import type { LifeMode } from '../ourLife';
 import './AppMenu.css';
 
-const quickIds = ['home', 'tasks', 'quests', 'goals', 'spheres', 'budget', 'statistics', 'knowledge'] as const;
+const quickIds = ['home', 'tasks', 'quests', 'goals', 'budget'] as const;
 const moreIds: readonly MenuIconId[] = ['tasks', 'spheres', 'budget', 'city', 'tree', 'achievements', 'future', 'shop', 'statistics', 'knowledge', 'notes'];
 
-export default function MobileNav({ page, state, questCount, onNavigate, owner = false, onMode, open, onOpenChange }: {
+export default function MobileNav({ page, state, questCount, onNavigate, owner = false, onMode }: {
   page: string;
   state: GameState;
   questCount: number;
   onNavigate: (id: string) => void;
   owner?: boolean;
   onMode: (mode: LifeMode) => void;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
 }) {
   const mode = lifeModeOf(page);
   const sections = moreIds.filter(id => mode === 'our' ? id !== 'city' : !quickIds.some(quick => quick === id));
   const more: MenuIconId[] = [...sections, ...(owner ? ['psychology' as const] : []), 'profile'];
   const [theme] = useMenuTheme();
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onOpenChange(false);
+      if (event.key === 'Escape') setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onOpenChange]);
+  }, [open]);
   const go = (id: string) => {
-    onOpenChange(false);
+    setOpen(false);
     onNavigate(id);
   };
   return (
     <>
-      {open && <button type="button" className="pyl-more-backdrop" data-theme={theme} aria-label="Закрыть" onClick={() => onOpenChange(false)} />}
+      {open && <button type="button" className="pyl-more-backdrop" data-theme={theme} aria-label="Закрыть" onClick={() => setOpen(false)} />}
       {open && (
         <section id="pyl-mobile-more" className="pyl-more" data-theme={theme} role="dialog" aria-label="Ещё">
           <span className="pyl-grabber" aria-hidden="true" />
-          <SpaceSwitch mode={mode} onChange={(m) => { onOpenChange(false); onMode(m); }} />
+          <SpaceSwitch mode={mode} onChange={(m) => { setOpen(false); onMode(m); }} />
           <PlayerCard state={state} />
           <div className="pyl-more-grid">
             {more.map((id) => (
@@ -64,19 +63,12 @@ export default function MobileNav({ page, state, questCount, onNavigate, owner =
         </section>
       )}
       <nav className={`pyl-tabbar ${mode === 'our' ? 'pyl-tabbar-our' : 'pyl-tabbar-quick'}`} data-theme={theme} aria-label={mode === 'our' ? 'Разделы' : 'Быстрый доступ'}>
-        {mode === 'our' ? <>{ourNavigation.map((item) => (
+        {mode === 'our' ? ourNavigation.map((item) => (
           <button key={item.id} type="button" className="pyl-tab pyl-our-tab" aria-current={!open && page === item.id ? 'page' : undefined} onClick={() => go(item.id)}>
             <span className="pyl-tab-icon"><img className="pyl-tab-art" src={menuIconSrc(ourMenuIcon[item.id])} alt="" width={28} height={28} /></span>
             {item.short}
           </button>
-        ))}
-          <button type="button" className="pyl-tab" aria-expanded={open} aria-controls={open ? 'pyl-mobile-more' : undefined} onClick={() => onOpenChange(!open)}>
-            <span className="pyl-tab-icon">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-            </span>
-            Ещё
-          </button>
-        </> : quickIds.map(id => {
+        )) : quickIds.map(id => {
           const label = navigation.find(item => item.id === id)?.label;
           const badge = id === 'tasks' ? questCount : 0;
           return (
@@ -89,6 +81,14 @@ export default function MobileNav({ page, state, questCount, onNavigate, owner =
             </button>
           );
         })}
+        <button type="button" className="pyl-tab" aria-expanded={open} aria-current={mode !== 'our' && !open && more.some(id => id === page) ? 'page' : undefined} aria-controls={open ? 'pyl-mobile-more' : undefined} onClick={() => setOpen(value => !value)}>
+          <span className="pyl-tab-icon">
+            {mode === 'our'
+              ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+              : <img className="pyl-tab-art" src={menuIconSrc('more')} alt="" width={28} height={28} />}
+          </span>
+          <span>Ещё</span>
+        </button>
       </nav>
     </>
   );

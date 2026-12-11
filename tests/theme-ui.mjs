@@ -47,7 +47,7 @@ try {
 
     for (const name of ['dark', 'light']) {
       if (mobile) {
-        await page.locator('.dashboard-mobile-more').click();
+        await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
         await page.locator('.pyl-more').getByRole('button', { name: name === 'dark' ? 'Тёмная тема' : 'Светлая тема' }).click();
         await page.locator('.pyl-more-backdrop').click({ position: { x: 20, y: 20 } });
       } else {
@@ -69,7 +69,7 @@ try {
         }
       }
       if (mobile) {
-        await page.locator('.dashboard-mobile-more').click();
+        await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
         await page.waitForTimeout(400);
         await page.screenshot({ path: `work/theme/mobile-${name}-more.png` });
         await page.locator('.pyl-more-backdrop').click({ position: { x: 20, y: 20 } });

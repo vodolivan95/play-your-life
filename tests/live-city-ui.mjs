@@ -213,7 +213,8 @@ try {
  const oldSave=await cards.evaluate(()=>localStorage.getItem('play-your-life-v1'));
  await cards.locator('.home-dashboard').waitFor();
  assert.equal(await cards.locator('.home-spheres').count(),0,'Карточки сфер убраны с главной по правкам пользователя');
- await cards.locator('.pyl-tabbar').getByRole('button',{name:/^Сферы жизни/}).click();
+ await cards.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
+ await cards.locator('.pyl-more').getByRole('button',{name:/^Сферы жизни/}).click();
  await cards.locator('.sph-grid').scrollIntoViewIfNeeded();await cards.locator('.sph-grid img').first().waitFor();
  const sphereCount=await cards.evaluate(async()=>{const {spheres}=await import('/src/game.ts');return spheres.length;});
  assert.equal(await cards.locator('.sph-grid img[data-building-source="master-city"]').count(),sphereCount-3,'Девять зданий вырезаны с мастер-карты; Психология, Семья и Карьера имеют отдельные иллюстрации');

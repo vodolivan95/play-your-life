@@ -184,7 +184,7 @@
 .hb-create:disabled { background: rgba(255, 255, 255, .08); color: #6c7aa0; cursor: not-allowed; }
 
 @media (max-width: 760px) {
-  .hb-page { gap: 16px; }
+  .hb-page { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .hb-head { flex-wrap: nowrap; align-items: flex-start; }
   .hb-head h1 { font-size: 30px; }
   .hb-head p { font-size: 13px; }
@@ -221,6 +221,10 @@
   .hb-overlay { padding: 12px 8px; }
   .hb-form { padding: 14px 16px 22px; border-radius: 26px; }
   .hb-form-row { flex-direction: column; }
+}
+
+@media (max-width: 360px) {
+  .hb-head { flex-wrap: wrap; gap: 10px; }
 }
 
 /* 0.89.7: дублирующий заголовок страницы «Привычки» и дата скрыты — остаётся заголовок раздела. */

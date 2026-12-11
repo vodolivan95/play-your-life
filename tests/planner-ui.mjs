@@ -178,7 +178,7 @@ try {
     await plan.getByLabel('Вид плана', { exact: true }).selectOption('timeline');
     for (const theme of ['light', 'dark']) {
       if (mobile) {
-        await page.locator('.dashboard-mobile-more').click();
+        await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
         await page.locator('.pyl-more').getByRole('button', { name: theme === 'dark' ? 'Тёмная тема' : 'Светлая тема', exact: true }).click();
         await page.locator('.pyl-more-backdrop').click({ position: { x: 20, y: 20 } });
       } else await page.locator('.dashboard-header .dashboard-theme').getByRole('button', { name: theme === 'dark' ? 'Тёмная тема' : 'Светлая тема', exact: true }).click(); // 0.90.8: тема в шапке

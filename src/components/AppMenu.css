@@ -147,7 +147,7 @@
 .pyl-tabbar, .pyl-more, .pyl-more-backdrop { display: none; }
 @media (max-width: 760px) {
   .app-shell.pyl-shell {
-    --pyl-tabbar-height: 132px;
+    --pyl-tabbar-height: 152px;
     --pyl-tabbar-inset: calc(10px + env(safe-area-inset-bottom));
     --pyl-tabbar-clearance: calc(var(--pyl-tabbar-height) + var(--pyl-tabbar-inset));
     padding-top: env(safe-area-inset-top);
@@ -163,11 +163,57 @@
   .pyl-tabbar-our .pyl-tab[aria-current='page'] .pyl-tab-icon { background: var(--m-pill); }
   .pyl-tab-art { display: block; width: 28px; height: 28px; filter: drop-shadow(0 2px 3px rgba(20, 40, 90, .3)); }
   .pyl-tab-badge { position: absolute; right: -3px; top: -2px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box; border-radius: 9px; background: var(--m-accent); color: var(--m-accent-text); border: 1px solid var(--m-solid); display: grid; place-items: center; font-size: 10px; font-weight: 800; line-height: 1; }
-  .pyl-tabbar-quick { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); gap: 4px; align-items: stretch; padding: 6px; border-radius: 20px; }
-  .pyl-tabbar-quick .pyl-tab { justify-content: center; gap: 2px; padding: 2px; border: 1px solid var(--m-card-line); border-radius: 10px; background: var(--m-card); color: var(--m-text); text-align: center; line-height: 1.1; }
-  .pyl-tabbar-quick .pyl-tab-icon { width: 38px; height: 24px; flex: none; }
-  .pyl-tabbar-quick .pyl-tab-art { width: 25px; height: 25px; }
-  .pyl-tabbar-quick .pyl-tab[aria-current='page'] { background: var(--m-pill); border-color: var(--m-accent); }
+  .pyl-tabbar-quick {
+    --quick-dock: linear-gradient(180deg, #1a2a3e, #0b182a 45%, #101e30);
+    --quick-dock-edge: #53617b;
+    --quick-card: linear-gradient(145deg, #203147, #111e30 70%, #132136);
+    --quick-card-edge: #34445a;
+    --quick-card-shine: #d3e2ff24;
+    --quick-gold: #ffdd84;
+    --quick-active: linear-gradient(145deg, #4a4338, #2b2c2d 55%, #3a3225);
+    display: grid;
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    align-items: stretch;
+    padding: 10px 9px 14px;
+    border: 1px solid var(--quick-dock-edge);
+    border-bottom-color: #b29661;
+    border-radius: 22px;
+    background: var(--quick-dock);
+    box-shadow: inset 0 1px 5px var(--quick-card-shine), inset 0 -2px 6px #e1ae5833, 0 12px 30px var(--m-shadow);
+  }
+  .pyl-tabbar-quick[data-theme='light'] {
+    --quick-dock: linear-gradient(180deg, #f8fbff, #e6effc);
+    --quick-dock-edge: #a4bbd9;
+    --quick-card: linear-gradient(155deg, #fff, #edf4fe);
+    --quick-card-edge: #b9c9df;
+    --quick-card-shine: #fff9;
+    --quick-gold: #75500f;
+    --quick-active: linear-gradient(155deg, #fff8df, #ffedc5);
+  }
+  .pyl-tabbar-quick .pyl-tab {
+    justify-content: center;
+    gap: 2px;
+    min-height: 0;
+    padding: 2px;
+    border: 1px solid var(--quick-card-edge);
+    border-radius: 12px;
+    background: var(--quick-card);
+    box-shadow: inset 0 1px 3px var(--quick-card-shine), 0 2px 4px #07101f38;
+    color: var(--m-text);
+    font-size: clamp(12px, 3.3vw, 13px);
+    text-align: center;
+    line-height: 1.1;
+  }
+  .pyl-tabbar-quick .pyl-tab-icon { width: 46px; height: 34px; flex: none; }
+  .pyl-tabbar-quick .pyl-tab-art { width: 34px; height: 34px; }
+  .pyl-tabbar-quick .pyl-tab-badge { top: 0; right: -2px; min-width: 19px; height: 19px; border-color: var(--quick-card-edge); background: #ffda7c; color: #2a1e04; }
+  .pyl-tabbar-quick .pyl-tab:is([aria-current='page'], [aria-expanded='true']) {
+    border-color: #ffdc80;
+    background: var(--quick-active);
+    box-shadow: inset 0 0 8px #ffc75372, 0 0 7px #ffbd5370;
+    color: var(--quick-gold);
+  }
 
   .pyl-more-backdrop { position: fixed; inset: 0; display: block; width: 100%; padding: 0; border: 0; background: rgba(3, 6, 18, .6); z-index: 36; }
   .pyl-more-backdrop[data-theme='light'] { background: rgba(30, 55, 100, .3); }
@@ -180,6 +226,13 @@
   .pyl-more-item img { display: block; width: 48px; height: 48px; filter: drop-shadow(0 3px 4px rgba(20, 40, 90, .3)); }
   .pyl-more-theme { justify-content: center; padding-left: 8px; padding-right: 8px; }
   .pyl-more .pyl-player-meta { font-size: 11px; }
+}
+
+@media (max-width: 760px) and (max-height: 430px) {
+  .app-shell.pyl-shell:has(.pyl-tabbar-quick) { --pyl-tabbar-height: 128px; }
+  .pyl-tabbar-quick { padding-block: 6px 8px; }
+  .pyl-tabbar-quick .pyl-tab-icon, .pyl-tabbar-quick .pyl-tab-art { height: 27px; }
+  .pyl-tabbar-quick .pyl-tab-art { width: 27px; }
 }
 
 /* 0.89.9: в меню 14 пунктов (+ «Заметки») — на низких окнах строки чуть ниже, чтобы «Профиль» помещался. */

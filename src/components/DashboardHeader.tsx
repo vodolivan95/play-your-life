@@ -25,12 +25,11 @@ function mskTime(d: Date): string {
   }
 }
 
-export default function DashboardHeader({ state, onProfile, onQuests, onSearchResult, mobileMenu }: {
+export default function DashboardHeader({ state, onProfile, onQuests, onSearchResult }: {
   state: GameState;
   onProfile: () => void;
   onQuests: () => void;
   onSearchResult: (result: SearchResult) => void;
-  mobileMenu?: { open: boolean; toggle: () => void };
 }) {
   const [now, setNow] = useState(() => new Date());
   const [clock, setClock] = useState(() => mskTime(new Date()));
@@ -124,7 +123,6 @@ export default function DashboardHeader({ state, onProfile, onQuests, onSearchRe
         </span>
       </button>
       <div className="dashboard-theme"><ThemeSwitch compact /></div>
-      {mobileMenu && <button type="button" className="dashboard-mobile-more" aria-expanded={mobileMenu.open} aria-controls={mobileMenu.open ? 'pyl-mobile-more' : undefined} onClick={mobileMenu.toggle}>Ещё</button>}
     </div>
   </div>;
 }

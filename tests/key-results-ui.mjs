@@ -37,7 +37,8 @@ async function openKeyResults(page, mobile) {
   await continueGame.click();
   await page.locator('.sidebar').waitFor({ state: 'attached' });
   if (mobile) {
-    await page.locator('.pyl-tabbar').getByRole('button', { name: /Ключевые итоги/ }).click();
+    await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
+    await page.locator('.pyl-more').getByRole('button', { name: /Ключевые итоги/ }).click();
   } else {
     await page.locator('.sidebar').getByRole('button', { name: /^Ключевые итоги/ }).click();
   }

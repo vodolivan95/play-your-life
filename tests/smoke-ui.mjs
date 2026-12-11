@@ -56,8 +56,8 @@ if (process.env.SMOKE_PLAN_ONLY === '1') {
 const seedJson = JSON.stringify(seed);
 
 const desktopMenu = ['Главная', 'Сферы жизни', 'Проекты', 'Мои задачи', 'Привычки', 'Финансы', 'Дерево навыков', 'Достижения', 'Магазин', 'Город', 'Профиль', 'Ключевые итоги', 'База знаний'];
-const mobileTabs = ['Главная', 'Мои задачи', 'Привычки', 'Проекты', 'Сферы жизни', 'Финансы', 'Ключевые итоги', 'База знаний'];
-const mobileMore = ['Город', 'Дерево навыков', 'Достижения', 'Магазин', 'Профиль'];
+const mobileTabs = ['Главная', 'Мои задачи', 'Привычки', 'Проекты', 'Финансы'];
+const mobileMore = ['Сферы жизни', 'Город', 'Дерево навыков', 'Достижения', 'Магазин', 'Ключевые итоги', 'База знаний', 'Профиль'];
 
 let browser;
 const problems = [];
@@ -125,7 +125,7 @@ try {
     };
     const openMore = async () => {
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.locator('.dashboard-mobile-more').click();
+      await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
       await page.locator('.pyl-more').waitFor();
     };
     const open = async (label) => {

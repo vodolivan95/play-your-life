@@ -130,21 +130,29 @@ try {
       assert.match(await page.locator('main.screen-home .footer').innerText(), /PLAY YOUR LIFE 2\.0[\s\S]*Версия \d+\.\d+\.\d+[\s\S]*Последнее обновление/);
       assert.equal(await page.locator('.dashboard-header .dashboard-theme .pyl-theme button').count(), 2);
       const navButtons = page.locator('.pyl-tabbar-quick .pyl-tab');
-      assert.equal(await navButtons.count(), 8);
+      assert.equal(await navButtons.count(), 6);
       const cells = await navButtons.evaluateAll(buttons => buttons.map(button => {
         const {top, left, right, bottom, width, height} = button.getBoundingClientRect();
         return {top, left, right, bottom, width, height};
       }));
       assert.equal(new Set(cells.map(cell => cell.top)).size, 2);
-      assert.equal(new Set(cells.map(cell => cell.left)).size, 4);
+      assert.equal(new Set(cells.map(cell => cell.left)).size, 3);
+      assert.ok(cells.every(cell => Math.abs(cell.width - cells[0].width) < 1 && Math.abs(cell.height - cells[0].height) < 1), 'Все шесть кнопок одинакового размера');
       assert.ok(cells.every(cell => cell.width >= 44 && cell.height >= 44 && cell.left >= 0 && cell.right <= width && cell.bottom <= height - safeArea.bottom), 'Кнопки нижней панели выше системной навигации');
       const shellTop = await page.locator('.app-shell').evaluate(shell => Number.parseFloat(getComputedStyle(shell).paddingTop));
       assert.equal(shellTop, safeArea.top, 'Приложение учитывает верхнюю системную область');
-      const routes = ['home', 'tasks', 'quests', 'goals', 'spheres', 'budget', 'statistics', 'knowledge'];
-      const labels = ['Главная', 'Мои задачи', 'Привычки', 'Проекты', 'Сферы жизни', 'Финансы', 'Ключевые итоги', 'База знаний'];
+      const routes = ['home', 'tasks', 'quests', 'goals', 'budget'];
+      const labels = ['Главная', 'Мои задачи', 'Привычки', 'Проекты', 'Финансы', 'Ещё'];
+      assert.deepEqual(await navButtons.locator(':scope > span:last-child').allInnerTexts(), labels);
+      const icons = await navButtons.locator('img').evaluateAll(async images => {
+        await Promise.all(images.map(image => image.decode()));
+        return images.map(image => image.naturalWidth);
+      });
+      assert.equal(icons.length, 6);
+      assert.ok(icons.every(width => width > 0));
+      assert.equal(await navButtons.first().evaluate(button => getComputedStyle(button).borderTopColor), 'rgb(255, 220, 128)', 'Текущий раздел выделен золотой рамкой');
       for (const [index, id] of routes.entries()) {
         const button = navButtons.nth(index);
-        assert.equal(await button.locator(':scope > span').last().innerText(), labels[index]);
         await button.click();
         await page.locator(`main.screen-${id}`).waitFor();
         assert.equal(await button.getAttribute('aria-current'), 'page');
@@ -152,17 +160,23 @@ try {
           await page.locator('.fin-tabs').waitFor();
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `Вкладки «Финансов» не растягивают экран ${width}px`);
         }
+        if (id === 'quests') {
+          await page.locator('.hb-head').waitFor();
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `«Привычки» не растягивают экран ${width}px`);
+        }
       }
-      const more = page.locator('.dashboard-mobile-more');
-      const moreBox = await more.boundingBox();
-      assert.ok(moreBox && moreBox.y >= safeArea.top, 'Кнопка «Ещё» ниже строки состояния');
+      const more = page.locator('.pyl-tabbar-quick').getByRole('button', { name: 'Ещё', exact: true });
       await more.click();
       const sheet = await page.locator('.pyl-more').boundingBox();
       assert.ok(sheet && sheet.y >= safeArea.top && sheet.y + sheet.height <= cells[0].top, 'Шторка открывается между системной строкой и нижним меню');
-      assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 7);
-      await page.locator('.pyl-more').getByRole('button', { name:'Город', exact:true }).click();
-      await page.locator('main.screen-city').waitFor();
-      assert.equal(await page.locator('.pyl-more').count(), 0);
+      assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 10);
+      for (const [name, id] of [['Сферы жизни', 'spheres'], ['Ключевые итоги', 'statistics'], ['База знаний', 'knowledge'], ['Город', 'city']]) {
+        await page.locator('.pyl-more').getByRole('button', { name, exact:true }).click();
+        await page.locator(`main.screen-${id}`).waitFor();
+        assert.equal(await page.locator('.pyl-more').count(), 0);
+        assert.equal(await more.getAttribute('aria-current'), 'page');
+        if (id !== 'city') await more.click();
+      }
       await page.locator('.pyl-tabbar').getByRole('button', { name:'Главная', exact:true }).click();
       await page.locator('main.screen-home').waitFor();
       await page.evaluate(async () => {

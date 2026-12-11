@@ -130,8 +130,9 @@ try {
         .getByRole("button", { name: "Продолжить игру на этом устройстве" })
         .click();
       if (mobile) {
+        await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
         await page
-          .locator(".pyl-tabbar")
+          .locator(".pyl-more")
           .getByRole("button", { name: /Сферы жизни/ })
           .click();
       } else {

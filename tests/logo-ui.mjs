@@ -45,6 +45,11 @@ try {
   for (const [width, height] of [[320,900], [390,900], [768,900], [1440,900], [1440,700], [1440,600]]) {
     const suffix = `${width}${height < 900 ? `-h${height}` : ''}`;
     const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 600, hasTouch: width < 600 });
+    const safeArea = width === 320 ? { top: 32, bottom: 40 } : { top: 0, bottom: 0 };
+    if (safeArea.top) {
+      const session = await page.context().newCDPSession(page);
+      await session.send('Emulation.setSafeAreaInsetsOverride', { insets: safeArea });
+    }
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(home);
@@ -114,10 +119,6 @@ try {
         await button.click();
         await page.locator(`main.screen-${id}`).waitFor();
         assert.equal(await button.getAttribute('aria-current'), 'page');
-        if (id === 'budget') {
-          await page.locator('.fin-tabs').waitFor();
-          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `Вкладки «Финансов» не растягивают экран ${width}px`);
-        }
       }
       await page.locator('.sidebar .pyl-brand').click();
       await page.locator('main.screen-home').waitFor();
@@ -136,7 +137,9 @@ try {
       }));
       assert.equal(new Set(cells.map(cell => cell.top)).size, 2);
       assert.equal(new Set(cells.map(cell => cell.left)).size, 4);
-      assert.ok(cells.every(cell => cell.width >= 44 && cell.height >= 44 && cell.left >= 0 && cell.right <= width && cell.bottom <= height));
+      assert.ok(cells.every(cell => cell.width >= 44 && cell.height >= 44 && cell.left >= 0 && cell.right <= width && cell.bottom <= height - safeArea.bottom), 'Кнопки нижней панели выше системной навигации');
+      const shellTop = await page.locator('.app-shell').evaluate(shell => Number.parseFloat(getComputedStyle(shell).paddingTop));
+      assert.equal(shellTop, safeArea.top, 'Приложение учитывает верхнюю системную область');
       const routes = ['home', 'tasks', 'quests', 'goals', 'spheres', 'budget', 'statistics', 'knowledge'];
       const labels = ['Главная', 'Мои задачи', 'Привычки', 'Проекты', 'Сферы жизни', 'Финансы', 'Ключевые итоги', 'База знаний'];
       for (const [index, id] of routes.entries()) {
@@ -145,8 +148,17 @@ try {
         await button.click();
         await page.locator(`main.screen-${id}`).waitFor();
         assert.equal(await button.getAttribute('aria-current'), 'page');
+        if (id === 'budget') {
+          await page.locator('.fin-tabs').waitFor();
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `Вкладки «Финансов» не растягивают экран ${width}px`);
+        }
       }
-      await page.locator('.dashboard-mobile-more').click();
+      const more = page.locator('.dashboard-mobile-more');
+      const moreBox = await more.boundingBox();
+      assert.ok(moreBox && moreBox.y >= safeArea.top, 'Кнопка «Ещё» ниже строки состояния');
+      await more.click();
+      const sheet = await page.locator('.pyl-more').boundingBox();
+      assert.ok(sheet && sheet.y >= safeArea.top && sheet.y + sheet.height <= cells[0].top, 'Шторка открывается между системной строкой и нижним меню');
       assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 7);
       await page.locator('.pyl-more').getByRole('button', { name:'Город', exact:true }).click();
       await page.locator('main.screen-city').waitFor();

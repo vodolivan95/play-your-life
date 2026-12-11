@@ -16,6 +16,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
@@ -26,12 +27,13 @@ public final class MainActivity extends Activity {
     private static final String SITE = "https://vodolivan95.github.io";
     private static final String BASE = "/play-your-life/";
     private static final String HOME = SITE + BASE;
+    private static final int WINDOW_BACKGROUND = Color.rgb(7, 13, 32);
     private WebView web;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(7, 13, 32));
+        web.setBackgroundColor(WINDOW_BACKGROUND);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -66,15 +68,21 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        if (Build.VERSION.SDK_INT >= 35) {
-            web.setOnApplyWindowInsetsListener((view, insets) -> {
-                var bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        FrameLayout content = new FrameLayout(this);
+        content.setBackgroundColor(WINDOW_BACKGROUND);
+        content.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(false);
+            // Сужаем область самого WebView, чтобы position:fixed оставался внутри системных панелей.
+            content.setOnApplyWindowInsetsListener((view, insets) -> {
+                var bars = insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 var keyboard = insets.getInsets(WindowInsets.Type.ime());
                 view.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, keyboard.bottom));
-                return insets;
+                return WindowInsets.CONSUMED;
             });
         }
-        setContentView(web);
+        setContentView(content);
+        content.requestApplyInsets();
         String path = saved == null ? null : saved.getString("page");
         web.loadUrl(path != null && isApp(Uri.parse(path)) ? path : HOME);
     }

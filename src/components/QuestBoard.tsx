@@ -31,8 +31,8 @@ import "./TasksAside.css";
 
 const PlanningWorkspace = lazy(() => import("./PlanningWorkspace"));
 
-type Mode = "workspace" | "today" | "inbox" | "list" | "calendar" | "plan";
-const modes: [Mode, string][] = [
+export type TaskView = "workspace" | "today" | "inbox" | "list" | "calendar" | "plan";
+const modes: [TaskView, string][] = [
   ["workspace", "Мой план"],
   ["today", "Задачи на сегодня"],
   ["inbox", "Входящие"],
@@ -51,6 +51,8 @@ export default function QuestBoard({
   initialTaskId = null,
   onInitialTaskOpened,
   planContent,
+  mode,
+  onMode,
 }: {
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
@@ -62,10 +64,11 @@ export default function QuestBoard({
   initialTaskId?: string | null;
   onInitialTaskOpened?: () => void;
   planContent?: ReactNode;
+  mode: TaskView;
+  onMode: (view: TaskView) => void;
 }) {
   const manager = useContext(TickTickContext);
-  const [mode, setMode] = useState<Mode>("list"),
-    [form, setForm] = useState<{
+  const [form, setForm] = useState<{
       quest?: Quest;
       habit?: Habit;
       habitMode: boolean;
@@ -178,7 +181,7 @@ export default function QuestBoard({
               key={id}
               type="button"
               aria-pressed={mode === id}
-              onClick={() => setMode(id)}
+              onClick={() => onMode(id)}
             >
               {label}
               {id === "today" && todayCount ? (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { GameState } from '../game';
 import { mobileQuickSections, navigation } from '../navigation';
 import { menuIconSrc } from '../menuIcons';
@@ -27,13 +27,35 @@ export default function MobileNav({ page, state, questCount, onNavigate, owner =
   const more: MenuIconId[] = [...sections, ...(owner ? ['psychology' as const] : []), 'profile'];
   const [theme] = useMenuTheme();
   const [open, setOpen] = useState(false);
-  useEffect(() => {
+  const sheetRef = useRef<HTMLElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
     if (!open) return;
+    const sheet = sheetRef.current;
+    const trigger = moreButtonRef.current;
+    const buttons = () => sheet?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+    buttons()?.[0]?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+      }
+      if (event.key !== 'Tab') return;
+      const items = buttons();
+      if (!items?.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const focused = document.activeElement;
+      if (!sheet?.contains(focused) || focused === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      trigger?.focus({ preventScroll: true });
+    };
   }, [open]);
   const go = (id: string) => {
     setOpen(false);
@@ -41,9 +63,9 @@ export default function MobileNav({ page, state, questCount, onNavigate, owner =
   };
   return (
     <>
-      {open && <button type="button" className="pyl-more-backdrop" data-theme={theme} aria-label="Закрыть" onClick={() => setOpen(false)} />}
+      {open && <button type="button" className="pyl-more-backdrop" data-theme={theme} aria-label="Закрыть" tabIndex={-1} onClick={() => setOpen(false)} />}
       {open && (
-        <section id="pyl-mobile-more" className="pyl-more" data-theme={theme} role="dialog" aria-label="Ещё">
+        <section ref={sheetRef} id="pyl-mobile-more" className="pyl-more" data-theme={theme} role="dialog" aria-label="Ещё">
           <span className="pyl-grabber" aria-hidden="true" />
           <SpaceSwitch mode={mode} onChange={(m) => { setOpen(false); onMode(m); }} />
           <PlayerCard state={state} />
@@ -80,7 +102,7 @@ export default function MobileNav({ page, state, questCount, onNavigate, owner =
             </button>
           );
         })}
-        <button type="button" className="pyl-tab" aria-expanded={open} aria-current={mode !== 'our' && !open && more.some(id => id === page) ? 'page' : undefined} aria-controls={open ? 'pyl-mobile-more' : undefined} onClick={() => setOpen(value => !value)}>
+        <button ref={moreButtonRef} type="button" className="pyl-tab" aria-expanded={open} aria-current={mode !== 'our' && !open && more.some(id => id === page) ? 'page' : undefined} aria-controls={open ? 'pyl-mobile-more' : undefined} onClick={() => setOpen(value => !value)}>
           <span className="pyl-tab-icon">
             {mode === 'our'
               ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>

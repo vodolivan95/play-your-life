@@ -111,7 +111,7 @@ export default function HomeDashboard({
       <HomeBanner
         peaks={peaks}
         demo={state.profile.mode === 'demo'}
-        onContinue={onQuests}
+        onContinue={() => onNavigate('goals')}
         onNavigate={onNavigate}
         onChooseFocus={() => onSphere(null)}
         onStart={onStart}

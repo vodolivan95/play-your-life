@@ -158,6 +158,7 @@
   .app-shell.pyl-shell .sidebar.pyl-menu { display: none; }
   .app-shell.pyl-shell .main-wrap { margin-left: 0; }
   .app-shell.pyl-shell .main-wrap > main { padding-bottom: calc(var(--pyl-tabbar-clearance) + 32px); }
+  .app-shell.pyl-shell > .toast { left: 50%; bottom: calc(var(--pyl-tabbar-clearance) + 8px); max-width: calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)); width: max-content; pointer-events: none; animation: none; }
   .pyl-tabbar { position: fixed; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: var(--pyl-tabbar-inset); max-width: 560px; margin: 0 auto; height: var(--pyl-tabbar-height); box-sizing: border-box; padding: 0 8px 8px; border-radius: 28px; display: flex; align-items: flex-end; justify-content: space-between; background: var(--m-glass); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); border: 1.5px solid var(--m-line); box-shadow: 0 14px 40px var(--m-shadow); z-index: 40; }
   .pyl-tabbar .pyl-tab { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 0; border: 0; background: transparent; color: var(--m-muted); font: inherit; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; cursor: pointer; }
   .pyl-tabbar .pyl-tab[aria-current='page'] { color: var(--m-accent-soft); font-weight: 800; }

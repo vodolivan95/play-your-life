@@ -200,7 +200,7 @@ export default function Onboarding({
         </p>
         <div className="welcome-features">
           <span>⚡ Задачи и XP</span>
-          <span>🌱 10 сфер жизни</span>
+          <span>🌱 {spheres.length} сфер жизни</span>
           <span>🎯 Твои проекты</span>
         </div>
         <button

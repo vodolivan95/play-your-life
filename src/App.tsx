@@ -54,6 +54,7 @@ import { stateStorageKey, recoveryStorageKey, adoptBackupOwner } from './backup'
 import { SphereProjects } from './components/SphereCity';
 import { SphereOverview, SphereQuickView, SphereScene, SphereSkills } from './components/SphereHub';
 import type { SphereTab } from './components/SphereHub';
+import type { TaskView } from './components/QuestBoard';
 import Onboarding, { ProfileEditor } from './components/Onboarding';
 import { GoalForm } from './components/PlanningForms';
 import { saveGoal } from './planning';
@@ -225,6 +226,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   }, []);
   const [achievementFilter, setAchievementFilter] = useState('all');
   const [sphereTab, setSphereTab] = useState('overview');
+  const [taskView, setTaskView] = useState<TaskView>('list');
   const mainRef = useRef<HTMLElement>(null);
   const sectionScroll = useRef(new Map<string, number>());
   const scrollTarget = useRef<ScrollTarget | null>(null);
@@ -863,6 +865,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               <Suspense fallback={null}><FocusBar state={state} onChange={setState} onOpen={setSphereTaskId} /></Suspense>
             )}
             {page === 'tasks' && <QuestBoard
+              mode={taskView}
+              onMode={setTaskView}
               initialTaskId={pendingTask}
               onInitialTaskOpened={() => setPendingTask(null)}
               state={state}

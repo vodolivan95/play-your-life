@@ -146,6 +146,8 @@ jobs:
       - run: npx playwright install chromium
       - name: Walk through every section on desktop and phone (no errors, no blank screens)
         run: npm run test:smoke-ui
+      - name: Verify phone forms, safe areas and the bottom navigation
+        run: node tests/phone-forms-ui.mjs
       - name: Verify room exit remains available while loading
         run: node tests/room-loading-ui.mjs
       - name: Verify focus persistence and single recording on desktop and phone

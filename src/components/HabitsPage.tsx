@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { spheres } from '../game';
 import type { GameState } from '../game';
@@ -19,6 +19,7 @@ import {
 import type { CalendarCell } from '../habitsView';
 import { TickTickHabitsContext } from '../tickTickContext';
 import TickTickHabits from './TickTickHabits';
+import ScreenDialog from './ScreenDialog';
 import { extraText, syncedText } from '../ticktickHabits';
 import './HabitsPage.css';
 
@@ -83,16 +84,11 @@ const emptyForm = (): FormValue => ({ title: '', iconId: habitIcons[0][0], spher
 function HabitForm({ value, onClose, onSave }: { value: FormValue; onClose: () => void; onSave: (v: FormValue) => void }) {
   const [v, setV] = useState(value);
   const set = (patch: Partial<FormValue>) => setV((cur) => ({ ...cur, ...patch }));
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClose]);
   const sp = sphereOf(v.sphere);
   const ok = v.title.trim().length > 0 && v.weekdays.length > 0 && v.targetValue > 0;
   return (
-    <div className="hb-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="hb-form" role="dialog" aria-modal="true" aria-label={v.id ? 'Изменить привычку' : 'Новая привычка'} onSubmit={(e) => { e.preventDefault(); if (ok) onSave(v); }}>
+    <ScreenDialog className="hb-overlay" label={v.id ? 'Изменить привычку' : 'Новая привычка'} onClose={onClose}>
+      <form className="hb-form" onSubmit={(e) => { e.preventDefault(); if (ok) onSave(v); }}>
         <header className="hb-form-top">
           <button type="button" className="hb-link" onClick={onClose}>Отмена</button>
           <strong>{v.id ? 'Изменить привычку' : 'Новая привычка'}</strong>
@@ -143,7 +139,7 @@ function HabitForm({ value, onClose, onSave }: { value: FormValue; onClose: () =
         {v.title.trim() && !ok && <p className="hb-note" role="status">{v.weekdays.length === 0 ? 'Выберите хотя бы один день расписания.' : 'Цель за день должна быть больше нуля.'}</p>}
         <button type="submit" className="hb-create" disabled={!ok}>{v.id ? 'Сохранить привычку' : 'Создать привычку'}</button>
       </form>
-    </div>
+    </ScreenDialog>
   );
 }
 

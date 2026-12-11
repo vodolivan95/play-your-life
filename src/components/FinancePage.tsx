@@ -43,6 +43,7 @@ import { validYear, yearKey, yearLabel } from '../yearReport';
 import { matchBrand } from '../brands';
 import BrandIcon from '../brandIcons';
 import Icon from './Icon';
+import ScreenDialog from './ScreenDialog';
 import './FinancePage.css';
 
 const money = (n: number) =>
@@ -569,8 +570,8 @@ export default function FinancePage({
       )}
 
       {form && (
-        <div className="fin-modal-backdrop" role="presentation" onClick={closeForm}>
-          <section className="panel fin-modal" role="dialog" aria-label={editId ? 'Изменить запись' : 'Новая запись'} onClick={(e) => e.stopPropagation()}>
+        <ScreenDialog className="fin-modal-backdrop" label={editId ? 'Изменить запись' : 'Новая запись'} onClose={closeForm}>
+          <section className="panel fin-modal">
             <div className="section-heading">
               <h2>{editId ? 'Изменить запись' : 'Новая запись'}</h2>
               <button type="button" className="icon-button" aria-label="Закрыть" onClick={closeForm}><Icon name="close" size={18} /></button>
@@ -610,12 +611,12 @@ export default function FinancePage({
               <button type="button" className="primary-button" disabled={!form.categoryId || !form.amount} onClick={save}>{editId ? 'Сохранить' : 'Добавить'}</button>
             </div>
           </section>
-        </div>
+        </ScreenDialog>
       )}
 
       {paymentForm && (
-        <div className="fin-modal-backdrop" role="presentation" onClick={closePaymentForm}>
-          <section className="panel fin-modal" role="dialog" aria-label={paymentEditId ? 'Изменить платёж' : 'Новый платёж'} onClick={(e) => e.stopPropagation()}>
+        <ScreenDialog className="fin-modal-backdrop" label={paymentEditId ? 'Изменить платёж' : 'Новый платёж'} onClose={closePaymentForm}>
+          <section className="panel fin-modal">
             <div className="section-heading">
               <h2>{paymentEditId ? 'Изменить платёж' : 'Новый платёж'}</h2>
               <button type="button" className="icon-button" aria-label="Закрыть" onClick={closePaymentForm}><Icon name="close" size={18} /></button>
@@ -676,7 +677,7 @@ export default function FinancePage({
               <button type="button" className="primary-button" disabled={!paymentForm.name.trim()} onClick={savePayment}>{paymentEditId ? 'Сохранить' : 'Добавить'}</button>
             </div>
           </section>
-        </div>
+        </ScreenDialog>
       )}
     </div>
   );

@@ -151,6 +151,8 @@
     --pyl-tabbar-inset: calc(10px + env(safe-area-inset-bottom));
     --pyl-tabbar-clearance: calc(var(--pyl-tabbar-height) + var(--pyl-tabbar-inset));
     padding-top: env(safe-area-inset-top);
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    overflow-x: clip;
   }
   .app-shell.pyl-shell:has(.pyl-tabbar-our) { --pyl-tabbar-height: 74px; }
   .app-shell.pyl-shell .sidebar.pyl-menu { display: none; }
@@ -226,6 +228,8 @@
   .pyl-more-item img { display: block; width: 48px; height: 48px; filter: drop-shadow(0 3px 4px rgba(20, 40, 90, .3)); }
   .pyl-more-theme { justify-content: center; padding-left: 8px; padding-right: 8px; }
   .pyl-more .pyl-player-meta { font-size: 11px; }
+  :is(.pyl-tabbar .pyl-tab, .pyl-more-item) { touch-action: manipulation; transition: filter .14s, transform .14s; }
+  :is(.pyl-tabbar .pyl-tab, .pyl-more-item):active { filter: brightness(1.16); transform: scale(.97); }
 }
 
 @media (max-width: 760px) and (max-height: 430px), (max-width: 1023px) and (max-height: 430px) and (orientation: landscape) and (pointer: coarse) {
@@ -233,6 +237,11 @@
   .pyl-tabbar-quick { padding-block: 6px 8px; }
   .pyl-tabbar-quick .pyl-tab-icon, .pyl-tabbar-quick .pyl-tab-art { height: 27px; }
   .pyl-tabbar-quick .pyl-tab-art { width: 27px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.pyl-tabbar .pyl-tab, .pyl-more-item) { transition: none; }
+  :is(.pyl-tabbar .pyl-tab, .pyl-more-item):active { transform: none; }
 }
 
 /* 0.89.9: в меню 14 пунктов (+ «Заметки») — на низких окнах строки чуть ниже, чтобы «Профиль» помещался. */

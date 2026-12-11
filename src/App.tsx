@@ -13,15 +13,15 @@ import footerEmblem from './assets/brand/emblem-128.png';
 import AppSidebar from './components/AppSidebar';
 import ThemeSwitch from './components/ThemeSwitch';
 import MobileNav from './components/MobileNav';
-import { navigation } from './navigation';
+import { mobileQuickSections, navigation } from './navigation';
 import { isOwnerEmail } from './privateAccess';
 import { quickPlanningTask } from './planner';
 import FutureVision from './components/FutureVision';
 import { isOurPage, isPairAccount, lastPageOf, ourRoute, readOurRoute, rememberPage, storedMode } from './ourLife';
 import type { LifeMode } from './ourLife';
 import { CityAppearanceContext } from './cityAppearanceContext';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import type { Dispatch, SetStateAction, ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Dispatch, SetStateAction, ReactNode, RefObject } from 'react';
 import Icon from './components/Icon';
 import './components/Overlay.css';
 const LifeCity = lazy(() => import('./components/LifeCity'));
@@ -118,6 +118,24 @@ function Progress({
     </div>
   );
 }
+
+type ScrollTarget = { page: string; top: number };
+
+function SectionArrival({ page, target, main }: {
+  page: string; target: RefObject<ScrollTarget | null>; main: RefObject<HTMLElement | null>;
+}) {
+  useLayoutEffect(() => {
+    if (target.current?.page !== page) return;
+    const { top } = target.current;
+    target.current = null;
+    window.scrollTo({ top, behavior: 'instant' });
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const animation = main.current?.animate?.([{ opacity: .9 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    return () => animation?.cancel();
+  }, [page, target, main]);
+  return null;
+}
+
 export default function App({ state: suppliedState, onChange, userId, userEmail, accountTools, tickTickToken }: {
   state?: GameState; onChange?: Dispatch<SetStateAction<GameState>>; userId?: string; userEmail?: string | null; accountTools?: ReactNode; tickTickToken?: () => Promise<string>;
 } = {}) {
@@ -207,6 +225,9 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   }, []);
   const [achievementFilter, setAchievementFilter] = useState('all');
   const [sphereTab, setSphereTab] = useState('overview');
+  const mainRef = useRef<HTMLElement>(null);
+  const sectionScroll = useRef(new Map<string, number>());
+  const scrollTarget = useRef<ScrollTarget | null>(null);
   const [quickSphere, setQuickSphere] = useState<string | null>(null);
   const [cityEnter, setCityEnter] = useState<string | null>(null);
   const [questSphere, setQuestSphere] = useState('english');
@@ -285,7 +306,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   function switchMode(mode: LifeMode) {
     navigate(lastPageOf(mode));
   }
-  function navigate(id: string) {
+  function navigate(id: string, restoreScroll = false) {
+    const isDetail = selected !== null || focusedGoalId !== null || goalLocation !== null || pendingTask !== null;
+    if (id === page && restoreScroll && !isDetail) return;
+    if (id !== page && !isDetail && scrollTarget.current?.page !== page && mobileQuickSections.some(section => section === page)) {
+      sectionScroll.current.set(page, window.scrollY);
+    }
+    if (id !== page) scrollTarget.current = { page: id, top: restoreScroll ? sectionScroll.current.get(id) ?? 0 : 0 };
+    else window.scrollTo({ top: 0, behavior: 'instant' });
     if (isOurPage(id)) { if (location.hash !== ourRoute(id)) window.history.pushState(null, '', location.pathname + location.search + ourRoute(id)); }
     else if (location.hash.startsWith('#our/')) window.history.pushState(null, '', location.pathname + location.search + (id === 'profile' ? '#profile' : id === 'city' ? '#city' : ''));
     else if (id === 'profile') window.history.pushState(null, '', location.pathname + location.search + '#profile');
@@ -296,7 +324,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     setSphereTab('overview');
     setFocusedGoalId(null);
     setGoalOrigin(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function finish(q: Quest) {
     if (q.done) return;
@@ -412,6 +439,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         <div className="main-wrap">
           <header className="topbar"><DashboardHeader state={state} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
           <main
+            ref={mainRef}
             className={`screen-${page} ${sphere ? 'screen-sphere-detail' : ''}`}
           >
             <div className="page-heading">
@@ -473,7 +501,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 notify={notify}
               />
             )}
-            {page === 'home' && <HomeDashboard state={state} onSphere={(id) => { setSelected(id); setSphereTab('overview'); setPage('spheres'); }} onQuests={() => navigate('tasks')} onIntegration={() => navigate('profile')} onCreate={newQuest} onStart={() => setModal('start')} onNavigate={navigate} renderQuest={q => <QuestRow key={q.id} quest={q} />} />}
+            {page === 'home' && <HomeDashboard state={state} ownerId={userId ?? 'local'} onSphere={(id) => { navigate('spheres'); setSelected(id); }} onQuests={() => navigate('tasks')} onIntegration={() => navigate('profile')} onCreate={newQuest} onStart={() => setModal('start')} onNavigate={navigate} renderQuest={q => <QuestRow key={q.id} quest={q} />} />}
             {page === 'spheres' && !sphere && <SpheresOverview state={state} onSelect={(id) => { setSelected(id); setSphereTab('overview'); window.scrollTo({ top: 0 }); }} onQuick={setQuickSphere} onQuest={(id) => { setQuestTemplate(null); setQuestSphere(id); setModal('quest'); }} onQuests={() => navigate('tasks')} renderQuest={(q) => <QuestRow key={q.id} quest={q} />} onAddRecommendation={(idea) => { setState(current => current.goals.some(g => g.sphere === idea.sphereId && g.name === idea.title && g.current < g.target) ? current : saveGoal(current, { name: idea.title, description: idea.description, sphere: idea.sphereId, target: 100, reward: 100, progressMode: 'tasks' })); notify('Проект добавлен в план. Открой его и добавь этапы и задачи.'); }} />}
             {sphere && (
               <>
@@ -965,6 +993,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 )}
               </>
             )}
+            <SectionArrival page={page} target={scrollTarget} main={mainRef} />
             </Suspense>
             </ErrorBoundary>
           <footer className="footer">
@@ -975,7 +1004,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             </footer>
           </main>
         </div>
-        <MobileNav owner={owner} page={page} state={state} questCount={taskBadge} onNavigate={navigate} onMode={switchMode} />
+        <MobileNav owner={owner} page={page} state={state} questCount={taskBadge} onNavigate={id => navigate(id, true)} onMode={switchMode} />
         <TaskReminders key={userId ?? 'local'} tasks={state.quests} onOpen={setPendingTask} />
         {userId && isPairAccount(userEmail) && <Suspense fallback={null}><OurBackground userId={userId} userEmail={userEmail!} userName={state.profile.name} onAddTask={addTaskFromOur} onNotify={notify} /></Suspense>}
         {owner && <PsychologyReminder onOpen={() => navigate('psychology')} />}

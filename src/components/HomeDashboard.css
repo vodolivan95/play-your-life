@@ -297,3 +297,54 @@
 @media (max-width: 900px) {
   .home-dashboard .home-right-stack { grid-column: 1; grid-row: auto; }
 }
+
+.home-mobile-intro { display: none; }
+
+@media (max-width: 760px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .home-dashboard { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .home-dashboard[data-theme='dark'] { padding-top: 12px; }
+  .home-dashboard .home-today, .home-dashboard .home-right-stack { grid-column: 1; grid-row: auto; }
+  .home-dashboard .home-right-stack { gap: 12px; }
+  .home-dashboard .home-quote { display: none; }
+  .home-dashboard .home-panel { padding: 14px; box-shadow: none; }
+  .home-mobile-intro { display: grid; grid-column: 1 / -1; gap: 5px; }
+  .home-mobile-intro time { width: fit-content; color: #536687; font-size: 12px; font-weight: 600; }
+  .home-mobile-intro time::first-letter { text-transform: uppercase; }
+  .home-dashboard .home-mobile-intro h2 { font-size: clamp(20px, 5.7vw, 26px); font-weight: 700; line-height: 1.18; letter-spacing: -.025em; overflow-wrap: anywhere; }
+  .home-dashboard .home-mobile-intro p { margin: 0; color: #536687; font-size: 13px; line-height: 1.4; }
+  .home-dashboard[data-theme='dark'] .home-mobile-intro :is(time, p) { color: #b4c3df; }
+  .home-daily-progress { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+  .home-dashboard .home-today-progress {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 3px 6px;
+    min-width: 0;
+    min-height: 59px;
+    padding: 6px 9px 8px;
+    border: 1px solid #cddbf1;
+    border-radius: 12px;
+    background: linear-gradient(160deg, #fff, #eff4fc);
+    color: #233856;
+    font-size: 12px;
+    text-align: left;
+    touch-action: manipulation;
+  }
+  .home-dashboard[data-theme='dark'] .home-today-progress { border-color: #3c5378; background: linear-gradient(160deg, #1a2c46, #121f36); color: #e8effb; }
+  .home-today-progress > img { display: block; width: 30px; height: 30px; }
+  .home-today-progress > span { min-width: 0; overflow-wrap: anywhere; }
+  .home-today-progress strong { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .home-today-progress strong > span { opacity: .7; font-weight: 500; }
+  .home-today-meter { grid-column: 1 / -1; height: 4px; background: #8497b645; border-radius: 99px; overflow: hidden; }
+  .home-today-meter i { display: block; height: 100%; background: linear-gradient(90deg, #edb13c, #ffd983); border-radius: inherit; }
+  .home-today-progress-quests .home-today-meter i { background: linear-gradient(90deg, #33a875, #72df9e); }
+  .home-dashboard button:enabled:active, .app-page-home .dashboard-header button:enabled:active { filter: brightness(1.13); }
+  @media (prefers-reduced-motion: no-preference) {
+    .home-dashboard button, .app-page-home .dashboard-header button { transition: filter .14s; }
+  }
+}
+
+@media (max-width: 350px) {
+  .home-dashboard .home-today-progress { grid-template-columns: 25px minmax(0, 1fr) auto; gap: 3px 4px; padding-inline: 6px; }
+  .home-today-progress > img { width: 25px; height: 25px; }
+}

@@ -130,6 +130,8 @@ try {
     } else {
       // 0.90.8: карта города в подвале убрана — в подвале логотип, название, версия и дата обновления.
       assert.equal(await page.locator('.mobile-city-footer').count(), 0);
+      await page.locator('.home-mobile-intro').waitFor();
+      await page.screenshot({ path: `work/logo-mobile-home-${suffix}.png`, animations: 'disabled' });
       assert.match(await page.locator('main.screen-home .footer').innerText(), /PLAY YOUR LIFE 2\.0[\s\S]*Версия \d+\.\d+\.\d+[\s\S]*Последнее обновление/);
       assert.equal(await page.locator('.dashboard-header .dashboard-theme .pyl-theme button').count(), 2);
       const navButtons = page.locator('.pyl-tabbar-quick .pyl-tab');

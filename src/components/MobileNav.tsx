@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { GameState } from '../game';
-import { navigation } from '../navigation';
+import { mobileQuickSections, navigation } from '../navigation';
 import { menuIconSrc } from '../menuIcons';
 import type { MenuIconId } from '../menuIcons';
 import { useMenuTheme } from '../menuTheme';
@@ -12,7 +12,6 @@ import { lifeModeOf, ourNavigation } from '../ourLife';
 import type { LifeMode } from '../ourLife';
 import './AppMenu.css';
 
-const quickIds = ['home', 'tasks', 'quests', 'goals', 'budget'] as const;
 const moreIds: readonly MenuIconId[] = ['tasks', 'spheres', 'budget', 'city', 'tree', 'achievements', 'future', 'shop', 'statistics', 'knowledge', 'notes'];
 
 export default function MobileNav({ page, state, questCount, onNavigate, owner = false, onMode }: {
@@ -24,7 +23,7 @@ export default function MobileNav({ page, state, questCount, onNavigate, owner =
   onMode: (mode: LifeMode) => void;
 }) {
   const mode = lifeModeOf(page);
-  const sections = moreIds.filter(id => mode === 'our' ? id !== 'city' : !quickIds.some(quick => quick === id));
+  const sections = moreIds.filter(id => mode === 'our' ? id !== 'city' : !mobileQuickSections.some(quick => quick === id));
   const more: MenuIconId[] = [...sections, ...(owner ? ['psychology' as const] : []), 'profile'];
   const [theme] = useMenuTheme();
   const [open, setOpen] = useState(false);
@@ -68,7 +67,7 @@ export default function MobileNav({ page, state, questCount, onNavigate, owner =
             <span className="pyl-tab-icon"><img className="pyl-tab-art" src={menuIconSrc(ourMenuIcon[item.id])} alt="" width={28} height={28} /></span>
             {item.short}
           </button>
-        )) : quickIds.map(id => {
+        )) : mobileQuickSections.map(id => {
           const label = navigation.find(item => item.id === id)?.label;
           const badge = id === 'tasks' ? questCount : 0;
           return (

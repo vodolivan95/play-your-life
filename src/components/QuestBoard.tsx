@@ -87,6 +87,7 @@ export default function QuestBoard({
   const connected = Boolean(
     manager?.connection && manager.connected && state.profile.mode !== "demo",
   );
+  const cachedCalendar = Boolean(manager?.offline && manager.restoreBlocked && state.profile.mode !== "demo");
   const managerRef = useRef(manager);
   useEffect(() => { managerRef.current = manager; }, [manager]);
   useEffect(() => {
@@ -98,29 +99,31 @@ export default function QuestBoard({
       if (stopped || reading) return;
       clearTimeout(timer);
       const current = managerRef.current;
-      const busy = current?.busy || current?.dirty;
-      if (current && !busy && navigator.onLine && document.visibilityState === "visible") {
+      let busy = current?.busy;
+      if (current && !busy && !current.dirty && navigator.onLine && document.visibilityState === "visible") {
         reading = true;
-        try { await current.loadIncoming(true); } finally { reading = false; }
+        try { busy = !await current.loadIncoming(true); } finally { reading = false; }
       }
       if (!stopped) timer = setTimeout(read, busy ? 1000 : TICKTICK_CALENDAR_REFRESH_INTERVAL_MS);
     };
     timer = setTimeout(read, 0);
     window.addEventListener("focus", read);
     window.addEventListener("online", read);
+    window.addEventListener("pyl-app-resume", read);
     document.addEventListener("visibilitychange", read);
     return () => {
       stopped = true;
       clearTimeout(timer);
       window.removeEventListener("focus", read);
       window.removeEventListener("online", read);
+      window.removeEventListener("pyl-app-resume", read);
       document.removeEventListener("visibilitychange", read);
     };
   }, [mode, connected]);
   const calendar = mode === "calendar" && connected && manager?.connection
     ? reconcileCalendar(quests, manager.connection.links, manager.linkedCalendar)
     : { local: quests, remote: [] };
-  const calendarEntries = connected ? [...calendar.remote, ...(manager?.calendarTasks ?? [])] : [];
+  const calendarEntries = connected || cachedCalendar ? [...calendar.remote, ...(manager?.calendarTasks ?? [])] : [];
   function apply(action: (s: GameState) => GameState, message: string) {
     onChange(action(state));
     notify(message);
@@ -194,7 +197,7 @@ export default function QuestBoard({
               className="secondary-button pyl-tasks-sync"
               aria-label={mode === "calendar" ? "Синхронизировать календарь с TickTick" : "Синхронизировать задачи с TickTick"}
               title={mode === "calendar" ? "Обновить связанные задачи и календарные записи TickTick" : "Сверить статусы и сроки связанных задач"}
-              disabled={manager.busy || manager.dirty}
+              disabled={manager.busy || manager.dirty || manager.offline}
               onClick={() => void (mode === "calendar" ? manager.refreshAll() : manager.sync())}
             >
               {manager.busy ? "Синхронизация…" : mode === "calendar" ? "Обновить календарь" : "Синхронизировать"}
@@ -235,7 +238,8 @@ export default function QuestBoard({
           onChange={onChange}
         />
       )}
-      {mode === "calendar" && connected && manager?.inboxError && <p role="status">Календарь не обновился. {manager.inboxError}</p>}
+      {mode === "calendar" && cachedCalendar && <p role="status">Офлайн · последние загруженные записи TickTick.</p>}
+      {mode === "calendar" && connected && !cachedCalendar && manager?.inboxError && <p role="status">Календарь не обновился. {manager.inboxError}</p>}
       {mode === "calendar" && (
         <TasksCalendar
           quests={calendar.local}
@@ -281,14 +285,14 @@ export default function QuestBoard({
           }
         />
       )}
-      {calendarTask && connected && manager && (
+      {calendarTask && (connected || cachedCalendar) && manager && (
         <TickTickCalendarTask
           key={calendarTask.item.remote.id}
           item={calendarTask.item}
           state={state}
           onChange={onChange}
           onClose={() => setCalendarTask(null)}
-          onAccept={calendarTask.canAccept ? async (choice) => {
+          onAccept={calendarTask.canAccept && connected && !manager.offline ? async (choice) => {
             notify(await manager.acceptIncoming(calendarTask.item.remote.id, choice));
           } : undefined}
         />

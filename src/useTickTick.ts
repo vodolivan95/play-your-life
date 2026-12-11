@@ -33,6 +33,13 @@ function settings(c: TickTickConnection): TickTickSettings {
 function wasActivated(c: TickTickConnection | null) {
   return Boolean(c && (c.activated || c.auth !== 'firebase' || Object.keys(c.links).length));
 }
+function readCache<T>(key: string): T[] {
+  try { const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]'); return Array.isArray(value) ? value : []; }
+  catch { return []; }
+}
+type Project = { id: string; name: string; kind?: string };
+const offlineStatus = 'Нет сети. Изменения задач сохранены в игре; обмен продолжится после подключения.';
+
 export default function useTickTick(state: GameState, onChange: Dispatch<SetStateAction<GameState>>, userId?: string, getToken?: () => Promise<string>): TickTickManager {
   const storageKey = userId ? `${connectionStorageKey}:${userId}` : connectionStorageKey;
   const serverUrl = import.meta.env.VITE_TICKTICK_BRIDGE_URL?.trim() ?? '';
@@ -55,16 +62,15 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
   const [busy, setBusy] = useState(false);
   const [connected, setConnected] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
+  const [offline, setOffline] = useState(() => !navigator.onLine);
+  const projectsKey = `${storageKey}:projects`;
+  const [projects, setProjects] = useState<Project[]>(() => readCache(projectsKey));
+  useEffect(() => { try { localStorage.setItem(projectsKey, JSON.stringify(projects)); } catch { /* кэш необязателен */ } }, [projects, projectsKey]);
   const inboxKey = `${storageKey}:inbox`;
   const calendarKey = `${storageKey}:calendar`;
-  const [incoming, setIncoming] = useState<IncomingTask[]>(() => {
-    try { const raw = JSON.parse(localStorage.getItem(inboxKey) ?? '[]'); return Array.isArray(raw) ? raw as IncomingTask[] : []; } catch { return []; }
-  });
+  const [incoming, setIncoming] = useState<IncomingTask[]>(() => readCache(inboxKey));
   useEffect(() => { try { localStorage.setItem(inboxKey, JSON.stringify(incoming)); } catch { /* кэш необязателен */ } }, [incoming, inboxKey]);
-  const [calendarTasks, setCalendarTasks] = useState<IncomingTask[]>(() => {
-    try { const raw = JSON.parse(localStorage.getItem(calendarKey) ?? '[]'); return Array.isArray(raw) ? raw as IncomingTask[] : []; } catch { return []; }
-  });
+  const [calendarTasks, setCalendarTasks] = useState<IncomingTask[]>(() => readCache(calendarKey));
   useEffect(() => { try { localStorage.setItem(calendarKey, JSON.stringify(calendarTasks)); } catch { /* cache is optional */ } }, [calendarTasks, calendarKey]);
   const [linkedCalendar, setLinkedCalendar] = useState<Map<string, CalendarLinkSnapshot>>(new Map());
   const [inboxBusy, setInboxBusy] = useState(false);
@@ -73,6 +79,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
   const working = useRef(false);
   const recoveryPending = useRef(false);
   const lastSyncAttemptAt = useRef(0);
+  const lastReadAttemptAt = useRef(0);
   const latest = useRef({ state, connection, connected, dirty, incoming: [] as IncomingTask[] });
   useEffect(() => { latest.current = { state, connection, connected, dirty, incoming }; }, [state, connection, connected, dirty, incoming]);
   useEffect(() => {
@@ -82,6 +89,13 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     } catch { queueMicrotask(() => setStatus('Браузер не сохраняет настройки подключения.')); }
   }, [connection, storageKey]);
   const request = <T,>(c: TickTickConnection, path: string, method = 'GET', data?: unknown) => bridgeRequest<T>(c, path, method, data, getToken);
+  async function fetchProjects(c: TickTickConnection) {
+    const result = await request<Project[]>(c, '/api/project');
+    if (!Array.isArray(result) || result.some(p => typeof p?.id !== 'string' || typeof p.name !== 'string')) throw new Error('Не удалось прочитать списки TickTick.');
+    const taskProjects = result.filter(p => p.kind !== 'NOTE');
+    setProjects(taskProjects);
+    return taskProjects;
+  }
   async function configure(url: string) {
     if (!signedIn) throw new Error('Войдите в аккаунт PLAY YOUR LIFE, чтобы подключить личный TickTick.');
     if (working.current) return;
@@ -99,24 +113,25 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
   async function refresh() {
     const c = latest.current.connection;
     if (!c || working.current) return;
+    if (!navigator.onLine) { recoveryPending.current = true; return; }
     working.current = true; setBusy(true);
     try {
       const check = await request<{ connected: boolean }>(c, '/status');
       recoveryPending.current = false;
       const cloud = c.auth === 'firebase' ? validateTickTickSettings(await request(c, '/settings')) : settings(c);
       if (!check.connected) {
-        setConnected(false); setProjects([]); setConnection({ ...c, ...cloud }); setDirty(false);
+        setConnected(false); setProjects([]); setIncoming([]); setCalendarTasks([]); setLinkedCalendar(new Map());
+        setConnection({ ...c, ...cloud }); setDirty(false);
         setStatus('Аккаунт TickTick не подключён или доступ истёк. Нажмите «Подключить TickTick».');
         return;
       }
-      const result = await request<{ id: string; name: string; kind?: string }[]>(c, '/api/project');
-      if (!Array.isArray(result) || result.some(p => typeof p.id !== 'string' || typeof p.name !== 'string')) throw new Error('Не удалось прочитать списки TickTick.');
-      setProjects(result.filter(p => p.kind !== 'NOTE')); setConnected(true); setDirty(false);
+      await fetchProjects(c);
+      setConnected(true); setDirty(false);
       setConnection({ ...c, ...cloud, activated: true });
       setStatus('Доступ к TickTick подтверждён. Выберите списки для своих сфер и сохраните настройки.');
     } catch (error) {
-      setConnected(false); setProjects([]);
       recoveryPending.current = error instanceof TypeError || (error instanceof Error && (error.name === 'TimeoutError' || error.message.includes('network-request-failed') || /\(50[024]\)$/.test(error.message)));
+      if (!recoveryPending.current) setConnected(false);
       setStatus(error instanceof Error ? error.message : 'Не удалось проверить подключение.');
     } finally { working.current = false; setBusy(false); }
   }
@@ -135,7 +150,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
   async function sync(taskIds?: readonly string[], automatic = false, removals?: SyncOptions['removals']) {
     const current = latest.current;
     if (working.current || !current.connection || !current.connected || current.dirty || current.state.profile.mode === 'demo') return;
-    if (!navigator.onLine) { setStatus('Нет сети. Изменения задач сохранены в игре; обмен продолжится после подключения.'); setLastSyncError(true); return; }
+    if (!navigator.onLine) { setStatus(offlineStatus); return; }
     working.current = true; setBusy(true);
     lastSyncAttemptAt.current = Date.now();
     let held: HeldRemovals | undefined;
@@ -174,19 +189,24 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     if (held && !automatic) await sync(taskIds, false, window.confirm(describeHeldRemovals(held)) ? 'confirm' : 'keep');
   }
   // Входящие: новые задачи сопоставленных списков. В игру они попадают только после выбора сферы, цели и этапа.
-  async function loadIncoming(calendar = false, forceCalendarRefresh = false) {
+  async function loadIncoming(calendar = false, forceCalendarRefresh = false): Promise<boolean> {
     const current = latest.current;
-    if (working.current || !current.connection || !current.connected || current.dirty || current.state.profile.mode === 'demo') return;
-    if (!navigator.onLine) return;
+    if (working.current || !current.connection || !current.connected || current.dirty || current.state.profile.mode === 'demo' || !navigator.onLine) return false;
+    lastReadAttemptAt.current = Date.now();
     working.current = true; setBusy(true); setInboxBusy(true); setInboxError('');
     try {
       let c = current.connection;
-      if (c.auth === 'firebase') c = { ...c, ...validateTickTickSettings(await request(c, '/settings')) };
+      const [cloud, taskProjects] = await Promise.all([
+        c.auth === 'firebase' ? request(c, '/settings').then(validateTickTickSettings) : settings(c),
+        fetchProjects(c),
+      ]);
+      c = { ...c, ...cloud };
       setConnection(c);
       const byProject: Record<string, RemoteTask[]> = {};
+      const availableProjects = new Set(taskProjects.map(p => p.id));
       const projectIds = new Set(mappedProjectIds(c));
       if (calendar) {
-        for (const project of projects) projectIds.add(project.id);
+        for (const project of availableProjects) projectIds.add(project);
         for (const link of Object.values(c.links)) {
           const project = link.projectId || c.projectId;
           if (project) projectIds.add(project);
@@ -194,9 +214,14 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       }
       let calendarHistoryLoaded = !calendar || projectIds.size === 0;
       for (const projectId of projectIds) {
-        const data = await request<{ tasks?: RemoteTask[] }>(c, `/api/project/${encodeURIComponent(projectId)}/data`);
-        if (!Array.isArray(data?.tasks)) throw new Error('TickTick не вернул список задач.');
-        byProject[projectId] = data.tasks;
+        try {
+          const data = await request<{ tasks?: RemoteTask[] }>(c, `/api/project/${encodeURIComponent(projectId)}/data`);
+          if (!Array.isArray(data?.tasks)) throw new Error('TickTick не вернул список задач.');
+          byProject[projectId] = data.tasks;
+        } catch (error) {
+          if (!isNotFound(error) || availableProjects.has(projectId)) throw error;
+          projectIds.delete(projectId);
+        }
       }
       if (calendar && projectIds.size) {
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -213,7 +238,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
         } catch (error) {
           setInboxError(`Архив календаря не обновлён; показаны последние сохранённые записи. ${error instanceof Error ? error.message : ''}`.trim());
         }
-      }
+      } else if (calendar) calendarHistoryLoaded = true;
       // Передаём идентичность локальных задач: метка [PYL:id] сама по себе не делает копию новой.
       const localTasks = new Map(latest.current.state.quests.map(q => [q.id, { name: q.name, notes: q.notes }]));
       const fresh = findIncomingTasks(c, byProject, localTasks);
@@ -252,6 +277,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       if (error instanceof Error && error.message.endsWith('(401)')) setConnected(false);
       setInboxError(error instanceof Error ? error.message : 'Не удалось получить новые задачи TickTick.');
     } finally { working.current = false; setBusy(false); setInboxBusy(false); }
+    return true;
   }
   // «Обновить»: изменения и удаления в обе стороны только по связанным задачам, затем новые задачи из списков.
   async function refreshAll() { await sync(); await loadIncoming(true, true); }
@@ -349,41 +375,67 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.quests, state.goals, connection?.auto, mappingKey, connected, dirty]);
   useEffect(() => {
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let resumePending = false;
+    let stopped = false;
+    const retryWhenFree = () => {
+      retry ??= setTimeout(() => { retry = undefined; poll(); }, 1000);
+    };
     const poll = (force = false) => {
+      resumePending ||= force;
+      if (stopped || !navigator.onLine || document.visibilityState === 'hidden') return;
       const current = latest.current;
       if (!current.connection || current.dirty) return;
-      if (!navigator.onLine) {
-        if (current.connected) setStatus('Нет сети. Изменения задач сохранены в игре; обмен продолжится после подключения.');
-        return;
-      }
       if (!current.connected && recoveryPending.current) {
-        if (document.visibilityState === 'visible') void refresh();
+        if (working.current) retryWhenFree();
+        else void refresh();
         return;
       }
-      if (
-        current.connected && current.connection.auto && current.state.profile.mode !== 'demo' &&
-        hasTickTickTargets(current.connection) &&
-        (force || isTickTickAutoSyncDue(lastSyncAttemptAt.current, Date.now()))
-      ) void sync(undefined, true).then(() => loadIncoming());
+      if (!current.connected || current.state.profile.mode === 'demo') return;
+      const now = Date.now();
+      const push = current.connection.auto && hasTickTickTargets(current.connection)
+        && (resumePending || isTickTickAutoSyncDue(lastSyncAttemptAt.current, now));
+      const read = resumePending || isTickTickAutoSyncDue(lastReadAttemptAt.current, now);
+      if (!push && !read) return;
+      if (working.current) {
+        retryWhenFree();
+        return;
+      }
+      resumePending = false;
+      void (async () => {
+        if (push) await sync(undefined, true);
+        if (read && !stopped) await loadIncoming();
+      })();
     };
     const check = () => poll();
-    const onOnline = () => poll(true);
+    const onResume = () => poll(true);
+    const onOnline = () => { setOffline(false); setStatus(previous => previous === offlineStatus ? '' : previous); poll(true); };
+    const onOffline = () => {
+      setOffline(true);
+      if (latest.current.connected) setStatus(offlineStatus);
+    };
     const onVisibilityChange = () => { if (document.visibilityState === 'visible') poll(); };
-    const timer = setInterval(check, TICKTICK_AUTO_SYNC_INTERVAL_MS);
+    const timer = setInterval(check, TICKTICK_AUTO_SYNC_INTERVAL_MS / 10);
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('focus', check);
+    window.addEventListener('pageshow', check);
+    window.addEventListener('pyl-app-resume', onResume);
     window.addEventListener('online', onOnline);
-    window.addEventListener('offline', check);
+    window.addEventListener('offline', onOffline);
     const outcome = location.hash;
     if (outcome.startsWith('#ticktick=')) history.replaceState(null, '', location.pathname + location.search + '#profile');
     if (outcome === '#ticktick=cancelled' || outcome === '#ticktick=failed') queueMicrotask(() => setStatus(outcome.endsWith('cancelled') ? 'Подключение TickTick отменено.' : 'TickTick не подтвердил подключение. Попробуйте снова.'));
     else if (latest.current.connection) void refresh();
     return () => {
+      stopped = true;
       clearInterval(timer);
+      clearTimeout(retry);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('focus', check);
+      window.removeEventListener('pageshow', check);
+      window.removeEventListener('pyl-app-resume', onResume);
       window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', check);
+      window.removeEventListener('offline', onOffline);
     };
     // Each App instance is keyed by the authenticated Firebase UID.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -393,7 +445,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     const c = latest.current.connection;
     return c ? request<T>(c, path, method, data) : Promise.reject(new Error('TickTick не подключён.'));
   };
-  return { request: bridge, connection, status, lastSyncError, busy, projects, connected, signedIn, dirty, restoreBlocked, configure, refresh, sync, save, disconnect, incoming, calendarTasks, linkedCalendar, inboxBusy, inboxError, inboxNew, loadIncoming, refreshAll, acceptIncoming, dismissIncoming, deleteIncoming,
+  return { request: bridge, connection, status, lastSyncError, busy, projects, connected, offline, signedIn, dirty, restoreBlocked, configure, refresh, sync, save, disconnect, incoming, calendarTasks, linkedCalendar, inboxBusy, inboxError, inboxNew, loadIncoming, refreshAll, acceptIncoming, dismissIncoming, deleteIncoming,
     update: patch => { if (!working.current) { setConnection(c => c ? { ...c, ...patch } : c); setDirty(true); } },
     suggest: () => { const c = latest.current.connection; if (c && !working.current) { setConnection({ ...c, sphereLists: matchSphereLists(projects, c.sphereLists) }); setDirty(true); } },
   };

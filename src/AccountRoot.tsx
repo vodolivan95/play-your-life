@@ -254,15 +254,17 @@ function CloudGame({ user }: { user: User }) {
     const unsubscribe = engine.subscribe((snapshot) =>
       setUnit({ engine, snapshot }),
     );
-    const start = () =>
-      engine.start(() =>
+    let starting: Promise<void> | null = null;
+    const start = () => (starting ??= engine.start(() =>
         newAccountGame(
           user.displayName || user.email?.split('@')[0] || 'Игрок',
         ),
-      );
+      ).finally(() => { starting = null; }));
     void start();
     const sync = () => {
-      if (document.visibilityState !== 'hidden') void engine.flush();
+      if (document.visibilityState === 'hidden' || !navigator.onLine) return;
+      if (engine.current.state) void engine.flush();
+      else if (engine.current.status === 'error') void start();
     };
     // Свернули вкладку или закрыли страницу: неотправленное уходит сразу, не ожидая паузы.
     const leave = () => {
@@ -292,12 +294,14 @@ function CloudGame({ user }: { user: User }) {
     );
     const timer = setInterval(sync, 60000);
     window.addEventListener('online', sync);
+    window.addEventListener('pyl-app-resume', sync);
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', visibility);
     return () => {
       live();
       clearInterval(timer);
       window.removeEventListener('online', sync);
+      window.removeEventListener('pyl-app-resume', sync);
       window.removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', visibility);
       unsubscribe();

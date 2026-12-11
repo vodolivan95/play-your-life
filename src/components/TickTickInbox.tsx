@@ -5,6 +5,7 @@ import type { GameState } from '../game';
 import TaskCreationForm from './TaskCreationForm';
 import { remoteFields } from '../ticktick';
 import { TickTickContext } from '../tickTickContext';
+import type { TickTickManager } from '../tickTickContext';
 import { formatIncomingDate, goalsForSphere, incomingForScope, openStages } from '../ticktickInbox';
 import type { IncomingChoice, IncomingScope, IncomingTask } from '../ticktickInbox';
 
@@ -61,11 +62,11 @@ export default function TickTickInbox({ state, onChange, scope }: { state: GameS
   const [notice, setNotice] = useState('');
   const active = Boolean(manager?.connection && manager.connected && state.profile.mode !== 'demo');
   // Функции менеджера создаются заново при каждом рендере: берём свежую из ссылки, а таймер не пересоздаём.
-  const load = useRef<() => Promise<void>>(async () => {});
+  const load = useRef<TickTickManager['loadIncoming'] | null>(null);
   useEffect(() => { if (manager) load.current = manager.loadIncoming; });
   useEffect(() => {
     if (!active) return;
-    void load.current();
+    void load.current?.();
   }, [active]);
   if (!manager || !active) return null;
   const names = new Map(manager.projects.map((p) => [p.id, p.name]));
@@ -76,7 +77,7 @@ export default function TickTickInbox({ state, onChange, scope }: { state: GameS
     <div className="ticktick-inbox-head">
       <h3>Входящие из TickTick{items.length > 0 && <span className="ticktick-badge-count" aria-label={`Задач: ${items.length}`}>{items.length}</span>}</h3>
       <span className="ticktick-inbox-note">Без ограничения по сроку{manager.inboxNew > 0 ? ` · новых: ${manager.inboxNew}` : ''}</span>
-      <button className="ticktick-refresh" disabled={manager.busy} onClick={() => void manager.refreshAll()}>{manager.inboxBusy ? 'Проверяем…' : 'Обновить'}</button>
+      <button className="ticktick-refresh" disabled={manager.busy || manager.offline} onClick={() => void manager.refreshAll()}>{manager.inboxBusy ? 'Проверяем…' : 'Обновить'}</button>
     </div>
     {manager.inboxError && <p className="transfer-message" role="alert">{manager.inboxError}</p>}
     {!mapped && <p className="empty">Сопоставь эту сферу со списком в настройках TickTick ниже и сохрани настройки.</p>}

@@ -181,6 +181,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const [pendingTask, setPendingTask] = useState<string | null>(() => readTaskRoute());
   const [selected, setSelected] = useState<string | null>(null);
   const [profileTipDismissed, setProfileTipDismissed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [newGoalPersistent, setNewGoalPersistent] = useState(false);
   const [modal, setModal] = useState<
     'quest' | 'goal' | 'streak' | 'start' | 'profile' | null
@@ -400,6 +401,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       </div>
     );
   }
+  const taskBadge = openTaskCount(state.quests) + tickTick.incoming.length;
   return (
     <TickTickContext.Provider value={tickTick}>
       <TickTickHabitsContext.Provider value={tickTickHabits}>
@@ -407,9 +409,9 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       <div
         className={`app-shell pyl-shell app-page-${page} ${modal === 'quest' ? 'quest-dialog-open' : ''}`}
       >
-        <AppSidebar owner={owner} page={page} state={state} questCount={openTaskCount(state.quests) + tickTick.incoming.length} onNavigate={navigate} onMode={switchMode} />
+        <AppSidebar owner={owner} page={page} state={state} questCount={taskBadge} onNavigate={navigate} onMode={switchMode} />
         <div className="main-wrap">
-          <header className="topbar"><DashboardHeader state={state} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
+          <header className="topbar"><DashboardHeader state={state} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} mobileMenu={!isOurPage(page) ? { open: mobileMenuOpen, toggle: () => setMobileMenuOpen(open => !open) } : undefined} /></header>
           <main
             className={`screen-${page} ${sphere ? 'screen-sphere-detail' : ''}`}
           >
@@ -748,7 +750,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   <ChangeJournal />
                 </div>
                 {(() => {
-                  const taskBadge = openTaskCount(state.quests) + tickTick.incoming.length;
                   const byId = (id: string) => navigation.find((n) => n.id === id)!;
                   const quickIds = ['tasks', 'quests', 'goals', 'spheres'];
                   const progressIds = ['tree', 'achievements', 'statistics'];
@@ -975,7 +976,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             </footer>
           </main>
         </div>
-        <MobileNav owner={owner} page={page} state={state} onNavigate={navigate} onMode={switchMode} />
+        <MobileNav owner={owner} page={page} state={state} questCount={taskBadge} onNavigate={navigate} onMode={switchMode} open={mobileMenuOpen} onOpenChange={setMobileMenuOpen} />
         <TaskReminders key={userId ?? 'local'} tasks={state.quests} onOpen={setPendingTask} />
         {userId && isPairAccount(userEmail) && <Suspense fallback={null}><OurBackground userId={userId} userEmail={userEmail!} userName={state.profile.name} onAddTask={addTaskFromOur} onNotify={notify} /></Suspense>}
         {owner && <PsychologyReminder onOpen={() => navigate('psychology')} />}

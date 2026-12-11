@@ -82,3 +82,43 @@
     grid-template-areas: "clock clock date date" "search search search search" "weather weather weather weather" "coins coins level level" "profile profile profile theme";
   }
 }
+
+.dashboard-mobile-more { display: none; }
+@media (max-width: 760px) {
+  .topbar .dashboard-header:has(.dashboard-mobile-more) {
+    grid-template-areas: "clock clock date date" "search search search search" "weather weather weather weather" "coins coins level level" "profile profile theme more";
+  }
+  .dashboard-mobile-more {
+    grid-area: more;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    padding: 0 4px;
+    border: 1px solid #dfe8f6;
+    border-radius: 12px;
+    background: #fff;
+    color: #415c86;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  :root[data-theme='dark'] .dashboard-mobile-more { background: #0f1830; color: #c9d6f2; border-color: #22325a; }
+  .topbar .dashboard-header:has(.dashboard-mobile-more) .dashboard-theme .pyl-theme button { width: 27px; height: 36px; }
+  .app-shell:not(.app-page-home) .main-wrap > .topbar:has(.dashboard-mobile-more) {
+    position: sticky;
+    top: env(safe-area-inset-top);
+    z-index: 20;
+    display: block;
+    min-height: 0;
+    padding: 0 14px;
+  }
+  .app-shell:not(.app-page-home) .topbar .dashboard-header:has(.dashboard-mobile-more) {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .app-shell:not(.app-page-home) .dashboard-header:has(.dashboard-mobile-more) .dashboard-header-left,
+  .app-shell:not(.app-page-home) .dashboard-header:has(.dashboard-mobile-more) .dashboard-search-wrap,
+  .app-shell:not(.app-page-home) .dashboard-header-right:has(.dashboard-mobile-more) > :not(.dashboard-mobile-more) { display: none; }
+  .app-shell:not(.app-page-home) .dashboard-mobile-more { min-width: 58px; min-height: 44px; }
+}

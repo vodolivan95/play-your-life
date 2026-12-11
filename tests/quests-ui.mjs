@@ -3,11 +3,10 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 
-// «Мои задачи» (бывшие «Квесты»): в левом меню — кнопка, на телефоне — в шторке «Ещё».
+// «Мои задачи» (бывшие «Квесты»): в левом меню — кнопка, на телефоне — в быстром доступе.
 async function openTasks(page, mobile) {
   if (mobile) {
-    await page.locator(".pyl-tabbar").getByRole("button", { name: /^Ещё/ }).click();
-    await page.locator(".pyl-more").getByRole("button", { name: /^Мои задачи/ }).click();
+    await page.locator(".pyl-tabbar").getByRole("button", { name: /^Мои задачи/ }).click();
   } else {
     await page.locator(".sidebar").getByRole("button", { name: /^Мои задачи/ }).click();
   }

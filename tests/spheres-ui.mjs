@@ -132,10 +132,6 @@ try {
       if (mobile) {
         await page
           .locator(".pyl-tabbar")
-          .getByRole("button", { name: /^Ещё/ })
-          .click();
-        await page
-          .locator(".pyl-more")
           .getByRole("button", { name: /Сферы жизни/ })
           .click();
       } else {

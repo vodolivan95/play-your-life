@@ -845,8 +845,7 @@ try {
       1000000,
     );
     if (width < 600) {
-      await page.locator('.pyl-tabbar').getByRole('button', { name: /^Ещё/ }).click();
-      await page.locator('.pyl-more').getByRole('button', { name: /^Мои задачи/ }).click();
+      await page.locator('.pyl-tabbar').getByRole('button', { name: /^Мои задачи/ }).click();
     } else {
       await page.locator('.sidebar').getByRole('button', { name: /^Мои задачи/ }).click();
     }

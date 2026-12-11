@@ -9,6 +9,6 @@
 :root[data-theme='dark'] .sys-card { background: #101a36; border-color: #26345e; color: #e6ecff; box-shadow: 0 18px 44px rgba(0, 0, 0, .45); }
 :root[data-theme='dark'] .sys-card-icon, :root[data-theme='dark'] .sys-card-close { background: #1d2c55; color: #c8d3f0; }
 :root[data-theme='dark'] .sys-card-text small { color: #9aa8cc; }
-@media (max-width: 760px) { .sys-card { right: 12px; left: 12px; width: auto; bottom: calc(96px + env(safe-area-inset-bottom)); } .sys-prompt { bottom: calc(176px + env(safe-area-inset-bottom)); } }
+@media (max-width: 760px) { .sys-card { right: 12px; left: 12px; width: auto; bottom: calc(var(--pyl-tabbar-clearance, 84px) + 12px); } .sys-prompt { bottom: calc(var(--pyl-tabbar-clearance, 84px) + 92px); } }
 @keyframes sys-in { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .sys-card { animation: none; } }

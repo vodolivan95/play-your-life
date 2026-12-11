@@ -43,8 +43,7 @@ try {
       await page.reload();
       await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
       if (mobile) {
-        await page.locator('.pyl-tabbar').getByRole('button', { name: /^Ещё/ }).click();
-        await page.locator('.pyl-more').getByRole('button', { name: /Ключевые итоги/ }).click();
+        await page.locator('.pyl-tabbar').getByRole('button', { name: /Ключевые итоги/ }).click();
       } else {
         await page.locator('.sidebar').getByRole('button', { name: /^Ключевые итоги/ }).click();
       }

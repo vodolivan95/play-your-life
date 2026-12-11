@@ -363,8 +363,7 @@ try {
   activePage = phone;
   phone.on('pageerror', e => pageErrors.push(e.message));
   await phone.goto(harness(phoneUid));
-  await phone.locator('.pyl-tabbar').getByRole('button', { name: /^Ещё/ }).tap();
-  await phone.locator('.pyl-more').getByRole('button', { name: /^Мои задачи/ }).tap();
+  await phone.locator('.pyl-tabbar').getByRole('button', { name: /^Мои задачи/ }).tap();
   await phone.getByRole('button', { name: 'Календарь', exact: true }).tap();
   const phoneCalendar = phone.getByRole('region', { name: 'Календарь задач' });
 

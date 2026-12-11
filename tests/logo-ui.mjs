@@ -124,13 +124,28 @@ try {
       assert.equal(await page.locator('.mobile-city-footer').count(), 0);
       assert.match(await page.locator('main.screen-home .footer').innerText(), /PLAY YOUR LIFE 2\.0[\s\S]*Версия \d+\.\d+\.\d+[\s\S]*Последнее обновление/);
       assert.equal(await page.locator('.dashboard-header .dashboard-theme .pyl-theme button').count(), 2);
-      assert.equal(await page.locator('.pyl-tabbar .pyl-tab').count(), 5);
-      await page.locator('.pyl-tabbar').getByRole('button', { name:'Проекты', exact:true }).click();
-      await page.locator('main.screen-goals').waitFor();
-      await page.locator('.pyl-tabbar').getByRole('button', { name:'Ещё', exact:true }).click();
-      assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 11); // 0.87.0: + «База знаний»; 0.89.9: + «Заметки»; 0.91.0: + «Моё будущее»
-      await page.locator('.pyl-more').getByRole('button', { name:'Ключевые итоги', exact:true }).click();
-      await page.locator('main.screen-statistics').waitFor();
+      const navButtons = page.locator('.pyl-tabbar-quick .pyl-tab');
+      assert.equal(await navButtons.count(), 8);
+      const cells = await navButtons.evaluateAll(buttons => buttons.map(button => {
+        const {top, left, right, bottom, width, height} = button.getBoundingClientRect();
+        return {top, left, right, bottom, width, height};
+      }));
+      assert.equal(new Set(cells.map(cell => cell.top)).size, 2);
+      assert.equal(new Set(cells.map(cell => cell.left)).size, 4);
+      assert.ok(cells.every(cell => cell.width >= 44 && cell.height >= 44 && cell.left >= 0 && cell.right <= width && cell.bottom <= height));
+      const routes = ['home', 'tasks', 'quests', 'goals', 'spheres', 'budget', 'statistics', 'knowledge'];
+      const labels = ['Главная', 'Мои задачи', 'Привычки', 'Проекты', 'Сферы жизни', 'Финансы', 'Ключевые итоги', 'База знаний'];
+      for (const [index, id] of routes.entries()) {
+        const button = navButtons.nth(index);
+        assert.equal(await button.locator(':scope > span').last().innerText(), labels[index]);
+        await button.click();
+        await page.locator(`main.screen-${id}`).waitFor();
+        assert.equal(await button.getAttribute('aria-current'), 'page');
+      }
+      await page.locator('.dashboard-mobile-more').click();
+      assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 7);
+      await page.locator('.pyl-more').getByRole('button', { name:'Город', exact:true }).click();
+      await page.locator('main.screen-city').waitFor();
       assert.equal(await page.locator('.pyl-more').count(), 0);
       await page.locator('.pyl-tabbar').getByRole('button', { name:'Главная', exact:true }).click();
       await page.locator('main.screen-home').waitFor();

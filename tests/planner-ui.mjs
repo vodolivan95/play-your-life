@@ -33,7 +33,7 @@ try {
     });
     await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
     async function openPlan() {
-      if (mobile) { await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click(); await page.locator('.pyl-more').getByRole('button', { name: /^Мои задачи/ }).click(); }
+      if (mobile) { await page.locator('.pyl-tabbar').getByRole('button', { name: /^Мои задачи/ }).click(); }
       else await page.locator('.sidebar').getByRole('button', { name: /^Мои задачи/ }).click();
       await page.getByRole('button', { name: 'Мой план', exact: true }).click();
     }
@@ -178,7 +178,7 @@ try {
     await plan.getByLabel('Вид плана', { exact: true }).selectOption('timeline');
     for (const theme of ['light', 'dark']) {
       if (mobile) {
-        await page.locator('.pyl-tabbar').getByRole('button', { name: /^Ещё/ }).click();
+        await page.locator('.dashboard-mobile-more').click();
         await page.locator('.pyl-more').getByRole('button', { name: theme === 'dark' ? 'Тёмная тема' : 'Светлая тема', exact: true }).click();
         await page.locator('.pyl-more-backdrop').click({ position: { x: 20, y: 20 } });
       } else await page.locator('.dashboard-header .dashboard-theme').getByRole('button', { name: theme === 'dark' ? 'Тёмная тема' : 'Светлая тема', exact: true }).click(); // 0.90.8: тема в шапке

@@ -121,18 +121,18 @@ function Progress({
 
 type ScrollTarget = { page: string; top: number };
 
-function SectionArrival({ page, target, main }: {
-  page: string; target: RefObject<ScrollTarget | null>; main: RefObject<HTMLElement | null>;
+function SectionArrival({ page, targetRef, mainRef }: {
+  page: string; targetRef: RefObject<ScrollTarget | null>; mainRef: RefObject<HTMLElement | null>;
 }) {
   useLayoutEffect(() => {
-    if (target.current?.page !== page) return;
-    const { top } = target.current;
-    target.current = null;
+    if (targetRef.current?.page !== page) return;
+    const { top } = targetRef.current;
+    targetRef.current = null;
     window.scrollTo({ top, behavior: 'instant' });
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const animation = main.current?.animate?.([{ opacity: .9 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    const animation = mainRef.current?.animate?.([{ opacity: .9 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
     return () => animation?.cancel();
-  }, [page, target, main]);
+  }, [page, targetRef, mainRef]);
   return null;
 }
 
@@ -993,7 +993,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 )}
               </>
             )}
-            <SectionArrival page={page} target={scrollTarget} main={mainRef} />
+            <SectionArrival page={page} targetRef={scrollTarget} mainRef={mainRef} />
             </Suspense>
             </ErrorBoundary>
           <footer className="footer">

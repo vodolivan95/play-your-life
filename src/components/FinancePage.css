@@ -118,6 +118,8 @@
 .fin-kpis.fin-kpis-more { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 .fin-kpis-more .fin-kpi b { font-size: 19px; }
 @media (max-width: 760px) {
+  .fin-tabs { max-width: 100%; flex-wrap: wrap; }
+  .fin-tabs button { flex: 1 1 auto; padding-inline: 12px; }
   .fin-top .fin-nav { order: 1; width: 100%; justify-content: center; }
   .fin-kpis.fin-kpis-more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

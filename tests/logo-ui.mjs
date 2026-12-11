@@ -114,6 +114,10 @@ try {
         await button.click();
         await page.locator(`main.screen-${id}`).waitFor();
         assert.equal(await button.getAttribute('aria-current'), 'page');
+        if (id === 'budget') {
+          await page.locator('.fin-tabs').waitFor();
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `Вкладки «Финансов» не растягивают экран ${width}px`);
+        }
       }
       await page.locator('.sidebar .pyl-brand').click();
       await page.locator('main.screen-home').waitFor();

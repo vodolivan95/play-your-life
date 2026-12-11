@@ -145,7 +145,7 @@
 
 /* ---------- Нижняя панель телефона ---------- */
 .pyl-tabbar, .pyl-more, .pyl-more-backdrop { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
   .app-shell.pyl-shell {
     --pyl-tabbar-height: 152px;
     --pyl-tabbar-inset: calc(10px + env(safe-area-inset-bottom));
@@ -228,7 +228,7 @@
   .pyl-more .pyl-player-meta { font-size: 11px; }
 }
 
-@media (max-width: 760px) and (max-height: 430px) {
+@media (max-width: 760px) and (max-height: 430px), (max-width: 1023px) and (max-height: 430px) and (orientation: landscape) and (pointer: coarse) {
   .app-shell.pyl-shell:has(.pyl-tabbar-quick) { --pyl-tabbar-height: 128px; }
   .pyl-tabbar-quick { padding-block: 6px 8px; }
   .pyl-tabbar-quick .pyl-tab-icon, .pyl-tabbar-quick .pyl-tab-art { height: 27px; }

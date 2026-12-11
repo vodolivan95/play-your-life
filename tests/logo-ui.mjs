@@ -42,11 +42,14 @@ try {
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   browser = await chromium.launch({ executablePath: process.env.LIFEGAME_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
-  for (const [width, height] of [[320,900], [390,900], [768,900], [1440,900], [1440,700], [1440,600]]) {
+  for (const [width, height] of [[320,900], [390,900], [844,390], [768,900], [1440,900], [1440,700], [1440,600]]) {
     const suffix = `${width}${height < 900 ? `-h${height}` : ''}`;
-    const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 600, hasTouch: width < 600 });
-    const safeArea = width === 320 ? { top: 32, bottom: 40 } : { top: 0, bottom: 0 };
-    if (safeArea.top) {
+    const landscapePhone = width === 844;
+    const mobile = width < 600 || landscapePhone;
+    const page = await browser.newPage({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+    const safeArea = landscapePhone ? { top: 0, bottom: 24, left: 46, right: 46 }
+      : { top: width === 320 ? 32 : 0, bottom: width === 320 ? 40 : 0, left: 0, right: 0 };
+    if (mobile) {
       const session = await page.context().newCDPSession(page);
       await session.send('Emulation.setSafeAreaInsetsOverride', { insets: safeArea });
     }
@@ -100,7 +103,7 @@ try {
       const state = JSON.parse(localStorage.getItem('play-your-life-v1'));
       return JSON.stringify({ goals:state.goals, quests:state.quests, xp:state.xp, coins:state.coins });
     });
-    if (width > 760) {
+    if (!mobile) {
       if (height >= 880) {
         await page.addStyleTag({ content:'.mfm-pan, .mfm-car, .mfm-boat, .mfm-bird { animation:none !important; }' });
         await cityArtwork(page, '.pyl-city-card .mfm-pan', 1200, 675);
@@ -138,7 +141,7 @@ try {
       assert.equal(new Set(cells.map(cell => cell.top)).size, 2);
       assert.equal(new Set(cells.map(cell => cell.left)).size, 3);
       assert.ok(cells.every(cell => Math.abs(cell.width - cells[0].width) < 1 && Math.abs(cell.height - cells[0].height) < 1), 'Все шесть кнопок одинакового размера');
-      assert.ok(cells.every(cell => cell.width >= 44 && cell.height >= 44 && cell.left >= 0 && cell.right <= width && cell.bottom <= height - safeArea.bottom), 'Кнопки нижней панели выше системной навигации');
+      assert.ok(cells.every(cell => cell.width >= 44 && cell.height >= 44 && cell.left >= safeArea.left && cell.right <= width - safeArea.right && cell.bottom <= height - safeArea.bottom), 'Кнопки нижней панели внутри безопасной области');
       const shellTop = await page.locator('.app-shell').evaluate(shell => Number.parseFloat(getComputedStyle(shell).paddingTop));
       assert.equal(shellTop, safeArea.top, 'Приложение учитывает верхнюю системную область');
       const routes = ['home', 'tasks', 'quests', 'goals', 'budget'];

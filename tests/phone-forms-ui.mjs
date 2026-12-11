@@ -43,7 +43,7 @@ try {
       await payment.getByPlaceholder('Например, VPN').fill('Домашний интернет');
       await payment.getByRole('button', { name: 'Добавить', exact: true }).tap();
       await payment.waitFor({ state: 'hidden' });
-      await page.getByText('Домашний интернет', { exact: true }).waitFor();
+      await page.getByRole('button', { name: /^Домашний интернет след\. платёж/ }).waitFor();
     }
 
     await nav.getByRole('button', { name: 'Привычки', exact: true }).tap();

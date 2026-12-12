@@ -44,6 +44,7 @@ import { matchBrand } from '../brands';
 import BrandIcon from '../brandIcons';
 import Icon from './Icon';
 import ScreenDialog from './ScreenDialog';
+import ZenMoneyConnection from './ZenMoneyConnection';
 import './FinancePage.css';
 
 const money = (n: number) =>
@@ -102,10 +103,12 @@ export default function FinancePage({
   state,
   onChange,
   notify,
+  accountToken,
 }: {
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
   notify: (message: string) => void;
+  accountToken?: () => Promise<string>;
 }) {
   const [view, setView] = useState<View>('month');
   const [compareSlot, setCompareSlot] = useState<HTMLDivElement | null>(null);
@@ -333,6 +336,8 @@ export default function FinancePage({
         )}
       </div>
 
+      <ZenMoneyConnection state={state} onChange={onChange} accountToken={accountToken} />
+
       {view === 'month' ? (
         <>
           <div className="fin-kpis">
@@ -374,21 +379,23 @@ export default function FinancePage({
               <div className="fin-rows">
                 {monthSorted.map((t) => {
                   const category = categories.find((c) => c.id === t.categoryId);
+                  const imported = t.source === 'zenmoney';
+                  const Row = imported ? 'div' : 'button';
                   return (
                     <div className="fin-row" key={t.id}>
-                      <button type="button" className="fin-row-main" onClick={() => openEdit(t)}>
+                      <Row className="fin-row-main" {...(!imported && { type: 'button', onClick: () => openEdit(t) })}>
                         <span className="fin-row-icon" aria-hidden="true">{category?.icon ?? '❔'}</span>
                         <span className="fin-row-text">
                           <strong>{category?.name ?? 'Без категории'}</strong>
-                          <small>{dayLabel(t.date)}{t.note ? ` · ${t.note}` : ''}</small>
+                          <small>{dayLabel(t.date)}{t.note ? ` · ${t.note}` : ''}{imported ? ' · Дзен-мани' : ''}</small>
                         </span>
                         <span className={t.type === 'expense' ? 'fin-row-amount negative' : 'fin-row-amount positive'}>
                           {t.type === 'expense' ? '−' : '+'}{money(t.amount)}
                         </span>
-                      </button>
-                      <button type="button" className="icon-button" aria-label={`Удалить запись: ${category?.name ?? ''} ${money(t.amount)}`} onClick={() => remove(t.id)}>
+                      </Row>
+                      {!imported && <button type="button" className="icon-button" aria-label={`Удалить запись: ${category?.name ?? ''} ${money(t.amount)}`} onClick={() => remove(t.id)}>
                         <Icon name="trash" size={16} />
-                      </button>
+                      </button>}
                     </div>
                   );
                 })}

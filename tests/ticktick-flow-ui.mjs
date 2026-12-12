@@ -33,7 +33,7 @@ function Fixture() {
     return s;
   });
   useEffect(() => localStorage.setItem(key, JSON.stringify(state)), [state]);
-  return <App state={state} onChange={setState} userId={uid === 'guest' || demo ? undefined : uid} tickTickToken={uid === 'guest' || demo ? undefined : async () => 'fixture-login-' + uid} />;
+  return <App state={state} onChange={setState} userId={uid === 'guest' || demo ? undefined : uid} accountToken={uid === 'guest' || demo ? undefined : async () => 'fixture-login-' + uid} />;
 }
 createRoot(document.getElementById('root')!).render(<Fixture/>);
 `);

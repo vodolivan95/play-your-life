@@ -27,7 +27,7 @@ export type FinanceTransaction = {
   date: string;
   note?: string;
   createdAt: string;
-  /** Как запись попала в игру; сейчас всегда 'manual', задел под будущую синхронизацию с ZenMoney. */
+  /** Источник записи в игре. */
   source: 'manual' | 'zenmoney';
 };
 

@@ -473,7 +473,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
       state={snapshot.state!}
       userId={user.uid}
       userEmail={user.email}
-      tickTickToken={() => user.getIdToken()}
+      accountToken={() => user.getIdToken()}
       accountStatus={syncStatus}
       accountTools={<>{bar}{engine.pending && <details>
         <summary>Ожидает синхронизации · {pendingRecords.length}</summary>

@@ -1,0 +1,63 @@
+name: Deploy ZenMoney bridge
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - integrations/zenmoney/**
+      - integrations/ticktick/firebaseIdentity.ts
+      - src/zenMoneyProtocol.ts
+      - .github/workflows/zenmoney.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zenmoney-bridge
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || vars.ZENMONEY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Check connection configuration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ZENMONEY_CLIENT_ID: ${{ secrets.ZENMONEY_CLIENT_ID }}
+          ZENMONEY_CLIENT_SECRET: ${{ secrets.ZENMONEY_CLIENT_SECRET }}
+          BRIDGE_URL: ${{ vars.VITE_ZENMONEY_BRIDGE_URL }}
+        run: |
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID ZENMONEY_CLIENT_ID ZENMONEY_CLIENT_SECRET; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Добавьте секрет $name в настройках репозитория."
+              exit 1
+            fi
+          done
+          if [[ ! "$BRIDGE_URL" =~ ^https://[a-z0-9.-]+$ ]]; then
+            echo "::error::Укажите VITE_ZENMONEY_BRIDGE_URL без пути и завершающего слеша."
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run typecheck
+      - run: node --experimental-strip-types --test tests/zenmoney*.test.ts
+      - name: Deploy OAuth server
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.147.0'
+          workingDirectory: integrations/zenmoney
+          command: deploy --var ZENMONEY_CALLBACK_URL:${{ vars.VITE_ZENMONEY_BRIDGE_URL }}/callback
+          secrets: |
+            ZENMONEY_CLIENT_ID
+            ZENMONEY_CLIENT_SECRET
+        env:
+          ZENMONEY_CLIENT_ID: ${{ secrets.ZENMONEY_CLIENT_ID }}
+          ZENMONEY_CLIENT_SECRET: ${{ secrets.ZENMONEY_CLIENT_SECRET }}

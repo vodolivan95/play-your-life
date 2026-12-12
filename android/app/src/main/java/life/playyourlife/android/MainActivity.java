@@ -58,7 +58,9 @@ public final class MainActivity extends Activity {
                     }
                     return false;
                 }
-                if (isTickTick(url) || isTickTickCallback(url)) return false;
+                if (isTickTick(url) || isZenMoney(url)
+                        || isBridgeCallback(url, BuildConfig.TICKTICK_BRIDGE)
+                        || isBridgeCallback(url, BuildConfig.ZENMONEY_BRIDGE)) return false;
                 if (isHttps(url)) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, url)); }
                     catch (ActivityNotFoundException ignored) {
@@ -100,10 +102,16 @@ public final class MainActivity extends Activity {
         return isHttps(url) && ("ticktick.com".equals(url.getHost()) || "www.ticktick.com".equals(url.getHost()));
     }
 
-    private static boolean isTickTickCallback(Uri url) {
-        return !BuildConfig.TICKTICK_BRIDGE.isEmpty()
+    private static boolean isZenMoney(Uri url) {
+        return isHttps(url) && !BuildConfig.ZENMONEY_BRIDGE.isEmpty()
+                && ("api.zenmoney.ru".equals(url.getHost()) || "zenmoney.ru".equals(url.getHost())
+                    || "www.zenmoney.ru".equals(url.getHost()) || "my.zenmoney.ru".equals(url.getHost()));
+    }
+
+    private static boolean isBridgeCallback(Uri url, String bridge) {
+        return !bridge.isEmpty()
             && isHttps(url)
-            && BuildConfig.TICKTICK_BRIDGE.equals("https://" + url.getHost())
+            && bridge.equals("https://" + url.getHost())
             && "/callback".equals(url.getPath());
     }
 

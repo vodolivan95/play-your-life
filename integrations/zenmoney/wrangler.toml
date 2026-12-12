@@ -1,0 +1,18 @@
+name = "play-your-life-zenmoney"
+main = "worker.ts"
+compatibility_date = "2026-10-03"
+
+[vars]
+APP_URL = "https://vodolivan95.github.io/play-your-life/"
+FIREBASE_PROJECT_ID = "play-your-life-872b1"
+
+[[durable_objects.bindings]]
+name = "ZEN_ACCOUNTS"
+class_name = "ZenMoneyAccount"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ZenMoneyAccount"]
+
+[observability]
+enabled = false

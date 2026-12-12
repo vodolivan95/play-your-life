@@ -143,14 +143,14 @@ function SectionArrival({ page, targetRef, mainRef }: {
   return null;
 }
 
-export default function App({ state: suppliedState, onChange, userId, userEmail, accountTools, accountStatus, tickTickToken }: {
-  state?: GameState; onChange?: Dispatch<SetStateAction<GameState>>; userId?: string; userEmail?: string | null; accountTools?: ReactNode; accountStatus?: string; tickTickToken?: () => Promise<string>;
+export default function App({ state: suppliedState, onChange, userId, userEmail, accountTools, accountStatus, accountToken }: {
+  state?: GameState; onChange?: Dispatch<SetStateAction<GameState>>; userId?: string; userEmail?: string | null; accountTools?: ReactNode; accountStatus?: string; accountToken?: () => Promise<string>;
 } = {}) {
   const [localState, setLocalState] = useState(() => suppliedState ?? loadState());
   const state = suppliedState ?? localState;
   const [weatherPlace, setWeatherPlace] = useDeviceSetting<WeatherPlace | false>(`pyl-weather:${userId ?? 'local'}`, initialWeatherPlace, isWeatherPlace);
   const setState = onChange ?? setLocalState;
-  const tickTick = useTickTick(state, setState, userId, tickTickToken);
+  const tickTick = useTickTick(state, setState, userId, accountToken);
   // Разделы владельца (сейчас «Психология») видны только в его аккаунте.
   const [owner, setOwner] = useState(false);
   useEffect(() => {
@@ -188,13 +188,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     if (result.coins) setTimeout(() => notify(`🪙 Начислено ${result.coins} лайфкоинов за ${result.tasks} закрытых задач`), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- проверяем при изменении задач
   }, [userId, state.quests, state.profile.onboardingComplete]);
-  const [page, setPage] = useState(() =>
-    readOpenRoute(location.hash) ?? readOurRoute(location.hash)?.page ?? (readTaskRoute() ? 'tasks' : !location.hash && storedMode() === 'our' ? lastPageOf('our') : readGoalRoute() || location.hash === '#goals' ? 'goals' : location.hash === '#city'
+  const [page, setPage] = useState(() => {
+    if (location.hash.startsWith('#zenmoney=')) return 'budget';
+    return readOpenRoute(location.hash) ?? readOurRoute(location.hash)?.page ?? (readTaskRoute() ? 'tasks' : !location.hash && storedMode() === 'our' ? lastPageOf('our') : readGoalRoute() || location.hash === '#goals' ? 'goals' : location.hash === '#city'
       ? 'city'
       : location.hash.startsWith('#ticktick=') || location.hash === '#profile'
         ? 'profile'
-        : 'home'),
-  );
+        : 'home');
+  });
   /** Код приглашения из ссылки `#our/join/КОД` (ТЗ 4.3). */
   const [joinCode, setJoinCode] = useState(() => readOurRoute(location.hash)?.joinCode ?? null);
   useEffect(() => { rememberPage(page); }, [page]);
@@ -696,7 +697,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             )}
             {isOurPage(page) && <OurLife page={page} userId={userId} userEmail={userEmail ?? undefined} userName={state.profile.name} userPhoto={state.profile.photo} userAvatar={state.profile.avatar} joinCode={joinCode} onJoined={() => setJoinCode(null)} onNavigate={navigate} onAddTask={(title, day) => { const ok = addTaskFromOur(title, day); if (ok) notify('Задача добавлена в «Мои задачи»'); return ok; }} />}
             {page === 'budget' && (
-              <FinancePage state={state} onChange={setState} notify={notify} />
+              <FinancePage state={state} onChange={setState} notify={notify} accountToken={accountToken} />
             )}
             {page === 'profile' && (
               <div className="profile-page">

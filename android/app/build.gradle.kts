@@ -8,6 +8,8 @@ val projectVersion = (JsonSlurper().parse(rootProject.file("../package.json")) a
 val versionParts = projectVersion.split('.').map(String::toInt)
 val tickTickBridge = providers.environmentVariable("VITE_TICKTICK_BRIDGE_URL").orElse("").get()
 require(tickTickBridge.isEmpty() || tickTickBridge.matches(Regex("https://[a-zA-Z0-9.-]+"))) { "Укажите HTTPS-адрес Worker без пути." }
+val zenMoneyBridge = providers.environmentVariable("VITE_ZENMONEY_BRIDGE_URL").orElse("").get()
+require(zenMoneyBridge.isEmpty() || zenMoneyBridge.matches(Regex("https://[a-zA-Z0-9.-]+"))) { "Укажите HTTPS-адрес подключения Дзен-мани без пути." }
 val signingVariableNames = listOf("PYL_RELEASE_KEYSTORE", "PYL_RELEASE_STORE_PASSWORD", "PYL_RELEASE_KEY_ALIAS", "PYL_RELEASE_KEY_PASSWORD")
 val releaseSigning = signingVariableNames.associateWith { providers.environmentVariable(it).orNull }
 val hasReleaseSigning = releaseSigning.values.all { !it.isNullOrBlank() }
@@ -26,6 +28,7 @@ android {
         versionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
         versionName = projectVersion
         buildConfigField("String", "TICKTICK_BRIDGE", "\"$tickTickBridge\"")
+        buildConfigField("String", "ZENMONEY_BRIDGE", "\"$zenMoneyBridge\"")
     }
 
     buildFeatures { buildConfig = true }

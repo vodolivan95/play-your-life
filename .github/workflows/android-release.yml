@@ -35,6 +35,7 @@ jobs:
           PYL_RELEASE_KEY_ALIAS: ${{ secrets.PYL_RELEASE_KEY_ALIAS }}
           PYL_RELEASE_KEY_PASSWORD: ${{ secrets.PYL_RELEASE_KEY_PASSWORD }}
           VITE_TICKTICK_BRIDGE_URL: ${{ vars.VITE_TICKTICK_BRIDGE_URL }}
+          VITE_ZENMONEY_BRIDGE_URL: ${{ vars.VITE_ZENMONEY_BRIDGE_URL }}
         run: |
           set -euo pipefail
           : "${PYL_RELEASE_KEYSTORE_B64:?Add the release keystore to the android-release environment}"

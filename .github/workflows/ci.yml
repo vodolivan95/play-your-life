@@ -58,6 +58,7 @@ jobs:
       - name: Build Android APK
         env:
           VITE_TICKTICK_BRIDGE_URL: ${{ vars.VITE_TICKTICK_BRIDGE_URL }}
+          VITE_ZENMONEY_BRIDGE_URL: ${{ vars.VITE_ZENMONEY_BRIDGE_URL }}
         run: npm run build:android
       - uses: actions/upload-artifact@v4
         with:
@@ -149,6 +150,8 @@ jobs:
         run: npm run test:smoke-ui
       - name: Verify phone forms, safe areas and the bottom navigation
         run: node tests/phone-forms-ui.mjs
+      - name: Verify personal ZenMoney sync on a phone (mock services)
+        run: node --experimental-strip-types --no-warnings tests/zenmoney-ui.mjs
       - name: Verify room exit remains available while loading
         run: node tests/room-loading-ui.mjs
       - name: Verify focus persistence and single recording on desktop and phone

@@ -58,6 +58,9 @@ export type Habit = {
   totalCompletions: number;
   createdAt: string;
   rewardLocked: boolean;
+  pauses?: { from: string; through: string }[];
+  dailyMarks?: Record<string, number>;
+  reminder?: { time: string; source: 'pyl' | 'ticktick' };
 };
 export type HabitCompletion = {
   id: string;
@@ -355,9 +358,48 @@ export function habitDate(h: Habit, now = new Date()) {
 export function habitDay(h: Habit, now = new Date()) {
   return habitDate(h, now).toISOString().slice(0, 10);
 }
+export const habitPaused = (h: Habit, day: string) => h.pauses?.some(period => period.from <= day && day <= period.through) ?? false;
+
+export function habitRecordedValue(h: Habit, day: string, history: readonly HabitCompletion[]) {
+  return h.dailyMarks?.[day] ?? history.find(item => item.habitId === h.id && item.day === day && item.rewardClaimed)?.value ?? 0;
+}
+
+function updateHabitEntry(state: GameState, habit: Habit, patch: Partial<Habit>): GameState {
+  return { ...state, habits: state.habits?.map(item => item.id === habit.id ? { ...item, ...patch } : item) };
+}
+
+export function setHabitPause(state: GameState, id: string, ownerId: string, through: string | null, now = new Date()) {
+  const h = state.habits?.find(item => item.id === id && item.ownerId === ownerId);
+  if (!h) return state;
+  const from = habitDay(h, now);
+  if (through && (!/^\d{4}-\d{2}-\d{2}$/.test(through) || through < from)) throw new Error('Дата окончания паузы должна быть сегодня или позже.');
+  const yesterday = habitDay(h, new Date(now.getTime() - 86400000));
+  const history = (h.pauses ?? []).flatMap(p => p.through < from ? [p] : p.from < from ? [{ ...p, through: yesterday }] : []);
+  return updateHabitEntry(state, h, { pauses: through ? [...history, { from, through }] : history });
+}
+
+export function setHabitReminder(state: GameState, id: string, ownerId: string, time: string, source: 'pyl' | 'ticktick') {
+  const h = state.habits?.find(item => item.id === id && item.ownerId === ownerId);
+  if (!h) return state;
+  if (time && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error('Проверь время напоминания.');
+  const next = { ...h };
+  if (time) next.reminder = { time, source };
+  else delete next.reminder;
+  return { ...state, habits: state.habits?.map(item => item.id === h.id ? next : item) };
+}
+
+export function adjustHabitValue(state: GameState, id: string, ownerId: string, delta: number, now = new Date()): GameState {
+  const h = state.habits?.find(item => item.id === id && item.ownerId === ownerId);
+  if (!h || !Number.isFinite(delta) || !habitDue(h, now)) return state;
+  const day = habitDay(h, now);
+  const next = Math.max(0, Math.min(h.targetValue, habitRecordedValue(h, day, state.habitCompletions ?? []) + delta));
+  if (next >= h.targetValue) return completeHabit(state, id, ownerId, now);
+  return updateHabitEntry(state, h, { dailyMarks: { ...h.dailyMarks, [day]: next } });
+}
 export function habitDue(h: Habit, now = new Date()) {
   return (
     h.isActive &&
+    !habitPaused(h, habitDay(h, now)) &&
     habitDay(h, new Date(h.createdAt)) <= habitDay(h, now) &&
     h.weekdays.includes(habitDate(h, now).getUTCDay())
   );
@@ -369,7 +411,7 @@ export function habitStreak(
 ) {
   const dates = new Set(
       history
-        .filter((c) => c.habitId === h.id && c.rewardClaimed)
+        .filter((c) => c.habitId === h.id && c.rewardClaimed && h.dailyMarks?.[c.day] === undefined)
         .map((c) => c.day),
     ),
     cursor = habitDate(h, now);
@@ -379,7 +421,7 @@ export function habitStreak(
   for (let i = 0; i < 36600; i++) {
     const key = cursor.toISOString().slice(0, 10);
     if (key < habitDay(h, new Date(h.createdAt))) break;
-    if (h.weekdays.includes(cursor.getUTCDay())) {
+    if (h.weekdays.includes(cursor.getUTCDay()) && !habitPaused(h, key)) {
       if (!dates.has(key)) break;
       count++;
     }
@@ -471,11 +513,13 @@ export function completeHabit(
   if (!habitDue(h, now)) throw new Error("Сегодня привычка не запланирована.");
   const day = habitDay(h, now),
     claimId = `habit:${id}:${day}`;
+  const marks = { ...h.dailyMarks };
+  delete marks[day];
   if (
     state.habitCompletions?.some((c) => c.id === claimId) ||
     state.coinTransactions?.some((t) => t.transactionId === claimId)
   )
-    return state;
+    return h.dailyMarks?.[day] === undefined ? state : updateHabitEntry(state, h, { dailyMarks: marks });
   const coins = checkCoins(h.rewardCoins, 10),
     time = now.toISOString();
   const history = [
@@ -492,7 +536,7 @@ export function completeHabit(
       rewardClaimedAt: time,
     },
   ];
-  const currentStreak = habitStreak(h, history, now),
+  const currentStreak = habitStreak({ ...h, dailyMarks: marks }, history, now),
     next = award(state, h.sphere, HABIT_XP, h.title, {
       kind: "habit",
       sourceId: h.id,
@@ -508,6 +552,7 @@ export function completeHabit(
         ? {
             ...item,
             rewardLocked: true,
+            dailyMarks: marks,
             currentStreak,
             bestStreak: Math.max(item.bestStreak, currentStreak),
             totalCompletions: item.totalCompletions + 1,

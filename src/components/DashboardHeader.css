@@ -100,3 +100,5 @@
   .app-page-home .topbar .dashboard-profile-text small { font-size: 10px; }
   .app-page-home .topbar .dashboard-theme button { width: min(36px, 100%); }
 }
+.dashboard-demo { margin-inline-start: .45em; font-size: .75em; font-weight: 500; }
+.dashboard-search-result[aria-selected='true'] { outline: 1px solid currentColor; outline-offset: -2px; }

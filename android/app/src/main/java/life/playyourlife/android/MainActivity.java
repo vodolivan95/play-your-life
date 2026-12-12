@@ -157,6 +157,18 @@ public final class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
+        String current = web.getUrl();
+        if (current != null && isApp(Uri.parse(current))) {
+            web.evaluateJavascript("!window.dispatchEvent(new Event('pyl-android-back',{cancelable:true}))", handled -> {
+                if (!isFinishing() && !isDestroyed() && !"true".equals(handled)) goBackOrExit();
+            });
+            return;
+        }
+        goBackOrExit();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void goBackOrExit() {
         if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }

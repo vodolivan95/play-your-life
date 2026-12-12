@@ -31,7 +31,7 @@ try {
       s.profile.onboardingComplete = true;
       localStorage.setItem('play-your-life-v1', JSON.stringify(s));
     });
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     async function openPlan() {
       if (mobile) { await page.locator('.pyl-tabbar').getByRole('button', { name: /^Мои задачи/ }).click(); }
       else await page.locator('.sidebar').getByRole('button', { name: /^Мои задачи/ }).click();
@@ -60,7 +60,7 @@ try {
       localStorage.setItem('play-your-life-v1', JSON.stringify(s));
     });
     await page.reload();
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await openPlan();
     await plan.getByRole('button', { name: /^Входящие/ }).click();
     await plan.getByRole('button', { name: 'Настройки плана', exact: true }).click();
@@ -103,7 +103,7 @@ try {
     await plan.getByRole('button', { name: 'Все задачи', exact: true }).click();
     await task.waitFor();
     await page.reload();
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await openPlan();
     await plan.getByRole('button', { name: 'Все задачи', exact: true }).click();
     await task.waitFor();
@@ -145,7 +145,7 @@ try {
       localStorage.setItem('play-your-life-v1', JSON.stringify(s));
     }, ids);
     await page.reload();
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await openPlan();
     await plan.getByRole('button', { name: 'Все задачи', exact: true }).click();
     await task.getByLabel('Статус: Подготовить план', { exact: true }).selectOption('done');
@@ -170,7 +170,7 @@ try {
     await plan.getByRole('region', { name: 'Вечерний обзор' }).getByText(/^Сегодня: 1 выполнено/).waitFor();
     await plan.getByRole('button', { name: 'Закрыть обзор', exact: true }).click();
     await page.reload();
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await openPlan();
     await plan.getByRole('button', { name: 'Все задачи', exact: true }).click();
     stored = await page.evaluate(() => JSON.parse(localStorage.getItem('play-your-life-v1')));

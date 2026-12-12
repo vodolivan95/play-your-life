@@ -4,6 +4,8 @@ import { saveError } from './saveError.ts';
 import { fingerprint } from './stateFingerprint.ts';
 import { mergeStates } from './stateMerge.ts';
 import { validateState } from './stateValidation.ts';
+import { pendingAccountRecords, resolveAccountFields, withPendingRecord } from './accountDiff.ts';
+import type { PendingAccountRecord } from './accountDiff.ts';
 export type SaveRow = { state: GameState; revision: number };
 /**
  * Запись в облако может состоять из нескольких коммитов. Драйвер сообщает о каждом:
@@ -35,6 +37,7 @@ export type SaveSnapshot = {
   message: string;
   remote: SaveRow | null;
   localSaved: boolean;
+  syncedAt?: number;
 };
 /** Пауза после последней правки перед отправкой. */
 const DEBOUNCE_MS = 650;
@@ -128,6 +131,9 @@ export class AccountSave {
       (this.dirty || this.inFlight !== null)
     );
   }
+  get pendingRecords() {
+    return this.pending && this.base && this.snapshot.state ? pendingAccountRecords(this.snapshot.state, this.base) : [];
+  }
   subscribe(listener: (snapshot: SaveSnapshot) => void) {
     this.listeners.add(listener);
     return () => {
@@ -135,7 +141,7 @@ export class AccountSave {
     };
   }
   private emit(patch: Partial<SaveSnapshot>) {
-    this.snapshot = { ...this.snapshot, ...patch };
+    this.snapshot = { ...this.snapshot, ...patch, ...(patch.status === 'saved' ? { syncedAt: Date.now() } : {}) };
     if (this.active) this.listeners.forEach((l) => l(this.snapshot));
   }
   private decode(raw: string | null): Draft | null {
@@ -483,6 +489,14 @@ export class AccountSave {
     });
     return this.inFlight;
   }
+
+  retryRecord(record: PendingAccountRecord): Promise<void> {
+    if (this.inFlight) return this.inFlight;
+    if (!this.pendingRecords.some(entry => entry.collection === record.collection && entry.id === record.id)) return Promise.resolve();
+    clearTimeout(this.timer);
+    this.inFlight = this.run(record).finally(() => { this.inFlight = null; });
+    return this.inFlight;
+  }
   /** Шаг многошаговой записи: версия, которую мы вот-вот отправим или уже отправили. */
   private progress(step: SaveRow, committed: boolean) {
     if (!this.active) return false;
@@ -502,7 +516,7 @@ export class AccountSave {
       this.emit({ status: 'saved', message: SAVED_TEXT, remote: null });
     } else this.persistDraft();
   }
-  private async run() {
+  private async run(record?: PendingAccountRecord) {
     let rebases = 0,
       merges = 0;
     while (
@@ -511,9 +525,25 @@ export class AccountSave {
       this.snapshot.state &&
       this.snapshot.status !== 'conflict'
     ) {
-      const state = this.snapshot.state,
+      const local = this.snapshot.state,
         edit = this.edit,
         revision = this.revision;
+      let state = local;
+      if (record && this.base) {
+        state = withPendingRecord(this.base, local, record);
+        try { validateState(state); } catch {
+          this.emit({ status: 'pending', message: 'Эта запись связана с другими правками. Для неё доступна общая отправка.' });
+          return;
+        }
+      }
+      const confirm = (row: SaveRow) => {
+        if (state === local || fingerprint(local) === fingerprint(row.state)) this.confirm(row, edit);
+        else {
+          this.adopt(row);
+          this.persistDraft();
+          this.emit({ status: 'pending', syncedAt: Date.now(), message: 'Запись отправлена. Остальные изменения в очереди.' });
+        }
+      };
       // Отпечаток записывается до отправки: потерянный ответ не должен выглядеть как чужая запись.
       this.remember(state);
       this.persistDraft();
@@ -524,14 +554,16 @@ export class AccountSave {
         );
         if (!this.active) return;
         if (row) {
-          this.confirm(row, edit);
+          confirm(row);
+          if (record) return;
           continue;
         }
         const remote = await this.driver.load();
         if (!this.active) return;
         if (remote && marks(state).includes(fingerprint(remote.state))) {
           // Запись дошла, а ответ потерялся: в облаке уже именно эта версия.
-          this.confirm(remote, edit);
+          confirm(remote);
+          if (record) return;
           continue;
         }
         if (remote && this.known(remote) && rebases < REBASE_LIMIT) {
@@ -543,7 +575,7 @@ export class AccountSave {
         if (remote && this.base && merges < MERGE_LIMIT) {
           // Облако действительно изменило другое устройство — пробуем слить правки,
           // а не сразу останавливаться и спрашивать игрока.
-          const merged = this.tryAutoMerge(this.base, state, remote);
+          const merged = this.tryAutoMerge(this.base, local, remote);
           if (merged) {
             merges++;
             this.adopt(remote);
@@ -587,8 +619,24 @@ export class AccountSave {
     });
   }
   async chooseLocal() {
+    await this.finishConflict(this.snapshot.state);
+  }
+
+  async chooseFields(fromCloud: ReadonlySet<string>) {
+    const local = this.snapshot.state;
     const remote = this.snapshot.remote;
-    if (!remote)
+    if (!local || !remote) throw new Error('Для сравнения нужны обе версии игры.');
+    const candidate = resolveAccountFields(local, remote.state, fromCloud);
+    validateState(candidate);
+    if (!this.keepRecovery(local, 'recovery') || !this.keepRecovery(remote.state, 'recovery')) {
+      throw new Error('Не удалось сохранить обе страховочные копии. Освободи место в браузере.');
+    }
+    await this.finishConflict(candidate);
+  }
+
+  private async finishConflict(state: GameState | null) {
+    const remote = this.snapshot.remote;
+    if (!remote || !state)
       throw new Error('Облачная версия недоступна. Повторите загрузку.');
     // Облачная версия будет заменена: оставляем её копию на случай, если выбор окажется ошибкой.
     this.keepRecovery(remote.state, 'recovery');
@@ -598,9 +646,10 @@ export class AccountSave {
     // (иначе её накопительные поля, например xp, снова примешаются к локальным при
     // следующем конфликте, хотя игрок уже явно отказался от этой версии). Опорная
     // точка — само сохраняемое сейчас состояние устройства.
-    this.base = this.snapshot.state;
+    this.base = state;
     this.dirty = true;
     this.emit({
+      state,
       status: 'pending',
       remote: null,
       message: 'Сохраняем выбранную версию…',

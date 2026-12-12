@@ -31,7 +31,7 @@ async function assertNoDocumentOverflow(page, where) {
   );
 }
 async function openKeyResults(page, mobile) {
-  const continueGame = page.getByRole('button', { name: 'Продолжить игру на этом устройстве' });
+  const continueGame = page.getByRole('button', { name: 'Начать без аккаунта' });
   // `reload()` завершается до React-гидратации: locator ожидает штатную кнопку,
   // вместо того чтобы преждевременно принять ещё пустой DOM за уже открытую игру.
   await continueGame.click();

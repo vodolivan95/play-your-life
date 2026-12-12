@@ -301,7 +301,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       try {
         const next = c.auth === 'firebase' ? validateTickTickSettings(await request(c, '/settings', 'PUT', settings(accepted.connection))) : settings(accepted.connection);
         setConnection({ ...c, ...next });
-        return `Задача «${accepted.task.name}» добавлена в игру и связана с TickTick.`;
+        return choice.linkLocalId ? `Запись TickTick связана с задачей «${accepted.task.name}».` : `Задача «${accepted.task.name}» добавлена в игру и связана с TickTick.`;
       } catch (error) {
         // Задача уже в игре. Оставляем связь здесь и приостанавливаем обмен, чтобы не создать копию.
         setConnection(accepted.connection); setDirty(true);

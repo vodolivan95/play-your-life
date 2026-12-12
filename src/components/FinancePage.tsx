@@ -219,7 +219,13 @@ export default function FinancePage({
     setNewCategoryOpen(false);
   }
 
-  const formCategories = form ? categories.filter((c) => c.type === form.type) : [];
+  const recentCategories = Array.from(new Set((state.financeTransactions ?? [])
+    .filter(transaction => transaction.type === form?.type)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map(transaction => transaction.categoryId)));
+  const recency = new Map(recentCategories.slice(0, 5).map((id, index) => [id, index]));
+  const formCategories = form ? categories.filter((c) => c.type === form.type)
+    .sort((a, b) => (recency.get(a.id) ?? 5) - (recency.get(b.id) ?? 5)) : [];
 
   function openCreatePayment() {
     setPaymentEditId(null);

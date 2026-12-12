@@ -65,7 +65,7 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const enter = async () => {
-      await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+      await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
       await page.locator('.home-dashboard').waitFor();
     };
     await page.goto(url);

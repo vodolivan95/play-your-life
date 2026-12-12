@@ -19,8 +19,9 @@ try {
     await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     const session = await page.context().newCDPSession(page);
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 28, bottom: 32 } });
+    if (width === 412) await session.send('Emulation.setEmulatedOSTextScale', { scale: 2 });
     await page.goto(origin);
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.getByRole('button', { name: 'Сначала посмотреть демо' }).click();
     const nav = page.getByRole('navigation', { name: 'Быстрый доступ' });
 
@@ -74,6 +75,9 @@ try {
       await page.keyboard.press('Escape');
       await sheet.waitFor({ state: 'hidden' });
       assert.equal(await more.evaluate(element => element === document.activeElement), true);
+      await more.tap();
+      assert.equal(await page.evaluate(() => window.dispatchEvent(new Event('pyl-android-back', { cancelable: true }))), false);
+      await sheet.waitFor({ state: 'hidden' });
 
       await nav.getByRole('button', { name: 'Главная', exact: true }).tap();
       const projects = page.getByRole('button', { name: /К своим проектам/ });

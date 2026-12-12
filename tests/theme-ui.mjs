@@ -36,7 +36,7 @@ try {
       localStorage.setItem('play-your-life-v1', JSON.stringify(s));
     });
     await page.reload();
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.waitForTimeout(500);
     const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
     const bodyLight = () => page.evaluate(() => {

@@ -101,7 +101,7 @@ try {
       localStorage.setItem("play-your-life-v1", JSON.stringify(seeded));
     });
     await page
-      .getByRole("button", { name: "Продолжить игру на этом устройстве" })
+      .getByRole("button", { name: "Начать без аккаунта" })
       .click();
     const homeToday = page.locator(".home-today");
     assert.equal(await homeToday.locator(".quest-row").count(), 1, "главная показывает только задачу, назначенную на сегодня");
@@ -245,7 +245,7 @@ try {
     await page.locator(".pyl-celebration button").click();
     await page.reload();
     await page
-      .getByRole("button", { name: "Продолжить игру на этом устройстве" })
+      .getByRole("button", { name: "Начать без аккаунта" })
       .click();
     await openTasks(page, mobile);
     const state = await page.evaluate(() =>

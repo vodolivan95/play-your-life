@@ -143,7 +143,7 @@ try {
     };
 
     await page.goto(url);
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.waitForSelector('main h1', { state: 'attached' });
     await settle(500);
     assert.equal(cityChunkRequests.length, 0, 'страница города не загружается при первом открытии приложения');
@@ -238,7 +238,7 @@ try {
     // Перезагрузка: игра возвращается на то же состояние, а не на пустой экран.
     where = 'перезагрузка';
     await page.reload();
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.waitForSelector('main h1', { state: 'attached' });
     await settle(500);
     await context.close();
@@ -259,7 +259,7 @@ try {
     const uncaught = [];
     page.on('pageerror', (error) => uncaught.push(error.message));
     await page.goto(url);
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     const menu = page.locator('.sidebar');
     await menu.getByRole('button', { name: /^Привычки/ }).click();
     await page.locator('.error-boundary').waitFor({ timeout: 5000 });

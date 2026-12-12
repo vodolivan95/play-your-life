@@ -154,7 +154,7 @@ try {
       };
     });
     await page
-      .getByRole('button', { name: 'Продолжить игру на этом устройстве' })
+      .getByRole('button', { name: 'Начать без аккаунта' })
       .click();
     await page.evaluate((id) => {
       location.hash = `/goals/${id}`;
@@ -435,7 +435,7 @@ try {
       return JSON.stringify(order) === JSON.stringify(['Выучить слова', 'Повторить слова']);
     }, { goalId: ids.id, stageId: ids.a });
     await page.reload();
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await workspace.waitFor();
     await page.waitForURL(`**/#/goals/${ids.id}/stages/${ids.a}`);
     // StageScreen is lazy-loaded: the workspace shell can precede its task list.
@@ -542,7 +542,7 @@ try {
       .waitFor();
     await page.reload();
     await page
-      .getByRole('button', { name: 'Продолжить игру на этом устройстве' })
+      .getByRole('button', { name: 'Начать без аккаунта' })
       .click();
     await workspace.waitFor();
     assert.equal(
@@ -603,7 +603,7 @@ try {
     await d.getByRole('button', { name: 'Сохранить', exact: true }).click();
     await page.reload();
     await page
-      .getByRole('button', { name: 'Продолжить игру на этом устройстве' })
+      .getByRole('button', { name: 'Начать без аккаунта' })
       .click();
     await workspace.getByText('Сохранённые заметки', { exact: true }).waitFor();
     await workspace.screenshot({
@@ -639,7 +639,7 @@ try {
     }, ids);
     await page.reload();
     await page
-      .getByRole('button', { name: 'Продолжить игру на этом устройстве' })
+      .getByRole('button', { name: 'Начать без аккаунта' })
       .click();
     await workspace.waitFor();
     await tabs.getByRole('button', { name: 'Задачи', exact: true }).click();
@@ -737,7 +737,7 @@ try {
     assert.equal(await workspace.locator('.gw-roadmap-stage').count(), 4);
     await page.reload();
     await page
-      .getByRole('button', { name: 'Продолжить игру на этом устройстве' })
+      .getByRole('button', { name: 'Начать без аккаунта' })
       .click();
     await workspace
       .locator('.gw-motivation')
@@ -761,7 +761,7 @@ try {
     }, ids);
     await page.reload();
     await page
-      .getByRole('button', { name: 'Продолжить игру на этом устройстве' })
+      .getByRole('button', { name: 'Начать без аккаунта' })
       .click();
     await workspace.waitFor();
     await page.evaluate((ids) => {
@@ -820,7 +820,7 @@ try {
     });
     await page.reload();
     await page
-      .getByRole('button', { name: 'Продолжить игру на этом устройстве' })
+      .getByRole('button', { name: 'Начать без аккаунта' })
       .click();
     await page.locator('.home-dashboard').waitFor();
     assert.equal(await page.locator('.home-player, .home-spheres').count(), 0);

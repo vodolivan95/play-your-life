@@ -127,7 +127,7 @@ try {
       }, theme);
       await page.reload();
       await page
-        .getByRole("button", { name: "Продолжить игру на этом устройстве" })
+        .getByRole("button", { name: "Начать без аккаунта" })
         .click();
       if (mobile) {
         await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();

@@ -11,20 +11,26 @@ import { ourMenuIcon } from './ourIcons';
 import { lifeModeOf, ourNavigation } from '../ourLife';
 import type { LifeMode } from '../ourLife';
 import './AppMenu.css';
+import { useDeviceSetting } from './useDeviceSetting';
 
 const moreIds: readonly MenuIconId[] = ['tasks', 'spheres', 'budget', 'city', 'tree', 'achievements', 'future', 'shop', 'statistics', 'knowledge', 'notes'];
 
-export default function MobileNav({ page, state, questCount, onNavigate, owner = false, onMode }: {
+const isPinnedList = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 16 && value.every(id => typeof id === 'string');
+
+export default function MobileNav({ page, state, questCount, onNavigate, owner = false, onMode, ownerId }: {
   page: string;
   state: GameState;
   questCount: number;
   onNavigate: (id: string) => void;
   owner?: boolean;
+  ownerId: string;
   onMode: (mode: LifeMode) => void;
 }) {
   const mode = lifeModeOf(page);
   const sections = moreIds.filter(id => mode === 'our' ? id !== 'city' : !mobileQuickSections.some(quick => quick === id));
+  const [pinned, setPinned] = useDeviceSetting<string[]>(`pyl-more-pins:${ownerId}:${mode}`, [], isPinnedList);
   const more: MenuIconId[] = [...sections, ...(owner ? ['psychology' as const] : []), 'profile'];
+  const ordered = [...more].sort((a, b) => Number(pinned.includes(b)) - Number(pinned.includes(a)));
   const [theme] = useMenuTheme();
   const [open, setOpen] = useState(false);
   const sheetRef = useRef<HTMLElement>(null);
@@ -33,7 +39,7 @@ export default function MobileNav({ page, state, questCount, onNavigate, owner =
     if (!open) return;
     const sheet = sheetRef.current;
     const trigger = moreButtonRef.current;
-    const buttons = () => sheet?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+    const buttons = () => [...(sheet?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), summary, a[href]') ?? [])].filter(item => item.getClientRects().length);
     buttons()?.[0]?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -70,7 +76,7 @@ export default function MobileNav({ page, state, questCount, onNavigate, owner =
           <SpaceSwitch mode={mode} onChange={(m) => { setOpen(false); onMode(m); }} />
           <PlayerCard state={state} />
           <div className="pyl-more-grid">
-            {more.map((id) => (
+            {ordered.map((id) => (
               <button key={id} type="button" className="pyl-more-item" aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}>
                 <img src={menuIconSrc(id)} alt="" width={48} height={48} />
                 <span>{navigation.find((item) => item.id === id)?.label}</span>
@@ -81,6 +87,10 @@ export default function MobileNav({ page, state, questCount, onNavigate, owner =
               <span>Тема</span>
             </div>
           </div>
+          <details>
+            <summary>Закрепить разделы</summary>
+            {more.map(id => <label key={id}><input type="checkbox" checked={pinned.includes(id)} onChange={event => setPinned(event.target.checked ? [...pinned, id] : pinned.filter(item => item !== id))} /> {navigation.find(item => item.id === id)?.label}</label>)}
+          </details>
         </section>
       )}
       <nav className={`pyl-tabbar ${mode === 'our' ? 'pyl-tabbar-our' : 'pyl-tabbar-quick'}`} data-theme={theme} aria-label={mode === 'our' ? 'Разделы' : 'Быстрый доступ'}>

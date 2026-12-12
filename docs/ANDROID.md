@@ -30,3 +30,9 @@ npm run build:android
 ```
 
 APK появится в `android/app/build/outputs/apk/preview/app-preview.apk`. Сборка включает веб-ресурсы и использует публичную конфигурацию Firebase и TickTick сайта. `VITE_TICKTICK_BRIDGE_URL` позволяет задать другой совместимый HTTPS Worker при сборке. Секреты и пароли в APK не входят.
+
+## APK с постоянной подписью
+
+Для локальной сборки укажи путь к хранилищу ключа в `PYL_RELEASE_KEYSTORE` и передай `PYL_RELEASE_STORE_PASSWORD`, `PYL_RELEASE_KEY_ALIAS`, `PYL_RELEASE_KEY_PASSWORD` через защищённые переменные. Запуск `npm run build:android -- release` создаёт `android/app/build/outputs/apk/release/app-release.apk`.
+
+В GitHub Actions используй ручной запуск `Signed Android APK` и защищённое окружение `android-release`. В секрет `PYL_RELEASE_KEYSTORE_B64` загружается содержимое того же хранилища в Base64. Остальные три секрета называются так же, как локальные переменные. APK обновляется поверх установленного только при совпадении идентификатора и подписи и при увеличении `versionCode`. Проверочные APK разных подписей ставятся по правилам Android.

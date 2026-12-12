@@ -1,6 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { removeQuest, reopenQuest } from "../game";
+import { removeQuest, reopenQuest, restoreRemovedQuest } from "../game";
 import type { GameState, Quest } from "../game";
 import { calendarItems, itemsForDay, reconcileCalendar } from "../tasksCalendar";
 import {
@@ -59,7 +59,7 @@ export default function QuestBoard({
   ownerId: string;
   today: string;
   onCreate: (q?: Partial<Quest>) => void;
-  notify: (s: string) => void;
+  notify: (s: string, action?: { label: string; run: () => void }) => void;
   /** Задача, которую нужно открыть сразу (например, с кнопки «Показать задачу» на главной). */
   initialTaskId?: string | null;
   onInitialTaskOpened?: () => void;
@@ -76,7 +76,8 @@ export default function QuestBoard({
     [openTask, setOpenTask] = useState<string | null>(initialTaskId),
     [progress, setProgress] = useState<Quest | null>(null),
     [progressValue, setProgressValue] = useState(0),
-    [celebrate, setCelebrate] = useState("");
+    [celebrate, setCelebrate] = useState(''),
+    [celebratedId, setCelebratedId] = useState<string>();
   const [calendarTask, setCalendarTask] = useState<{ item: IncomingTask; canAccept: boolean } | null>(null);
   useEffect(() => {
     if (initialTaskId) onInitialTaskOpened?.();
@@ -140,6 +141,7 @@ export default function QuestBoard({
       const next = progressQuest(state, q.id, value, ownerId);
       onChange(next);
       if (!q.done && next.quests.find((i) => i.id === q.id)?.done) {
+        setCelebratedId(q.id);
         if (q.rewardClaimed) setCelebrate("Задача снова отмечена выполненной. Награда повторно не начислена.");
         else {
           const item = virtualRewards.find((i) => i.id === q.virtualRewardId);
@@ -169,7 +171,8 @@ export default function QuestBoard({
       )
     ) {
       setOpenTask(null);
-      apply((s) => removeQuest(s, q.id), "Задача удалена");
+      onChange(current => removeQuest(current, q.id));
+      notify('Задача удалена', { label: 'Отменить', run: () => onChange(current => restoreRemovedQuest(current, q)) });
     }
   }
   return (
@@ -368,6 +371,7 @@ export default function QuestBoard({
           <span>✦</span>
           <h2>{celebrate}</h2>
           <button onClick={() => setCelebrate("")}>Продолжить →</button>
+          {celebratedId && <button onClick={() => { onChange(current => reopenQuest(current, celebratedId)); setCelebrate(''); }}>Отменить выполнение</button>}
         </div>
       )}
     </div>

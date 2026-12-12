@@ -8,6 +8,11 @@ val projectVersion = (JsonSlurper().parse(rootProject.file("../package.json")) a
 val versionParts = projectVersion.split('.').map(String::toInt)
 val tickTickBridge = providers.environmentVariable("VITE_TICKTICK_BRIDGE_URL").orElse("").get()
 require(tickTickBridge.isEmpty() || tickTickBridge.matches(Regex("https://[a-zA-Z0-9.-]+"))) { "Укажите HTTPS-адрес Worker без пути." }
+val signingVariableNames = listOf("PYL_RELEASE_KEYSTORE", "PYL_RELEASE_STORE_PASSWORD", "PYL_RELEASE_KEY_ALIAS", "PYL_RELEASE_KEY_PASSWORD")
+val releaseSigning = signingVariableNames.associateWith { providers.environmentVariable(it).orNull }
+val hasReleaseSigning = releaseSigning.values.all { !it.isNullOrBlank() }
+val requestingRelease = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "assembleRelease" }
+require(!requestingRelease || hasReleaseSigning) { "Для сборки релиза укажите ${signingVariableNames.joinToString()}." }
 
 android {
     namespace = "life.playyourlife.android"
@@ -25,10 +30,22 @@ android {
 
     buildFeatures { buildConfig = true }
 
+    signingConfigs {
+        if (hasReleaseSigning) create("distribution") {
+            storeFile = file(releaseSigning.getValue("PYL_RELEASE_KEYSTORE")!!)
+            storePassword = releaseSigning.getValue("PYL_RELEASE_STORE_PASSWORD")
+            keyAlias = releaseSigning.getValue("PYL_RELEASE_KEY_ALIAS")
+            keyPassword = releaseSigning.getValue("PYL_RELEASE_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         create("preview") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
+        }
+        getByName("release") {
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("distribution")
         }
     }
 

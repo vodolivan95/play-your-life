@@ -1,21 +1,23 @@
 import { useContext, useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { GameState, Quest } from '../game';
 import {
   streak, streakRewards, dateKey as localDate,
   todayEarnings, weekCompletedQuests,
 } from '../game';
-import { questsForCalendarDay } from '../tasksCalendar';
+import { calendarItem, openTaskCount, questsForCalendarDay } from '../tasksCalendar';
 import { quoteForDay, quoteForNow } from '../quoteOfDay';
 import { homeGreeting, nextHomeUpdate } from '../homeGreeting';
 import { doneDays, isScheduled } from '../habitsView';
 import { TickTickContext, TickTickHabitsContext } from '../tickTickContext';
-import { monthlyFocusGoals } from '../monthlyFocus';
+import { MAX_MONTHLY_FOCUS, monthlyFocusGoals, toggleMonthlyFocus } from '../monthlyFocus';
 import { goalPeak } from '../nextPeak';
 import { menuIconSrc } from '../menuIcons';
 import { useMenuTheme } from '../menuTheme';
 import HomeBanner from './HomeBanner';
 import HomeYearSummary from './HomeYearSummary';
+import { isBoolean, useDeviceSetting } from './useDeviceSetting';
+import ScreenDialog from './ScreenDialog';
 import './HomeDashboard.css';
 
 type Props = {
@@ -23,33 +25,40 @@ type Props = {
   ownerId: string;
   onSphere: (id: string | null) => void;
   onQuests: () => void;
+  onTaskList: () => void;
   onIntegration: () => void;
   onCreate: () => void;
   onStart: () => void;
   onNavigate: (page: string) => void;
+  onChange: Dispatch<SetStateAction<GameState>>;
+  onOpenTask: (id: string) => void;
+  onOpenHabit: (id: string) => void;
   renderQuest: (quest: Quest) => ReactNode;
 };
 
 const homeDate = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', month: 'long', day: 'numeric' });
 
-function TodayProgress({ kind, label, done, total, onClick }: {
-  kind: 'tasks' | 'quests'; label: string; done: number; total: number; onClick: () => void;
+function TodayProgress({ kind, label, empty, done, total, onClick }: {
+  kind: 'tasks' | 'quests'; label: string; empty: string; done: number; total: number; onClick: () => void;
 }) {
-  return <button type="button" className={`home-today-progress home-today-progress-${kind}`} aria-label={`${label}, выполнено ${done} из ${total}`} onClick={onClick}>
+  return <button type="button" className={`home-today-progress home-today-progress-${kind}`} aria-label={total ? `${label}, выполнено ${done} из ${total}` : empty} onClick={onClick}>
     <img src={menuIconSrc(kind)} alt="" width={32} height={32} />
-    <span>{label}</span>
-    <strong>{done}<span>/{total}</span></strong>
+    <span>{total ? label : empty}</span>
+    {total > 0 && <strong>{done}<span>/{total}</span></strong>}
     <span className="home-today-meter" aria-hidden="true"><i style={{ width: `${total ? 100 * done / total : 0}%` }} /></span>
   </button>;
 }
 
 export default function HomeDashboard({
-  state, ownerId, onSphere, onQuests, onIntegration, onCreate, onStart,
-  onNavigate, renderQuest,
+  state, ownerId, onSphere, onQuests, onTaskList, onIntegration, onCreate, onStart,
+  onNavigate, onChange, onOpenTask, onOpenHabit, renderQuest,
 }: Props) {
   const tickTick = useContext(TickTickContext);
   const tickTickHabits = useContext(TickTickHabitsContext);
   const [theme] = useMenuTheme();
+  const [focusPicker, setFocusPicker] = useState(false);
+  const [bannerHidden, setBannerHidden] = useDeviceSetting(`pyl-home-banner:${ownerId}`, false, isBoolean);
+  const [yearHidden, setYearHidden] = useDeviceSetting(`pyl-home-year:${ownerId}`, false, isBoolean);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     let timer = 0;
@@ -82,11 +91,15 @@ export default function HomeDashboard({
   const todayKey = localDate(now);
   const tasks = questsForCalendarDay(state.quests, todayKey);
   const tasksDone = tasks.filter(task => task.done).length;
+  const undatedCount = openTaskCount(state.quests.filter(task => !calendarItem(task)));
+  const nextTask = tasks.find(task => !task.done && !task.wontDo);
   const habits = (state.habits ?? []).filter(habit => habit.ownerId === ownerId && isScheduled(habit, todayKey));
   const habitsDone = habits.filter(habit =>
     doneDays(habit, state.habitCompletions ?? [], tickTickHabits?.external.get(habit.id)).has(todayKey),
   ).length;
-  const peaks = monthlyFocusGoals(state, now).map(goal => goalPeak(state, goal, now));
+  const nextHabit = habits.find(habit => !doneDays(habit, state.habitCompletions ?? [], tickTickHabits?.external.get(habit.id)).has(todayKey));
+  const selectedGoals = monthlyFocusGoals(state, now);
+  const peaks = selectedGoals.map(goal => goalPeak(state, goal, now));
   const currentStreak = streak(state.activeDates);
   const monday = new Date(now);
   monday.setDate(now.getDate() - (now.getDay() + 6) % 7);
@@ -104,18 +117,37 @@ export default function HomeDashboard({
         <h2>{homeGreeting(now, state.profile.name)}</h2>
         <p>{quoteForDay(now).text}</p>
         <div className="home-daily-progress" role="group" aria-label="Прогресс на сегодня">
-          <TodayProgress kind="tasks" label="Задачи" done={tasksDone} total={tasks.length} onClick={onQuests} />
-          <TodayProgress kind="quests" label="Привычки" done={habitsDone} total={habits.length} onClick={() => onNavigate('quests')} />
+          <TodayProgress kind="tasks" label="Задачи" empty="На сегодня задач нет" done={tasksDone} total={tasks.length} onClick={onQuests} />
+          <TodayProgress kind="quests" label="Привычки" empty="На сегодня привычек нет" done={habitsDone} total={habits.length} onClick={() => onNavigate('quests')} />
         </div>
+        {undatedCount > 0 && <button className="text-button home-up-next" onClick={onTaskList}>Открытых задач без даты — {undatedCount}</button>}
+        {nextTask ? <button className="text-button home-up-next" onClick={() => onOpenTask(nextTask.id)}>Следующая задача — {nextTask.name}</button>
+          : nextHabit && <button className="text-button home-up-next" onClick={() => onOpenHabit(nextHabit.id)}>Следующая привычка — {nextHabit.title}</button>}
       </section>
-      <HomeBanner
+      {bannerHidden ? <button className="text-button home-expand-banner" onClick={() => setBannerHidden(false)}>Показать баннер «Ты творец своей истории»</button> : <HomeBanner
         peaks={peaks}
         demo={state.profile.mode === 'demo'}
         onContinue={() => onNavigate('goals')}
         onNavigate={onNavigate}
-        onChooseFocus={() => onSphere(null)}
+        onChooseFocus={() => setFocusPicker(true)}
         onStart={onStart}
-      />
+        onCollapse={() => setBannerHidden(true)}
+      />}
+      {focusPicker && <ScreenDialog label="Главные проекты месяца" className="quick-task-dialog" onClose={() => setFocusPicker(false)}>
+        <section className="panel quick-task-form">
+          <h2>Главные проекты месяца</h2>
+          <p>Выбрано {selectedGoals.length} из {MAX_MONTHLY_FOCUS}</p>
+          {state.goals.length ? state.goals.map(goal => {
+            const checked = selectedGoals.some(item => item.id === goal.id);
+            return <p key={goal.id}><label><input type="checkbox" checked={checked} disabled={!checked && selectedGoals.length >= MAX_MONTHLY_FOCUS} onChange={() => {
+              onChange(current => {
+                try { return toggleMonthlyFocus(current, goal.id, now); } catch { return current; }
+              });
+            }} /> {goal.name}</label></p>;
+          }) : <p>Сначала добавь проект.</p>}
+          <button type="button" className="primary-button" onClick={() => setFocusPicker(false)}>Готово</button>
+        </section>
+      </ScreenDialog>}
       <section className="home-panel home-today">
         <div className="home-section-title">
           <h2>Мои задачи на сегодня <span>{tasks.length - tasksDone}</span></h2>
@@ -195,7 +227,10 @@ export default function HomeDashboard({
           </div>
         </section>
       </div>
-      <HomeYearSummary state={state} onSphere={onSphere} />
+      <div className="home-year-section">
+        <button type="button" className="text-button" aria-expanded={!yearHidden} onClick={() => setYearHidden(!yearHidden)}>{yearHidden ? 'Показать годовые итоги' : 'Свернуть годовые итоги'}</button>
+        {!yearHidden && <HomeYearSummary state={state} onSphere={onSphere} />}
+      </div>
     </div>
   );
 }

@@ -95,7 +95,7 @@ try {
     await page.reload();
     await page.locator('.account-brand').waitFor();
     await page.screenshot({ path: `work/logo-${suffix}.png`, fullPage: true });
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.locator('.app-shell').waitFor();
     const demo = page.getByRole('button', { name: 'Сначала посмотреть демо', exact: true });
     if (await demo.isVisible()) await demo.click();
@@ -208,7 +208,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.goto(home + '#city');
     await page.reload();
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.locator('.app-shell').waitFor();
     assert.deepEqual(errors, []);
     console.log(`${width}×${height}: login, icons, sidebar/footer, live navigation, unchanged progress and route reload OK`);

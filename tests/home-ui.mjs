@@ -11,6 +11,7 @@ import { completeHabit, saveHabit } from '../src/personalQuests.ts';
 
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const dayAtNoon = new Date(`${today}T12:00:00+03:00`);
+const tomorrowAtNoon = new Date(dayAtNoon.getTime() + 86400000);
 let seed = newAccountGame('Тест главной');
 seed.profile.onboardingComplete = true;
 for (const name of ['Фокус А', 'Фокус Б', 'Фокус В', 'Запасная цель']) {
@@ -32,6 +33,7 @@ for (const id of ids.slice(0, 3)) seed = toggleMonthlyFocus(seed, id);
 seed = saveTask(seed, { id: 'checked-today', name: 'Завершённая сегодня', sphere: 'health', difficulty: 'Simple', dueAt: today });
 seed = completeQuest(seed, 'checked-today');
 seed = saveTask(seed, { name: 'Открытая сегодня', sphere: 'health', difficulty: 'Simple', dueAt: today });
+seed = saveTask(seed, { name: 'Открытая завтра', sphere: 'health', difficulty: 'Simple', dueAt: tomorrowAtNoon.toISOString().slice(0, 10) });
 for (const title of ['Вода', 'Прогулка']) {
   seed = saveHabit(seed, { title, sphere: 'health', iconId: 'water', unit: 'раз', targetValue: 1, weekdays: [0, 1, 2, 3, 4, 5, 6], rewardCoins: 0 }, 'local');
   seed.habits.at(-1).timezoneMinutes = 180;
@@ -82,6 +84,7 @@ try {
     const rows = [...new Set(tiles.map(tile => tile.top))].sort((a, b) => a - b);
     if (width >= 1280) assert.equal(rows.length, 1);
     const intro = page.locator('.home-mobile-intro');
+    const nav = page.getByRole('navigation', { name: 'Быстрый доступ' });
     assert.equal(await intro.isVisible(), mobile);
     if (mobile) {
       assert.equal(rows.length, 3);
@@ -91,6 +94,8 @@ try {
       assert.ok((await intro.locator('time').innerText()).toLowerCase().includes(new Intl.DateTimeFormat('ru-RU', { weekday: 'long', timeZone: 'Europe/Moscow' }).format(dayAtNoon)));
       await intro.getByRole('button', { name: 'Задачи, выполнено 1 из 2' }).waitFor();
       await intro.getByRole('button', { name: 'Привычки, выполнено 1 из 2' }).waitFor();
+      const tasksTile = nav.getByRole('button', { name: 'Мои задачи, на сегодня запланировано 2', exact: true });
+      assert.equal(await tasksTile.locator('.pyl-tab-badge').innerText(), '2');
     }
     if (width === 390) {
       const quote = await intro.locator('p').innerText();
@@ -98,13 +103,18 @@ try {
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));
       await intro.getByRole('heading', { name: 'Добрый вечер, Тест главной! 🌙' }).waitFor();
       assert.equal(await intro.locator('p').innerText(), quote);
-      await page.clock.setFixedTime(new Date(dayAtNoon.getTime() + 86400000));
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await page.clock.setFixedTime(tomorrowAtNoon);
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
       await page.waitForFunction(text => document.querySelector('.home-mobile-intro p')?.textContent !== text, quote);
+      await nav.getByRole('button', { name: 'Мои задачи, на сегодня запланировано 1', exact: true }).waitFor();
+      await page.clock.setFixedTime(new Date(tomorrowAtNoon.getTime() + 86400000));
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      const emptyTasksTile = nav.getByRole('button', { name: 'Мои задачи', exact: true });
+      await emptyTasksTile.waitFor();
+      assert.equal(await emptyTasksTile.locator('.pyl-tab-badge').count(), 0);
       await page.clock.setFixedTime(dayAtNoon);
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
-      const nav = page.getByRole('navigation', { name: 'Быстрый доступ' });
       await intro.getByRole('button', { name: 'Привычки, выполнено 1 из 2' }).click();
       await page.getByRole('img', { name: 'Сегодня выполнено 1 из 2' }).waitFor();
       await nav.getByRole('button', { name: 'Главная', exact: true }).click();

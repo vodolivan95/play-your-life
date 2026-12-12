@@ -17,10 +17,10 @@ const moreIds: readonly MenuIconId[] = ['tasks', 'spheres', 'budget', 'city', 't
 
 const isPinnedList = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 16 && value.every(id => typeof id === 'string');
 
-export default function MobileNav({ page, state, questCount, onNavigate, owner = false, onMode, ownerId }: {
+export default function MobileNav({ page, state, todayTaskCount, onNavigate, owner = false, onMode, ownerId }: {
   page: string;
   state: GameState;
-  questCount: number;
+  todayTaskCount: number;
   onNavigate: (id: string) => void;
   owner?: boolean;
   ownerId: string;
@@ -101,9 +101,9 @@ export default function MobileNav({ page, state, questCount, onNavigate, owner =
           </button>
         )) : mobileQuickSections.map(id => {
           const label = navigation.find(item => item.id === id)?.label;
-          const badge = id === 'tasks' ? questCount : 0;
+          const badge = id === 'tasks' ? todayTaskCount : 0;
           return (
-            <button key={id} type="button" className="pyl-tab" aria-current={!open && page === id ? 'page' : undefined} aria-label={badge > 0 ? `${label}, активных: ${badge}` : undefined} onClick={() => go(id)}>
+            <button key={id} type="button" className="pyl-tab" aria-current={!open && page === id ? 'page' : undefined} aria-label={badge > 0 ? `${label}, на сегодня запланировано ${badge}` : undefined} onClick={() => go(id)}>
               <span className="pyl-tab-icon">
                 <img className="pyl-tab-art" src={menuIconSrc(id)} alt="" width={28} height={28} />
                 {badge > 0 && <span className="pyl-tab-badge" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>}

@@ -25,7 +25,7 @@ import FutureVision from './components/FutureVision';
 import { isOurPage, isPairAccount, lastPageOf, ourRoute, readOurRoute, rememberPage, storedMode } from './ourLife';
 import type { LifeMode } from './ourLife';
 import { CityAppearanceContext } from './cityAppearanceContext';
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction, ReactNode, RefObject } from 'react';
 import Icon from './components/Icon';
 import './components/Overlay.css';
@@ -68,7 +68,7 @@ import TickTickConnection from './components/TickTickConnection';
 import TickTickInboxDialog from './components/TickTickInboxDialog';
 import { TickTickContext, TickTickHabitsContext } from './tickTickContext';
 import useTickTickHabits from './useTickTickHabits';
-import { openTaskCount } from './tasksCalendar';
+import { openTaskCount, questsForCalendarDay } from './tasksCalendar';
 import {
   achievements,
   completeQuest,
@@ -200,6 +200,9 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   useEffect(() => { rememberPage(page); }, [page]);
   const [goalOrigin, setGoalOrigin] = useState<string | null>(null);
   const [today, setToday] = useState(dateKey);
+  const todayTaskCount = useMemo(() => questsForCalendarDay(state.quests, today)
+    .filter(task => !task.wontDo && (!task.ownerId || task.ownerId === (userId ?? 'local'))).length,
+  [state.quests, today, userId]);
   const tickTickHabits = useTickTickHabits(tickTick, state, setState, userId ?? 'local', today);
   const [focusedGoalId, setFocusedGoalId] = useState<string | null>(() => readGoalRoute()?.goalId ?? null);
   const [goalLocation, setGoalLocation] = useState(readGoalRoute);
@@ -1045,7 +1048,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             </footer>
           </main>
         </div>
-        <MobileNav owner={owner} ownerId={userId ?? 'local'} page={page} state={state} questCount={taskBadge} onNavigate={id => navigate(id, true)} onMode={switchMode} />
+        <MobileNav owner={owner} ownerId={userId ?? 'local'} page={page} state={state} todayTaskCount={todayTaskCount} onNavigate={id => navigate(id, true)} onMode={switchMode} />
         {modal === 'quick-task' && <QuickTaskForm ownerId={userId ?? 'local'} onClose={closeModal}
           onSave={name => {
             setState(current => saveCustomQuest(current, { name, sphere: selected ?? 'tasks', difficulty: 'Simple' }, userId ?? 'local'));

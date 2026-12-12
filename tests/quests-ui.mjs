@@ -3,11 +3,10 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 
-// «Мои задачи» (бывшие «Квесты»): в левом меню — кнопка, на телефоне — в шторке «Ещё».
+// «Мои задачи» (бывшие «Квесты»): в левом меню — кнопка, на телефоне — в быстром доступе.
 async function openTasks(page, mobile) {
   if (mobile) {
-    await page.locator(".pyl-tabbar").getByRole("button", { name: /^Ещё/ }).click();
-    await page.locator(".pyl-more").getByRole("button", { name: /^Мои задачи/ }).click();
+    await page.locator(".pyl-tabbar").getByRole("button", { name: /^Мои задачи/ }).click();
   } else {
     await page.locator(".sidebar").getByRole("button", { name: /^Мои задачи/ }).click();
   }
@@ -102,7 +101,7 @@ try {
       localStorage.setItem("play-your-life-v1", JSON.stringify(seeded));
     });
     await page
-      .getByRole("button", { name: "Продолжить игру на этом устройстве" })
+      .getByRole("button", { name: "Начать без аккаунта" })
       .click();
     const homeToday = page.locator(".home-today");
     assert.equal(await homeToday.locator(".quest-row").count(), 1, "главная показывает только задачу, назначенную на сегодня");
@@ -195,6 +194,7 @@ try {
       .click();
     let d = page.locator(".task-editor-draft section.twin");
     await d.getByLabel("Название задачи").fill("Пробежать 10 км");
+    if (mobile) await d.getByRole("button", { name: "Дополнительные поля", exact: true }).click();
     await d.getByRole("button", { name: /Спорт/ }).click();
     await d.getByLabel("Сложность", { exact: true }).selectOption("Very Hard");
     assert.equal(await d.getByLabel("Награда: 80 XP", { exact: true }).count(), 1);
@@ -243,10 +243,12 @@ try {
     assert.equal(await card.getByRole("button", { name: "Продолжить", exact: true }).count(), 0);
     await card.locator(".gtl-row").click();
     await page.getByRole("dialog", { name: /Пробежать 10 км/ }).getByRole("button", { name: "Выполнить", exact: true }).click();
-    await page.locator(".pyl-celebration button").click();
+    const celebration = page.locator(".pyl-celebration");
+    await celebration.getByRole("button", { name: "Отменить выполнение", exact: true }).waitFor();
+    await celebration.getByRole("button", { name: "Продолжить →", exact: true }).click();
     await page.reload();
     await page
-      .getByRole("button", { name: "Продолжить игру на этом устройстве" })
+      .getByRole("button", { name: "Начать без аккаунта" })
       .click();
     await openTasks(page, mobile);
     const state = await page.evaluate(() =>

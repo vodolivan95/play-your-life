@@ -13,13 +13,15 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import App from './App';
 import { isTaskReviewMode } from './taskReviewMode';
 import BrandLogo from './components/BrandLogo';
+import GuestTransfer from './components/GuestTransfer';
+import AccountConflictFields from './components/AccountConflictFields';
 import { auth, database } from './firebaseClient';
 import { firebaseSave } from './firebaseSave';
 import { AccountSave } from './accountPersistence';
 import { accountStorage } from './accountStorage';
 import type { SaveSnapshot } from './accountPersistence';
 import { newAccountGame } from './accountGame';
-import { backupText } from './backup';
+import { backupText, restoreBackup, stateStorageKey } from './backup';
 import type { GameState } from './game';
 import './account.css';
 
@@ -66,14 +68,14 @@ function download(state: GameState, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-// Игра без аккаунта не синхронизируется между устройствами, поэтому для обычных игроков
-// такой вариант скрыт: прогресс должен сохраняться для всех в облаке. Автоматизированным
-// браузерам (проверки сайта в tests/*-ui.mjs) он остаётся доступен — иначе каждую проверку
-// пришлось бы заводить настоящий аккаунт Firebase и трогать рабочую базу.
-function isAutomatedBrowser(): boolean {
-  return typeof navigator !== 'undefined' && navigator.webdriver === true;
+const deviceGameSession = 'pyl-device-game';
+function rememberDeviceGame(enabled: boolean) {
+  try { sessionStorage.setItem(deviceGameSession, enabled ? '1' : '0'); } catch { /* Режим остаётся доступным в открытой вкладке. */ }
 }
-function Login({ onGuest }: { onGuest: () => void }) {
+function resumeDeviceGameOffline() {
+  try { return !navigator.onLine && sessionStorage.getItem(deviceGameSession) === '1'; } catch { return false; }
+}
+function Login({ onGuest, deviceGame }: { onGuest: () => void; deviceGame: GameState | null }) {
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
   const [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
@@ -228,16 +230,22 @@ function Login({ onGuest }: { onGuest: () => void }) {
         >
           Забыли пароль?
         </button>
-        {isAutomatedBrowser() && (
-          <button className="secondary-button" disabled={busy} onClick={onGuest}>
-            Продолжить игру на этом устройстве
-          </button>
-        )}
+        {deviceGame && <details>
+          <summary>Записи, доступные для переноса</summary>
+          <p>После входа сверим этот список с записями аккаунта.</p>
+          <ul>
+            {deviceGame.quests.filter(task => !task.done && !task.wontDo && !task.planning?.archivedAt).map(task => <li key={`task:${task.id}`}>Задача · {task.name}</li>)}
+            {deviceGame.goals.filter(goal => !goal.rewarded).map(goal => <li key={`goal:${goal.id}`}>Проект · {goal.name}</li>)}
+            {(deviceGame.habits ?? []).filter(habit => habit.isActive).map(habit => <li key={`habit:${habit.id}`}>Привычка · {habit.title}</li>)}
+          </ul>
+        </details>}
+        <button className="secondary-button" disabled={busy} onClick={onGuest}>Начать без аккаунта</button>
+        <small>Задачи, проекты и прогресс сохраняются в этом браузере или приложении.</small>
       </section>
     </div>
   );
 }
-function CloudGame({ user }: { user: User }) {
+function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; deviceGame: GameState | null; onDismissTransfer: () => void }) {
   const [unit, setUnit] = useState<{
     engine: AccountSave;
     snapshot: SaveSnapshot;
@@ -254,15 +262,17 @@ function CloudGame({ user }: { user: User }) {
     const unsubscribe = engine.subscribe((snapshot) =>
       setUnit({ engine, snapshot }),
     );
-    const start = () =>
-      engine.start(() =>
+    let starting: Promise<void> | null = null;
+    const start = () => (starting ??= engine.start(() =>
         newAccountGame(
           user.displayName || user.email?.split('@')[0] || 'Игрок',
         ),
-      );
+      ).finally(() => { starting = null; }));
     void start();
     const sync = () => {
-      if (document.visibilityState !== 'hidden') void engine.flush();
+      if (document.visibilityState === 'hidden' || !navigator.onLine) return;
+      if (engine.current.state) void engine.flush();
+      else if (engine.current.status === 'error') void start();
     };
     // Свернули вкладку или закрыли страницу: неотправленное уходит сразу, не ожидая паузы.
     const leave = () => {
@@ -292,12 +302,14 @@ function CloudGame({ user }: { user: User }) {
     );
     const timer = setInterval(sync, 60000);
     window.addEventListener('online', sync);
+    window.addEventListener('pyl-app-resume', sync);
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', visibility);
     return () => {
       live();
       clearInterval(timer);
       window.removeEventListener('online', sync);
+      window.removeEventListener('pyl-app-resume', sync);
       window.removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', visibility);
       unsubscribe();
@@ -334,6 +346,7 @@ function CloudGame({ user }: { user: User }) {
     <div className="account-bar">
       <span>{user.email}</span>
       <span role="status">{unit?.snapshot.message || 'Загружаем игру…'}</span>
+      {unit?.snapshot.syncedAt && <span>Последний обмен · {new Date(unit.snapshot.syncedAt).toLocaleString('ru-RU')}</span>}
       {unit?.snapshot.state && (
         <button
           onClick={() => {
@@ -406,6 +419,7 @@ function CloudGame({ user }: { user: User }) {
           </button>
           {snapshot.remote && (
             <>
+              <AccountConflictFields local={snapshot.state!} cloud={snapshot.remote.state} onApply={fields => engine.chooseFields(fields)} />
               <button
                 className="secondary-button"
                 onClick={() =>
@@ -448,13 +462,27 @@ function CloudGame({ user }: { user: User }) {
         </section>
       </div>
     );
+  if (deviceGame) return <div className="account-screen"><section className="account-card">
+    <AccountBrand />
+    <GuestTransfer device={deviceGame} cloud={snapshot.state!} ownerId={user.uid} onImport={next => engine.change(next)} onClose={onDismissTransfer} />
+  </section></div>;
+  const syncStatus = snapshot.status === 'saved' ? 'Сохранено в аккаунте' : snapshot.status === 'saving' || snapshot.status === 'pending' ? 'Отправляется' : 'На устройстве';
+  const pendingRecords = engine.pendingRecords;
   return (
     <App
       state={snapshot.state!}
       userId={user.uid}
       userEmail={user.email}
       tickTickToken={() => user.getIdToken()}
-      accountTools={bar}
+      accountStatus={syncStatus}
+      accountTools={<>{bar}{engine.pending && <details>
+        <summary>Ожидает синхронизации · {pendingRecords.length}</summary>
+        {pendingRecords.map(record => <p key={`${record.collection}:${record.id}`}>
+          {record.label} · {record.action}{' '}
+          <button type="button" className="secondary-button" disabled={snapshot.status === 'saving'} onClick={() => void engine.retryRecord(record)}>Повторить отправку</button>
+        </p>)}
+        <button type="button" className="secondary-button" disabled={snapshot.status === 'saving'} onClick={() => void engine.flush()}>Синхронизировать все изменения</button>
+      </details>}</>}
       onChange={(next) => {
         const state = engine.current.state;
         if (state)
@@ -465,7 +493,8 @@ function CloudGame({ user }: { user: User }) {
 }
 export default function AccountRoot() {
   const [user, setUser] = useState<User | null | undefined>(undefined),
-    [guest, setGuest] = useState(isTaskReviewMode);
+    [guest, setGuest] = useState(() => isTaskReviewMode() || resumeDeviceGameOffline());
+  const [deviceGame, setDeviceGame] = useState<GameState | null>(null);
   useEffect(() => onAuthStateChanged(auth, setUser), []);
   if (!guest && user === undefined)
     return (
@@ -473,7 +502,7 @@ export default function AccountRoot() {
         <div className="account-startup" role="status"><BrandLogo /><p>Подключаем аккаунт…</p></div>
       </div>
     );
-  if (!guest && user) return <CloudGame key={user.uid} user={user} />;
+  if (!guest && user) return <CloudGame key={user.uid} user={user} deviceGame={deviceGame} onDismissTransfer={() => setDeviceGame(null)} />;
   if (guest)
     return (
       <App
@@ -484,6 +513,12 @@ export default function AccountRoot() {
               const url = new URL(location.href);
               url.searchParams.delete('local-preview');
               history.replaceState(null, '', url);
+              try {
+                const raw = localStorage.getItem(stateStorageKey);
+                const local = raw ? restoreBackup(raw) : null;
+                setDeviceGame(local?.profile.mode === 'personal' ? local : null);
+              } catch { setDeviceGame(null); }
+              rememberDeviceGame(false);
               setGuest(false);
             }}>
               Войти / Зарегистрироваться
@@ -492,5 +527,5 @@ export default function AccountRoot() {
         }
       />
     );
-  return <Login onGuest={() => setGuest(true)} />;
+  return <Login deviceGame={deviceGame} onGuest={() => { rememberDeviceGame(true); setGuest(true); }} />;
 }

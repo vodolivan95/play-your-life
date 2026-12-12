@@ -4,9 +4,13 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { newAccountGame } from '../src/accountGame.ts';
+import { completeQuest } from '../src/game.ts';
 import { saveGoal, saveStage, saveTask } from '../src/planning.ts';
 import { toggleMonthlyFocus } from '../src/monthlyFocus.ts';
+import { completeHabit, saveHabit } from '../src/personalQuests.ts';
 
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const dayAtNoon = new Date(`${today}T12:00:00+03:00`);
 let seed = newAccountGame('Тест главной');
 seed.profile.onboardingComplete = true;
 for (const name of ['Фокус А', 'Фокус Б', 'Фокус В', 'Запасная цель']) {
@@ -25,6 +29,14 @@ longStage.name = 'Этап с очень длинным названием, ко
 longStage.completionCondition = 'Завершить сложный и подробный результат проекта без скачков интерфейса при переключении между проектами';
 seed = saveTask(seed, { name: 'Шаг фокуса А', sphere: 'health', difficulty: 'Simple', goalId: ids[0], stageId: stageIds[ids[0]] });
 for (const id of ids.slice(0, 3)) seed = toggleMonthlyFocus(seed, id);
+seed = saveTask(seed, { id: 'checked-today', name: 'Завершённая сегодня', sphere: 'health', difficulty: 'Simple', dueAt: today });
+seed = completeQuest(seed, 'checked-today');
+seed = saveTask(seed, { name: 'Открытая сегодня', sphere: 'health', difficulty: 'Simple', dueAt: today });
+for (const title of ['Вода', 'Прогулка']) {
+  seed = saveHabit(seed, { title, sphere: 'health', iconId: 'water', unit: 'раз', targetValue: 1, weekdays: [0, 1, 2, 3, 4, 5, 6], rewardCoins: 0 }, 'local');
+  seed.habits.at(-1).timezoneMinutes = 180;
+}
+seed = completeHabit(seed, seed.habits[0].id, 'local');
 const seedJson = JSON.stringify(seed);
 const port = 5194;
 const url = `http://127.0.0.1:${port}/`;
@@ -49,31 +61,67 @@ try {
       if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1', json);
     }, seedJson);
     const page = await context.newPage();
+    await page.clock.setFixedTime(dayAtNoon);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const enter = async () => {
-      await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+      await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
       await page.locator('.home-dashboard').waitFor();
     };
     await page.goto(url);
     await enter();
     const tiles = await page.locator('.dashboard-header').locator(
-      '.dashboard-clock, .dashboard-date, .dashboard-search, .home-weather, .dashboard-metric, .dashboard-profile, .dashboard-theme .pyl-theme',
+      ':is(.dashboard-clock, .dashboard-date, .dashboard-search, .home-weather, .dashboard-metric, .dashboard-profile, .dashboard-theme .pyl-theme):visible',
     ).evaluateAll(elements => elements.map(element => {
       const { top, left, right, height } = element.getBoundingClientRect();
       return { top, left, right, height };
     }));
-    assert.equal(tiles.length, 8);
-    assert.ok(tiles.every(tile => tile.height === 52 && tile.left >= 0 && tile.right <= width + 1), `Размеры плиток верхней панели (${width}px)`);
-    const rows = [...new Set(tiles.map(tile => tile.top))];
+    const mobile = width <= 760;
+    assert.equal(tiles.length, mobile ? 7 : 8);
+    assert.ok(tiles.every(tile => tile.height === (mobile ? 44 : 52) && tile.left >= 0 && tile.right <= width + 1), `Размеры плиток верхней панели (${width}px)`);
+    const rows = [...new Set(tiles.map(tile => tile.top))].sort((a, b) => a - b);
     if (width >= 1280) assert.equal(rows.length, 1);
-    if (width <= 760) {
-      assert.deepEqual(tiles.map(tile => rows.indexOf(tile.top)), [0, 0, 1, 2, 3, 3, 4, 4]);
-      assert.ok(rows.slice(1).every((top, i) => top - rows[i] === 60));
-      assert.equal(tiles[2].left, tiles[0].left);
-      assert.equal(tiles[2].right, tiles[1].right);
-      assert.equal(tiles[3].left, tiles[2].left);
-      assert.equal(tiles[3].right, tiles[2].right);
+    const intro = page.locator('.home-mobile-intro');
+    assert.equal(await intro.isVisible(), mobile);
+    if (mobile) {
+      assert.equal(rows.length, 3);
+      assert.deepEqual(rows.slice(1).map((top, i) => top - rows[i]), [50, 50]);
+      assert.equal(await intro.locator('h2').innerText(), 'Добрый день, Тест главной! 👋');
+      assert.equal(await intro.locator('time').getAttribute('dateTime'), today);
+      assert.ok((await intro.locator('time').innerText()).toLowerCase().includes(new Intl.DateTimeFormat('ru-RU', { weekday: 'long', timeZone: 'Europe/Moscow' }).format(dayAtNoon)));
+      await intro.getByRole('button', { name: 'Задачи, выполнено 1 из 2' }).waitFor();
+      await intro.getByRole('button', { name: 'Привычки, выполнено 1 из 2' }).waitFor();
+    }
+    if (width === 390) {
+      const quote = await intro.locator('p').innerText();
+      await page.clock.setFixedTime(new Date(`${today}T18:00:00+03:00`));
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await intro.getByRole('heading', { name: 'Добрый вечер, Тест главной! 🌙' }).waitFor();
+      assert.equal(await intro.locator('p').innerText(), quote);
+      await page.clock.setFixedTime(new Date(dayAtNoon.getTime() + 86400000));
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await page.waitForFunction(text => document.querySelector('.home-mobile-intro p')?.textContent !== text, quote);
+      await page.clock.setFixedTime(dayAtNoon);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
+      const nav = page.getByRole('navigation', { name: 'Быстрый доступ' });
+      await intro.getByRole('button', { name: 'Привычки, выполнено 1 из 2' }).click();
+      await page.getByRole('img', { name: 'Сегодня выполнено 1 из 2' }).waitFor();
+      await nav.getByRole('button', { name: 'Главная', exact: true }).click();
+      await intro.getByRole('button', { name: 'Задачи, выполнено 1 из 2' }).click();
+      await page.locator('main.screen-tasks').waitFor();
+      await nav.getByRole('button', { name: 'Главная', exact: true }).click();
+      const homeY = await page.evaluate(() => { window.scrollTo({ top: 420, behavior: 'instant' }); return window.scrollY; });
+      assert.ok(homeY > 0);
+      await nav.getByRole('button', { name: 'Привычки', exact: true }).click();
+      await page.locator('.hb-page').waitFor();
+      const habitsY = await page.evaluate(() => { window.scrollTo({ top: 155, behavior: 'instant' }); return window.scrollY; });
+      assert.ok(habitsY > 0);
+      await nav.getByRole('button', { name: 'Главная', exact: true }).click();
+      await page.waitForFunction(top => Math.abs(window.scrollY - top) <= 1, homeY);
+      await nav.getByRole('button', { name: 'Привычки', exact: true }).click();
+      await page.waitForFunction(top => Math.abs(window.scrollY - top) <= 1, habitsY);
+      await nav.getByRole('button', { name: 'Главная', exact: true }).click();
     }
     assert.equal(await page.locator('.home-focus, .home-player, .home-spheres, .home-main-goal, .home-reward, .home-schedule, .home-habits').count(), 0);
     assert.equal(await page.locator('.account-bar').count(), 0, 'Панели аккаунта нет на главной');

@@ -116,10 +116,14 @@ function NextPeakCard({ peaks, onChooseFocus }: { peaks: NextPeak[]; onChooseFoc
   </aside>;
 }
 
-export default function HomeBanner({ peaks, demo, onContinue, onNavigate, onChooseFocus, onStart, extra }: {
-  peaks: NextPeak[]; demo: boolean; onContinue: () => void; onNavigate: (page: string) => void; onChooseFocus: () => void; onStart: () => void; extra?: ReactNode;
+export default function HomeBanner({ peaks, demo, onContinue, onNavigate, onChooseFocus, onStart, onCollapse, extra }: {
+  peaks: NextPeak[]; demo: boolean; onContinue: () => void; onNavigate: (page: string) => void; onChooseFocus: () => void; onStart: () => void; onCollapse?: () => void; extra?: ReactNode;
 }) {
   return <section className="peak-banner" aria-label="Главная вершина и проекты месяца">
+    {onCollapse && <div className="home-banner-toggle">
+      <button type="button" className="text-button" onClick={onChooseFocus}>Выбор проектов месяца</button>
+      <button type="button" className="text-button" onClick={onCollapse}>Свернуть баннер</button>
+    </div>}
     <div className="peak-stage">
       <BannerArt />
       <div className="peak-main">

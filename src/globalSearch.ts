@@ -94,12 +94,14 @@ export function searchEverything(state: GameState, rawQuery: string, limit = 8):
     const rank = matchRank(quest.name, query);
     if (rank < 0) continue;
     const sphere = spheres.find((s) => s.id === quest.sphere);
+    const project = state.goals.find(goal => goal.id === quest.goalId)?.name;
+    const planned = (quest.dueAt || quest.startsAt)?.slice(0, 10).split('-').reverse().join('.');
     push(
       {
         kind: 'task',
         id: quest.id,
         title: quest.name,
-        subtitle: `${KIND_LABEL.task} · ${sphere?.name ?? quest.sphere}${quest.done ? ' · выполнена' : ''}`,
+        subtitle: [KIND_LABEL.task, project ?? sphere?.name ?? quest.sphere, planned ?? 'Без даты', quest.done && 'Выполнена'].filter(Boolean).join(' · '),
         icon: sphere?.icon ?? '📝',
       },
       rank,

@@ -35,6 +35,36 @@ jobs:
         if: failure()
         run: tail -n 120 firestore-debug.log
 
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - run: npm ci
+      - name: Build Android APK
+        env:
+          VITE_TICKTICK_BRIDGE_URL: ${{ vars.VITE_TICKTICK_BRIDGE_URL }}
+        run: npm run build:android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-your-life-android
+          path: android/app/build/outputs/apk/preview/app-preview.apk
+          if-no-files-found: error
+
   quests-ui:
     runs-on: ubuntu-latest
     steps:
@@ -66,6 +96,7 @@ jobs:
         run: node tests/ticktick-flow-ui.mjs
       - run: npm run build
       - run: node tests/logo-ui.mjs
+      - run: node tests/offline-pwa-ui.mjs
       - name: Save mobile and desktop previews
         if: always()
         uses: actions/upload-artifact@v4
@@ -116,6 +147,8 @@ jobs:
       - run: npx playwright install chromium
       - name: Walk through every section on desktop and phone (no errors, no blank screens)
         run: npm run test:smoke-ui
+      - name: Verify phone forms, safe areas and the bottom navigation
+        run: node tests/phone-forms-ui.mjs
       - name: Verify room exit remains available while loading
         run: node tests/room-loading-ui.mjs
       - name: Verify focus persistence and single recording on desktop and phone

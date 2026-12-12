@@ -1,11 +1,12 @@
 import './TickTickInbox.css';
 import { useContext, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import type { GameState } from '../game';
+import type { GameState, Quest } from '../game';
 import TaskCreationForm from './TaskCreationForm';
 import { remoteFields } from '../ticktick';
 import { TickTickContext } from '../tickTickContext';
-import { formatIncomingDate, goalsForSphere, incomingForScope, openStages } from '../ticktickInbox';
+import type { TickTickManager } from '../tickTickContext';
+import { canLinkIncomingTask, formatIncomingDate, goalsForSphere, incomingForScope, openStages } from '../ticktickInbox';
 import type { IncomingChoice, IncomingScope, IncomingTask } from '../ticktickInbox';
 
 const pageSize = 20;
@@ -28,13 +29,15 @@ export function IncomingTaskEditor({ item, state, onChange, scope, onClose, onAc
       }} />;
 }
 
-function Row({ item, state, onChange, busy, listName, scope, onAccept, onDismiss, onDelete }: {
+function Row({ item, state, onChange, busy, listName, scope, candidates, onAccept, onDismiss, onDelete }: {
   item: IncomingTask; state: GameState; onChange: Dispatch<SetStateAction<GameState>>; busy: boolean;
   listName: string; scope?: IncomingScope;
+  candidates: Quest[];
   onAccept: (choice: IncomingChoice) => Promise<string>; onDismiss: () => Promise<void>; onDelete: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
+  const [selected, setSelected] = useState('');
   async function run(action: () => Promise<unknown>) {
     try { setError(''); await action(); } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось выполнить действие.'); }
   }
@@ -44,6 +47,16 @@ function Row({ item, state, onChange, busy, listName, scope, onAccept, onDismiss
       <div className="ticktick-inbox-meta"><span className="ticktick-pill">Список: {listName}</span>
         <span className="ticktick-pill">{formatIncomingDate(item.remote.dueDate) || 'Без срока'}</span></div>
     </div>
+    {candidates.length > 0 && <div className="quick-task-actions">
+      <label>Возможный дубль <select value={selected} onChange={event => setSelected(event.target.value)}>
+        <option value="">Выбрать задачу из игры</option>
+        {candidates.map(task => <option key={task.id} value={task.id}>{task.name} · {state.goals.find(goal => goal.id === task.goalId)?.name ?? 'Без проекта'} · {task.dueAt?.slice(0, 10) ?? 'Без даты'}</option>)}
+      </select></label>
+      <button type="button" className="secondary-button" disabled={busy || !selected} onClick={() => {
+        const task = candidates.find(candidate => candidate.id === selected);
+        if (task) void run(() => onAccept({ sphere: task.sphere, goalId: task.goalId ?? '', linkLocalId: task.id }));
+      }}>Связать с существующей</button>
+    </div>}
     <div className="ticktick-inbox-actions">
       <button className="ticktick-sort-button" disabled={busy} onClick={() => setOpen(true)}>Разобрать</button>
       <button className="text-button" disabled={busy} onClick={() => void run(onDismiss)}>Пропустить</button>
@@ -61,28 +74,30 @@ export default function TickTickInbox({ state, onChange, scope }: { state: GameS
   const [notice, setNotice] = useState('');
   const active = Boolean(manager?.connection && manager.connected && state.profile.mode !== 'demo');
   // Функции менеджера создаются заново при каждом рендере: берём свежую из ссылки, а таймер не пересоздаём.
-  const load = useRef<() => Promise<void>>(async () => {});
+  const load = useRef<TickTickManager['loadIncoming'] | null>(null);
   useEffect(() => { if (manager) load.current = manager.loadIncoming; });
   useEffect(() => {
     if (!active) return;
-    void load.current();
+    void load.current?.();
   }, [active]);
-  if (!manager || !active) return null;
+  if (!manager?.connection || !active) return null;
+  const { connection } = manager;
   const names = new Map(manager.projects.map((p) => [p.id, p.name]));
-  const items = incomingForScope(manager.incoming, manager.connection!, scope);
+  const items = incomingForScope(manager.incoming, connection, scope);
   const visibleItems = items.slice(0, shown);
   const mapped = !scope || Boolean(manager.connection?.sphereLists?.[scope.sphereId]);
   return <section className="ticktick-inbox" aria-label="Входящие из TickTick">
     <div className="ticktick-inbox-head">
       <h3>Входящие из TickTick{items.length > 0 && <span className="ticktick-badge-count" aria-label={`Задач: ${items.length}`}>{items.length}</span>}</h3>
       <span className="ticktick-inbox-note">Без ограничения по сроку{manager.inboxNew > 0 ? ` · новых: ${manager.inboxNew}` : ''}</span>
-      <button className="ticktick-refresh" disabled={manager.busy} onClick={() => void manager.refreshAll()}>{manager.inboxBusy ? 'Проверяем…' : 'Обновить'}</button>
+      <button className="ticktick-refresh" disabled={manager.busy || manager.offline} onClick={() => void manager.refreshAll()}>{manager.inboxBusy ? 'Проверяем…' : 'Обновить'}</button>
     </div>
     {manager.inboxError && <p className="transfer-message" role="alert">{manager.inboxError}</p>}
     {!mapped && <p className="empty">Сопоставь эту сферу со списком в настройках TickTick ниже и сохрани настройки.</p>}
     {mapped && !items.length && !manager.inboxError && <p className="empty">{manager.inboxBusy ? 'Загружаем входящие…' : scope ? 'Новых задач в списке этой сферы нет.' : 'Новых задач в сопоставленных списках нет.'}</p>}
       {items.length > 0 && <ul className="ticktick-inbox-list">
       {visibleItems.map((item) => <Row key={`${scope?.sphereId ?? ''}:${scope?.goalId ?? ''}:${scope?.stageId ?? ''}:${item.remote.id}`} item={item} state={state} onChange={onChange} busy={manager.busy} scope={scope}
+        candidates={state.quests.filter(task => canLinkIncomingTask(task, connection, item))}
         listName={names.get(item.projectId) ?? 'без названия'}
         onAccept={async (choice) => { const message = await manager.acceptIncoming(item.remote.id, choice); setNotice(message); return message; }}
         onDismiss={() => manager.dismissIncoming(item.remote.id)}

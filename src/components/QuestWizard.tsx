@@ -35,6 +35,7 @@ export default function QuestWizard({
   onClose,
   onQuest,
   taskLabels = [],
+  draftKey,
   onHabit,
 }: {
   quest?: Quest;
@@ -43,6 +44,7 @@ export default function QuestWizard({
   habitMode?: boolean;
   initial?: Partial<Quest>;
   taskLabels?: TaskLabel[];
+  draftKey?: string;
   onClose: () => void;
   onQuest: (
     q: Partial<Quest> & Pick<Quest, "name" | "sphere" | "difficulty">,
@@ -210,6 +212,7 @@ export default function QuestWizard({
           state={state}
           quest={quest}
           initial={initial}
+          draftKey={draftKey}
           taskLabels={taskLabels}
           onClose={onClose}
           onSave={(task, labels) => {

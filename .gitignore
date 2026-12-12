@@ -5,6 +5,9 @@ dist/
 .env.*
 !.env.example
 *.log
+android/.gradle/
+android/**/build/
+android/local.properties
 .DS_Store
 .vscode/
 

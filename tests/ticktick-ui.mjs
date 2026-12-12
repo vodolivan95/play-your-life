@@ -124,7 +124,7 @@ try {
     await panel(page).getByText('Доступ к TickTick подтверждён.',{exact:false}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Восстановить из файла'}).isDisabled(),true,'confirmed connections protect restored plans from automatic export');
     assert.equal(await panel(page).locator('select').count(),12);
-    assert.equal(await panel(page).getByLabel('Автоматически синхронизировать и проверять TickTick каждые 5 минут, пока сайт открыт').isChecked(),true);
+    assert.equal(await panel(page).getByLabel('Автоматически синхронизировать связанные задачи, пока приложение открыто').isChecked(),true);
     assert.equal(await panel(page).getByLabel('Список TickTick: Английский').locator('option').filter({hasText:'Заметки'}).count(),0);
     await panel(page).getByLabel('Список TickTick: Английский').selectOption('english');
     await panel(page).getByLabel('Список TickTick: Спорт').selectOption('fitness');
@@ -168,15 +168,13 @@ try {
     page.once('dialog',d=>d.accept());
     await panel(page).getByRole('button',{name:'Обновить подключение'}).click();
     await panel(page).getByText('Доступ к TickTick подтверждён.',{exact:false}).waitFor();
-    await panel(page).getByLabel('Автоматически синхронизировать и проверять TickTick каждые 5 минут, пока сайт открыт').check();
-    assert.equal(await panel(page).getByLabel('Автоматически синхронизировать и проверять TickTick каждые 5 минут, пока сайт открыт').isChecked(),true,'auto-update is on by default');
+    await panel(page).getByLabel('Автоматически синхронизировать связанные задачи, пока приложение открыто').check();
+    assert.equal(await panel(page).getByLabel('Автоматически синхронизировать связанные задачи, пока приложение открыто').isChecked(),true,'auto-update is on by default');
     await ctx.setOffline(true);
     account(uid).tasks.get('remote-task-'+uid).status=2;
-    await panel(page).getByRole('button',{name:'Синхронизировать сейчас'}).click();
     await panel(page).getByText('Нет сети.',{exact:false}).waitFor();
+    assert.equal(await panel(page).getByRole('button',{name:'Синхронизировать сейчас'}).isDisabled(),true);
     assert.equal((await stateOf(page,uid)).xp,0);
-    // Статус синхронизации (0.76.0, раздел 6): ошибка последней попытки видна явно, с пометкой «нужен повтор/переподключение».
-    await panel(page).getByText('Последняя попытка обмена завершилась ошибкой',{exact:false}).waitFor();
     await ctx.setOffline(false);
     await page.waitForFunction(uid => JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid)).xp === 20, uid);
     await panel(page).getByText('Связанные задачи проектов синхронизированы.',{exact:true}).waitFor();
@@ -198,7 +196,7 @@ try {
     account(uid).unavailable=false;
     await page.evaluate(()=>window.dispatchEvent(new Event('online')));
     await panel(page).getByText('Доступ к TickTick подтверждён.',{exact:false}).waitFor();
-    assert.equal(await panel(page).getByLabel('Автоматически синхронизировать и проверять TickTick каждые 5 минут, пока сайт открыт').isChecked(),true);
+    assert.equal(await panel(page).getByLabel('Автоматически синхронизировать связанные задачи, пока приложение открыто').isChecked(),true);
     assert.equal((await stateOf(page,uid)).xp,20);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('fixture-login-')),false);

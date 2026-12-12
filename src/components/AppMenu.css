@@ -145,26 +145,85 @@
 
 /* ---------- Нижняя панель телефона ---------- */
 .pyl-tabbar, .pyl-more, .pyl-more-backdrop { display: none; }
-@media (max-width: 760px) {
+.app-quick-task-bar { display: flex; justify-content: end; margin-bottom: 6px; }
+.app-quick-task { min-height: 44px; }
+@media (max-width: 760px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .app-shell.pyl-shell {
+    --pyl-tabbar-height: max(152px, 9.5rem);
+    --pyl-tabbar-inset: calc(10px + env(safe-area-inset-bottom));
+    --pyl-tabbar-clearance: calc(var(--pyl-tabbar-height) + var(--pyl-tabbar-inset));
+    padding-top: env(safe-area-inset-top);
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    overflow-x: clip;
+  }
+  .app-shell.pyl-shell:has(.pyl-tabbar-our) { --pyl-tabbar-height: 74px; }
   .app-shell.pyl-shell .sidebar.pyl-menu { display: none; }
   .app-shell.pyl-shell .main-wrap { margin-left: 0; }
-  .app-shell.pyl-shell .main-wrap > main { padding-bottom: 124px; }
-  .pyl-tabbar { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; height: 74px; box-sizing: border-box; padding: 0 8px 8px; border-radius: 28px; display: flex; align-items: flex-end; justify-content: space-between; background: var(--m-glass); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); border: 1.5px solid var(--m-line); box-shadow: 0 14px 40px var(--m-shadow); z-index: 40; }
+  .app-shell.pyl-shell .main-wrap > main { padding-bottom: calc(var(--pyl-tabbar-clearance) + 32px); }
+  .app-shell.pyl-shell > .toast { left: 50%; bottom: calc(var(--pyl-tabbar-clearance) + 8px); max-width: calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)); width: max-content; pointer-events: none; animation: none; }
+  .app-shell.pyl-shell > .toast:has(button) { pointer-events: auto; }
+  .pyl-tabbar { position: fixed; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: var(--pyl-tabbar-inset); max-width: 560px; margin: 0 auto; height: var(--pyl-tabbar-height); box-sizing: border-box; padding: 0 8px 8px; border-radius: 28px; display: flex; align-items: flex-end; justify-content: space-between; background: var(--m-glass); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); border: 1.5px solid var(--m-line); box-shadow: 0 14px 40px var(--m-shadow); z-index: 40; }
   .pyl-tabbar .pyl-tab { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 0; border: 0; background: transparent; color: var(--m-muted); font: inherit; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; cursor: pointer; }
   .pyl-tabbar .pyl-tab[aria-current='page'] { color: var(--m-accent-soft); font-weight: 800; }
   .pyl-tab-icon { position: relative; width: 44px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
-  .pyl-tabbar .pyl-tab[aria-current='page'] .pyl-tab-icon { background: var(--m-pill); }
+  .pyl-tabbar-our .pyl-tab[aria-current='page'] .pyl-tab-icon { background: var(--m-pill); }
   .pyl-tab-art { display: block; width: 28px; height: 28px; filter: drop-shadow(0 2px 3px rgba(20, 40, 90, .3)); }
-  .pyl-tab-orb img { display: block; width: 40px; height: 40px; filter: drop-shadow(0 2px 3px rgba(20, 40, 90, .35)); }
-  .pyl-tab-badge { position: absolute; right: 2px; top: -2px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #ef7188; color: #fff; border: 2px solid var(--m-solid); display: grid; place-items: center; font-size: 11px; font-weight: 800; line-height: 1; }
-  .pyl-tabbar .pyl-tab-center { margin-top: -30px; color: var(--m-accent-soft); font-weight: 800; }
-  .pyl-tab-orb { width: 62px; height: 62px; box-sizing: border-box; border-radius: 50%; background: var(--m-accent-grad); border: 4px solid var(--m-solid); color: var(--m-accent-text); box-shadow: 0 0 0 2px rgba(245, 196, 81, .45), 0 10px 26px rgba(240, 168, 28, .45); display: flex; align-items: center; justify-content: center; }
-  .pyl-tabbar[data-theme='light'] .pyl-tab-orb { box-shadow: 0 0 0 2px rgba(10, 132, 255, .4), 0 10px 26px rgba(10, 132, 255, .45); }
-  .pyl-tabbar .pyl-tab-center[aria-current='page'] .pyl-tab-orb { box-shadow: 0 0 0 3px var(--m-accent), 0 10px 26px rgba(10, 132, 255, .45); }
+  .pyl-tab-badge { position: absolute; right: -3px; top: -2px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box; border-radius: 9px; background: var(--m-accent); color: var(--m-accent-text); border: 1px solid var(--m-solid); display: grid; place-items: center; font-size: 10px; font-weight: 800; line-height: 1; }
+  .pyl-tabbar-quick {
+    --quick-dock: linear-gradient(180deg, #1a2a3e, #0b182a 45%, #101e30);
+    --quick-dock-edge: #53617b;
+    --quick-card: linear-gradient(145deg, #203147, #111e30 70%, #132136);
+    --quick-card-edge: #34445a;
+    --quick-card-shine: #d3e2ff24;
+    --quick-gold: #ffdd84;
+    --quick-active: linear-gradient(145deg, #4a4338, #2b2c2d 55%, #3a3225);
+    display: grid;
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    align-items: stretch;
+    padding: 10px 9px 14px;
+    border: 1px solid var(--quick-dock-edge);
+    border-bottom-color: #b29661;
+    border-radius: 22px;
+    background: var(--quick-dock);
+    box-shadow: inset 0 1px 5px var(--quick-card-shine), inset 0 -2px 6px #e1ae5833, 0 12px 30px var(--m-shadow);
+  }
+  .pyl-tabbar-quick[data-theme='light'] {
+    --quick-dock: linear-gradient(180deg, #f8fbff, #e6effc);
+    --quick-dock-edge: #a4bbd9;
+    --quick-card: linear-gradient(155deg, #fff, #edf4fe);
+    --quick-card-edge: #b9c9df;
+    --quick-card-shine: #fff9;
+    --quick-gold: #75500f;
+    --quick-active: linear-gradient(155deg, #fff8df, #ffedc5);
+  }
+  .pyl-tabbar-quick .pyl-tab {
+    justify-content: center;
+    gap: 2px;
+    min-height: 0;
+    padding: 2px;
+    border: 1px solid var(--quick-card-edge);
+    border-radius: 12px;
+    background: var(--quick-card);
+    box-shadow: inset 0 1px 3px var(--quick-card-shine), 0 2px 4px #07101f38;
+    color: var(--m-text);
+    font-size: clamp(12px, 3.3vw, 13px);
+    text-align: center;
+    line-height: 1.1;
+  }
+  .pyl-tabbar-quick .pyl-tab-icon { width: 46px; height: 34px; flex: none; }
+  .pyl-tabbar-quick .pyl-tab-art { width: 34px; height: 34px; }
+  .pyl-tabbar-quick .pyl-tab-badge { top: 0; right: -2px; min-width: 19px; height: 19px; border-color: var(--quick-card-edge); background: #ffda7c; color: #2a1e04; }
+  .pyl-tabbar-quick .pyl-tab:is([aria-current='page'], [aria-expanded='true']) {
+    border-color: #ffdc80;
+    background: var(--quick-active);
+    box-shadow: inset 0 0 8px #ffc75372, 0 0 7px #ffbd5370;
+    color: var(--quick-gold);
+  }
 
   .pyl-more-backdrop { position: fixed; inset: 0; display: block; width: 100%; padding: 0; border: 0; background: rgba(3, 6, 18, .6); z-index: 36; }
-  .pyl-more[data-theme='light'] ~ .pyl-more-backdrop { background: rgba(30, 55, 100, .3); }
-  .pyl-more { position: fixed; left: 8px; right: 8px; bottom: calc(94px + env(safe-area-inset-bottom)); max-width: 544px; margin: 0 auto; max-height: calc(100dvh - 120px); overflow-y: auto; box-sizing: border-box; padding: 10px 16px 18px; border-radius: 30px; background: var(--m-sheet); border: 1.5px solid var(--m-line); box-shadow: 0 -18px 50px var(--m-shadow); color: var(--m-text); display: flex; flex-direction: column; gap: 14px; z-index: 38; }
+  .pyl-more-backdrop[data-theme='light'] { background: rgba(30, 55, 100, .3); }
+  .pyl-more { position: fixed; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: calc(var(--pyl-tabbar-clearance) + 10px); max-width: 544px; margin: 0 auto; max-height: calc(100dvh - env(safe-area-inset-top) - var(--pyl-tabbar-clearance) - 30px); overflow-y: auto; box-sizing: border-box; padding: 10px 16px 18px; border-radius: 30px; background: var(--m-sheet); border: 1.5px solid var(--m-line); box-shadow: 0 -18px 50px var(--m-shadow); color: var(--m-text); display: flex; flex-direction: column; gap: 14px; z-index: 38; }
   .pyl-grabber { align-self: center; width: 44px; height: 5px; border-radius: 3px; background: var(--m-muted); opacity: .5; flex: none; }
   .pyl-more-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .pyl-more-item, .pyl-more-theme { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px; border-radius: 20px; background: var(--m-card); border: 1.5px solid var(--m-card-line); color: var(--m-text); font: inherit; font-size: 12px; font-weight: 700; text-align: center; line-height: 1.15; box-sizing: border-box; }
@@ -173,6 +232,24 @@
   .pyl-more-item img { display: block; width: 48px; height: 48px; filter: drop-shadow(0 3px 4px rgba(20, 40, 90, .3)); }
   .pyl-more-theme { justify-content: center; padding-left: 8px; padding-right: 8px; }
   .pyl-more .pyl-player-meta { font-size: 11px; }
+  .pyl-more details > label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  :is(.modal-close, .pyl-dialog-top button, .fin-modal .icon-button, .peak-card-controls button, .hb-link) { min-width: 48px; min-height: 48px; }
+  :is(.pyl-screen-dialog, .pyl-more) :is(input, select, button) { max-inline-size: 100%; }
+  :is(.pyl-screen-dialog, .pyl-more) :is(label, button, summary), .pyl-tab { overflow-wrap: anywhere; }
+  :is(.pyl-tabbar .pyl-tab, .pyl-more-item) { touch-action: manipulation; transition: filter .14s, transform .14s; }
+  :is(.pyl-tabbar .pyl-tab, .pyl-more-item):active { filter: brightness(1.16); transform: scale(.97); }
+}
+
+@media (max-width: 760px) and (max-height: 430px), (max-width: 1023px) and (max-height: 430px) and (orientation: landscape) and (pointer: coarse) {
+  .app-shell.pyl-shell:has(.pyl-tabbar-quick) { --pyl-tabbar-height: max(128px, 8rem); }
+  .pyl-tabbar-quick { padding-block: 6px 8px; }
+  .pyl-tabbar-quick .pyl-tab-icon, .pyl-tabbar-quick .pyl-tab-art { height: 27px; }
+  .pyl-tabbar-quick .pyl-tab-art { width: 27px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.pyl-tabbar .pyl-tab, .pyl-more-item) { transition: none; }
+  :is(.pyl-tabbar .pyl-tab, .pyl-more-item):active { transform: none; }
 }
 
 /* 0.89.9: в меню 14 пунктов (+ «Заметки») — на низких окнах строки чуть ниже, чтобы «Профиль» помещался. */

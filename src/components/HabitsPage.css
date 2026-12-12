@@ -146,8 +146,13 @@
 .hb-bars small { font-size: 11px; font-weight: 700; color: var(--hb-muted); white-space: nowrap; }
 
 /* форма */
-.hb-overlay { position: fixed; inset: 0; z-index: 80; background: rgba(6, 12, 28, .62); backdrop-filter: blur(6px); display: flex; align-items: flex-start; justify-content: center; padding: 28px 16px; overflow-y: auto; }
-.hb-form { width: 100%; max-width: 560px; box-sizing: border-box; padding: 18px 24px 26px; border-radius: 32px; background: rgba(28, 37, 64, .96); color: #fff; border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 30px 80px rgba(0, 0, 0, .5); display: grid; gap: 18px; font-family: var(--font); }
+.pyl-screen-dialog.hb-overlay {
+  align-items: flex-start;
+  padding: max(28px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.hb-overlay::backdrop { background: rgba(6, 12, 28, .62); backdrop-filter: blur(6px); }
+.hb-form { width: 100%; max-width: 560px; min-width: 0; max-height: 100%; box-sizing: border-box; padding: 18px 24px 26px; border-radius: 32px; background: rgba(28, 37, 64, .96); color: #fff; border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 30px 80px rgba(0, 0, 0, .5); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; font-family: var(--font); overflow-y: auto; overscroll-behavior: contain; }
+.hb-form > fieldset { min-width: 0; }
 :root[data-theme='light'] .hb-form { background: rgba(255, 255, 255, .98); color: #163556; border-color: #dbe3f1; }
 .hb-form-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .hb-form-top strong { font-size: 17px; }
@@ -156,7 +161,7 @@
 .hb-link:disabled { color: #6c7aa0; cursor: not-allowed; }
 .hb-form-head { display: flex; align-items: center; gap: 16px; }
 .hb-form-icon { width: 80px; height: 80px; flex: none; border-radius: 26px; display: flex; align-items: center; justify-content: center; font-size: 42px; box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .55), 0 12px 26px rgba(0, 0, 0, .35); }
-.hb-field { display: grid; gap: 8px; flex: 1; min-width: 0; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #8e9bb8; }
+.hb-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; flex: 1; min-width: 0; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #8e9bb8; }
 .hb-field input { width: 100%; min-width: 0; height: 52px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .08); color: inherit; font: inherit; font-size: 18px; font-weight: 700; text-transform: none; letter-spacing: 0; }
 :root[data-theme='light'] .hb-field input { background: #eef3fb; }
 .hb-field input:focus-visible, .hb-chip:focus-visible, .hb-day:focus-visible, .hb-level:focus-visible, .hb-check:focus-visible, .hb-row-main:focus-visible, .hb-btn:focus-visible, .hb-add:focus-visible, .hb-seg button:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 2px; }
@@ -184,7 +189,7 @@
 .hb-create:disabled { background: rgba(255, 255, 255, .08); color: #6c7aa0; cursor: not-allowed; }
 
 @media (max-width: 760px) {
-  .hb-page { gap: 16px; }
+  .hb-page { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .hb-head { flex-wrap: nowrap; align-items: flex-start; }
   .hb-head h1 { font-size: 30px; }
   .hb-head p { font-size: 13px; }
@@ -218,9 +223,13 @@
   .hb-tiles b { font-size: 18px; }
   .hb-bars.is-weeks > div:nth-child(even) small { visibility: hidden; }
   .hb-bars { gap: 6px; }
-  .hb-overlay { padding: 12px 8px; }
+  .pyl-screen-dialog.hb-overlay { padding: max(12px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
   .hb-form { padding: 14px 16px 22px; border-radius: 26px; }
   .hb-form-row { flex-direction: column; }
+}
+
+@media (max-width: 360px) {
+  .hb-head { flex-wrap: wrap; gap: 10px; }
 }
 
 /* 0.89.7: дублирующий заголовок страницы «Привычки» и дата скрыты — остаётся заголовок раздела. */

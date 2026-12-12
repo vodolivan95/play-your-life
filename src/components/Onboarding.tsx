@@ -1,4 +1,3 @@
-import { MAX_SPHERE_LEVEL } from '../sphereProgress';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { avatars, personalState, spheres } from '../game';
@@ -167,17 +166,17 @@ export default function Onboarding({
       setError('Укажи своё имя.');
       return;
     }
-    if (step < 3) {
+    if (step < 2) {
       setStep(step + 1);
       return;
     }
     try {
       onComplete(
-        personalState({ name, avatar }, scores, {
+        personalState({ name, avatar }, scores, goalName.trim() ? {
           name: goalName,
           sphere: goalSphere,
           target: Number(target),
-        }),
+        } : undefined),
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Проверь данные.');
@@ -200,7 +199,7 @@ export default function Onboarding({
         </p>
         <div className="welcome-features">
           <span>⚡ Задачи и XP</span>
-          <span>🌱 10 сфер жизни</span>
+          <span>🌱 {spheres.length} сфер жизни</span>
           <span>🎯 Твои проекты</span>
         </div>
         <button
@@ -222,26 +221,22 @@ export default function Onboarding({
       <div
         className="onboarding-steps"
         role="group"
-        aria-label={`Шаг ${step} из 3`}
+        aria-label={`Шаг ${step} из 2`}
       >
-        {[1, 2, 3].map((n) => (
+        {[1, 2].map((n) => (
           <span key={n} className={n <= step ? 'active' : ''} />
         ))}
       </div>
-      <div className="eyebrow">ШАГ {step} ИЗ 3</div>
+      <div className="eyebrow">ШАГ {step} ИЗ 2</div>
       <h2>
         {step === 1
           ? 'Познакомимся?'
-          : step === 2
-            ? 'Твоя точка старта'
-            : 'К чему ты идёшь?'}
+          : 'К чему ты идёшь?'}
       </h2>
       <p className="muted">
         {step === 1
           ? 'Выбери имя и своего персонажа.'
-          : step === 2
-            ? 'Каждая сфера развивается отдельно за накопленный XP.'
-            : 'Выбери один проект, который важен именно тебе.'}
+          : 'Добавь первый проект сейчас или начни без него.'}
       </p>
       {step === 1 && (
         <>
@@ -261,21 +256,19 @@ export default function Onboarding({
           <AvatarPicker value={avatar} onChange={setAvatar} />
         </>
       )}
-      {step === 2 && <><div className="baseline-list">{spheres.map(s => <div className="baseline-row" key={s.id}><span>{s.icon} {s.name}</span><b>LVL 0 / {MAX_SPHERE_LEVEL}</b></div>)}</div><p className="score-note">Все сферы начинают с 0 XP. Уровень повышается постепенно за выполненные действия; его нельзя выставить вручную.</p></>}
-      {step === 3 && (
+      {step === 2 && (
         <>
           <label>
-            Главный проект
+            Главный проект (необязательно)
             <input
               autoFocus
-              required
               maxLength={100}
               value={goalName}
               onChange={(e) => setGoalName(e.target.value)}
               placeholder="Например, пробежать 10 километров"
             />
           </label>
-          <label>
+          {goalName.trim() && <><label>
             Сфера жизни
             <select
               aria-label="Сфера жизни"
@@ -305,13 +298,14 @@ export default function Onboarding({
             Если проект сложно измерить, используй 100: каждое значение будет
             процентом. За достижение — 200 XP.
           </p>
+          </>}
           <div className="start-summary">
             <span>
               <Avatar value={avatar} />
             </span>
             <div>
               <strong>{name.trim()}, твоё приключение начинается!</strong>
-              <small>Уровень 1 · 0 XP · Прогресс проекта 0%</small>
+              <small>Уровень 1 · Все сферы начинают с 0 XP</small>
             </div>
           </div>
           {profile.onboardingComplete && (
@@ -337,7 +331,7 @@ export default function Onboarding({
           ← Назад
         </button>
         <button className="primary-button" type="submit">
-          {step === 3 ? 'Начать играть' : 'Продолжить'}
+          {step === 2 ? 'Начать играть' : 'Продолжить'}
           <Icon name="arrow" size={16} />
         </button>
       </div>

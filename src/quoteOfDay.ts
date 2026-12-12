@@ -30,3 +30,8 @@ export function quoteForNow(now = new Date()): Quote {
   const index = hashString(key) % QUOTES.length;
   return QUOTES[index];
 }
+
+export function quoteForDay(now: Date): Quote {
+  const day = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000;
+  return QUOTES[((day % QUOTES.length) + QUOTES.length) % QUOTES.length];
+}

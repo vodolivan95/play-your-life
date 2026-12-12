@@ -31,13 +31,13 @@ async function assertNoDocumentOverflow(page, where) {
   );
 }
 async function openKeyResults(page, mobile) {
-  const continueGame = page.getByRole('button', { name: 'Продолжить игру на этом устройстве' });
+  const continueGame = page.getByRole('button', { name: 'Начать без аккаунта' });
   // `reload()` завершается до React-гидратации: locator ожидает штатную кнопку,
   // вместо того чтобы преждевременно принять ещё пустой DOM за уже открытую игру.
   await continueGame.click();
   await page.locator('.sidebar').waitFor({ state: 'attached' });
   if (mobile) {
-    await page.locator('.pyl-tabbar').getByRole('button', { name: /^Ещё/ }).click();
+    await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
     await page.locator('.pyl-more').getByRole('button', { name: /Ключевые итоги/ }).click();
   } else {
     await page.locator('.sidebar').getByRole('button', { name: /^Ключевые итоги/ }).click();

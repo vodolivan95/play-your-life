@@ -163,7 +163,7 @@
  :root .gw-project .pw-reward-strip .gw-reward-content > div { gap:8px 12px; font-size:13px; }
 }
 .pw-mobile-continue { display:none; }
-@media(max-width:600px) { :root .gw-project .pw-mobile-continue { display:block; position:sticky; bottom:calc(86px + env(safe-area-inset-bottom)); z-index:8; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; box-shadow:0 5px 25px #0006; } }
+@media(max-width:600px) { :root .gw-project .pw-mobile-continue { display:block; position:sticky; bottom:calc(var(--pyl-tabbar-clearance, 84px) + 2px); z-index:8; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; box-shadow:0 5px 25px #0006; } }
 :root .gw-project .pw-next > div:first-child { display:block; }
 :root .gw-project .primary-button:disabled { color:var(--ss-muted); background:var(--ss-panel-2); box-shadow:none; border:1px solid var(--ss-line); opacity:.7; }
 :root .gw-project .pw-sidebar-group .gw-card { background:none; box-shadow:none; }

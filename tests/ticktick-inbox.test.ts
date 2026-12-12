@@ -66,6 +66,26 @@ const remote = (
   status: 0,
   ...extra,
 });
+
+test('привязка входящей задачи сохраняет существующую задачу и не создаёт дубликат', () => {
+  const { state, connection } = setup();
+  const task = { id: 'existing', name: 'Урок английского', sphere: 'english', difficulty: 'Medium', xp: 20, done: false, notes: 'Мои заметки' };
+  state.quests = [task];
+  const incoming = {
+    remote: remote('matching', { title: ' урок английского ' }),
+    projectId: 'life',
+    sphere: 'english',
+  };
+  const choice = { sphere: 'english', goalId: '', linkLocalId: task.id };
+  const accepted = acceptIncomingTask(state, connection, incoming, choice);
+  assert.equal(accepted.state.quests.length, 1);
+  assert.equal(accepted.task.id, task.id);
+  assert.equal(accepted.task.notes, task.notes);
+  assert.equal(accepted.remoteUpdate, null);
+  assert.equal(accepted.connection.links[task.id].remoteId, incoming.remote.id);
+  assert.throws(() => acceptIncomingTask(accepted.state, accepted.connection, incoming, choice), /уже связаны/);
+});
+
 // Имитация сервера TickTick: список задач, обновление и выполнение.
 function bridge(initial: RemoteTask[]) {
   const tasks = new Map(initial.map((t) => [t.id, { ...t }]));

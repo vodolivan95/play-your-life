@@ -42,9 +42,17 @@ try {
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   browser = await chromium.launch({ executablePath: process.env.LIFEGAME_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
-  for (const [width, height] of [[320,900], [390,900], [768,900], [1440,900], [1440,700], [1440,600]]) {
+  for (const [width, height] of [[320,900], [390,900], [844,390], [768,900], [1440,900], [1440,700], [1440,600]]) {
     const suffix = `${width}${height < 900 ? `-h${height}` : ''}`;
-    const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 600, hasTouch: width < 600 });
+    const landscapePhone = width === 844;
+    const mobile = width < 600 || landscapePhone;
+    const page = await browser.newPage({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+    const safeArea = landscapePhone ? { top: 0, bottom: 24, left: 46, right: 46 }
+      : { top: width === 320 ? 32 : 0, bottom: width === 320 ? 40 : 0, left: 0, right: 0 };
+    if (mobile) {
+      const session = await page.context().newCDPSession(page);
+      await session.send('Emulation.setSafeAreaInsetsOverride', { insets: safeArea });
+    }
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(home);
@@ -87,7 +95,7 @@ try {
     await page.reload();
     await page.locator('.account-brand').waitFor();
     await page.screenshot({ path: `work/logo-${suffix}.png`, fullPage: true });
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.locator('.app-shell').waitFor();
     const demo = page.getByRole('button', { name: 'Сначала посмотреть демо', exact: true });
     if (await demo.isVisible()) await demo.click();
@@ -95,7 +103,7 @@ try {
       const state = JSON.parse(localStorage.getItem('play-your-life-v1'));
       return JSON.stringify({ goals:state.goals, quests:state.quests, xp:state.xp, coins:state.coins });
     });
-    if (width > 760) {
+    if (!mobile) {
       if (height >= 880) {
         await page.addStyleTag({ content:'.mfm-pan, .mfm-car, .mfm-boat, .mfm-bird { animation:none !important; }' });
         await cityArtwork(page, '.pyl-city-card .mfm-pan', 1200, 675);
@@ -122,16 +130,58 @@ try {
     } else {
       // 0.90.8: карта города в подвале убрана — в подвале логотип, название, версия и дата обновления.
       assert.equal(await page.locator('.mobile-city-footer').count(), 0);
+      await page.locator('.home-mobile-intro').waitFor();
+      await page.screenshot({ path: `work/logo-mobile-home-${suffix}.png`, animations: 'disabled' });
       assert.match(await page.locator('main.screen-home .footer').innerText(), /PLAY YOUR LIFE 2\.0[\s\S]*Версия \d+\.\d+\.\d+[\s\S]*Последнее обновление/);
       assert.equal(await page.locator('.dashboard-header .dashboard-theme .pyl-theme button').count(), 2);
-      assert.equal(await page.locator('.pyl-tabbar .pyl-tab').count(), 5);
-      await page.locator('.pyl-tabbar').getByRole('button', { name:'Проекты', exact:true }).click();
-      await page.locator('main.screen-goals').waitFor();
-      await page.locator('.pyl-tabbar').getByRole('button', { name:'Ещё', exact:true }).click();
-      assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 11); // 0.87.0: + «База знаний»; 0.89.9: + «Заметки»; 0.91.0: + «Моё будущее»
-      await page.locator('.pyl-more').getByRole('button', { name:'Ключевые итоги', exact:true }).click();
-      await page.locator('main.screen-statistics').waitFor();
-      assert.equal(await page.locator('.pyl-more').count(), 0);
+      const navButtons = page.locator('.pyl-tabbar-quick .pyl-tab');
+      assert.equal(await navButtons.count(), 6);
+      const cells = await navButtons.evaluateAll(buttons => buttons.map(button => {
+        const {top, left, right, bottom, width, height} = button.getBoundingClientRect();
+        return {top, left, right, bottom, width, height};
+      }));
+      assert.equal(new Set(cells.map(cell => cell.top)).size, 2);
+      assert.equal(new Set(cells.map(cell => cell.left)).size, 3);
+      assert.ok(cells.every(cell => Math.abs(cell.width - cells[0].width) < 1 && Math.abs(cell.height - cells[0].height) < 1), 'Все шесть кнопок одинакового размера');
+      assert.ok(cells.every(cell => cell.width >= 44 && cell.height >= 44 && cell.left >= safeArea.left && cell.right <= width - safeArea.right && cell.bottom <= height - safeArea.bottom), 'Кнопки нижней панели внутри безопасной области');
+      const shellTop = await page.locator('.app-shell').evaluate(shell => Number.parseFloat(getComputedStyle(shell).paddingTop));
+      assert.equal(shellTop, safeArea.top, 'Приложение учитывает верхнюю системную область');
+      const routes = ['home', 'tasks', 'quests', 'goals', 'budget'];
+      const labels = ['Главная', 'Мои задачи', 'Привычки', 'Проекты', 'Финансы', 'Ещё'];
+      assert.deepEqual(await navButtons.locator(':scope > span:last-child').allInnerTexts(), labels);
+      const icons = await navButtons.locator('img').evaluateAll(async images => {
+        await Promise.all(images.map(image => image.decode()));
+        return images.map(image => image.naturalWidth);
+      });
+      assert.equal(icons.length, 6);
+      assert.ok(icons.every(width => width > 0));
+      assert.equal(await navButtons.first().evaluate(button => getComputedStyle(button).borderTopColor), 'rgb(255, 220, 128)', 'Текущий раздел выделен золотой рамкой');
+      for (const [index, id] of routes.entries()) {
+        const button = navButtons.nth(index);
+        await button.click();
+        await page.locator(`main.screen-${id}`).waitFor();
+        assert.equal(await button.getAttribute('aria-current'), 'page');
+        if (id === 'budget') {
+          await page.locator('.fin-tabs').waitFor();
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `Вкладки «Финансов» не растягивают экран ${width}px`);
+        }
+        if (id === 'quests') {
+          await page.locator('.hb-head').waitFor();
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `«Привычки» не растягивают экран ${width}px`);
+        }
+      }
+      const more = page.locator('.pyl-tabbar-quick').getByRole('button', { name: 'Ещё', exact: true });
+      await more.click();
+      const sheet = await page.locator('.pyl-more').boundingBox();
+      assert.ok(sheet && sheet.y >= safeArea.top && sheet.y + sheet.height <= cells[0].top, 'Шторка открывается между системной строкой и нижним меню');
+      assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 10);
+      for (const [name, id] of [['Сферы жизни', 'spheres'], ['Ключевые итоги', 'statistics'], ['База знаний', 'knowledge'], ['Город', 'city']]) {
+        await page.locator('.pyl-more').getByRole('button', { name, exact:true }).click();
+        await page.locator(`main.screen-${id}`).waitFor();
+        assert.equal(await page.locator('.pyl-more').count(), 0);
+        assert.equal(await more.getAttribute('aria-current'), 'page');
+        if (id !== 'city') await more.click();
+      }
       await page.locator('.pyl-tabbar').getByRole('button', { name:'Главная', exact:true }).click();
       await page.locator('main.screen-home').waitFor();
       await page.evaluate(async () => {
@@ -158,7 +208,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.goto(home + '#city');
     await page.reload();
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.locator('.app-shell').waitFor();
     assert.deepEqual(errors, []);
     console.log(`${width}×${height}: login, icons, sidebar/footer, live navigation, unchanged progress and route reload OK`);

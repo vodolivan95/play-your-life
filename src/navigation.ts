@@ -23,3 +23,4 @@ export const navigation: { id: MenuIconId; label: string; icon: string; ownerOnl
 
 /** Пункты меню, видимые текущему аккаунту. */
 export const visibleNavigation = (owner: boolean) => navigation.filter((item) => owner || !item.ownerOnly);
+export const mobileQuickSections = ['home', 'tasks', 'quests', 'goals', 'budget'] as const;

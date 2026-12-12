@@ -1,8 +1,17 @@
 /** Текущая погода в Люберцах от Open-Meteo: бесплатно, без ключа, прямо из браузера. */
 export const weatherPoint = { lat: 55.669663, lon: 37.907137 };
-export const weatherEndpoint =
-  `https://api.open-meteo.com/v1/forecast?latitude=${weatherPoint.lat}&longitude=${weatherPoint.lon}` +
+export type WeatherPlace = { name: string; lat: number; lon: number };
+export const initialWeatherPlace: WeatherPlace = { name: 'Люберцы, Россия', ...weatherPoint };
+export function isWeatherPlace(value: unknown): value is WeatherPlace | false {
+  if (value === false) return true;
+  const place = value as Partial<WeatherPlace> | null;
+  return typeof place?.name === 'string' && place.name.length > 0 && place.name.length <= 160 &&
+    typeof place.lat === 'number' && Math.abs(place.lat) <= 90 && typeof place.lon === 'number' && Math.abs(place.lon) <= 180;
+}
+export const weatherUrl = ({ lat, lon }: Omit<WeatherPlace, 'name'>) =>
+  `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
   '&current=temperature_2m,weather_code,is_day&timeformat=unixtime&timezone=Europe%2FMoscow';
+export const weatherEndpoint = weatherUrl(weatherPoint);
 
 export type LiveWeather = { temp: number; code: number; day: boolean; time: number };
 

@@ -74,7 +74,7 @@ async function context(width) {
       if(data.revision !== a.settings.revision) { status=409; result={error:'Настройки изменены на другом устройстве. Обнови подключение перед сохранением.'}; }
       else { a.settings={...data,revision:data.revision+1}; result=a.settings; }
     }
-    else if(path === '/api/project') result = [{id:'english',name:'Мой английский'},{id:'fitness',name:'Тренировки'},{id:'budget',name:'Личный бюджет'},{id:'notes',name:'Заметки',kind:'NOTE'}];
+    else if(path === '/api/project') result = a.projects ?? [{id:'english',name:'Мой английский'},{id:'fitness',name:'Тренировки'},{id:'budget',name:'Личный бюджет'},{id:'notes',name:'Заметки',kind:'NOTE'}];
     else if(path.endsWith('/data')) result = {tasks:[...a.tasks.values()].filter(t=>t.projectId===path.split('/')[3] && t.status!==2).concat([{id:'foreign',projectId:'english',title:'Посторонняя задача',status:0}])};
     else if(path === '/create') {
       const id='remote-'+data.localId;
@@ -363,8 +363,7 @@ try {
   activePage = phone;
   phone.on('pageerror', e => pageErrors.push(e.message));
   await phone.goto(harness(phoneUid));
-  await phone.locator('.pyl-tabbar').getByRole('button', { name: /^Ещё/ }).tap();
-  await phone.locator('.pyl-more').getByRole('button', { name: /^Мои задачи/ }).tap();
+  await phone.locator('.pyl-tabbar').getByRole('button', { name: /^Мои задачи/ }).tap();
   await phone.getByRole('button', { name: 'Календарь', exact: true }).tap();
   const phoneCalendar = phone.getByRole('region', { name: 'Календарь задач' });
 
@@ -394,6 +393,18 @@ try {
   await linkedChip(alternate).waitFor({ state:'detached' });
   assert.equal(await linkedChip(phoneDay).count(), 0);
   assert.equal((await stateOf(phone, phoneUid)).quests.length, 1);
+
+  // После возвращения сети обновляются календарь и названия списков даже без автоотправки.
+  await phoneCtx.setOffline(true);
+  await phone.getByText('Офлайн · последние загруженные записи TickTick.').waitFor();
+  assert.equal(await phoneCalendar.getByRole('button', { name: /Задача TickTick на телефоне/ }).count(), 1);
+  phoneAccount.projects = [{ id: 'english', name: 'Переименованный список' }];
+  phoneAccount.tasks.get('phone-remote').title = 'Обновлено после возвращения сети';
+  const beforeReconnect = calls.length;
+  await phoneCtx.setOffline(false);
+  await phoneCalendar.getByRole('button', { name: /Обновлено после возвращения сети/ }).waitFor();
+  await phone.waitForFunction(uid => JSON.parse(localStorage.getItem('play-your-life-ticktick-v1:' + uid + ':projects') ?? '[]').some(p => p.name === 'Переименованный список'), phoneUid);
+  assert.equal(calls.slice(beforeReconnect).some(call => call.uid === phoneUid && call.method !== 'GET'), false);
   await phoneCtx.close();
   activePage = page;
 

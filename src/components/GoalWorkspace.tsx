@@ -1521,10 +1521,14 @@ export default function GoalWorkspace(p: Props) {
       {goal.paused && !stage && (
         <div className="gw-paused-banner">
           <span>Проект на паузе — срок и серия активности не учитываются</span>
+          <label>Дата пересмотра <input type="date" value={goal.reviewOn ?? ''} onChange={event => {
+            const reviewOn = event.target.value || null;
+            mutate(current => ({ ...current, goals: current.goals.map(item => item.id === goal.id ? { ...item, reviewOn } : item) }));
+          }} /></label>
           <button
             className="primary-button"
             onClick={() => {
-              if (mutate((s) => saveGoal(s, { ...goal, paused: false })))
+              if (mutate((s) => saveGoal(s, { ...goal, paused: false, reviewOn: null })))
                 p.onNotify('Проект возобновлён.');
             }}
           >
@@ -1610,7 +1614,7 @@ export default function GoalWorkspace(p: Props) {
               className="text-button gw-pause-toggle"
               onClick={() => {
                 const next = !goal.paused;
-                if (mutate((s) => saveGoal(s, { ...goal, paused: next })))
+                if (mutate((s) => saveGoal(s, { ...goal, paused: next, reviewOn: next ? goal.reviewOn ?? null : null })))
                   p.onNotify(
                     next
                       ? 'Проект на паузе — срок и серия активности не учитываются.'

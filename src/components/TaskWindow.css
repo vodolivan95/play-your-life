@@ -1928,3 +1928,6 @@
 
 .twin .twin-required { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
 .twin .twin-required input { width: 20px; height: 20px; flex: none; }
+.twin.twin-basic .twin-head { display: block; }
+.twin.twin-basic :is(.twin-ring, .twin-cover, .twin-info, .twin-sphere-picker, .twin-parameters, .twin-tabs, .twin-body) { display: none; }
+.twin-options { min-height: 44px; margin-inline-start: 12px; }

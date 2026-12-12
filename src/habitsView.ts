@@ -1,4 +1,4 @@
-import { habitDay } from './personalQuests.ts';
+import { habitDay, habitPaused } from './personalQuests.ts';
 import type { Habit, HabitCompletion } from './personalQuests.ts';
 
 /** Расчёты экрана «Привычки»: серии, статистика, календарь. Только чтение сохранения, награды не трогаются. */
@@ -25,14 +25,14 @@ export function lastDays(today: string, n: number): string[] {
 
 /** Дни выполнения привычки. `external` — дни, импортированные из TickTick: они показываются в календаре и сериях, но не дают наград. */
 export function doneDays(h: Habit, history: HabitCompletion[], external?: Iterable<string>): Set<string> {
-  return new Set([...history.filter((c) => c.habitId === h.id && c.rewardClaimed).map((c) => c.day), ...(external ?? [])]);
+  return new Set([...history.filter((c) => c.habitId === h.id && c.rewardClaimed && h.dailyMarks?.[c.day] === undefined).map((c) => c.day), ...(external ?? [])]);
 }
 function createdDay(h: Habit): string {
   return habitDay(h, new Date(h.createdAt));
 }
 /** Запланирован ли день: привычка активна, уже создана и день недели выбран. */
 export function isScheduled(h: Habit, day: string): boolean {
-  return h.isActive && day >= createdDay(h) && h.weekdays.includes(weekdayOf(day));
+  return h.isActive && day >= createdDay(h) && !habitPaused(h, day) && h.weekdays.includes(weekdayOf(day));
 }
 
 export function dayStatus(h: Habit, done: Set<string>, day: string, today: string): DayStatus {
@@ -49,7 +49,7 @@ export function liveStreak(h: Habit, done: Set<string>, today: string): number {
   const start = createdDay(h);
   let count = 0;
   for (let i = 0; i < 3660 && cursor >= start; i++, cursor = addDays(cursor, -1)) {
-    if (!h.weekdays.includes(weekdayOf(cursor))) continue;
+    if (!h.weekdays.includes(weekdayOf(cursor)) || habitPaused(h, cursor)) continue;
     if (!done.has(cursor)) break;
     count++;
   }

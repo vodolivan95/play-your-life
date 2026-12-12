@@ -53,7 +53,7 @@ try {
     s.quests.push({ id: "cal-range", name: "Многодневная задача", sphere: "sport", xp: 20, done: false, difficulty: "Medium", startsAt: rangeStart.toISOString(), dueAt: rangeEnd.toISOString() });
     localStorage.setItem("play-your-life-v1", JSON.stringify(s));
   });
-  await page.getByRole("button", { name: "Продолжить игру на этом устройстве" }).click();
+  await page.getByRole("button", { name: "Начать без аккаунта" }).click();
   await page.locator(".sidebar").getByRole("button", { name: /^Мои задачи/ }).click();
   // Список: сводка и блок «Задачи по целям и этапам» с фильтром.
   await page.locator(".tsum > div").first().waitFor();
@@ -208,7 +208,7 @@ try {
     localStorage.setItem('play-your-life-v1', JSON.stringify(s));
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+  await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
   await page.locator('.sidebar').getByRole('button', { name: /^Мои задачи/ }).click();
   await page.getByRole('button', { name: /^Задачи на сегодня/ }).click();
   const todayList = page.getByRole('region', { name: 'Задачи на сегодня', exact: true });

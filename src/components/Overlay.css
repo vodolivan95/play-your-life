@@ -26,3 +26,35 @@
 .pyl-overlay footer button {
   min-height: 40px;
 }
+
+dialog.pyl-screen-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.pyl-screen-dialog[open] { display: flex; justify-content: center; }
+
+.pyl-screen-dialog.quick-task-dialog { align-items: center; padding: 16px; }
+.quick-task-form { width: min(100%, 410px); max-height: 100%; overflow-y: auto; }
+.quick-task-form input { width: 100%; min-width: 0; min-height: 44px; }
+.quick-task-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: end; margin-top: 12px; }
+@media (max-width: 760px) {
+  .pyl-screen-dialog.quick-task-dialog { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .fin-modal .fin-modal-actions, .hb-form > .hb-create, dialog .planning-form > button[type='submit'] { position: sticky; bottom: 0; z-index: 1; }
+  .fin-modal .fin-modal-actions { background: inherit; }
+  :is(.hb-form-top, .dashboard-profile-text) { min-width: 0; }
+  .hb-form-top { flex-wrap: wrap; }
+}

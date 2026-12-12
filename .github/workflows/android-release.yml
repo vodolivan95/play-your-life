@@ -1,0 +1,53 @@
+name: Signed Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: android-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - run: npm ci
+      - name: Build and verify signed APK
+        env:
+          PYL_RELEASE_KEYSTORE_B64: ${{ secrets.PYL_RELEASE_KEYSTORE_B64 }}
+          PYL_RELEASE_STORE_PASSWORD: ${{ secrets.PYL_RELEASE_STORE_PASSWORD }}
+          PYL_RELEASE_KEY_ALIAS: ${{ secrets.PYL_RELEASE_KEY_ALIAS }}
+          PYL_RELEASE_KEY_PASSWORD: ${{ secrets.PYL_RELEASE_KEY_PASSWORD }}
+          VITE_TICKTICK_BRIDGE_URL: ${{ vars.VITE_TICKTICK_BRIDGE_URL }}
+        run: |
+          set -euo pipefail
+          : "${PYL_RELEASE_KEYSTORE_B64:?Add the release keystore to the android-release environment}"
+          umask 077
+          PYL_RELEASE_KEYSTORE="$(mktemp --suffix=.jks "$RUNNER_TEMP/pyl-release-XXXXXXXX")"
+          export PYL_RELEASE_KEYSTORE
+          trap 'rm -f -- "$PYL_RELEASE_KEYSTORE"' EXIT
+          printf '%s' "$PYL_RELEASE_KEYSTORE_B64" | base64 --decode > "$PYL_RELEASE_KEYSTORE"
+          unset PYL_RELEASE_KEYSTORE_B64
+          npm run build:android -- release
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-your-life-android-release
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

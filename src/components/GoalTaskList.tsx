@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { spheres } from '../game';
 import type { GameState, Quest } from '../game';
 import { calendarItem } from '../tasksCalendar';
-import { taskContribution } from '../taskSettings';
+import { taskContribution, updateTaskSettings } from '../taskSettings';
 import { focusByTask, formatFocus } from '../focusCore';
 import TaskLabelBadge from './TaskLabelBadge';
 import TaskReorderList from './TaskReorderList';
@@ -17,6 +17,9 @@ export default function GoalTaskList({ state, quests, today, onOpen, onChange }:
   const [filter, setFilter] = useState<(typeof filters)[number][0]>('all');
   const [showDone, setShowDone] = useState(false);
   const [sort, setSort] = useState<'pinned' | 'manual'>('pinned');
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [moveDay, setMoveDay] = useState(today);
+  const [moveStatus, setMoveStatus] = useState('');
   const filtered = quests
     .filter((q) => (showDone || (!q.done && !q.wontDo))
       && (filter === 'all' || (filter === 'ticktick' ? !!q.tickTickSharedAt : !q.tickTickSharedAt)));
@@ -25,12 +28,32 @@ export default function GoalTaskList({ state, quests, today, onOpen, onChange }:
   const goals = state.goals.filter((g) => shown.some((q) => q.goalId === g.id));
   const loose = shown.filter((q) => !inGoal(q));
   const focus = focusByTask(state);
+  const withoutDate = shown.filter(q => !q.done && !q.wontDo && !q.planning?.archivedAt && !calendarItem(q));
+  function move(ids: string[]) {
+    if (!ids.length || !/^\d{4}-\d{2}-\d{2}$/.test(moveDay)) return;
+    const change = (current: GameState) => ids.reduce((result, id) => {
+      const task = result.quests.find(q => q.id === id);
+      if (!task || task.done || task.wontDo || task.planning?.archivedAt) throw new Error('В списке есть недоступная задача. Проверь выбор.');
+      const day = calendarItem(task)?.day;
+      const shiftDays = day ? (Date.parse(moveDay) - Date.parse(day)) / 86400000 : 0;
+      return day ? shiftDays ? updateTaskSettings(result, id, { shiftDays }) : result : updateTaskSettings(result, id, { dueAt: moveDay });
+    }, current);
+    try {
+      change(state);
+      onChange(current => {
+        try { return change(current); } catch { queueMicrotask(() => setMoveStatus('Список изменился. Повтори перенос.')); return current; }
+      });
+      setPicked(null);
+      setMoveStatus(`Дата назначена · ${ids.length}`);
+    } catch (error) { setMoveStatus(error instanceof Error ? error.message : 'Не удалось перенести задачи.'); }
+  }
   const row = (q: Quest) => {
     const c = taskContribution(state, q);
     const focused = focus.get(q.id) ?? 0;
     const late = !q.done && !q.wontDo && (calendarItem(q)?.day ?? '9') < today;
     return (
       <div className={q.wontDo ? 'gtl-item is-wontdo' : q.done ? 'gtl-item is-done' : 'gtl-item'}>
+        {picked && !q.done && !q.wontDo && <input type="checkbox" aria-label={`Выбрать «${q.name}»`} checked={picked.includes(q.id)} onChange={event => setPicked(event.target.checked ? [...picked, q.id] : picked.filter(id => id !== q.id))} />}
         <button type="button" className="gtl-row" onClick={() => onOpen(q.id)}>
           <span className="gtl-name"><span>{q.pinned ? '📌 ' : ''}{q.tickTickSharedAt ? '⟳ ' : ''}{q.name}</span><TaskLabelBadge labelId={q.labelId} labels={state.taskLabels} />{focused > 0 && <small className="gtl-focus">⏱ {formatFocus(focused)}</small>}</span>
           <span className={late ? 'gtl-due is-late' : 'gtl-due'}>{short(calendarItem(q)?.day)}</span>
@@ -67,6 +90,19 @@ export default function GoalTaskList({ state, quests, today, onOpen, onChange }:
           </div>
         </div>
       </div>
+      <div className="quick-task-actions">
+        <button type="button" className="secondary-button" aria-pressed={picked !== null} onClick={() => setPicked(picked ? null : [])}>{picked ? 'Выйти из выбора' : 'Выбрать несколько'}</button>
+        {picked && <><label>Перенести на <input type="date" value={moveDay} onChange={event => setMoveDay(event.target.value)} /></label><button type="button" className="primary-button" disabled={!picked.length || !moveDay} onClick={() => move(picked)}>Перенести ({picked.length})</button></>}
+      </div>
+      {moveStatus && <p role="status">{moveStatus}</p>}
+      {withoutDate.length > 0 && <details className="gtl-goal">
+        <summary>Без даты · {withoutDate.length}</summary>
+        <label>Назначить на <input type="date" value={moveDay} onChange={event => setMoveDay(event.target.value)} /></label>
+        <ul>{withoutDate.map(task => <li key={task.id}>
+          <button type="button" className="text-button" onClick={() => onOpen(task.id)}>{task.name}</button>{' '}
+          <button type="button" className="secondary-button" aria-label={`Назначить дату для «${task.name}»`} disabled={!moveDay} onClick={() => move([task.id])}>Назначить дату</button>
+        </li>)}</ul>
+      </details>}
       {!goals.length && !loose.length && <p className="gtl-empty">Задач пока нет. Нажми «＋ Новая задача».</p>}
       {goals.map((goal) => {
         const sphere = spheres.find((s) => s.id === goal.sphere);

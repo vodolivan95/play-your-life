@@ -261,6 +261,7 @@ export type Goal = {
   projectReview?: ProjectReview;
   /** Проект на паузе: задачи не завершаются, срок и серия активности не учитываются. */
   paused?: boolean;
+  reviewOn?: string | null;
   /** Свободный текст — на чём сфокусироваться на этой неделе (отдельно от «Главных проектов месяца»). */
   weeklyFocus?: string;
   /** Измеримый фокус недели (текст + счётчик done/target) — отдельно от свободного weeklyFocus. */
@@ -412,19 +413,16 @@ export function playerProgress(state: GameState) {
 export function personalState(
   profile: Pick<PlayerProfile, 'name' | 'avatar'>,
   scores: Record<string, number>,
-  goal: Pick<Goal, 'name' | 'sphere' | 'target'>,
+  goal?: Pick<Goal, 'name' | 'sphere' | 'target'>,
 ): GameState {
   const name = profile.name.trim();
   if (
     !name ||
     name.length > 30 ||
     !avatars.some((a) => a.icon === profile.avatar) ||
-    !goal.name.trim() ||
-    goal.name.trim().length > 100 ||
-    !spheres.some((s) => s.id === goal.sphere) ||
-    !Number.isInteger(goal.target) ||
-    goal.target < 1 ||
-    goal.target > 1000000 ||
+    (goal && (!goal.name.trim() || goal.name.trim().length > 100 ||
+      !spheres.some((s) => s.id === goal.sphere) || !Number.isInteger(goal.target) ||
+      goal.target < 1 || goal.target > 1000000)) ||
     !spheres.every(
       (s) =>
         Number.isInteger(scores[s.id]) &&
@@ -433,7 +431,10 @@ export function personalState(
     )
   )
     throw new Error('Проверь имя, проект и оценки сфер.');
-  const id = crypto.randomUUID();
+  const firstGoal = goal ? {
+    ...goal, id: crypto.randomUUID(), name: goal.name.trim(), current: 0,
+    created: dateKey(), reward: 200, rewarded: false,
+  } : null;
   return {
     ...initialState(),
     xp: 0,
@@ -452,18 +453,8 @@ export function personalState(
         },
       ]),
     ),
-    mainGoalId: id,
-    goals: [
-      {
-        id,
-        ...goal,
-        name: goal.name.trim(),
-        current: 0,
-        created: dateKey(),
-        reward: 200,
-        rewarded: false,
-      },
-    ],
+    mainGoalId: firstGoal?.id ?? null,
+    goals: firstGoal ? [firstGoal] : [],
   };
 }
 export function migrateState(
@@ -838,6 +829,11 @@ export function removeQuest(state: GameState, id: string): GameState {
   const quest = state.quests.find((q) => q.id === id);
   if (!quest) return state;
   const next = { ...state, quests: state.quests.filter((q) => q.id !== id) };
+  return quest.goalId ? syncGoalTasks(next, quest.goalId) : next;
+}
+export function restoreRemovedQuest(state: GameState, quest: Quest): GameState {
+  if (state.quests.some(task => task.id === quest.id)) return state;
+  const next = { ...state, quests: [...state.quests, quest] };
   return quest.goalId ? syncGoalTasks(next, quest.goalId) : next;
 }
 export function changeScore(

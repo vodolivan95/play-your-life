@@ -36,7 +36,7 @@ try {
       localStorage.setItem('play-your-life-v1', JSON.stringify(s));
     });
     await page.reload();
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.waitForTimeout(500);
     const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
     const bodyLight = () => page.evaluate(() => {
@@ -47,7 +47,7 @@ try {
 
     for (const name of ['dark', 'light']) {
       if (mobile) {
-        await page.locator('.pyl-tabbar').getByRole('button', { name: /^Ещё/ }).click();
+        await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
         await page.locator('.pyl-more').getByRole('button', { name: name === 'dark' ? 'Тёмная тема' : 'Светлая тема' }).click();
         await page.locator('.pyl-more-backdrop').click({ position: { x: 20, y: 20 } });
       } else {
@@ -56,7 +56,7 @@ try {
       }
       assert.equal(await theme(), name);
       assert.equal(await bodyLight(), name === 'light', `Фон страницы соответствует теме ${name}`);
-      const list = mobile ? ['Главная', 'Привычки', 'Проекты', 'Город'] : pages;
+      const list = mobile ? ['Главная', 'Мои задачи', 'Привычки', 'Проекты'] : pages;
       for (const [i, label] of list.entries()) {
         const nav = mobile ? page.locator('.pyl-tabbar') : page.locator('.sidebar');
         await nav.getByRole('button', { name: new RegExp('^' + label) }).first().click();
@@ -69,12 +69,11 @@ try {
         }
       }
       if (mobile) {
-        await page.locator('.pyl-tabbar').getByRole('button', { name: /^Ещё/ }).click();
+        await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
         await page.waitForTimeout(400);
         await page.screenshot({ path: `work/theme/mobile-${name}-more.png` });
         await page.locator('.pyl-more-backdrop').click({ position: { x: 20, y: 20 } });
-        await page.locator('.pyl-tabbar').getByRole('button', { name: /^Ещё/ }).click();
-        await page.locator('.pyl-more').getByRole('button', { name: /^Мои задачи/ }).click();
+        await page.locator('.pyl-tabbar').getByRole('button', { name: /^Мои задачи/ }).click();
         await page.locator('.pyl-quest-modes').getByRole('button', { name: 'План жизни', exact: true }).click();
         await page.waitForTimeout(700);
         await page.screenshot({ path: `work/theme/mobile-${name}-plan.png` });

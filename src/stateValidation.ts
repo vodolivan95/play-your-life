@@ -378,6 +378,7 @@ export function validateState(value: unknown): asserts value is SavedState {
                     STAGE_WHY_IMPORTANT_MAX)),
           )) &&
         (g.paused === undefined || typeof g.paused === 'boolean') &&
+        (g.reviewOn == null || (typeof g.reviewOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(g.reviewOn))) &&
         (g.weeklyFocus === undefined ||
           (text(g.weeklyFocus) &&
             (g.weeklyFocus as string).length <= GOAL_WEEKLY_FOCUS_MAX)) &&

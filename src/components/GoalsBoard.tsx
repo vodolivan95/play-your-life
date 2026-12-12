@@ -150,7 +150,7 @@ export default function GoalsBoard({
   }
   function togglePause(g: Goal) {
     const next = !g.paused;
-    onChange((s) => saveGoal(s, { ...g, paused: next }));
+    onChange((s) => saveGoal(s, { ...g, paused: next, reviewOn: next ? g.reviewOn ?? null : null }));
     onNotify(next ? 'Проект поставлен на паузу.' : 'Проект возобновлён.');
   }
   const monthlyFocusIds = new Set(currentMonthlyFocus.map((g) => g.id));

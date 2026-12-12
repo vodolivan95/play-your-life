@@ -252,7 +252,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const [initialScroll] = useState(() => readDeviceSetting<Record<string, number>>(scrollKey, {}, isScrollPositions));
   const sectionScroll = useRef(new Map<string, number>(Object.entries(initialScroll)));
   const sectionHistory = useRef<string[]>([]);
-  const scrollTarget = useRef<ScrollTarget | null>(!location.hash && initialScroll[page] ? { page, top: initialScroll[page] } : null);
+  const [initialTarget] = useState<ScrollTarget | null>(() => {
+    const hash = location.hash;
+    const our = readOurRoute(hash);
+    const section = !hash || hash === '#profile' || hash === '#city' || hash === '#goals' || (our && !our.joinCode);
+    const lastPage = lastPageOf(storedMode(ownerId), ownerId);
+    return section && lastPage === page && initialScroll[page] ? { page, top: initialScroll[page] } : null;
+  });
+  const scrollTarget = useRef(initialTarget);
   const [quickSphere, setQuickSphere] = useState<string | null>(null);
   const [cityEnter, setCityEnter] = useState<string | null>(null);
   const [questSphere, setQuestSphere] = useState('english');

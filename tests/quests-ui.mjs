@@ -242,7 +242,9 @@ try {
     assert.equal(await card.getByRole("button", { name: "Продолжить", exact: true }).count(), 0);
     await card.locator(".gtl-row").click();
     await page.getByRole("dialog", { name: /Пробежать 10 км/ }).getByRole("button", { name: "Выполнить", exact: true }).click();
-    await page.locator(".pyl-celebration button").click();
+    const celebration = page.locator(".pyl-celebration");
+    await celebration.getByRole("button", { name: "Отменить выполнение", exact: true }).waitFor();
+    await celebration.getByRole("button", { name: "Продолжить →", exact: true }).click();
     await page.reload();
     await page
       .getByRole("button", { name: "Начать без аккаунта" })

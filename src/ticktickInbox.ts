@@ -98,6 +98,13 @@ type Ownership = { gameOwned: boolean; possibleDuplicate: boolean; changedFromSo
 function normalized(value?: string | null) {
   return (value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 }
+
+export function canLinkIncomingTask(task: Quest, connection: TickTickConnection, incoming: IncomingTask): boolean {
+  return !task.done && !task.wontDo && !task.planning?.archivedAt && task.tickTickSync !== false
+    && !connection.links[task.id]
+    && normalized(task.name).toLocaleLowerCase('ru') === normalized(incoming.remote.title).toLocaleLowerCase('ru');
+}
+
 function comparableNotes(value?: string | null) {
   return normalized((value ?? '')
     .replace(/\r\n?/g, '\n')
@@ -332,7 +339,7 @@ export function acceptIncomingTask(
   if (choice.linkLocalId) {
     const sameRemote = Object.values(connection.links).some(link => link.remoteId === incoming.remote.id);
     const local = state.quests.find(task => task.id === choice.linkLocalId);
-    if (!local || sameRemote || connection.links[local.id] || local.done || local.wontDo || local.planning?.archivedAt || local.tickTickSync === false || normalized(local.name) !== normalized(incoming.remote.title)) {
+    if (!local || sameRemote || !canLinkIncomingTask(local, connection, incoming)) {
       throw new Error('Эти записи уже связаны или одна из них изменилась. Обнови список.');
     }
     const task = { ...local, tickTickSharedAt: new Date().toISOString() };

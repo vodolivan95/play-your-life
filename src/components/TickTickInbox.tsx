@@ -6,7 +6,7 @@ import TaskCreationForm from './TaskCreationForm';
 import { remoteFields } from '../ticktick';
 import { TickTickContext } from '../tickTickContext';
 import type { TickTickManager } from '../tickTickContext';
-import { formatIncomingDate, goalsForSphere, incomingForScope, openStages } from '../ticktickInbox';
+import { canLinkIncomingTask, formatIncomingDate, goalsForSphere, incomingForScope, openStages } from '../ticktickInbox';
 import type { IncomingChoice, IncomingScope, IncomingTask } from '../ticktickInbox';
 
 const pageSize = 20;
@@ -80,9 +80,10 @@ export default function TickTickInbox({ state, onChange, scope }: { state: GameS
     if (!active) return;
     void load.current?.();
   }, [active]);
-  if (!manager || !active) return null;
+  if (!manager?.connection || !active) return null;
+  const { connection } = manager;
   const names = new Map(manager.projects.map((p) => [p.id, p.name]));
-  const items = incomingForScope(manager.incoming, manager.connection!, scope);
+  const items = incomingForScope(manager.incoming, connection, scope);
   const visibleItems = items.slice(0, shown);
   const mapped = !scope || Boolean(manager.connection?.sphereLists?.[scope.sphereId]);
   return <section className="ticktick-inbox" aria-label="Входящие из TickTick">
@@ -96,8 +97,7 @@ export default function TickTickInbox({ state, onChange, scope }: { state: GameS
     {mapped && !items.length && !manager.inboxError && <p className="empty">{manager.inboxBusy ? 'Загружаем входящие…' : scope ? 'Новых задач в списке этой сферы нет.' : 'Новых задач в сопоставленных списках нет.'}</p>}
       {items.length > 0 && <ul className="ticktick-inbox-list">
       {visibleItems.map((item) => <Row key={`${scope?.sphereId ?? ''}:${scope?.goalId ?? ''}:${scope?.stageId ?? ''}:${item.remote.id}`} item={item} state={state} onChange={onChange} busy={manager.busy} scope={scope}
-        candidates={state.quests.filter(task => !task.done && !task.wontDo && !task.planning?.archivedAt && task.tickTickSync !== false && !manager.connection?.links[task.id]
-          && task.name.trim().toLocaleLowerCase('ru') === item.remote.title.trim().toLocaleLowerCase('ru'))}
+        candidates={state.quests.filter(task => canLinkIncomingTask(task, connection, item))}
         listName={names.get(item.projectId) ?? 'без названия'}
         onAccept={async (choice) => { const message = await manager.acceptIncoming(item.remote.id, choice); setNotice(message); return message; }}
         onDismiss={() => manager.dismissIncoming(item.remote.id)}

@@ -7,6 +7,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      VITE_ZENMONEY_BRIDGE_URL: ${{ vars.VITE_ZENMONEY_BRIDGE_URL || 'https://zenmoney-bridge.example' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

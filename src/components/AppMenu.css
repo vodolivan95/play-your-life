@@ -240,11 +240,11 @@
   :is(.pyl-tabbar .pyl-tab, .pyl-more-item):active { filter: brightness(1.16); transform: scale(.97); }
 }
 
-@media (max-width: 760px) and (max-height: 430px), (max-width: 1023px) and (max-height: 430px) and (orientation: landscape) and (pointer: coarse) {
-  .app-shell.pyl-shell:has(.pyl-tabbar-quick) { --pyl-tabbar-height: max(128px, 8rem); }
-  .pyl-tabbar-quick { padding-block: 6px 8px; }
-  .pyl-tabbar-quick .pyl-tab-icon, .pyl-tabbar-quick .pyl-tab-art { height: 27px; }
-  .pyl-tabbar-quick .pyl-tab-art { width: 27px; }
+@media (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .app-shell.pyl-shell:has(.pyl-tabbar-quick) { --pyl-tabbar-height: max(70px, 4.4rem); }
+  .pyl-tabbar-quick { grid-template: minmax(0, 1fr) / repeat(6, minmax(0, 1fr)); max-width: 700px; padding-block: 6px 8px; }
+  .pyl-tabbar-quick .pyl-tab-icon { height: 25px; }
+  .pyl-tabbar-quick .pyl-tab-art { width: 25px; height: 25px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

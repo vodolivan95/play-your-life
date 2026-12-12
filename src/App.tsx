@@ -10,7 +10,7 @@ import { readTaskRoute } from './taskRoutes';
 import HomeDashboard from './components/HomeDashboard';
 import DashboardHeader from './components/DashboardHeader';
 import WeatherSettings from './components/WeatherSettings';
-import { useDeviceSetting } from './components/useDeviceSetting';
+import { readDeviceSetting, useDeviceSetting } from './components/useDeviceSetting';
 import { initialWeatherPlace, isWeatherPlace } from './liveWeather';
 import type { WeatherPlace } from './liveWeather';
 import footerEmblem from './assets/brand/emblem-128.png';
@@ -18,7 +18,7 @@ import AppSidebar from './components/AppSidebar';
 import ThemeSwitch from './components/ThemeSwitch';
 import MobileNav from './components/MobileNav';
 import QuickTaskForm from './components/QuickTaskForm';
-import { mobileQuickSections, navigation } from './navigation';
+import { navigation } from './navigation';
 import { isOwnerEmail } from './privateAccess';
 import { quickPlanningTask } from './planner';
 import FutureVision from './components/FutureVision';
@@ -127,6 +127,12 @@ function Progress({
 }
 
 type ScrollTarget = { page: string; top: number };
+const taskViews: readonly TaskView[] = ['workspace', 'today', 'inbox', 'list', 'calendar', 'plan'];
+const isTaskView = (value: unknown): value is TaskView => typeof value === 'string' && taskViews.some(view => view === value);
+const isResumePage = (page: string) => isOurPage(page) || navigation.some(item => item.id === page && !item.ownerOnly);
+const isScrollPositions = (value: unknown): value is Record<string, number> =>
+  !!value && typeof value === 'object' && !Array.isArray(value) &&
+  Object.entries(value).every(([section, top]) => isResumePage(section) && Number.isFinite(top) && top >= 0);
 
 function SectionArrival({ page, targetRef, mainRef }: {
   page: string; targetRef: RefObject<ScrollTarget | null>; mainRef: RefObject<HTMLElement | null>;
@@ -148,6 +154,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
 } = {}) {
   const [localState, setLocalState] = useState(() => suppliedState ?? loadState());
   const state = suppliedState ?? localState;
+  const ownerId = userId ?? 'local';
+  const scrollKey = `pyl-navigation-scroll:${ownerId}`;
   const [weatherPlace, setWeatherPlace] = useDeviceSetting<WeatherPlace | false>(`pyl-weather:${userId ?? 'local'}`, initialWeatherPlace, isWeatherPlace);
   const setState = onChange ?? setLocalState;
   const tickTick = useTickTick(state, setState, userId, accountToken);
@@ -190,20 +198,21 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   }, [userId, state.quests, state.profile.onboardingComplete]);
   const [page, setPage] = useState(() => {
     if (location.hash.startsWith('#zenmoney=')) return 'budget';
-    return readOpenRoute(location.hash) ?? readOurRoute(location.hash)?.page ?? (readTaskRoute() ? 'tasks' : !location.hash && storedMode() === 'our' ? lastPageOf('our') : readGoalRoute() || location.hash === '#goals' ? 'goals' : location.hash === '#city'
-      ? 'city'
-      : location.hash.startsWith('#ticktick=') || location.hash === '#profile'
-        ? 'profile'
-        : 'home');
+    const opened = readOpenRoute(location.hash) ?? readOurRoute(location.hash)?.page;
+    if (opened && isResumePage(opened)) return opened;
+    if (readTaskRoute()) return 'tasks';
+    if (readGoalRoute() || location.hash === '#goals') return 'goals';
+    if (location.hash === '#city') return 'city';
+    if (location.hash.startsWith('#ticktick=') || location.hash === '#profile') return 'profile';
+    const saved = lastPageOf(storedMode(ownerId), ownerId);
+    return isResumePage(saved) ? saved : 'home';
   });
   /** Код приглашения из ссылки `#our/join/КОД` (ТЗ 4.3). */
   const [joinCode, setJoinCode] = useState(() => readOurRoute(location.hash)?.joinCode ?? null);
-  useEffect(() => { rememberPage(page); }, [page]);
+  useEffect(() => { if (isResumePage(page)) rememberPage(page, ownerId); }, [page, ownerId]);
   const [goalOrigin, setGoalOrigin] = useState<string | null>(null);
   const [today, setToday] = useState(dateKey);
-  const todayTaskCount = useMemo(() => questsForCalendarDay(state.quests, today)
-    .filter(task => !task.wontDo && (!task.ownerId || task.ownerId === (userId ?? 'local'))).length,
-  [state.quests, today, userId]);
+  const todayTaskCount = useMemo(() => questsForCalendarDay(state.quests, today, userId ?? 'local').length, [state.quests, today, userId]);
   const tickTickHabits = useTickTickHabits(tickTick, state, setState, userId ?? 'local', today);
   const [focusedGoalId, setFocusedGoalId] = useState<string | null>(() => readGoalRoute()?.goalId ?? null);
   const [goalLocation, setGoalLocation] = useState(readGoalRoute);
@@ -238,11 +247,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   }, []);
   const [achievementFilter, setAchievementFilter] = useState('all');
   const [sphereTab, setSphereTab] = useState('overview');
-  const [taskView, setTaskView] = useState<TaskView>('list');
+  const [taskView, setTaskView] = useDeviceSetting<TaskView>(`pyl-task-view:${ownerId}`, 'list', isTaskView);
   const mainRef = useRef<HTMLElement>(null);
-  const sectionScroll = useRef(new Map<string, number>());
+  const [initialScroll] = useState(() => readDeviceSetting<Record<string, number>>(scrollKey, {}, isScrollPositions));
+  const sectionScroll = useRef(new Map<string, number>(Object.entries(initialScroll)));
   const sectionHistory = useRef<string[]>([]);
-  const scrollTarget = useRef<ScrollTarget | null>(null);
+  const scrollTarget = useRef<ScrollTarget | null>(!location.hash && initialScroll[page] ? { page, top: initialScroll[page] } : null);
   const [quickSphere, setQuickSphere] = useState<string | null>(null);
   const [cityEnter, setCityEnter] = useState<string | null>(null);
   const [questSphere, setQuestSphere] = useState('english');
@@ -253,6 +263,27 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const [sphereTaskId, setSphereTaskId] = useState<string | null>(null);
   const [inboxSphereId, setInboxSphereId] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const inSectionDetail = selected !== null || focusedGoalId !== null || goalLocation !== null || pendingTask !== null;
+  useEffect(() => {
+    if (inSectionDetail || !isResumePage(page)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const save = () => {
+      if (scrollTarget.current?.page === page) return;
+      sectionScroll.current.set(page, window.scrollY);
+      try { localStorage.setItem(scrollKey, JSON.stringify(Object.fromEntries(sectionScroll.current))); } catch { /* Позиция доступна в этой сессии. */ }
+    };
+    const scroll = () => { clearTimeout(timer); timer = setTimeout(save, 120); };
+    const hidden = () => { if (document.hidden) save(); };
+    window.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('scroll', scroll);
+      window.removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, [page, inSectionDetail, scrollKey]);
   useEffect(() => {
     if (userId || getStorageProblem()) return;
     try {
@@ -319,13 +350,13 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     try { setState(quickPlanningTask(state, title.slice(0, 120), userId ?? 'local', day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined)); return true; } catch { return false; }
   }
   function switchMode(mode: LifeMode) {
-    navigate(lastPageOf(mode));
+    navigate(lastPageOf(mode, ownerId));
   }
   function navigate(id: string, restoreScroll = false, remember = true) {
     const isDetail = selected !== null || focusedGoalId !== null || goalLocation !== null || pendingTask !== null;
     if (id === page && restoreScroll && !isDetail) return;
     if (remember && id !== page) sectionHistory.current = [...sectionHistory.current, page].slice(-30);
-    if (id !== page && !isDetail && scrollTarget.current?.page !== page && mobileQuickSections.some(section => section === page)) {
+    if (id !== page && !isDetail && scrollTarget.current?.page !== page && isResumePage(page)) {
       sectionScroll.current.set(page, window.scrollY);
     }
     if (id !== page) scrollTarget.current = { page: id, top: restoreScroll ? sectionScroll.current.get(id) ?? 0 : 0 };
@@ -697,7 +728,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             )}
             {isOurPage(page) && <OurLife page={page} userId={userId} userEmail={userEmail ?? undefined} userName={state.profile.name} userPhoto={state.profile.photo} userAvatar={state.profile.avatar} joinCode={joinCode} onJoined={() => setJoinCode(null)} onNavigate={navigate} onAddTask={(title, day) => { const ok = addTaskFromOur(title, day); if (ok) notify('Задача добавлена в «Мои задачи»'); return ok; }} />}
             {page === 'budget' && (
-              <FinancePage state={state} onChange={setState} notify={notify} accountToken={accountToken} />
+              <FinancePage state={state} onChange={setState} notify={notify} accountToken={accountToken} ownerId={ownerId} />
             )}
             {page === 'profile' && (
               <div className="profile-page">

@@ -97,8 +97,13 @@ test('OAuth Дзен-мани изолирован по Firebase UID, прове
   assert.deepEqual(await (await api('/status', 'one')).json(), { connected: true, from: today });
   assert.deepEqual(await (await api('/status', 'two')).json(), { connected: false });
   assert.equal((await api('/sync', 'two', 'POST', { from: today })).status, 409);
-  const snapshot = await (await api('/sync', 'one', 'POST', { from: today })).json();
+  const snapshot = await (await api('/preview', 'one', 'POST', { from: today })).json();
+  assert.equal(snapshot.reviewRequired, true);
   assert.equal(snapshot.operations[0].amount, 50);
+  assert.equal((await api('/review', 'one', 'POST', { from: today, previewId: 'ошибочный' })).status, 409);
+  assert.equal((await api('/review', 'two', 'POST', { from: today, previewId: snapshot.previewId })).status, 409);
+  assert.equal((await api('/review', 'one', 'POST', { from: today, previewId: snapshot.previewId })).status, 200);
+  assert.equal((await (await api('/preview', 'one', 'POST', { from: today })).json()).reviewRequired, false);
   assert.doesNotMatch(JSON.stringify(snapshot), /provider|server-refresh/);
   assert.equal(refreshes, 1);
   assert.equal(calls, 1);

@@ -140,8 +140,8 @@ try {
         const {top, left, right, bottom, width, height} = button.getBoundingClientRect();
         return {top, left, right, bottom, width, height};
       }));
-      assert.equal(new Set(cells.map(cell => cell.top)).size, 2);
-      assert.equal(new Set(cells.map(cell => cell.left)).size, 3);
+      assert.equal(new Set(cells.map(cell => cell.top)).size, landscapePhone ? 1 : 2);
+      assert.equal(new Set(cells.map(cell => cell.left)).size, landscapePhone ? 6 : 3);
       assert.ok(cells.every(cell => Math.abs(cell.width - cells[0].width) < 1 && Math.abs(cell.height - cells[0].height) < 1), 'Все шесть кнопок одинакового размера');
       assert.ok(cells.every(cell => cell.width >= 44 && cell.height >= 44 && cell.left >= safeArea.left && cell.right <= width - safeArea.right && cell.bottom <= height - safeArea.bottom), 'Кнопки нижней панели внутри безопасной области');
       const shellTop = await page.locator('.app-shell').evaluate(shell => Number.parseFloat(getComputedStyle(shell).paddingTop));

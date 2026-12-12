@@ -92,6 +92,24 @@ try {
       await page.locator('.hb-page').waitFor();
       await nav.getByRole('button', { name: /^Мои задачи/ }).tap();
       assert.equal(await calendar.getAttribute('aria-pressed'), 'true');
+      await page.reload();
+      await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
+      await calendar.waitFor();
+      assert.equal(await calendar.getAttribute('aria-pressed'), 'true');
+      await nav.getByRole('button', { name: 'Финансы', exact: true }).tap();
+      await page.getByRole('tab', { name: 'Платежи', exact: true, selected: true }).waitFor();
+      await page.evaluate(() => window.scrollTo({ top: 150, behavior: 'instant' }));
+      await page.waitForFunction(() => window.scrollY >= 100);
+      await page.reload();
+      await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
+      await page.getByRole('tab', { name: 'Платежи', exact: true, selected: true }).waitFor();
+      await page.waitForFunction(() => window.scrollY >= 100);
+
+      await page.setViewportSize({ width: 883, height: 412 });
+      const tiles = await nav.locator('.pyl-tab').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().top));
+      assert.equal(tiles.length, 6);
+      assert.equal(new Set(tiles).size, 1, 'панель в альбомной ориентации занимает один ряд');
+      assert.ok((await nav.boundingBox()).height < 100);
     }
     console.log(`${width}×${height}: расходы, привычки и нижнее меню — OK`);
     await page.context().close();

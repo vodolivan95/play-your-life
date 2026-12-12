@@ -89,7 +89,7 @@ export default function HomeDashboard({
   // Главная использует тот же точный день и порядок, что календарь и вкладка
   // «Задачи на сегодня»: задачи без даты, просроченные и будущие не попадают.
   const todayKey = localDate(now);
-  const tasks = questsForCalendarDay(state.quests, todayKey);
+  const tasks = questsForCalendarDay(state.quests, todayKey, ownerId);
   const tasksDone = tasks.filter(task => task.done).length;
   const undatedCount = openTaskCount(state.quests.filter(task => !calendarItem(task)));
   const nextTask = tasks.find(task => !task.done && !task.wontDo);

@@ -14,9 +14,12 @@ export type ZenSnapshot = {
   operations: ZenOperation[];
   excluded: number;
   syncedAt: string;
+  excludedBy?: { transfers: number; currencies: number; pending: number; amounts: number };
 };
 
+export type ZenPreview = ZenSnapshot & { previewId: string; reviewRequired: boolean };
 export type ZenStatus = { connected: false } | { connected: true; from: string };
+export type ZenErrorCode = 'zen-auth' | 'app-auth' | 'rate-limit' | 'not-connected' | 'not-configured' | 'stale-preview' | 'unavailable';
 
 export const zenId = /^[a-zA-Z0-9_-]{1,60}$/;
 

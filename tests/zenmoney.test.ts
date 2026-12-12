@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newAccountGame } from '../src/accountGame.ts';
 import { addTransaction, financeCategories, transactions } from '../src/finance.ts';
 import { validateState } from '../src/stateValidation.ts';
-import { mergeZenMoney } from '../src/zenMoneyFinance.ts';
+import { mergeZenMoney, possibleZenDuplicates } from '../src/zenMoneyFinance.ts';
 import { zenSnapshot } from '../integrations/zenmoney/provider.ts';
 
 const today = '2026-12-12';
@@ -27,8 +27,21 @@ test('из Дзен-мани поступают рублёвые доходы и
     ['buy', 'expense', 23.75, 'Продукты на неделю'], ['salary', 'income', 1000, undefined],
   ]);
   assert.equal(snapshot.excluded, 3);
+  assert.deepEqual(snapshot.excludedBy, { transfers: 1, currencies: 1, pending: 1, amounts: 0 });
   assert.throws(() => zenSnapshot({ ...metadata, transaction: [{ ...supermarket, date: '2026-02-31' }] }, today), /date/);
   assert.throws(() => zenSnapshot({ ...metadata, instrument: [] }, today), /Incomplete/);
+});
+
+test('возможный дубль равен ручной операции по дате, типу, копейкам и описанию', () => {
+  const manual = addTransaction(newAccountGame('Учёт'), {
+    type: 'expense', amount: 23.75, categoryId: 'groceries', date: today, note: 'Рынок',
+  }, epoch);
+  const snapshot = zenSnapshot({ ...metadata, transaction: [
+    { ...supermarket, comment: 'Овощи' },
+    { ...supermarket, id: 'other-market', payee: 'Доставка' },
+  ] }, today, epoch);
+  assert.deepEqual(possibleZenDuplicates(manual, snapshot.operations).map(row => row.incoming.id), ['buy']);
+  assert.equal(possibleZenDuplicates(mergeZenMoney(manual, snapshot), snapshot.operations).length, 0);
 });
 
 test('замена снимка обновляет и удаляет импортированное, сохраняет ручные и более старые операции', () => {

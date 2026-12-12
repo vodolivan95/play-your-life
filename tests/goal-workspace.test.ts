@@ -772,6 +772,20 @@ test('контроль проектов: доступная задача без 
   assert.equal(control.overdueTasks, 0);
   assert.equal(control.openTasks, 1);
 });
+
+test('контроль проекта считает день создания по местному календарю после полуночи', () => {
+  const tz = process.env.TZ;
+  process.env.TZ = 'Europe/Moscow';
+  try {
+    const f = fixture();
+    const created = { ...goal(f.s, f.id), created: '2026-12-13' };
+    const localMidnight = new Date('2026-12-13T00:20:00+03:00');
+    assert.equal(projectControl(f.s, created, localMidnight).daysSinceActivity, 0);
+  } finally {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  }
+});
 test('контроль проектов: просроченный этап перекрывает остальные статусы', () => {
   const f = fixture();
   let s = saveTask(f.s, {

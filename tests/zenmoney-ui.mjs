@@ -48,8 +48,10 @@ try {
   browser = await chromium.launch({ executablePath: process.env.LIFEGAME_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
   const context = await browser.newContext({ viewport: { width: 412, height: 883 }, isMobile: true, hasTouch: true });
   const connected = new Set();
+  const reviewed = new Set();
   const calls = [];
-  let amount = 80;
+  let amount = 25;
+  let rateLimit = false;
   await context.route('**/*', route => {
     const request = route.request();
     const target = new URL(request.url());
@@ -67,11 +69,18 @@ try {
     let data;
     if (target.pathname === '/status') data = connected.has(uid) ? { connected: true, from: '2026-12-01' } : { connected: false };
     if (target.pathname === '/connect') data = { url: provider + '?state=test-oauth' };
-    if (target.pathname === '/sync') {
+    if (target.pathname === '/preview' && rateLimit)
+      return route.fulfill({ status: 429, json: { error: 'Дзен-мани ограничил частоту запросов. Повторите через несколько минут.', code: 'rate-limit' }, headers });
+    if (target.pathname === '/preview' || target.pathname === '/review') {
       assert.ok(connected.has(uid));
+      if (target.pathname === '/review') {
+        assert.equal(request.postDataJSON().previewId, 'review-fixture');
+        reviewed.add(uid);
+      }
       data = {
-        syncedAt: new Date().toISOString(), from: request.postDataJSON().from, excluded: 0,
-        operations: [{ id: 'buy', type: 'expense', amount, date: '2026-12-10', createdAt: '2026-12-10T12:00:00Z', note: 'Операция из Дзен-мани' }],
+        syncedAt: new Date().toISOString(), from: request.postDataJSON().from, excluded: 1, excludedBy: { transfers: 1 },
+        previewId: 'review-fixture', reviewRequired: !reviewed.has(uid),
+        operations: [{ id: 'buy', type: 'expense', amount, date: '2026-12-10', createdAt: '2026-12-10T12:00:00Z', note: 'Операция из Дзен-мани · Ручная операция' }],
       };
     }
     if (target.pathname === '/connection') { connected.delete(uid); data = { connected: false }; }
@@ -89,14 +98,23 @@ try {
   await page.goto(url('one'));
   await finances();
   await panel.getByRole('button', { name: 'Подключить Дзен-мани' }).tap();
+  const preview = panel.getByRole('region', { name: 'Предпросмотр импорта' });
+  await preview.getByText(/Возможные дубли/).waitFor();
+  await preview.getByText(/переводы — 1/).waitFor();
+  assert.equal(await imported.count(), 0, 'предпросмотр ещё не добавил операции');
+  await preview.getByRole('button', { name: 'Импортировать вместе с возможными дублями' }).tap();
   await imported.waitFor();
   assert.equal(await imported.getByRole('button').count(), 0, 'импортированная операция управляется источником');
-  assert.match(await imported.innerText(), /80/);
+  assert.match(await imported.innerText(), /25/);
   amount = 95;
+  rateLimit = true;
   await panel.getByRole('button', { name: 'Синхронизировать сейчас' }).tap();
+  await panel.getByRole('alert').getByText(/ограничил частоту/).waitFor();
+  rateLimit = false;
+  await panel.getByRole('button', { name: 'Повторить', exact: true }).tap();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.fin-row')).some(row => row.textContent.includes('Операция из Дзен-мани') && row.textContent.includes('95')));
   assert.equal(await imported.count(), 1);
-  assert.equal(await page.getByText(/Ручная операция/).count(), 1);
+  assert.equal(await page.locator('.fin-list button.fin-row-main').filter({ hasText: 'Ручная операция' }).count(), 1);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await context.setOffline(true);
   await panel.getByText('Офлайн', { exact: true }).waitFor();

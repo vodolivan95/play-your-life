@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GameState } from '../game';
-import { cagr, categoryBreakdown, compareCategories, yearTransactions, yearsSummary } from '../finance';
+import { cagr, categoryBreakdown, compareCategories, formatRubles as money, yearTransactions, yearsSummary } from '../finance';
 import type { FinanceCategory } from '../finance';
 import './FinanceCompare.css';
 
-const money = (n: number) => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
-const signedMoney = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(Math.round(n)).toLocaleString('ru-RU')} ₽`;
+const signedMoney = (n: number) => `${n >= 0.005 ? '+' : ''}${money(n)}`;
 const pct = (n: number | null, digits = 0) => (n === null ? '—' : `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(digits)}%`);
 const pp = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)} п.п.`;
 

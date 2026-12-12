@@ -2,7 +2,7 @@ import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { removeQuest, reopenQuest, restoreRemovedQuest } from "../game";
 import type { GameState, Quest } from "../game";
-import { calendarItems, itemsForDay, reconcileCalendar } from "../tasksCalendar";
+import { questsForCalendarDay, reconcileCalendar } from "../tasksCalendar";
 import {
   duplicateQuest,
   progressQuest,
@@ -85,9 +85,7 @@ export default function QuestBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const quests = state.quests.filter((q) => (!q.ownerId || q.ownerId === ownerId) && !q.planning?.archivedAt);
-  const todayCount = itemsForDay(calendarItems(quests), today).filter(
-    (item) => !item.quest.done,
-  ).length;
+  const todayCount = questsForCalendarDay(quests, today).length;
   const connected = Boolean(
     manager?.connection && manager.connected && state.profile.mode !== "demo",
   );
@@ -213,18 +211,18 @@ export default function QuestBoard({
         </div>
       </header>
       {mode === "plan" ? planContent : <>
-      {mode !== "workspace" && <TasksSummary quests={quests} today={today} />}
+      {mode !== "workspace" && mode !== "today" && <TasksSummary quests={quests} today={today} />}
       <div className={`pyl-tasks-layout${mode === "workspace" ? " is-planning" : ""}`}>
       <div className="pyl-tasks-main">
       {mode === "workspace" && <Suspense fallback={<p>Загрузка плана…</p>}><PlanningWorkspace state={state} ownerId={ownerId} today={today} onChange={onChange} onOpen={setOpenTask} notify={notify} /></Suspense>}
       {mode === "today" && (
-        <TodayTasks
+        <><TodayTasks
           state={state}
           quests={quests}
           today={today}
           onOpen={setOpenTask}
           onChange={onChange}
-        />
+        /><TasksSummary quests={quests} today={today} /></>
       )}
       {mode === "inbox" &&
         (connected ? (

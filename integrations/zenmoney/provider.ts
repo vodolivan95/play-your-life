@@ -20,20 +20,20 @@ export function zenSnapshot(data: unknown, from: string, now = new Date()): ZenS
   const deleted = new Set(rows(data.deletion ?? []).filter(row => row.object === 'transaction').map(row => row.id));
   const operations: ZenOperation[] = [];
   const seen = new Set<string>();
-  let excluded = 0;
+  const excludedBy = { transfers: 0, currencies: 0, pending: 0, amounts: 0 };
   for (const row of rows(data.transaction ?? [])) {
     if (row.deleted === true || deleted.has(row.id)) continue;
     if (!zenDate(row.date)) throw new Error('Invalid operation date');
     if (row.date < from) continue;
-    if (row.hold === true) { excluded += 1; continue; }
+    if (row.hold === true) { excludedBy.pending++; continue; }
     if (typeof row.income !== 'number' || typeof row.outcome !== 'number' ||
       !Number.isFinite(row.income) || !Number.isFinite(row.outcome) || row.income < 0 || row.outcome < 0)
       throw new Error('Invalid operation amounts');
-    if ((row.income > 0) === (row.outcome > 0)) { excluded += 1; continue; }
+    if (row.income > 0 && row.outcome > 0) { excludedBy.transfers++; continue; }
     const income = row.income > 0;
     const amount = income ? row.income : row.outcome;
-    if (!rubles.has(income ? row.incomeInstrument : row.outcomeInstrument)) { excluded += 1; continue; }
-    if (amount < 0.01 || amount > 100_000_000) { excluded += 1; continue; }
+    if (amount < 0.01 || amount > 100_000_000) { excludedBy.amounts++; continue; }
+    if (!rubles.has(income ? row.incomeInstrument : row.outcomeInstrument)) { excludedBy.currencies++; continue; }
     if (typeof row.id !== 'string' || !zenId.test(row.id) || seen.has(row.id)) throw new Error('Invalid operation id');
     seen.add(row.id);
     const tag = Array.isArray(row.tag) ? row.tag.find(id => typeof id === 'string' && zenId.test(id) && typeof tags.get(id) === 'string') : undefined;
@@ -51,5 +51,6 @@ export function zenSnapshot(data: unknown, from: string, now = new Date()): ZenS
       ...(note ? { note } : {}),
     });
   }
-  return { from, operations, excluded, syncedAt: now.toISOString() };
+  const excluded = Object.values(excludedBy).reduce((sum, count) => sum + count, 0);
+  return { from, operations, excluded, excludedBy, syncedAt: now.toISOString() };
 }

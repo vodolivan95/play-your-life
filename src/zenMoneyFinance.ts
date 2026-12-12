@@ -2,9 +2,33 @@ import type { GameState } from './game.ts';
 import { financeCategories, MAX_FINANCE_AMOUNT, MAX_FINANCE_CATEGORIES, MAX_FINANCE_NOTE, MAX_FINANCE_TRANSACTIONS, transactions } from './finance.ts';
 import type { FinanceCategory, FinanceTransaction } from './finance.ts';
 import { zenDate, zenId } from './zenMoneyProtocol.ts';
-import type { ZenSnapshot } from './zenMoneyProtocol.ts';
+import type { ZenOperation, ZenSnapshot } from './zenMoneyProtocol.ts';
 
 const cleanName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
+
+export function possibleZenDuplicates(state: GameState, operations: ZenOperation[]) {
+  const key = (row: Pick<FinanceTransaction, 'type' | 'date' | 'amount'>) =>
+    `${row.type}:${row.date}:${Math.round(row.amount * 100)}`;
+  const existing = new Set<string>();
+  const manual = new Map<string, FinanceTransaction[]>();
+  for (const row of transactions(state)) {
+    if (row.source === 'zenmoney') { existing.add(row.id); continue; }
+    const bucket = key(row);
+    const matches = manual.get(bucket);
+    if (matches) matches.push(row);
+    else manual.set(bucket, [row]);
+  }
+  return operations.flatMap(incoming => {
+    if (existing.has('zenmoney_' + incoming.id)) return [];
+    const description = cleanName(incoming.note ?? '');
+    const match = manual.get(key(incoming))?.find(row => {
+      const saved = cleanName(row.note ?? '');
+      return !saved || !description || saved === description ||
+        (saved.length >= 4 && description.includes(saved)) || (description.length >= 4 && saved.includes(description));
+    });
+    return match ? [{ incoming, manual: match }] : [];
+  });
+}
 
 export function mergeZenMoney(state: GameState, snapshot: ZenSnapshot): GameState {
   if (!snapshot || !zenDate(snapshot.from) || !Array.isArray(snapshot.operations) || !Number.isFinite(Date.parse(snapshot.syncedAt)))

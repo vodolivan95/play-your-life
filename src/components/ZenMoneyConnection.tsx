@@ -2,15 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { splitForCloud } from '../cloudSplit';
 import { assertDocumentFits } from '../firebaseSave';
+import { formatRubles } from '../finance';
 import type { GameState } from '../game';
 import { monthKey } from '../monthly';
-import { mergeZenMoney } from '../zenMoneyFinance';
+import { mergeZenMoney, possibleZenDuplicates } from '../zenMoneyFinance';
 import { zenDate } from '../zenMoneyProtocol';
-import type { ZenSnapshot, ZenStatus } from '../zenMoneyProtocol';
+import type { ZenErrorCode, ZenPreview, ZenSnapshot, ZenStatus } from '../zenMoneyProtocol';
 
 const configuredUrl = import.meta.env.VITE_ZENMONEY_BRIDGE_URL?.trim();
 const bridge = configuredUrl && /^https:\/\/[a-z\d.-]+$/.test(configuredUrl) ? configuredUrl : '';
 const fiveMinutes = 300_000;
+class ZenRequestError extends Error {
+  constructor(message: string, readonly code?: ZenErrorCode) { super(message); }
+}
 
 export default function ZenMoneyConnection({ state, onChange, accountToken }: {
   state: GameState;
@@ -22,28 +26,38 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
   useEffect(() => { latest.current = { state, onChange, accountToken }; }, [state, onChange, accountToken]);
   const pending = useRef<AbortController | null>(null);
   const last = useRef(0);
+  const waitingForReview = useRef(false);
   const [from, setFrom] = useState(() => monthKey() + '-01');
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [message, setMessage] = useState('');
+  const [problem, setProblem] = useState<{ message: string; code?: ZenErrorCode } | null>(null);
+  const [preview, setPreview] = useState<ZenPreview | null>(null);
   const [success, setSuccess] = useState<{ syncedAt: string; count: number; excluded: number } | null>(null);
 
-  const run = useCallback(async (action: 'refresh' | 'connect' | 'sync' | 'disconnect', date?: string) => {
+  const run = useCallback(async (action: 'refresh' | 'connect' | 'sync' | 'disconnect' | 'review', date?: string, review?: ZenPreview) => {
+    if (action === 'refresh' && waitingForReview.current) return;
     if (!bridge || !available || !navigator.onLine || pending.current || !latest.current.accountToken) return;
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
     setMessage('');
+    setProblem(null);
     const request = async <T,>(path: string, method: string, data?: object): Promise<T> => {
-      const token = await latest.current.accountToken!();
+      let token: string;
+      try { token = await latest.current.accountToken!(); }
+      catch { throw new ZenRequestError('Войдите в аккаунт Play Your Life заново.', 'app-auth'); }
       const response = await fetch(bridge + path, {
         method, signal: controller.signal, credentials: 'omit', cache: 'no-store', redirect: 'error',
         headers: { Authorization: 'Bearer ' + token, ...(data ? { 'Content-Type': 'application/json' } : {}) },
         ...(data ? { body: JSON.stringify(data) } : {}),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'Не удалось связаться с Дзен-мани.');
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result) {
+        const code = result?.code ?? (response.status === 401 ? 'app-auth' : response.status === 429 ? 'rate-limit' : undefined);
+        throw new ZenRequestError(result?.error ?? 'Сервер подключения временно недоступен.', code);
+      }
       return result;
     };
     try {
@@ -52,6 +66,8 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
         if (controller.signal.aborted) return;
         setConnected(false);
         setSuccess(null);
+        setPreview(null);
+        waitingForReview.current = false;
         setMessage('Дзен-мани отключён. Загруженные операции сохранены.');
         return;
       }
@@ -71,7 +87,7 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
         date = status.from;
         setFrom(date);
       }
-      const result = await request<ZenSnapshot>('/sync', 'POST', { from: date });
+      const result = review ?? await request<ZenPreview>('/preview', 'POST', { from: date });
       if (controller.signal.aborted) return;
       const applySnapshot = (current: GameState) => {
         const updated = mergeZenMoney(current, result);
@@ -81,12 +97,34 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
         }
         return updated;
       };
-      if (applySnapshot(latest.current.state) !== latest.current.state)
+      const current = latest.current.state;
+      const updated = applySnapshot(current);
+      if (!review && (result.reviewRequired || possibleZenDuplicates(current, result.operations).length > 0)) {
+        waitingForReview.current = true;
+        setPreview(result);
+        return;
+      }
+      if (review) {
+        await request<ZenSnapshot>('/review', 'POST', { from: review.from, previewId: review.previewId });
+        if (controller.signal.aborted) return;
+      }
+      if (updated !== current || latest.current.state !== current)
         latest.current.onChange(applySnapshot);
+      waitingForReview.current = false;
+      setPreview(null);
       last.current = Date.now();
       setSuccess({ syncedAt: result.syncedAt, count: result.operations.length, excluded: result.excluded });
     } catch (error) {
-      if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : 'Не удалось связаться с Дзен-мани.');
+      if (controller.signal.aborted) return;
+      const code = error instanceof ZenRequestError ? error.code : undefined;
+      if (code === 'stale-preview' || code === 'not-connected') {
+        waitingForReview.current = false;
+        setPreview(null);
+      }
+      if (code === 'not-connected') setConnected(false);
+      setProblem({ message: error instanceof TypeError
+        ? 'Связь прервалась. Проверьте интернет и повторите обмен.'
+        : error instanceof Error ? error.message : 'Не удалось связаться с Дзен-мани.', code });
     } finally {
       if (pending.current === controller) {
         pending.current = null;
@@ -98,7 +136,7 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
   useEffect(() => {
     if (!available || !bridge) return;
     const outcome = location.hash;
-    if (outcome.startsWith('#zenmoney=')) history.replaceState(null, '', location.pathname + location.search + '#open=budget');
+    if (outcome.startsWith('#zenmoney=')) history.replaceState(null, '', location.pathname + location.search);
     const refresh = () => {
       if (!document.hidden && Date.now() - last.current >= fiveMinutes) void run('refresh');
     };
@@ -128,22 +166,32 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
     };
   }, [available, run]);
 
+  const duplicates = preview ? possibleZenDuplicates(state, preview.operations) : [];
+  const excluded = preview?.excludedBy;
+  const skipReasons = excluded && [
+    [excluded.transfers, 'переводы'], [excluded.currencies, 'другая валюта'],
+    [excluded.pending, 'ожидают подтверждения'], [excluded.amounts, 'сумма вне диапазона'],
+  ].filter(([count]) => count).map(([count, label]) => `${label} — ${count}`).join(', ');
+
   return <section className="panel fin-zenmoney" aria-label="Дзен-мани">
     <div className="section-heading">
       <h2>Дзен-мани</h2>
-      <span className="count-chip">{!online ? 'Офлайн' : busy ? 'Обновляем…' : connected ? 'Подключён' : 'Не подключён'}</span>
+      <span className="count-chip">{!online ? 'Офлайн' : busy ? 'Обновляем…' : problem?.code === 'zen-auth' ? 'Нужен повторный вход' : connected ? 'Подключён' : 'Не подключён'}</span>
     </div>
     {!available ? <p>Войдите в аккаунт Play Your Life, чтобы подключить свои операции.</p>
       : !bridge ? <p>Подключение Дзен-мани для Play Your Life ещё настраивается.</p>
       : <>
         <p>Загружаем доходы и расходы в рублях. Пока раздел открыт, операции обновляются автоматически и после восстановления сети.</p>
         <div className="fin-zenmoney-controls">
-          <label>Дата начала <input type="date" value={from} disabled={busy} onChange={event => setFrom(event.target.value)} /></label>
+          <label>Дата начала <input type="date" value={from} disabled={busy || !!preview} onChange={event => {
+            waitingForReview.current = true;
+            setFrom(event.target.value);
+          }} /></label>
           {!connected
             ? <button className="primary-button" disabled={!online || busy || !zenDate(from)} onClick={() => void run('connect', from)}>Подключить Дзен-мани</button>
             : <>
-              <button className="secondary-button" disabled={!online || busy || !zenDate(from)} onClick={() => void run('sync', from)}>Синхронизировать сейчас</button>
-              <button className="text-button" disabled={!online || busy || !zenDate(from)} onClick={() => {
+              <button className="secondary-button" disabled={!online || busy || !!preview || !zenDate(from)} onClick={() => void run('sync', from)}>Синхронизировать сейчас</button>
+              <button className="text-button" disabled={!online || busy || !!preview || !zenDate(from)} onClick={() => {
                 if (window.confirm('При подключении другого аккаунта загруженные операции с выбранной даты будут заменены. Продолжить?')) void run('connect', from);
               }}>Переподключить</button>
               <button className="text-button" disabled={!online || busy} onClick={() => {
@@ -152,7 +200,31 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
             </>}
         </div>
       </>}
+    {preview && <section className="fin-zenmoney-preview" aria-label="Предпросмотр импорта">
+      <h3>Предпросмотр импорта</h3>
+      <p>Период с {preview.from.split('-').reverse().join('.')} · операций к синхронизации {preview.operations.length}</p>
+      {preview.excluded > 0 && <p>Пропущено {preview.excluded}{skipReasons ? ` · ${skipReasons}` : ''}</p>}
+      {duplicates.length > 0 && <>
+        <p>Возможные дубли в ручных записях · {duplicates.length}. Сверьте операции перед подтверждением.</p>
+        <ul>{duplicates.slice(0, 5).map(({ incoming, manual }) => <li key={incoming.id}>
+          {incoming.date.split('-').reverse().join('.')} · {formatRubles(incoming.amount)} · {incoming.note || 'Дзен-мани'} ↔ {manual.note || 'Ручная запись'}
+        </li>)}</ul>
+        {duplicates.length > 5 && <p>И ещё {duplicates.length - 5} возможных совпадений.</p>}
+      </>}
+      <div className="fin-zenmoney-controls">
+        <button className="primary-button" disabled={!online || busy} onClick={() => void run('review', preview.from, preview)}>
+          {duplicates.length ? 'Импортировать вместе с возможными дублями' : 'Подтвердить импорт'}
+        </button>
+        <button className="secondary-button" disabled={busy} onClick={() => setPreview(null)}>Отложить</button>
+      </div>
+    </section>}
     {success && <p role="status">Обновлено {new Date(success.syncedAt).toLocaleString('ru-RU')}. Операций в периоде — {success.count}. {success.excluded > 0 && `Пропущено — ${success.excluded} (переводы, операции в другой валюте или операции вне учёта).`}</p>}
     {message && <p role="status">{message}</p>}
+    {problem && <div className="fin-zenmoney-controls">
+      <p role="alert">{problem.message}</p>
+      {problem.code === 'app-auth' ? <a href="#profile">Открыть профиль</a>
+        : problem.code === 'zen-auth' || problem.code === 'not-connected' ? <button className="secondary-button" disabled={!online || busy || !zenDate(from)} onClick={() => void run('connect', from)}>Войти в Дзен-мани</button>
+        : problem.code !== 'not-configured' && <button className="secondary-button" disabled={!online || busy || !zenDate(from)} onClick={() => void (preview ? run('review', preview.from, preview) : connected ? run('sync', from) : run('refresh'))}>Повторить</button>}
+    </div>}
   </section>;
 }

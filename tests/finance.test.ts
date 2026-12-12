@@ -10,6 +10,7 @@ import {
   defaultFinanceCategories,
   financeCategories,
   financeYears,
+  formatRubles,
   isPendingPayment,
   payments,
   paymentsDueSoon,
@@ -38,6 +39,15 @@ test('добавление траты и дохода считает итоги 
   assert.equal(t.expense, 1500);
   assert.equal(t.income, 90000);
   assert.equal(t.net, 88500);
+  assert.equal(t.incomeCount, 1);
+});
+
+test('суммы операций и итога показываются с одинаковыми копейками', () => {
+  const state = addTransaction(initialState(), { type: 'expense', amount: 125.5, categoryId: 'groceries', date: '2026-10-05' }, now);
+  const result = totals(transactions(state));
+  assert.equal(result.incomeCount, 0);
+  assert.equal(formatRubles(result.expense), '125,50 ₽');
+  assert.equal(formatRubles(result.net), '−125,50 ₽');
 });
 
 test('отклоняет запись с категорией не того типа, с отрицательной или нечисловой суммой', () => {

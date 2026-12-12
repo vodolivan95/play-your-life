@@ -252,8 +252,9 @@ export function openTaskCount(quests: Quest[]) {
   return quests.filter((q) => !q.done && !q.wontDo && !q.planning?.archivedAt).length;
 }
 
-export function questsForCalendarDay(quests: Quest[], day: string): Quest[] {
-  return itemsForDay(calendarItems(quests), day).map((item) => item.quest);
+export function questsForCalendarDay(quests: Quest[], day: string, ownerId?: string): Quest[] {
+  const scheduled = quests.filter(q => !q.wontDo && (!ownerId || !q.ownerId || q.ownerId === ownerId));
+  return itemsForDay(calendarItems(scheduled), day).map(item => item.quest);
 }
 
 export function questReward(quest: Quest) {

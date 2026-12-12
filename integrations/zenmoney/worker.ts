@@ -1,6 +1,6 @@
 import { firebaseIdentity } from '../ticktick/firebaseIdentity.ts';
 import { zenDate } from '../../src/zenMoneyProtocol.ts';
-import type { ZenSnapshot, ZenStatus } from '../../src/zenMoneyProtocol.ts';
+import type { ZenErrorCode, ZenSnapshot, ZenStatus } from '../../src/zenMoneyProtocol.ts';
 import { zenSnapshot } from './provider.ts';
 
 const provider = 'https://api.zenmoney.ru';
@@ -28,21 +28,24 @@ type Connection = {
   refresh: string;
   expires: number;
   from: string;
+  reviewed?: boolean;
 };
 type Pending = { state: string; expires: number; from: string };
 
 class ServiceError extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  readonly code?: ZenErrorCode;
+  constructor(message: string, status: number, code?: ZenErrorCode) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 const noStore = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: noStore });
 const failure = (error: unknown) => error instanceof ServiceError
-  ? json({ error: error.message }, error.status)
-  : json({ error: 'Дзен-мани временно недоступен. Повторите синхронизацию позже.' }, 502);
+  ? json({ error: error.message, code: error.code }, error.status)
+  : json({ error: 'Дзен-мани временно недоступен. Повторите синхронизацию позже.', code: 'unavailable' }, 502);
 const status = (connected: boolean, from?: string): ZenStatus => connected && from ? { connected, from } : { connected: false };
 
 function redirect(env: Env, result: 'connected' | 'closed' | 'failed') {
@@ -51,17 +54,18 @@ function redirect(env: Env, result: 'connected' | 'closed' | 'failed') {
   return new Response(null, { status: 303, headers: { ...noStore, Location: target.href } });
 }
 
-async function startDate(request: Request) {
+async function syncInput(request: Request) {
   const length = Number(request.headers.get('Content-Length') ?? 0);
   if (length > 512) throw new ServiceError('Запрос слишком большой.', 413);
-  let from: unknown;
+  let input: { from?: unknown; previewId?: unknown };
   try {
     const encoded = await request.text();
     if (encoded.length > 512) throw new Error();
-    from = JSON.parse(encoded).from;
+    input = JSON.parse(encoded);
+    if (!input || typeof input !== 'object') throw new Error();
   } catch { throw new ServiceError('Проверьте дату начала синхронизации.', 400); }
-  if (!zenDate(from)) throw new ServiceError('Проверьте дату начала синхронизации.', 400);
-  return from;
+  if (!zenDate(input.from)) throw new ServiceError('Проверьте дату начала синхронизации.', 400);
+  return { from: input.from, previewId: input.previewId };
 }
 
 async function obtainToken(env: Env, input: { code: string } | { refresh: string }) {
@@ -79,7 +83,8 @@ async function obtainToken(env: Env, input: { code: string } | { refresh: string
     redirect: 'error', signal: AbortSignal.timeout(12000),
   });
   if (response.status === 401 || response.status === 400)
-    throw new ServiceError('Подключите Дзен-мани заново.', 401);
+    throw new ServiceError('Доступ Дзен-мани истёк. Подключите аккаунт заново.', 401, 'zen-auth');
+  if (response.status === 429) throw new ServiceError('Дзен-мани ограничил частоту запросов. Повторите через несколько минут.', 429, 'rate-limit');
   if (!response.ok) throw new ServiceError('Дзен-мани временно не может подтвердить доступ.', 502);
   const data = await response.json() as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown };
   if (typeof data.access_token !== 'string' || !data.access_token.trim()) throw new Error();
@@ -92,7 +97,7 @@ async function obtainToken(env: Env, input: { code: string } | { refresh: string
 }
 
 export class ZenMoneyAccount {
-  private snapshot?: ZenSnapshot;
+  private snapshot?: ZenSnapshot & { previewId: string };
   private running: Promise<unknown> = Promise.resolve();
   private readonly storage: Storage;
   private readonly env: Env;
@@ -111,7 +116,7 @@ export class ZenMoneyAccount {
     const url = new URL(request.url);
     const method = request.method;
     if (method === 'POST' && url.pathname === '/connect') {
-      const from = await startDate(request);
+      const { from } = await syncInput(request);
       const state = request.headers.get('X-Account-Id') + '.' + crypto.randomUUID();
       await this.storage.put<Pending>('pending', { state, expires: Date.now() + oauthLifetime, from });
       const auth = new URL(provider + '/oauth2/authorize/');
@@ -128,7 +133,7 @@ export class ZenMoneyAccount {
       if (!code || code.length > 1500) return redirect(this.env, 'failed');
       try {
         const token = await obtainToken(this.env, { code });
-        await this.storage.put<Connection>('connection', { ...token, from: pending.from });
+        await this.storage.put<Connection>('connection', { ...token, from: pending.from, reviewed: false });
         this.snapshot = undefined;
         return redirect(this.env, 'connected');
       } catch {
@@ -143,11 +148,23 @@ export class ZenMoneyAccount {
     }
     let connection = await this.storage.get<Connection>('connection');
     if (method === 'GET' && url.pathname === '/status') return json(status(!!connection, connection?.from));
-    if (method !== 'POST' || url.pathname !== '/sync') return json({ error: 'Страница не найдена.' }, 404);
-    if (!connection) throw new ServiceError('Сначала подключите Дзен-мани.', 409);
-    const from = await startDate(request);
-    if (from === this.snapshot?.from && Date.now() - Date.parse(this.snapshot.syncedAt) < 30_000)
+    const preview = url.pathname === '/preview';
+    const review = url.pathname === '/review';
+    if (method !== 'POST' || (!preview && !review && url.pathname !== '/sync')) return json({ error: 'Страница не найдена.' }, 404);
+    if (!connection) throw new ServiceError('Сначала подключите Дзен-мани.', 409, 'not-connected');
+    const { from, previewId } = await syncInput(request);
+    if (review) {
+      if (!this.snapshot || this.snapshot.from !== from || this.snapshot.previewId !== previewId || Date.now() - Date.parse(this.snapshot.syncedAt) > 10 * 60000)
+        throw new ServiceError('Предпросмотр устарел. Загрузите операции для проверки заново.', 409, 'stale-preview');
+      await this.storage.put('connection', { ...connection, from, reviewed: true });
       return json(this.snapshot);
+    }
+    const respond = async (value: Connection, snapshot: NonNullable<ZenMoneyAccount['snapshot']>) => {
+      if (!preview && from !== value.from) await this.storage.put('connection', { ...value, from });
+      return json({ ...snapshot, reviewRequired: !value.reviewed || from !== value.from });
+    };
+    if (from === this.snapshot?.from && Date.now() - Date.parse(this.snapshot.syncedAt) < 30_000)
+      return respond(connection, this.snapshot);
 
     const sync = (token: string) => fetch(provider + '/v8/diff/', {
       method: 'POST',
@@ -158,7 +175,7 @@ export class ZenMoneyAccount {
     });
     try {
       const refresh = async (value: Connection) => {
-        if (!value.refresh) throw new ServiceError('Подключите Дзен-мани заново.', 401);
+        if (!value.refresh) throw new ServiceError('Доступ Дзен-мани истёк. Подключите аккаунт заново.', 401, 'zen-auth');
         const token = await obtainToken(this.env, { refresh: value.refresh });
         const updated = { ...value, ...token };
         await this.storage.put('connection', updated);
@@ -171,12 +188,13 @@ export class ZenMoneyAccount {
         connection = await refresh(connection);
         response = await sync(connection.access);
       }
-      if (response.status === 401) throw new ServiceError('Подключите Дзен-мани заново.', 401);
+      if (response.status === 401 || response.status === 403)
+        throw new ServiceError('Доступ Дзен-мани истёк. Подключите аккаунт заново.', 401, 'zen-auth');
+      if (response.status === 429) throw new ServiceError('Дзен-мани ограничил частоту запросов. Повторите через несколько минут.', 429, 'rate-limit');
       if (!response.ok) throw new ServiceError('Сервер Дзен-мани не отдал операции. Повторите попытку позже.', 502);
-      const snapshot = zenSnapshot(await response.json(), from);
-      if (from !== connection.from) await this.storage.put('connection', { ...connection, from });
+      const snapshot = { ...zenSnapshot(await response.json(), from), previewId: crypto.randomUUID() };
       this.snapshot = snapshot;
-      return json(snapshot);
+      return respond(connection, snapshot);
     } catch (error) {
       if (error instanceof ServiceError && error.status === 401) {
         this.snapshot = undefined;
@@ -206,12 +224,12 @@ export default {
     let response: Response;
     try {
       if (!env.ZENMONEY_CLIENT_ID || !env.ZENMONEY_CLIENT_SECRET || !env.ZENMONEY_CALLBACK_URL)
-        throw new ServiceError('Подключение Дзен-мани для Play Your Life ещё настраивается.', 503);
+        throw new ServiceError('Подключение Дзен-мани для Play Your Life ещё настраивается.', 503, 'not-configured');
       const token = request.headers.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1];
-      if (!token) throw new ServiceError('Войдите в аккаунт Play Your Life.', 401);
+      if (!token) throw new ServiceError('Войдите в аккаунт Play Your Life.', 401, 'app-auth');
       let uid: string;
       try { uid = await firebaseIdentity(token, env.FIREBASE_PROJECT_ID); }
-      catch { throw new ServiceError('Войдите в аккаунт Play Your Life заново.', 401); }
+      catch { throw new ServiceError('Войдите в аккаунт Play Your Life заново.', 401, 'app-auth'); }
       const account = env.ZEN_ACCOUNTS.idFromName('zenmoney:' + env.FIREBASE_PROJECT_ID + ':' + uid);
       const headers = new Headers(request.headers);
       headers.set('X-Account-Id', account.toString());

@@ -32,25 +32,26 @@ export function readOurRoute(hash: string): { page: OurPageId; joinCode: string 
 const MODE_KEY = 'play-your-life-life-mode';
 const LAST_KEY = 'play-your-life-last-pages';
 type Last = { my: string; our: OurPageId };
-function readLast(): Last {
+const storageKey = (key: string, ownerId?: string) => ownerId ? `${key}:${ownerId}` : key;
+function readLast(ownerId?: string): Last {
   try {
-    const raw = JSON.parse(localStorage.getItem(LAST_KEY) ?? '{}') as Partial<Last>;
+    const raw = JSON.parse(localStorage.getItem(storageKey(LAST_KEY, ownerId)) ?? '{}') as Partial<Last>;
     return { my: typeof raw.my === 'string' && !isOurPage(raw.my) ? raw.my : 'home', our: raw.our && isOurPage(raw.our) ? raw.our : DEFAULT_OUR_PAGE };
   } catch { return { my: 'home', our: DEFAULT_OUR_PAGE }; }
 }
-export function rememberPage(page: string) {
+export function rememberPage(page: string, ownerId?: string) {
   try {
-    const last = readLast();
+    const last = readLast(ownerId);
     if (isOurPage(page)) last.our = page; else last.my = page;
-    localStorage.setItem(LAST_KEY, JSON.stringify(last));
-    localStorage.setItem(MODE_KEY, lifeModeOf(page));
+    localStorage.setItem(storageKey(LAST_KEY, ownerId), JSON.stringify(last));
+    localStorage.setItem(storageKey(MODE_KEY, ownerId), lifeModeOf(page));
   } catch { /* хранилище недоступно — пространство просто не запомнится */ }
 }
-export function storedMode(): LifeMode {
-  try { return localStorage.getItem(MODE_KEY) === 'our' ? 'our' : 'my'; } catch { return 'my'; }
+export function storedMode(ownerId?: string): LifeMode {
+  try { return localStorage.getItem(storageKey(MODE_KEY, ownerId)) === 'our' ? 'our' : 'my'; } catch { return 'my'; }
 }
 /** Раздел, который открывается при переключении на пространство: последний открытый в нём. */
-export const lastPageOf = (mode: LifeMode): string => (mode === 'our' ? readLast().our : readLast().my);
+export const lastPageOf = (mode: LifeMode, ownerId?: string): string => (mode === 'our' ? readLast(ownerId).our : readLast(ownerId).my);
 
 /* ---------- Коды приглашений ---------- */
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

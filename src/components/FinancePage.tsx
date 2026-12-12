@@ -9,6 +9,7 @@ import {
   addTransaction,
   categoryBreakdown,
   financeCategories,
+  formatRubles as money,
   financeYears,
   isPendingPayment,
   monthTransactions,
@@ -45,10 +46,9 @@ import BrandIcon from '../brandIcons';
 import Icon from './Icon';
 import ScreenDialog from './ScreenDialog';
 import ZenMoneyConnection from './ZenMoneyConnection';
+import { useDeviceSetting } from './useDeviceSetting';
 import './FinancePage.css';
 
-const money = (n: number) =>
-  `${Math.round(n).toLocaleString('ru-RU')} ₽`;
 const dayLabel = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
 const paymentDayLabel = (iso: string) =>
@@ -67,6 +67,9 @@ function wordDays(n: number) {
 }
 
 type View = 'month' | 'year' | 'compare' | 'payments';
+const isFinanceView = (value: unknown): value is View => value === 'month' || value === 'year' || value === 'compare' || value === 'payments';
+const isFinanceMonth = (value: unknown): value is string => typeof value === 'string' && validMonth(value) && value <= monthKey();
+const isFinanceYear = (value: unknown): value is string => typeof value === 'string' && validYear(value) && value <= yearKey();
 
 type FormState = {
   type: FinanceKind;
@@ -104,16 +107,18 @@ export default function FinancePage({
   onChange,
   notify,
   accountToken,
+  ownerId,
 }: {
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
   notify: (message: string) => void;
   accountToken?: () => Promise<string>;
+  ownerId: string;
 }) {
-  const [view, setView] = useState<View>('month');
+  const [view, setView] = useDeviceSetting<View>(`pyl-finance-view:${ownerId}`, 'month', isFinanceView);
   const [compareSlot, setCompareSlot] = useState<HTMLDivElement | null>(null);
-  const [month, setMonth] = useState(monthKey);
-  const [year, setYear] = useState(yearKey);
+  const [month, setMonth] = useDeviceSetting(`pyl-finance-month:${ownerId}`, monthKey(), isFinanceMonth);
+  const [year, setYear] = useDeviceSetting(`pyl-finance-year:${ownerId}`, yearKey(), isFinanceYear);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [newCategoryOpen, setNewCategoryOpen] = useState(false);
@@ -349,7 +354,7 @@ export default function FinancePage({
             <div className="panel fin-kpi fin-kpi-income">
               <span>Доход за месяц</span>
               <b>{money(monthTotals.income)}</b>
-              <em>{monthTotals.count} {wordRecords(monthTotals.count)}</em>
+              <em>{monthTotals.incomeCount} {wordRecords(monthTotals.incomeCount)}</em>
             </div>
             <div className="panel fin-kpi fin-kpi-net">
               <span>Остаток</span>
@@ -418,7 +423,7 @@ export default function FinancePage({
             <div className="panel fin-kpi fin-kpi-income">
               <span>Доход за {yearLabel(year)}</span>
               <b>{money(yearTotals.income)}</b>
-              <em>{yearTotals.count} {wordRecords(yearTotals.count)}</em>
+              <em>{yearTotals.incomeCount} {wordRecords(yearTotals.incomeCount)}</em>
             </div>
             <div className="panel fin-kpi fin-kpi-net">
               <span>Остаток</span>

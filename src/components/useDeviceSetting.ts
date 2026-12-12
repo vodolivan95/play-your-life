@@ -1,13 +1,18 @@
 import { useState } from 'react';
 
+export function readDeviceSetting<T>(key: string, initial: T, isValid: (value: unknown) => value is T): T {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return isValid(stored) ? stored : initial;
+  } catch { return initial; }
+}
+
 export function useDeviceSetting<T>(key: string, initial: T, isValid: (value: unknown) => value is T) {
-  const [value, setValue] = useState(initial);
-  const [loadedKey, setLoadedKey] = useState('');
+  const [value, setValue] = useState(() => readDeviceSetting(key, initial, isValid));
+  const [loadedKey, setLoadedKey] = useState(key);
   if (loadedKey !== key) {
     setLoadedKey(key);
-    let stored: unknown;
-    try { stored = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { /* Используем исходное значение. */ }
-    setValue(isValid(stored) ? stored : initial);
+    setValue(readDeviceSetting(key, initial, isValid));
   }
   function update(next: T) {
     setValue(next);

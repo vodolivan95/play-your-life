@@ -33,6 +33,8 @@ for (const id of ids.slice(0, 3)) seed = toggleMonthlyFocus(seed, id);
 seed = saveTask(seed, { id: 'checked-today', name: 'Завершённая сегодня', sphere: 'health', difficulty: 'Simple', dueAt: today });
 seed = completeQuest(seed, 'checked-today');
 seed = saveTask(seed, { name: 'Открытая сегодня', sphere: 'health', difficulty: 'Simple', dueAt: today });
+seed = saveTask(seed, { id: 'declined-today', name: 'Отменённая сегодня', sphere: 'health', difficulty: 'Simple', dueAt: today });
+seed.quests.find(task => task.id === 'declined-today').wontDo = true;
 seed = saveTask(seed, { name: 'Открытая завтра', sphere: 'health', difficulty: 'Simple', dueAt: tomorrowAtNoon.toISOString().slice(0, 10) });
 for (const title of ['Вода', 'Прогулка']) {
   seed = saveHabit(seed, { title, sphere: 'health', iconId: 'water', unit: 'раз', targetValue: 1, weekdays: [0, 1, 2, 3, 4, 5, 6], rewardCoins: 0 }, 'local');

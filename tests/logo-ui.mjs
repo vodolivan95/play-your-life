@@ -89,8 +89,11 @@ try {
       assert.ok(url.startsWith(new URL(iconPath, origin).href));
     }
     await page.getByRole('button', { name: 'Регистрация', exact: true }).click();
+    await page.getByRole('heading', { name: 'Зарегистрироваться', exact: true }).waitFor();
     assert.equal(await page.locator('.account-brand').isVisible(), true);
+    await page.getByRole('button', { name: 'Вход', exact: true }).click();
     await page.getByRole('button', { name: 'Забыли пароль?' }).click();
+    await page.getByRole('heading', { name: 'Восстановить пароль', exact: true }).waitFor();
     assert.equal(await page.locator('.account-brand').isVisible(), true);
     await page.reload();
     await page.locator('.account-brand').waitFor();

@@ -113,8 +113,12 @@ try {
     assert.equal(await page.locator(".pyl-nav-count").textContent(), String(openTotal), "счётчик меню показывает все открытые задачи, а не только на сегодня (0.89.14)");
     assert.equal(await page.locator(".dashboard-notifications summary span").textContent(), "1", "счётчик уведомлений не включает просрочку или задачи без даты");
     await openTasks(page, mobile);
-    assert.equal(await page.locator(".pyl-quest-modes>button").count(), 6);
-    assert.equal(await page.locator(".pyl-quest-modes").getByRole("button", { name: "Мой план", exact: true }).count(), 1);
+    const taskModes = page.locator(".pyl-quest-modes");
+    const taskLists = taskModes.getByRole("group", { name: "Списки задач" });
+    const presentations = taskModes.getByRole("group", { name: "Представление" });
+    assert.equal(await taskLists.getByRole("button").count(), 3);
+    assert.equal(await presentations.getByRole("button").count(), 3);
+    assert.equal(await taskLists.getByRole("button", { name: "Мой план", exact: true }).count(), 1);
     const todayTab = page.locator(".pyl-quest-modes").getByRole("button", { name: /Задачи на сегодня/ });
     await todayTab.click();
     assert.equal(await todayTab.locator(".pyl-tasks-badge").textContent(), "1", "счётчик совпадает с календарными задачами на сегодня");

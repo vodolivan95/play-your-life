@@ -47,6 +47,7 @@ export default function QuestBoard({
   ownerId,
   today,
   onCreate,
+  onQuickTask,
   notify,
   initialTaskId = null,
   onInitialTaskOpened,
@@ -59,6 +60,7 @@ export default function QuestBoard({
   ownerId: string;
   today: string;
   onCreate: (q?: Partial<Quest>) => void;
+  onQuickTask: () => void;
   notify: (s: string, action?: { label: string; run: () => void }) => void;
   /** Задача, которую нужно открыть сразу (например, с кнопки «Показать задачу» на главной). */
   initialTaskId?: string | null;
@@ -177,24 +179,24 @@ export default function QuestBoard({
     <div className="pyl-quest-board">
       <header className="pyl-tasks-head">
         <nav className="pyl-quest-modes" aria-label="Раздел">
-          {modes.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={mode === id}
-              onClick={() => onMode(id)}
-            >
-              {label}
-              {id === "today" && todayCount ? (
-                <b className="pyl-tasks-badge">{todayCount}</b>
-              ) : null}
-              {id === "inbox" && manager?.incoming.length ? (
-                <b className="pyl-tasks-badge">{manager.incoming.length}</b>
-              ) : null}
-            </button>
+          {[
+            { label: 'Списки задач', items: modes.slice(0, 3) },
+            { label: 'Представление', items: modes.slice(3) },
+          ].map(group => (
+            <div key={group.label} role="group" aria-label={group.label} className="pyl-quest-mode-group">
+              {group.items.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={mode === id} onClick={() => onMode(id)}>
+                  {label}
+                  {id === "today" && todayCount ? <b className="pyl-tasks-badge">{todayCount}</b> : null}
+                  {id === "inbox" && manager?.incoming.length ? <b className="pyl-tasks-badge">{manager.incoming.length}</b> : null}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="pyl-tasks-actions">
+          {mode !== "plan" && <button className="primary-button" onClick={() => onCreate()}>＋ Новая задача</button>}
+          <button type="button" className="text-button app-quick-task" onClick={onQuickTask}>Быстрая задача</button>
           {mode !== "plan" && connected && manager && (
             <button
               type="button"
@@ -207,11 +209,10 @@ export default function QuestBoard({
               {manager.busy ? "Синхронизация…" : mode === "calendar" ? "Обновить календарь" : "Синхронизировать"}
             </button>
           )}
-          {mode !== "plan" && <button className="primary-button" onClick={() => onCreate()}>＋ Новая задача</button>}
         </div>
       </header>
       {mode === "plan" ? planContent : <>
-      {mode !== "workspace" && mode !== "today" && <TasksSummary quests={quests} today={today} />}
+      {(mode === "list" || mode === "inbox") && <TasksSummary quests={quests} today={today} />}
       <div className={`pyl-tasks-layout${mode === "workspace" ? " is-planning" : ""}`}>
       <div className="pyl-tasks-main">
       {mode === "workspace" && <Suspense fallback={<p>Загрузка плана…</p>}><PlanningWorkspace state={state} ownerId={ownerId} today={today} onChange={onChange} onOpen={setOpenTask} notify={notify} /></Suspense>}
@@ -245,7 +246,7 @@ export default function QuestBoard({
       {mode === "calendar" && cachedCalendar && <p role="status">Офлайн · последние загруженные записи TickTick.</p>}
       {mode === "calendar" && connected && !cachedCalendar && manager?.inboxError && <p role="status">Календарь не обновился. {manager.inboxError}</p>}
       {mode === "calendar" && (
-        <TasksCalendar
+        <><TasksCalendar
           quests={calendar.local}
           today={today}
           incoming={calendarEntries}
@@ -271,6 +272,10 @@ export default function QuestBoard({
             }
           }}
         />
+        <details className="pyl-calendar-summary">
+          <summary>Статистика</summary>
+          <TasksSummary quests={quests} today={today} />
+        </details></>
       )}
       </div>
       {mode !== "workspace" && <TasksAside state={state} quests={quests} today={today} />}

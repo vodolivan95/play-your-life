@@ -307,7 +307,7 @@ export default function FinancePage({
           <button type="button" role="tab" aria-selected={view === 'payments'} className={view === 'payments' ? 'active' : ''} onClick={() => setView('payments')}>Платежи</button>
         </div>
         {view === 'month' && (
-          <div className="fin-nav">
+          <div className="fin-nav fin-month-nav">
             <button className="icon-button outlined" aria-label="Предыдущий месяц" onClick={() => setMonth(moveMonth(month, -1))}>←</button>
             <b>{monthLabel(month)}</b>
             <button className="icon-button outlined" aria-label="Следующий месяц" disabled={month >= monthKey()} onClick={() => { const next = moveMonth(month, 1); if (validMonth(next) && next <= monthKey()) setMonth(next); }}>→</button>
@@ -330,9 +330,9 @@ export default function FinancePage({
           </button>
         ) : (
           <span className="fin-top-actions">
-            <label className="ghost-button fin-import" title="Файл личного отчёта (JSON), подготовленный из таблицы Excel">
+            <label className="secondary-button fin-import" title="Файл личного отчёта (JSON), подготовленный из таблицы Excel">
               Импорт отчёта
-              <input type="file" accept="application/json,.json" hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importReport(file); }} />
+              <input type="file" accept="application/json,.json" className="visually-hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importReport(file); }} />
             </label>
             <button type="button" className="primary-button fin-add" onClick={() => openCreate('expense')}>
               <Icon name="plus" size={16} /> Добавить запись
@@ -345,7 +345,7 @@ export default function FinancePage({
 
       {view === 'month' ? (
         <>
-          <div className="fin-kpis">
+          <div className="fin-kpis fin-month-kpis">
             <div className="panel fin-kpi fin-kpi-expense">
               <span>Траты за месяц</span>
               <b>{money(monthTotals.expense)}</b>
@@ -361,17 +361,7 @@ export default function FinancePage({
               <b className={monthTotals.net < 0 ? 'negative' : ''}>{monthTotals.net >= 0 ? '+' : ''}{money(monthTotals.net)}</b>
               <em>доход минус траты</em>
             </div>
-            <div className="panel fin-kpi fin-kpi-avg"><span>Средняя трата</span><b>{monthExpenseCount ? money(monthTotals.expense / monthExpenseCount) : '—'}</b><em>{monthExpenseCount ? `по ${monthExpenseCount} ${wordRecords(monthExpenseCount)}` : 'трат пока нет'}</em></div>
           </div>
-
-          <div className="fin-kpis fin-kpis-more">
-            <div className="panel fin-kpi"><span>Норма сбережений</span><b>{savingsRate(monthTotals)}</b><em>какая доля дохода осталась</em></div>
-            <div className="panel fin-kpi"><span>Тратишь в день</span><b>{money(monthTotals.expense / Math.max(1, monthDays))}</b><em>в среднем за {monthDays} {wordDays(monthDays)}</em></div>
-            <div className="panel fin-kpi"><span>Крупнейшая трата</span><b>{biggestExpense ? money(biggestExpense.amount) : '—'}</b><em>{biggestExpense ? `${biggestExpenseCategory?.name ?? 'Без категории'} · ${dayLabel(biggestExpense.date)}` : 'трат пока нет'}</em></div>
-            <div className="panel fin-kpi"><span>Главная статья</span><b>{topMonthCategory ? `${topMonthCategory.category.icon} ${Math.round(topMonthCategory.share * 100)}%` : '—'}</b><em>{topMonthCategory ? topMonthCategory.category.name : 'трат пока нет'}</em></div>
-          </div>
-
-          <CategoryBreakdown title="На что ушли траты" rows={monthCategories} total={monthTotals.expense} />
 
           <section className="panel fin-list">
             <div className="section-heading">
@@ -387,7 +377,7 @@ export default function FinancePage({
                   const imported = t.source === 'zenmoney';
                   const Row = imported ? 'div' : 'button';
                   return (
-                    <div className="fin-row" key={t.id}>
+                    <div className="fin-row fin-operation" key={t.id}>
                       <Row className="fin-row-main" {...(!imported && { type: 'button', onClick: () => openEdit(t) })}>
                         <span className="fin-row-icon" aria-hidden="true">{category?.icon ?? '❔'}</span>
                         <span className="fin-row-text">
@@ -398,15 +388,29 @@ export default function FinancePage({
                           {t.type === 'expense' ? '−' : '+'}{money(t.amount)}
                         </span>
                       </Row>
-                      {!imported && <button type="button" className="icon-button" aria-label={`Удалить запись: ${category?.name ?? ''} ${money(t.amount)}`} onClick={() => remove(t.id)}>
-                        <Icon name="trash" size={16} />
-                      </button>}
+                      {!imported && <details className="fin-operation-menu">
+                        <summary aria-label={`Действия с записью: ${category?.name ?? 'Без категории'} ${money(t.amount)}`}>⋯</summary>
+                        <button type="button" className="text-button" onClick={event => {
+                          event.currentTarget.closest('details')?.removeAttribute('open');
+                          remove(t.id);
+                        }}>Удалить запись</button>
+                      </details>}
                     </div>
                   );
                 })}
               </div>
             )}
           </section>
+
+          <div className="fin-kpis fin-kpis-more">
+            <div className="panel fin-kpi fin-kpi-avg"><span>Средняя трата</span><b>{monthExpenseCount ? money(monthTotals.expense / monthExpenseCount) : '—'}</b><em>{monthExpenseCount ? `по ${monthExpenseCount} ${wordRecords(monthExpenseCount)}` : 'трат пока нет'}</em></div>
+            <div className="panel fin-kpi"><span>Норма сбережений</span><b>{savingsRate(monthTotals)}</b><em>какая доля дохода осталась</em></div>
+            <div className="panel fin-kpi"><span>Тратишь в день</span><b>{money(monthTotals.expense / Math.max(1, monthDays))}</b><em>в среднем за {monthDays} {wordDays(monthDays)}</em></div>
+            <div className="panel fin-kpi"><span>Крупнейшая трата</span><b>{biggestExpense ? money(biggestExpense.amount) : '—'}</b><em>{biggestExpense ? `${biggestExpenseCategory?.name ?? 'Без категории'} · ${dayLabel(biggestExpense.date)}` : 'трат пока нет'}</em></div>
+            <div className="panel fin-kpi"><span>Главная статья</span><b>{topMonthCategory ? `${topMonthCategory.category.icon} ${Math.round(topMonthCategory.share * 100)}%` : '—'}</b><em>{topMonthCategory ? topMonthCategory.category.name : 'трат пока нет'}</em></div>
+          </div>
+
+          <CategoryBreakdown title="На что ушли траты" rows={monthCategories} total={monthTotals.expense} />
         </>
       ) : view === 'compare' ? (
         <Suspense fallback={<p role="status">Считаем сравнение…</p>}>
@@ -594,35 +598,37 @@ export default function FinancePage({
               <h2>{editId ? 'Изменить запись' : 'Новая запись'}</h2>
               <button type="button" className="icon-button" aria-label="Закрыть" onClick={closeForm}><Icon name="close" size={18} /></button>
             </div>
-            <div className="fin-type-toggle" role="group" aria-label="Тип записи">
-              <button type="button" className={form.type === 'expense' ? 'active' : ''} onClick={() => setForm({ ...form, type: 'expense', categoryId: categories.find((c) => c.type === 'expense')?.id ?? '' })}>Трата</button>
-              <button type="button" className={form.type === 'income' ? 'active' : ''} onClick={() => setForm({ ...form, type: 'income', categoryId: categories.find((c) => c.type === 'income')?.id ?? '' })}>Доход</button>
-            </div>
-            <label className="fin-field">Сумма, ₽
-              <input inputMode="decimal" placeholder="0" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} autoFocus />
-            </label>
-            <label className="fin-field">Дата
-              <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-            </label>
-            <div className="fin-field">
-              <span>Категория</span>
-              <div className="fin-category-grid">
-                {formCategories.map((c) => (
-                  <button type="button" key={c.id} className={c.id === form.categoryId ? 'active' : ''} onClick={() => setForm({ ...form, categoryId: c.id })}>
-                    <span aria-hidden="true">{c.icon}</span>{c.name}
-                  </button>
-                ))}
-                <button type="button" className="fin-new-category" onClick={() => setNewCategoryOpen(true)}>
-                  <Icon name="plus" size={14} /> Своя
-                </button>
+            <div className="fin-modal-content">
+              <div className="fin-type-toggle" role="group" aria-label="Тип записи">
+                <button type="button" className={form.type === 'expense' ? 'active' : ''} onClick={() => setForm({ ...form, type: 'expense', categoryId: categories.find((c) => c.type === 'expense')?.id ?? '' })}>Трата</button>
+                <button type="button" className={form.type === 'income' ? 'active' : ''} onClick={() => setForm({ ...form, type: 'income', categoryId: categories.find((c) => c.type === 'income')?.id ?? '' })}>Доход</button>
               </div>
+              <label className="fin-field fin-amount-field">Сумма, ₽
+                <input inputMode="decimal" placeholder="0" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} autoFocus />
+              </label>
+              <label className="fin-field">Дата
+                <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+              </label>
+              <div className="fin-field">
+                <span>Категория</span>
+                <div className="fin-category-grid">
+                  {formCategories.map((c) => (
+                    <button type="button" key={c.id} className={c.id === form.categoryId ? 'active' : ''} onClick={() => setForm({ ...form, categoryId: c.id })}>
+                      <span aria-hidden="true">{c.icon}</span>{c.name}
+                    </button>
+                  ))}
+                  <button type="button" className="fin-new-category" onClick={() => setNewCategoryOpen(true)}>
+                    <Icon name="plus" size={14} /> Своя
+                  </button>
+                </div>
+              </div>
+              {newCategoryOpen && (
+                <NewCategoryForm type={form.type} onCancel={() => setNewCategoryOpen(false)} onCreate={createCategory} />
+              )}
+              <label className="fin-field">Заметка (необязательно)
+                <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} maxLength={300} placeholder="Например, магазин или повод" />
+              </label>
             </div>
-            {newCategoryOpen && (
-              <NewCategoryForm type={form.type} onCancel={() => setNewCategoryOpen(false)} onCreate={createCategory} />
-            )}
-            <label className="fin-field">Заметка (необязательно)
-              <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} maxLength={300} placeholder="Например, магазин или повод" />
-            </label>
             <div className="fin-modal-actions">
               {editId && <button type="button" className="icon-button outlined" aria-label="Удалить запись" onClick={() => remove(editId)}><Icon name="trash" size={16} /></button>}
               <button type="button" className="secondary-button" onClick={closeForm}>Отмена</button>
@@ -639,56 +645,58 @@ export default function FinancePage({
               <h2>{paymentEditId ? 'Изменить платёж' : 'Новый платёж'}</h2>
               <button type="button" className="icon-button" aria-label="Закрыть" onClick={closePaymentForm}><Icon name="close" size={18} /></button>
             </div>
-            <label className="fin-field">Название
-              <input value={paymentForm.name} onChange={(e) => setPaymentForm({ ...paymentForm, name: e.target.value })} maxLength={60} placeholder="Например, VPN" autoFocus />
-            </label>
-            <label className="fin-field">Иконка (эмодзи)
-              <input value={paymentForm.icon} onChange={(e) => setPaymentForm({ ...paymentForm, icon: e.target.value })} maxLength={4} className="fin-icon-input" />
-            </label>
-            <div className="fin-field">
-              <span>Группа</span>
-              <div className="fin-category-grid">
-                {(['housing', 'subs', 'credit', 'other'] as PaymentGroup[]).map((g) => (
-                  <button type="button" key={g} className={paymentForm.group === g ? 'active' : ''} onClick={() => setPaymentForm({ ...paymentForm, group: g })}>
-                    {paymentGroupLabels[g]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <label className="fin-checkbox">
-              <input type="checkbox" checked={paymentForm.unknown} onChange={(e) => setPaymentForm({ ...paymentForm, unknown: e.target.checked })} />
-              Сумма и дата пока не известны (например, ждёт синхронизации с другим сервисом)
-            </label>
-            {!paymentForm.unknown && (
-              <>
-                <label className="fin-field">Сумма, ₽ (необязательно, если пока не известна)
-                  <input inputMode="decimal" placeholder="уточнить" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} />
-                </label>
-                <div className="fin-field">
-                  <span>Периодичность</span>
-                  <div className="fin-category-grid">
-                    {paymentIntervalChoices.map((c) => (
-                      <button type="button" key={String(c.interval)} className={paymentForm.interval === c.interval ? 'active' : ''} onClick={() => setPaymentForm({ ...paymentForm, interval: c.interval })}>
-                        {c.label}
-                      </button>
-                    ))}
-                    <button type="button" className={paymentForm.interval === 'unknown' ? 'active' : ''} onClick={() => setPaymentForm({ ...paymentForm, interval: 'unknown' })}>
-                      Уточнить период
+            <div className="fin-modal-content">
+              <label className="fin-field">Название
+                <input value={paymentForm.name} onChange={(e) => setPaymentForm({ ...paymentForm, name: e.target.value })} maxLength={60} placeholder="Например, VPN" autoFocus />
+              </label>
+              <label className="fin-field">Иконка (эмодзи)
+                <input value={paymentForm.icon} onChange={(e) => setPaymentForm({ ...paymentForm, icon: e.target.value })} maxLength={4} className="fin-icon-input" />
+              </label>
+              <div className="fin-field">
+                <span>Группа</span>
+                <div className="fin-category-grid">
+                  {(['housing', 'subs', 'credit', 'other'] as PaymentGroup[]).map((g) => (
+                    <button type="button" key={g} className={paymentForm.group === g ? 'active' : ''} onClick={() => setPaymentForm({ ...paymentForm, group: g })}>
+                      {paymentGroupLabels[g]}
                     </button>
-                  </div>
+                  ))}
                 </div>
-                <label className="fin-field">Следующий платёж
-                  <input type="date" value={paymentForm.nextDate} onChange={(e) => setPaymentForm({ ...paymentForm, nextDate: e.target.value })} />
-                </label>
-                <label className="fin-checkbox">
-                  <input type="checkbox" checked={paymentForm.autopay} onChange={(e) => setPaymentForm({ ...paymentForm, autopay: e.target.checked })} />
-                  Списывается автоматически
-                </label>
-              </>
-            )}
-            <label className="fin-field">Заметка (необязательно)
-              <input value={paymentForm.note} onChange={(e) => setPaymentForm({ ...paymentForm, note: e.target.value })} maxLength={300} />
-            </label>
+              </div>
+              <label className="fin-checkbox">
+                <input type="checkbox" checked={paymentForm.unknown} onChange={(e) => setPaymentForm({ ...paymentForm, unknown: e.target.checked })} />
+                Сумма и дата пока не известны (например, ждёт синхронизации с другим сервисом)
+              </label>
+              {!paymentForm.unknown && (
+                <>
+                  <label className="fin-field">Сумма, ₽ (необязательно, если пока не известна)
+                    <input inputMode="decimal" placeholder="уточнить" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} />
+                  </label>
+                  <div className="fin-field">
+                    <span>Периодичность</span>
+                    <div className="fin-category-grid">
+                      {paymentIntervalChoices.map((c) => (
+                        <button type="button" key={String(c.interval)} className={paymentForm.interval === c.interval ? 'active' : ''} onClick={() => setPaymentForm({ ...paymentForm, interval: c.interval })}>
+                          {c.label}
+                        </button>
+                      ))}
+                      <button type="button" className={paymentForm.interval === 'unknown' ? 'active' : ''} onClick={() => setPaymentForm({ ...paymentForm, interval: 'unknown' })}>
+                        Уточнить период
+                      </button>
+                    </div>
+                  </div>
+                  <label className="fin-field">Следующий платёж
+                    <input type="date" value={paymentForm.nextDate} onChange={(e) => setPaymentForm({ ...paymentForm, nextDate: e.target.value })} />
+                  </label>
+                  <label className="fin-checkbox">
+                    <input type="checkbox" checked={paymentForm.autopay} onChange={(e) => setPaymentForm({ ...paymentForm, autopay: e.target.checked })} />
+                    Списывается автоматически
+                  </label>
+                </>
+              )}
+              <label className="fin-field">Заметка (необязательно)
+                <input value={paymentForm.note} onChange={(e) => setPaymentForm({ ...paymentForm, note: e.target.value })} maxLength={300} />
+              </label>
+            </div>
             <div className="fin-modal-actions">
               {paymentEditId && <button type="button" className="icon-button outlined" aria-label="Удалить платёж" onClick={() => removePaymentEntry(paymentEditId)}><Icon name="trash" size={16} /></button>}
               <button type="button" className="secondary-button" onClick={closePaymentForm}>Отмена</button>

@@ -10,14 +10,14 @@ import { quoteForDay, quoteForNow } from '../quoteOfDay';
 import { homeGreeting, nextHomeUpdate } from '../homeGreeting';
 import { doneDays, isScheduled } from '../habitsView';
 import { TickTickContext, TickTickHabitsContext } from '../tickTickContext';
-import { MAX_MONTHLY_FOCUS, monthlyFocusGoals, toggleMonthlyFocus } from '../monthlyFocus';
+import { monthlyFocusGoals } from '../monthlyFocus';
 import { goalPeak } from '../nextPeak';
 import { menuIconSrc } from '../menuIcons';
 import { useMenuTheme } from '../menuTheme';
 import HomeBanner from './HomeBanner';
 import HomeYearSummary from './HomeYearSummary';
 import { isBoolean, useDeviceSetting } from './useDeviceSetting';
-import ScreenDialog from './ScreenDialog';
+import MonthlyFocusPicker from './MonthlyFocusPicker';
 import './HomeDashboard.css';
 
 type Props = {
@@ -28,6 +28,8 @@ type Props = {
   onTaskList: () => void;
   onIntegration: () => void;
   onCreate: () => void;
+  onQuickTask: () => void;
+  mobileWeather: ReactNode;
   onStart: () => void;
   onNavigate: (page: string) => void;
   onChange: Dispatch<SetStateAction<GameState>>;
@@ -44,13 +46,13 @@ function TodayProgress({ kind, label, empty, done, total, onClick }: {
   return <button type="button" className={`home-today-progress home-today-progress-${kind}`} aria-label={total ? `${label}, выполнено ${done} из ${total}` : empty} onClick={onClick}>
     <img src={menuIconSrc(kind)} alt="" width={32} height={32} />
     <span>{total ? label : empty}</span>
-    {total > 0 && <strong>{done}<span>/{total}</span></strong>}
+    {total > 0 && <strong>{done} <span>из {total}</span></strong>}
     <span className="home-today-meter" aria-hidden="true"><i style={{ width: `${total ? 100 * done / total : 0}%` }} /></span>
   </button>;
 }
 
 export default function HomeDashboard({
-  state, ownerId, onSphere, onQuests, onTaskList, onIntegration, onCreate, onStart,
+  state, ownerId, onSphere, onQuests, onTaskList, onIntegration, onCreate, onQuickTask, mobileWeather, onStart,
   onNavigate, onChange, onOpenTask, onOpenHabit, renderQuest,
 }: Props) {
   const tickTick = useContext(TickTickContext);
@@ -113,13 +115,19 @@ export default function HomeDashboard({
   return (
     <div className="home-dashboard" data-theme={theme}>
       <section className="home-mobile-intro" aria-label="Сегодня">
-        <time dateTime={todayKey}>{homeDate.format(now)}</time>
-        <h2>{homeGreeting(now, state.profile.name)}</h2>
+        <div className="home-today-heading">
+          <div>
+            <time dateTime={todayKey}>{homeDate.format(now)}</time>
+            <h2>{homeGreeting(now, state.profile.name)}</h2>
+          </div>
+          <button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={onQuickTask}>＋ Задача</button>
+        </div>
         <p>{quoteForDay(now).text}</p>
         <div className="home-daily-progress" role="group" aria-label="Прогресс на сегодня">
           <TodayProgress kind="tasks" label="Задачи" empty="На сегодня задач нет" done={tasksDone} total={tasks.length} onClick={onQuests} />
           <TodayProgress kind="quests" label="Привычки" empty="На сегодня привычек нет" done={habitsDone} total={habits.length} onClick={() => onNavigate('quests')} />
         </div>
+        {mobileWeather}
         {undatedCount > 0 && <button className="text-button home-up-next" onClick={onTaskList}>Открытых задач без даты — {undatedCount}</button>}
         {nextTask ? <button className="text-button home-up-next" onClick={() => onOpenTask(nextTask.id)}>Следующая задача — {nextTask.name}</button>
           : nextHabit && <button className="text-button home-up-next" onClick={() => onOpenHabit(nextHabit.id)}>Следующая привычка — {nextHabit.title}</button>}
@@ -133,21 +141,7 @@ export default function HomeDashboard({
         onStart={onStart}
         onCollapse={() => setBannerHidden(true)}
       />}
-      {focusPicker && <ScreenDialog label="Главные проекты месяца" className="quick-task-dialog" onClose={() => setFocusPicker(false)}>
-        <section className="panel quick-task-form">
-          <h2>Главные проекты месяца</h2>
-          <p>Выбрано {selectedGoals.length} из {MAX_MONTHLY_FOCUS}</p>
-          {state.goals.length ? state.goals.map(goal => {
-            const checked = selectedGoals.some(item => item.id === goal.id);
-            return <p key={goal.id}><label><input type="checkbox" checked={checked} disabled={!checked && selectedGoals.length >= MAX_MONTHLY_FOCUS} onChange={() => {
-              onChange(current => {
-                try { return toggleMonthlyFocus(current, goal.id, now); } catch { return current; }
-              });
-            }} /> {goal.name}</label></p>;
-          }) : <p>Сначала добавь проект.</p>}
-          <button type="button" className="primary-button" onClick={() => setFocusPicker(false)}>Готово</button>
-        </section>
-      </ScreenDialog>}
+      {focusPicker && <MonthlyFocusPicker state={state} onChange={onChange} now={now} onClose={() => setFocusPicker(false)} />}
       <section className="home-panel home-today">
         <div className="home-section-title">
           <h2>Мои задачи на сегодня <span>{tasks.length - tasksDone}</span></h2>

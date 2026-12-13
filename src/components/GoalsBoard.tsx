@@ -20,6 +20,7 @@ import { TickTickInboxContent } from './TickTickInboxDialog';
 import Icon from './Icon';
 import GameArt from './GameArt';
 import ProjectArt from './ProjectArt';
+import MonthlyFocusPicker from './MonthlyFocusPicker';
 import GoalWorkspace from './GoalWorkspace';
 import QuestWizard from './QuestWizard';
 import { goalProgressValue, projectControl, projectStatusLabels } from '../goalWorkspace';
@@ -92,6 +93,7 @@ export default function GoalsBoard({
 }) {
   const [goalFilter, setGoalFilter] = useState('active');
   const [sphereFilter, setSphereFilter] = useState('all');
+  const [focusPicker, setFocusPicker] = useState(false);
   const [sort, setSort] = useState<GoalSort>('due');
   const [editor, setEditor] = useState<Editor | null>(null);
   const [taskDraft, setTaskDraft] = useState<Partial<Quest> | null>(null);
@@ -467,49 +469,32 @@ export default function GoalsBoard({
       {!goal && (
         <>
           <div className="gl-summary">
-            <div className="gl-tile">
-              <i className="gl-ico is-blue"><TileIcon kind="target" /></i>
-              <div>
-                <b>{summary.active}</b>
-                <span>Активные проекты</span>
+            {([
+              ['target', 'blue', summary.active, 'Активные проекты'],
+              ['list', 'green', summary.activeOpenTasks, 'Открытые задачи'],
+              ['alert', 'red', summary.overdueTasks, 'Просроченные задачи'],
+            ] as const).map(([icon, color, value, label]) => (
+              <div className="gl-tile" key={icon}>
+                <i className={`gl-ico is-${color}`}><TileIcon kind={icon} /></i>
+                <div><b>{value}</b><span>{label}</span></div>
               </div>
-            </div>
-            <div className="gl-tile">
-              <i className="gl-ico is-orange"><TileIcon kind="pause" /></i>
-              <div>
-                <b>{summary.paused}</b>
-                <span>Проекты на паузе</span>
-              </div>
-            </div>
-            <div className="gl-tile">
-              <i className="gl-ico is-purple"><TileIcon kind="check" /></i>
-              <div>
-                <b>{summary.completed}</b>
-                <span>Завершённые проекты</span>
-              </div>
-            </div>
-            <div className="gl-tile">
-              <i className="gl-ico is-green"><TileIcon kind="list" /></i>
-              <div>
-                <b>{summary.activeOpenTasks}</b>
-                <span>Задачи в активных проектах</span>
-              </div>
-            </div>
-            <div className="gl-tile">
-              <i className="gl-ico is-gold"><TileIcon kind="checkBadge" /></i>
-              <div>
-                <b>{summary.completedTasksTotal}</b>
-                <span>Всего завершено задач</span>
-              </div>
-            </div>
-            <div className="gl-tile">
-              <i className="gl-ico is-red"><TileIcon kind="alert" /></i>
-              <div>
-                <b>{summary.overdueTasks}</b>
-                <span>Просроченные задачи</span>
-              </div>
-            </div>
+            ))}
           </div>
+          <details className="gl-summary-extra">
+            <summary>Статистика проектов</summary>
+            <div className="gl-summary">
+              {([
+                ['pause', 'orange', summary.paused, 'Проекты на паузе'],
+                ['check', 'purple', summary.completed, 'Завершённые проекты'],
+                ['checkBadge', 'gold', summary.completedTasksTotal, 'Всего завершено задач'],
+              ] as const).map(([icon, color, value, label]) => (
+                <div className="gl-tile" key={icon}>
+                  <i className={`gl-ico is-${color}`}><TileIcon kind={icon} /></i>
+                  <div><b>{value}</b><span>{label}</span></div>
+                </div>
+              ))}
+            </div>
+          </details>
           <div className="gl-filters">
             <div className="tabs goal-tabs">
               {[
@@ -522,6 +507,7 @@ export default function GoalsBoard({
                 <button
                   key={id}
                   className={goalFilter === id ? 'selected' : ''}
+                  aria-pressed={goalFilter === id}
                   onClick={() => setGoalFilter(id)}
                 >
                   {name}
@@ -563,33 +549,16 @@ export default function GoalsBoard({
           <div className="gl-featured-head">
             <div>
               <h3>Главные проекты месяца</h3>
-              <p className="gl-section-sub">
-                До трёх проектов в фокусе — им отдаётся приоритет среди
-                активных.
-              </p>
+              <span className="gl-featured-count">{monthlyFocus.length} из {MAX_MONTHLY_FOCUS}</span>
             </div>
-            <span className="gl-featured-count">
-              {currentMonthlyFocus.length} из {MAX_MONTHLY_FOCUS}
-            </span>
+            <button type="button" className="secondary-button" onClick={() => setFocusPicker(true)}>Выбрать проекты</button>
           </div>
-          <div className="gl-featured-grid">
+          {currentMonthlyFocus.length > 0 && <div className="gl-featured-grid">
             {currentMonthlyFocus.map((g) => renderGoalCard(g))}
-            {Array.from({
-              length: MAX_MONTHLY_FOCUS - currentMonthlyFocus.length,
-            }).map((_, i) => (
-              <div className="gl-card gl-add-slot" key={`gl-add-slot-${i}`}>
-                <span className="gl-add-slot-icon" aria-hidden="true">
-                  ＋
-                </span>
-                <p>
-                  Откройте проект ниже и отметьте «Сделать главным проектом
-                  месяца»
-                </p>
-              </div>
-            ))}
-          </div>
+          </div>}
         </div>
       )}
+      {focusPicker && <MonthlyFocusPicker state={state} onChange={onChange} now={monthNow} onClose={() => setFocusPicker(false)} />}
       {!goal ? (
         <div className="gl-list">
           <div className="gl-list-head">

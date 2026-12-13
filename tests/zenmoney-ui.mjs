@@ -97,6 +97,9 @@ try {
   const imported = page.locator('.fin-row').filter({ hasText: 'Операция из Дзен-мани' });
   await page.goto(url('one'));
   await finances();
+  const settings = panel.getByRole('button', { name: 'Настройки Дзен-мани' });
+  assert.equal(await settings.getAttribute('aria-expanded'), 'false');
+  await settings.tap();
   await panel.getByRole('button', { name: 'Подключить Дзен-мани' }).tap();
   const preview = panel.getByRole('region', { name: 'Предпросмотр импорта' });
   await preview.getByText(/Возможные дубли/).waitFor();
@@ -127,11 +130,13 @@ try {
   await imported.waitFor();
   await page.goto(url('two'));
   await finances();
+  await settings.tap();
   await panel.getByRole('button', { name: 'Подключить Дзен-мани' }).waitFor();
   assert.equal(await imported.count(), 0);
   assert.deepEqual(calls.filter(([uid]) => uid === 'two'), [['two', '/status']]);
   await page.goto(url('guest'));
   await finances();
+  await settings.tap();
   await panel.getByText(/Войдите в аккаунт Play Your Life/).waitFor();
   assert.deepEqual(errors, []);
   console.log('Дзен-мани: подключение, обновление без дубликата, офлайн, отключение и разные аккаунты проверены на мобильной раскладке.');

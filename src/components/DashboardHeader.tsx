@@ -80,7 +80,7 @@ export default function DashboardHeader({ state, onProfile, onQuests, onSearchRe
         <input
           id="dashboard-search-input"
           type="search"
-          placeholder="Искать везде: задачи, цели, сферы…"
+          placeholder="Поиск по приложению"
           value={query}
           autoComplete="off"
           onChange={e => { setQuery(e.target.value); setOpen(true); setPicked(0); }}

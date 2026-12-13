@@ -83,6 +83,12 @@ function Login({ onGuest, deviceGame }: { onGuest: () => void; deviceGame: GameS
     [name, setName] = useState('');
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  function changeMode(next: typeof mode) {
+    setMode(next);
+    setMessage('');
+    setShowPassword(false);
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
     setMessage('');
@@ -121,14 +127,14 @@ function Login({ onGuest, deviceGame }: { onGuest: () => void; deviceGame: GameS
   }
   return (
     <div className="account-screen">
-      <section className="account-card">
+      <section className="account-card account-login">
         <AccountBrand />
         <h1>
           {mode === 'register'
-            ? 'Начни свою игру'
+            ? 'Зарегистрироваться'
             : mode === 'reset'
               ? 'Восстановить пароль'
-              : 'Войти в свою игру'}
+              : 'Войти в приложение'}
         </h1>
         <p>
           Твои задачи, проекты и прогресс — в одном аккаунте на телефоне и
@@ -138,20 +144,14 @@ function Login({ onGuest, deviceGame }: { onGuest: () => void; deviceGame: GameS
           <button
             aria-pressed={mode === 'login'}
             disabled={busy}
-            onClick={() => {
-              setMode('login');
-              setMessage('');
-            }}
+            onClick={() => changeMode('login')}
           >
             Вход
           </button>
           <button
             aria-pressed={mode === 'register'}
             disabled={busy}
-            onClick={() => {
-              setMode('register');
-              setMessage('');
-            }}
+            onClick={() => changeMode('register')}
           >
             Регистрация
           </button>
@@ -180,24 +180,34 @@ function Login({ onGuest, deviceGame }: { onGuest: () => void; deviceGame: GameS
             />
           </label>
           {mode !== 'reset' && (
-            <label>
-              Пароль
-              <input
-                required
-                type="password"
-                minLength={mode === 'register' ? 10 : 1}
-                autoComplete={
-                  mode === 'register' ? 'new-password' : 'current-password'
-                }
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
+            <div className="account-password">
+              <label htmlFor="account-password">Пароль</label>
+              <div className="account-password-field">
+                <input
+                  id="account-password"
+                  required
+                  type={showPassword ? 'text' : 'password'}
+                  spellCheck={false}
+                  data-spellcheck="off"
+                  minLength={mode === 'register' ? 10 : 1}
+                  aria-describedby={mode === 'register' ? 'account-password-hint' : undefined}
+                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button type="button" className="account-password-toggle" aria-label="Показывать пароль" aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" />
+                    {showPassword && <path d="m3 3 18 18" />}
+                  </svg>
+                </button>
+              </div>
+              {mode === 'login' && <button type="button" className="text-button account-reset" disabled={busy} onClick={() => changeMode('reset')}>Забыли пароль?</button>}
+              {mode === 'register' && <small id="account-password-hint">Не менее 10 символов</small>}
+            </div>
           )}
           {mode === 'register' && (
-            <>
-              <small>Не менее 10 символов. Новая игра начинается с 0 XP.</small>
-              <label>
+            <label>
                 Повторите пароль
                 <input
                   required
@@ -206,30 +216,20 @@ function Login({ onGuest, deviceGame }: { onGuest: () => void; deviceGame: GameS
                   value={repeat}
                   onChange={(e) => setRepeat(e.target.value)}
                 />
-              </label>
-            </>
+            </label>
           )}
           {message && <p role="status">{message}</p>}
           <button disabled={busy} className="primary-button" type="submit">
             {busy
               ? 'Подождите…'
               : mode === 'register'
-                ? 'Создать аккаунт'
+                ? 'Зарегистрироваться'
                 : mode === 'reset'
                   ? 'Отправить ссылку'
                   : 'Войти'}
           </button>
         </form>
-        <button
-          className="secondary-button"
-          disabled={busy}
-          onClick={() => {
-            setMode('reset');
-            setMessage('');
-          }}
-        >
-          Забыли пароль?
-        </button>
+        {mode === 'register' && <small>Новая игра начинается с 0 XP.</small>}
         {deviceGame && <details>
           <summary>Записи, доступные для переноса</summary>
           <p>После входа сверим этот список с записями аккаунта.</p>
@@ -239,7 +239,7 @@ function Login({ onGuest, deviceGame }: { onGuest: () => void; deviceGame: GameS
             {(deviceGame.habits ?? []).filter(habit => habit.isActive).map(habit => <li key={`habit:${habit.id}`}>Привычка · {habit.title}</li>)}
           </ul>
         </details>}
-        <button className="secondary-button" disabled={busy} onClick={onGuest}>Начать без аккаунта</button>
+        <button className="secondary-button account-guest" disabled={busy} onClick={onGuest}>Начать без аккаунта</button>
         <small>Задачи, проекты и прогресс сохраняются в этом браузере или приложении.</small>
       </section>
     </div>

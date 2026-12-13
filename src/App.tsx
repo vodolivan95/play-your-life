@@ -9,6 +9,7 @@ import { readGoalRoute, goalRoute } from './goalRoutes';
 import { readTaskRoute } from './taskRoutes';
 import HomeDashboard from './components/HomeDashboard';
 import DashboardHeader from './components/DashboardHeader';
+import LyubertsyWeather from './components/LyubertsyWeather';
 import WeatherSettings from './components/WeatherSettings';
 import { readDeviceSetting, useDeviceSetting } from './components/useDeviceSetting';
 import { initialWeatherPlace, isWeatherPlace } from './liveWeather';
@@ -29,6 +30,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import type { Dispatch, SetStateAction, ReactNode, RefObject } from 'react';
 import Icon from './components/Icon';
 import './components/Overlay.css';
+const compactLandscape = '(max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse)';
 const LifeCity = lazy(() => import('./components/LifeCity'));
 const OurBackground = lazy(() => import('./components/OurBackground'));
 const FocusBar = lazy(() => import('./components/FocusBar'));
@@ -507,6 +509,15 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     );
   }
   const taskBadge = openTaskCount(state.quests) + tickTick.incoming.length;
+  const [shortLandscape, setShortLandscape] = useState(() => window.matchMedia(compactLandscape).matches);
+  useEffect(() => {
+    const query = window.matchMedia(compactLandscape);
+    const update = () => setShortLandscape(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  const weatherBelowGreeting = page === 'home' && shortLandscape;
+  const openQuickTask = () => setModal('quick-task');
   return (
     <TickTickContext.Provider value={tickTick}>
       <TickTickHabitsContext.Provider value={tickTickHabits}>
@@ -516,12 +527,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       >
         <AppSidebar owner={owner} page={page} state={state} questCount={taskBadge} onNavigate={navigate} onMode={switchMode} />
         <div className="main-wrap">
-          <header className="topbar"><DashboardHeader state={state} weatherPlace={weatherPlace} accountStatus={accountStatus ?? (userId ? undefined : 'На устройстве')} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
+          <header className="topbar"><DashboardHeader state={state} weatherPlace={weatherBelowGreeting ? false : weatherPlace} accountStatus={accountStatus ?? (userId ? undefined : 'На устройстве')} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
           <main
             ref={mainRef}
             className={`screen-${page} ${sphere ? 'screen-sphere-detail' : ''}`}
           >
-            <div className="app-quick-task-bar"><button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={() => setModal('quick-task')}>＋ Задача</button></div>
+            {page !== 'tasks' && <div className="app-quick-task-bar"><button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button></div>}
             <div className="page-heading">
               <div>
                 <div className="eyebrow">ТВОЯ ЖИЗНЬ. ТВОИ ПРАВИЛА.</div>
@@ -553,6 +564,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   weekday: 'short',
                 })}
               </span>
+              {(page === 'goals' || page === 'budget') && <button type="button" className="secondary-button app-quick-task pyl-inline-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button>}
             </div>
             {!userId && getStorageProblem() && (
               <div className="storage-warning" role="alert">
@@ -581,7 +593,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 notify={notify}
               />
             )}
-            {page === 'home' && <HomeDashboard state={state} ownerId={userId ?? 'local'} onChange={setState} onSphere={(id) => { navigate('spheres'); setSelected(id); }} onQuests={() => { navigate('tasks'); setTaskView('today'); }} onTaskList={() => { navigate('tasks'); setTaskView('list'); }} onIntegration={() => navigate('profile')} onCreate={newQuest} onStart={() => setModal('start')} onNavigate={navigate} onOpenTask={id => { navigate('tasks'); setPendingTask(id); }} onOpenHabit={id => { navigate('quests'); setPendingHabit(id); }} renderQuest={q => <QuestRow key={q.id} quest={q} />} />}
+            {page === 'home' && <HomeDashboard state={state} ownerId={userId ?? 'local'} onChange={setState} onSphere={(id) => { navigate('spheres'); setSelected(id); }} onQuests={() => { navigate('tasks'); setTaskView('today'); }} onTaskList={() => { navigate('tasks'); setTaskView('list'); }} onIntegration={() => navigate('profile')} onCreate={newQuest} onQuickTask={openQuickTask} mobileWeather={weatherBelowGreeting && weatherPlace ? <LyubertsyWeather key={`${weatherPlace.lat}:${weatherPlace.lon}`} place={weatherPlace} /> : null} onStart={() => setModal('start')} onNavigate={navigate} onOpenTask={id => { navigate('tasks'); setPendingTask(id); }} onOpenHabit={id => { navigate('quests'); setPendingHabit(id); }} renderQuest={q => <QuestRow key={q.id} quest={q} />} />}
             {page === 'spheres' && !sphere && <SpheresOverview state={state} onSelect={(id) => { setSelected(id); setSphereTab('overview'); window.scrollTo({ top: 0 }); }} onQuick={setQuickSphere} onQuest={(id) => { setQuestTemplate(null); setQuestSphere(id); setModal('quest'); }} onQuests={() => navigate('tasks')} renderQuest={(q) => <QuestRow key={q.id} quest={q} />} onAddRecommendation={(idea) => { setState(current => current.goals.some(g => g.sphere === idea.sphereId && g.name === idea.title && g.current < g.target) ? current : saveGoal(current, { name: idea.title, description: idea.description, sphere: idea.sphereId, target: 100, reward: 100, progressMode: 'tasks' })); notify('Проект добавлен в план. Открой его и добавь этапы и задачи.'); }} />}
             {sphere && (
               <>
@@ -945,6 +957,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             )}
             {page === 'tasks' && <QuestBoard
               mode={taskView}
+              onQuickTask={openQuickTask}
               onMode={setTaskView}
               initialTaskId={pendingTask}
               onInitialTaskOpened={() => setPendingTask(null)}

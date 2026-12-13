@@ -21,6 +21,18 @@ try {
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 28, bottom: 32 } });
     if (width === 412) await session.send('Emulation.setEmulatedOSTextScale', { scale: 2 });
     await page.goto(origin);
+    await page.getByRole('heading', { name: 'Войти в приложение', exact: true }).waitFor();
+    assert.ok((await page.getByRole('button', { name: 'Войти', exact: true }).boundingBox()).height >= 48);
+    await page.getByRole('button', { name: 'Регистрация', exact: true }).tap();
+    await page.getByRole('heading', { name: 'Зарегистрироваться', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Зарегистрироваться', exact: true }).waitFor();
+    const password = page.getByLabel('Пароль', { exact: true });
+    const showPassword = page.getByRole('button', { name: 'Показывать пароль' });
+    await showPassword.tap();
+    assert.equal(await password.getAttribute('type'), 'text');
+    assert.equal(await password.getAttribute('data-spellcheck'), 'off');
+    await page.getByRole('button', { name: 'Вход', exact: true }).tap();
+    assert.equal(await password.getAttribute('type'), 'password');
     await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.getByRole('button', { name: 'Сначала посмотреть демо' }).click();
     const nav = page.getByRole('navigation', { name: 'Быстрый доступ' });
@@ -32,10 +44,22 @@ try {
     await expense.getByPlaceholder('Например, магазин или повод').fill('Кофе после прогулки');
     // Уменьшение доступной высоты проверяет прокрутку формы при открытой клавиатуре.
     if (width === 412) await page.setViewportSize({ width, height: 460 });
+    const saveExpense = expense.getByRole('button', { name: 'Добавить', exact: true });
+    assert.ok((await saveExpense.boundingBox()).height >= 48);
+    assert.ok(await expense.locator('.fin-modal-content').evaluate(element =>
+      element.getBoundingClientRect().bottom <= element.nextElementSibling.getBoundingClientRect().top,
+    ), 'кнопки записи не перекрывают прокручиваемые поля');
     await expense.getByRole('button', { name: 'Добавить', exact: true }).tap();
     await expense.waitFor({ state: 'hidden' });
     await page.waitForFunction(() => localStorage.getItem('play-your-life-v1')?.includes('Кофе после прогулки'));
     await page.setViewportSize({ width, height });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    if (width === 412) {
+      assert.ok(await page.locator('.fin-list').evaluate(element => {
+        const nav = document.querySelector('.pyl-tabbar-quick');
+        return element.getBoundingClientRect().top < nav.getBoundingClientRect().top;
+      }), 'операции начинаются на первом экране Galaxy S22 Ultra');
+    }
 
     if (width === 412) {
       await page.getByRole('tab', { name: 'Платежи', exact: true }).tap();
@@ -52,6 +76,10 @@ try {
     const habit = page.getByRole('dialog', { name: 'Новая привычка' });
     const title = habit.getByRole('textbox', { name: /Название/ });
     await title.fill('Стакан воды');
+    if (width === 412) {
+      await habit.getByRole('spinbutton', { name: 'Цель за день' }).fill('5');
+      await habit.getByRole('textbox', { name: 'Единица' }).fill('стаканов');
+    }
     assert.ok(await title.evaluate(input => {
       const field = input.getBoundingClientRect();
       const form = input.closest('.hb-form').getBoundingClientRect();
@@ -59,6 +87,17 @@ try {
     }), `${width}px: поле названия внутри формы`);
     await habit.getByRole('button', { name: 'Готово', exact: true }).tap();
     await habit.waitFor({ state: 'hidden' });
+    if (width === 412) {
+      const habitCard = page.locator('.hb-row').filter({ hasText: 'Стакан воды' });
+      assert.ok(await habitCard.evaluate(card => {
+        const titleBox = card.querySelector('.hb-row-text').getBoundingClientRect();
+        const markBox = card.querySelector('.hb-check').getBoundingClientRect();
+        const quantityBox = card.querySelector('.hb-quantity').getBoundingClientRect();
+        return titleBox.width > 140 && quantityBox.top >= markBox.bottom;
+      }), 'счётчик расположен под названием, а строка названия имеет достаточную ширину');
+      await habitCard.getByRole('button', { name: 'Увеличить: Стакан воды' }).tap();
+      await habitCard.getByText('1 из 5 стаканов', { exact: true }).waitFor();
+    }
     await page.getByRole('button', { name: 'Отметить: Стакан воды', exact: true }).tap();
     const toast = await page.locator('.toast').boundingBox();
     const dock = await nav.boundingBox();
@@ -76,6 +115,10 @@ try {
       await sheet.waitFor({ state: 'hidden' });
       assert.equal(await more.evaluate(element => element === document.activeElement), true);
       await more.tap();
+      await sheet.getByText('Закрепить разделы', { exact: true }).waitFor();
+      await sheet.getByRole('button', { name: 'Закрыть', exact: true }).tap();
+      await sheet.waitFor({ state: 'hidden' });
+      await more.tap();
       assert.equal(await page.evaluate(() => window.dispatchEvent(new Event('pyl-android-back', { cancelable: true }))), false);
       await sheet.waitFor({ state: 'hidden' });
 
@@ -88,6 +131,10 @@ try {
       await nav.getByRole('button', { name: /^Мои задачи/ }).tap();
       const calendar = page.locator('.pyl-quest-modes').getByRole('button', { name: 'Календарь', exact: true });
       await calendar.tap();
+      const backDate = page.locator('.tcal-nav').getByRole('button', { name: 'Назад', exact: true });
+      const backDateBox = await backDate.boundingBox();
+      assert.ok(backDateBox && backDateBox.height >= 48 && backDateBox.y + 48 <= (await nav.boundingBox()).y);
+      assert.equal(await page.locator('.pyl-calendar-summary').getAttribute('open'), null);
       await nav.getByRole('button', { name: 'Привычки', exact: true }).tap();
       await page.locator('.hb-page').waitFor();
       await nav.getByRole('button', { name: /^Мои задачи/ }).tap();

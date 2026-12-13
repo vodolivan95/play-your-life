@@ -81,7 +81,7 @@ try {
       return { top, left, right, height };
     }));
     const mobile = width <= 760;
-    assert.equal(tiles.length, mobile ? 7 : 8);
+    assert.equal(tiles.length, mobile ? 6 : 8);
     assert.ok(tiles.every(tile => tile.height === (mobile ? 44 : 52) && tile.left >= 0 && tile.right <= width + 1), `Размеры плиток верхней панели (${width}px)`);
     const rows = [...new Set(tiles.map(tile => tile.top))].sort((a, b) => a - b);
     if (width >= 1280) assert.equal(rows.length, 1);

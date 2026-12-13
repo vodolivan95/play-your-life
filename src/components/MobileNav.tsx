@@ -69,12 +69,19 @@ export default function MobileNav({ page, state, todayTaskCount, onNavigate, own
   };
   return (
     <>
-      {open && <button type="button" className="pyl-more-backdrop" data-theme={theme} aria-label="Закрыть" tabIndex={-1} onClick={() => setOpen(false)} />}
+      {open && <div className="pyl-more-backdrop" data-theme={theme} aria-hidden="true" onClick={() => setOpen(false)} />}
       {open && (
         <section ref={sheetRef} id="pyl-mobile-more" className="pyl-more" data-theme={theme} role="dialog" aria-label="Ещё">
-          <span className="pyl-grabber" aria-hidden="true" />
+          <div className="pyl-more-heading">
+            <h2>Ещё</h2>
+            <button type="button" className="pyl-more-close" aria-label="Закрыть" onClick={() => setOpen(false)}>×</button>
+          </div>
           <SpaceSwitch mode={mode} onChange={(m) => { setOpen(false); onMode(m); }} />
           <PlayerCard state={state} />
+          <details className="pyl-more-pins">
+            <summary>Закрепить разделы</summary>
+            {more.map(id => <label key={id}><input type="checkbox" checked={pinned.includes(id)} onChange={event => setPinned(event.target.checked ? [...pinned, id] : pinned.filter(item => item !== id))} /> {navigation.find(item => item.id === id)?.label}</label>)}
+          </details>
           <div className="pyl-more-grid">
             {ordered.map((id) => (
               <button key={id} type="button" className="pyl-more-item" aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}>
@@ -87,10 +94,6 @@ export default function MobileNav({ page, state, todayTaskCount, onNavigate, own
               <span>Тема</span>
             </div>
           </div>
-          <details>
-            <summary>Закрепить разделы</summary>
-            {more.map(id => <label key={id}><input type="checkbox" checked={pinned.includes(id)} onChange={event => setPinned(event.target.checked ? [...pinned, id] : pinned.filter(item => item !== id))} /> {navigation.find(item => item.id === id)?.label}</label>)}
-          </details>
         </section>
       )}
       <nav className={`pyl-tabbar ${mode === 'our' ? 'pyl-tabbar-our' : 'pyl-tabbar-quick'}`} data-theme={theme} aria-label={mode === 'our' ? 'Разделы' : 'Быстрый доступ'}>
@@ -106,7 +109,7 @@ export default function MobileNav({ page, state, todayTaskCount, onNavigate, own
             <button key={id} type="button" className="pyl-tab" aria-current={!open && page === id ? 'page' : undefined} aria-label={badge > 0 ? `${label}, на сегодня запланировано ${badge}` : undefined} onClick={() => go(id)}>
               <span className="pyl-tab-icon">
                 <img className="pyl-tab-art" src={menuIconSrc(id)} alt="" width={28} height={28} />
-                {badge > 0 && <span className="pyl-tab-badge" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>}
+                {badge > 0 && <span className="pyl-tab-badge" aria-hidden="true">{badge}</span>}
               </span>
               <span>{label}</span>
             </button>

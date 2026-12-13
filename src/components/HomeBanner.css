@@ -4,6 +4,20 @@
 .home-dashboard > .peak-banner { grid-column: 1 / -1; min-width: 0; }
 .peak-banner { container: peak / inline-size; color: #f5f7ff; }
 .peak-stage { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) minmax(390px, min(42%, 520px)); align-items: end; gap: clamp(18px, 3cqi, 36px); height: clamp(600px, 42cqi, 680px); min-height: clamp(600px, 42cqi, 680px); overflow: hidden; padding: clamp(20px, 3cqi, 40px); border: 1px solid #ffffff20; border-radius: clamp(20px, 2.5cqi, 32px); background: linear-gradient(145deg, #142750, #09152c 72%); box-shadow: 0 22px 54px #0005, inset 0 1px 0 #ffffff18; }
+.peak-collapse {
+  position: absolute;
+  inset: 8px 8px auto auto;
+  z-index: 1;
+  min-height: 48px;
+  padding-inline: 12px;
+  border: 1px solid #ffffff4d;
+  border-radius: 12px;
+  color: #fff;
+  background: #10233de8;
+  font: inherit;
+  font-size: .8125rem;
+  cursor: pointer;
+}
 .peak-art { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
 .peak-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 48%; }
 .peak-art-light { display: block; }

@@ -122,10 +122,10 @@ export default function HomeBanner({ peaks, demo, onContinue, onNavigate, onChoo
   return <section className="peak-banner" aria-label="Главная вершина и проекты месяца">
     {onCollapse && <div className="home-banner-toggle">
       <button type="button" className="text-button" onClick={onChooseFocus}>Выбор проектов месяца</button>
-      <button type="button" className="text-button" onClick={onCollapse}>Свернуть баннер</button>
     </div>}
     <div className="peak-stage">
       <BannerArt />
+      {onCollapse && <button type="button" className="peak-collapse" aria-label="Свернуть баннер" onClick={onCollapse}>Свернуть</button>}
       <div className="peak-main">
         <small className="peak-brand">PLAY YOUR LIFE</small>
         <h1><span>Ты творец</span><span>своей истории</span></h1>

@@ -29,6 +29,7 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
   const waitingForReview = useRef(false);
   const [from, setFrom] = useState(() => monthKey() + '-01');
   const [connected, setConnected] = useState(false);
+  const [disclosure, setDisclosure] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [message, setMessage] = useState('');
@@ -172,12 +173,15 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
     [excluded.transfers, 'переводы'], [excluded.currencies, 'другая валюта'],
     [excluded.pending, 'ожидают подтверждения'], [excluded.amounts, 'сумма вне диапазона'],
   ].filter(([count]) => count).map(([count, label]) => `${label} — ${count}`).join(', ');
+  const expanded = disclosure ?? connected;
 
   return <section className="panel fin-zenmoney" aria-label="Дзен-мани">
-    <div className="section-heading">
-      <h2>Дзен-мани</h2>
+    <button type="button" className="fin-zenmoney-toggle" aria-label="Настройки Дзен-мани" aria-expanded={expanded} aria-controls="fin-zenmoney-settings" onClick={() => setDisclosure(!expanded)}>
+      <strong>Дзен-мани</strong>
       <span className="count-chip">{!online ? 'Офлайн' : busy ? 'Обновляем…' : problem?.code === 'zen-auth' ? 'Нужен повторный вход' : connected ? 'Подключён' : 'Не подключён'}</span>
-    </div>
+      <span className="fin-zenmoney-chevron" aria-hidden="true">⌄</span>
+    </button>
+    <div id="fin-zenmoney-settings" className="fin-zenmoney-settings" hidden={!expanded}>
     {!available ? <p>Войдите в аккаунт Play Your Life, чтобы подключить свои операции.</p>
       : !bridge ? <p>Подключение Дзен-мани для Play Your Life ещё настраивается.</p>
       : <>
@@ -200,6 +204,7 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
             </>}
         </div>
       </>}
+    </div>
     {preview && <section className="fin-zenmoney-preview" aria-label="Предпросмотр импорта">
       <h3>Предпросмотр импорта</h3>
       <p>Период с {preview.from.split('-').reverse().join('.')} · операций к синхронизации {preview.operations.length}</p>

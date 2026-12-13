@@ -46,3 +46,20 @@
 .pyl-tasks-empty{margin:0;padding:22px;border-radius:18px;border:1.5px dashed #b9c6da;color:#5b6b82;text-align:center}
 :root[data-theme='dark'] .pyl-tasks-empty{color:#9fb0cc;border-color:#ffffff33}
 .gtl-focus{flex:none;font-size:11px;font-weight:700;opacity:.7;white-space:nowrap}
+.pyl-calendar-summary summary { display: list-item; padding: 14px; cursor: pointer; }
+.pyl-calendar-summary[open] summary { margin-bottom: 8px; }
+.gtl-show-done { min-height: 48px; cursor: pointer; }
+.gtl-sort-today select { min-height: 48px; }
+@media (max-width: 760px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .pyl-tasks-head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .pyl-tasks-actions { justify-content: flex-start; }
+  .pyl-tasks-actions .primary-button { min-height: 48px; }
+  .gtl-today .gtl-head { gap: 4px 8px; }
+  .gtl-today .gtl-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .gtl-today .gtl-name { grid-column: 1 / -1; flex-wrap: wrap; }
+  .gtl-today .gtl-name > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  .gtl-today .gtl-xp { justify-self: end; }
+}
+@media (max-width: 375px) {
+  .gtl-today .gtl-head { display: grid; grid-template-columns: minmax(0, 1fr); }
+}

@@ -311,10 +311,14 @@
   .home-dashboard .home-quote { display: none; }
   .home-dashboard .home-panel { padding: 14px; box-shadow: none; }
   .home-mobile-intro { display: grid; grid-column: 1 / -1; gap: 5px; }
+  .home-today-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .home-today-heading > div { min-width: 0; display: grid; gap: 5px; }
+  .home-today-heading .app-quick-task { flex: none; min-height: 48px; }
+  .home-mobile-intro > .home-weather { min-height: 44px; margin-block: 4px; }
   .home-mobile-intro time { width: fit-content; color: #536687; font-size: 12px; font-weight: 600; }
   .home-mobile-intro time::first-letter { text-transform: uppercase; }
   .home-dashboard .home-mobile-intro h2 { font-size: clamp(20px, 5.7vw, 26px); font-weight: 700; line-height: 1.18; letter-spacing: -.025em; overflow-wrap: anywhere; }
-  .home-dashboard .home-mobile-intro p { margin: 0; color: #536687; font-size: 13px; line-height: 1.4; }
+  .home-dashboard .home-mobile-intro p { margin: 6px 0 0; color: #536687; font-size: 13px; line-height: 1.4; }
   .home-dashboard[data-theme='dark'] .home-mobile-intro :is(time, p) { color: #b4c3df; }
   .home-daily-progress { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
   .home-dashboard .home-today-progress {
@@ -341,6 +345,7 @@
   .home-today-meter { grid-column: 1 / -1; height: 4px; background: #8497b645; border-radius: 99px; overflow: hidden; }
   .home-today-meter i { display: block; height: 100%; background: linear-gradient(90deg, #edb13c, #ffd983); border-radius: inherit; }
   .home-today-progress-quests .home-today-meter i { background: linear-gradient(90deg, #33a875, #72df9e); }
+  .home-dashboard .home-banner-toggle { justify-content: start; }
   .home-dashboard button:enabled:active, .app-page-home .dashboard-header button:enabled:active { filter: brightness(1.13); }
   @media (prefers-reduced-motion: no-preference) {
     .home-dashboard button, .app-page-home .dashboard-header button { transition: filter .14s; }

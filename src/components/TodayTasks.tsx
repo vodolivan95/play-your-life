@@ -61,16 +61,16 @@ export default function TodayTasks({
   };
 
   return (
-    <section className="gtl" aria-label="Задачи на сегодня">
+    <section className="gtl gtl-today" aria-label="Задачи на сегодня">
       <div className="gtl-head">
         <h2>Задачи на сегодня</h2>
-        <label className="gtl-done">Порядок
+        <label className="gtl-done gtl-sort-today">Порядок
           <select aria-label="Сортировка задач на сегодня" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
             <option value="time">По времени</option><option value="order">Вручную</option>
           </select>
         </label>
-        <label className="gtl-done">
-          <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Выполненные
+        <label className="gtl-done gtl-show-done">
+          <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Показывать выполненные
         </label>
       </div>
       {tasks.length ? (

@@ -94,55 +94,59 @@ function HabitForm({ value, onClose, onSave }: { value: FormValue; onClose: () =
           <strong>{v.id ? 'Изменить привычку' : 'Новая привычка'}</strong>
           <button type="submit" className="hb-link is-strong" disabled={!ok}>Готово</button>
         </header>
-        <div className="hb-form-head">
-          <span className="hb-form-icon" style={{ background: `linear-gradient(180deg, ${sp.color}, ${sp.color}cc)` }} aria-hidden="true">{iconOf(v.iconId)}</span>
-          <label className="hb-field">
-            <span>Название</span>
-            <input type="text" value={v.title} maxLength={100} required aria-required="true" aria-invalid={!v.title.trim()} placeholder="Например, «Читать 20 страниц»" onChange={(e) => set({ title: e.target.value })} autoFocus />
-            {!v.title.trim() && <small className="hb-note" role="status">Введите название привычки.</small>}
-          </label>
+        <div className="hb-form-content">
+          <div className="hb-form-head">
+            <span className="hb-form-icon" style={{ background: `linear-gradient(180deg, ${sp.color}, ${sp.color}cc)` }} aria-hidden="true">{iconOf(v.iconId)}</span>
+            <label className="hb-field">
+              <span>Название</span>
+              <input type="text" value={v.title} maxLength={100} required aria-required="true" aria-invalid={!v.title.trim()} placeholder="Например, «Читать 20 страниц»" onChange={(e) => set({ title: e.target.value })} autoFocus />
+              {!v.title.trim() && <small className="hb-note" role="status">Введите название привычки.</small>}
+            </label>
+          </div>
+          <fieldset className="hb-group"><legend>Иконка</legend>
+            <div className="hb-chips">
+              {habitIcons.map(([id, icon, name]) => (
+                <button key={id} type="button" className={`hb-chip hb-chip-icon${v.iconId === id ? ' is-on' : ''}`} aria-pressed={v.iconId === id} aria-label={name} title={name} onClick={() => set({ iconId: id })}>{icon}</button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="hb-group"><legend>Сфера жизни</legend>
+            <div className="hb-chips">
+              {spheres.map((s) => (
+                <button key={s.id} type="button" className={`hb-chip${v.sphere === s.id ? ' is-on' : ''}`} aria-pressed={v.sphere === s.id} disabled={v.locked && v.sphere !== s.id} onClick={() => set({ sphere: s.id })}><i style={{ background: s.color }} />{s.name}</button>
+              ))}
+            </div>
+            {v.locked && <p className="hb-note">Сфера и награда зафиксированы после первого выполнения.</p>}
+          </fieldset>
+          <fieldset className="hb-group"><legend>Расписание</legend>
+            <div className="hb-chips">
+              {([['Каждый день', [0, 1, 2, 3, 4, 5, 6]], ['Будни', [1, 2, 3, 4, 5]], ['Выходные', [0, 6]]] as const).map(([label, days]) => (
+                <button type="button" className="hb-chip" key={label} aria-pressed={days.length === v.weekdays.length && days.every(day => v.weekdays.includes(day))} onClick={() => set({ weekdays: [...days] })}>{label}</button>
+              ))}
+            </div>
+            <div className="hb-days">
+              {WEEK.map(([label, n]) => (
+                <button key={n} type="button" className={`hb-day${v.weekdays.includes(n) ? ' is-on' : ''}`} aria-pressed={v.weekdays.includes(n)} onClick={() => set({ weekdays: v.weekdays.includes(n) ? v.weekdays.filter((d) => d !== n) : [...v.weekdays, n] })}>{label}</button>
+              ))}
+            </div>
+          </fieldset>
+          <div className="hb-form-row">
+            <label className="hb-field"><span>Цель за день</span><input type="number" min={1} max={1000000} value={v.targetValue} onChange={(e) => set({ targetValue: Number(e.target.value) })} /></label>
+            <label className="hb-field"><span>Единица</span><input type="text" value={v.unit} maxLength={30} onChange={(e) => set({ unit: e.target.value })} /></label>
+          </div>
+          <fieldset className="hb-group"><legend>Награда за день</legend>
+            <div className="hb-levels">
+              {COINS.map((c) => (
+                <button key={c} type="button" className={`hb-level${v.rewardCoins === c ? ' is-on' : ''}`} aria-pressed={v.rewardCoins === c} disabled={v.locked && v.rewardCoins !== c} onClick={() => set({ rewardCoins: c })}><strong>{c}</strong><span>лайфкоинов</span></button>
+              ))}
+            </div>
+            <p className="hb-note">Каждое выполнение даёт ещё 5 XP в выбранную сферу.</p>
+          </fieldset>
+          {v.title.trim() && !ok && <p className="hb-note" role="status">{v.weekdays.length === 0 ? 'Выберите хотя бы один день расписания.' : 'Цель за день должна быть больше нуля.'}</p>}
         </div>
-        <fieldset className="hb-group"><legend>Иконка</legend>
-          <div className="hb-chips">
-            {habitIcons.map(([id, icon, name]) => (
-              <button key={id} type="button" className={`hb-chip hb-chip-icon${v.iconId === id ? ' is-on' : ''}`} aria-pressed={v.iconId === id} aria-label={name} title={name} onClick={() => set({ iconId: id })}>{icon}</button>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset className="hb-group"><legend>Сфера жизни</legend>
-          <div className="hb-chips">
-            {spheres.map((s) => (
-              <button key={s.id} type="button" className={`hb-chip${v.sphere === s.id ? ' is-on' : ''}`} aria-pressed={v.sphere === s.id} disabled={v.locked && v.sphere !== s.id} onClick={() => set({ sphere: s.id })}><i style={{ background: s.color }} />{s.name}</button>
-            ))}
-          </div>
-          {v.locked && <p className="hb-note">Сфера и награда зафиксированы после первого выполнения.</p>}
-        </fieldset>
-        <fieldset className="hb-group"><legend>Расписание</legend>
-          <div className="hb-chips">
-            {([['Каждый день', [0, 1, 2, 3, 4, 5, 6]], ['Будни', [1, 2, 3, 4, 5]], ['Выходные', [0, 6]]] as const).map(([label, days]) => (
-              <button type="button" className="hb-chip" key={label} aria-pressed={days.length === v.weekdays.length && days.every(day => v.weekdays.includes(day))} onClick={() => set({ weekdays: [...days] })}>{label}</button>
-            ))}
-          </div>
-          <div className="hb-days">
-            {WEEK.map(([label, n]) => (
-              <button key={n} type="button" className={`hb-day${v.weekdays.includes(n) ? ' is-on' : ''}`} aria-pressed={v.weekdays.includes(n)} onClick={() => set({ weekdays: v.weekdays.includes(n) ? v.weekdays.filter((d) => d !== n) : [...v.weekdays, n] })}>{label}</button>
-            ))}
-          </div>
-        </fieldset>
-        <div className="hb-form-row">
-          <label className="hb-field"><span>Цель за день</span><input type="number" min={1} max={1000000} value={v.targetValue} onChange={(e) => set({ targetValue: Number(e.target.value) })} /></label>
-          <label className="hb-field"><span>Единица</span><input type="text" value={v.unit} maxLength={30} onChange={(e) => set({ unit: e.target.value })} /></label>
-        </div>
-        <fieldset className="hb-group"><legend>Награда за день</legend>
-          <div className="hb-levels">
-            {COINS.map((c) => (
-              <button key={c} type="button" className={`hb-level${v.rewardCoins === c ? ' is-on' : ''}`} aria-pressed={v.rewardCoins === c} disabled={v.locked && v.rewardCoins !== c} onClick={() => set({ rewardCoins: c })}><strong>{c}</strong><span>лайфкоинов</span></button>
-            ))}
-          </div>
-          <p className="hb-note">Каждое выполнение даёт ещё 5 XP в выбранную сферу.</p>
-        </fieldset>
-        {v.title.trim() && !ok && <p className="hb-note" role="status">{v.weekdays.length === 0 ? 'Выберите хотя бы один день расписания.' : 'Цель за день должна быть больше нуля.'}</p>}
-        <button type="submit" className="hb-create" disabled={!ok}>{v.id ? 'Сохранить привычку' : 'Создать привычку'}</button>
+        <footer className="hb-form-actions">
+          <button type="submit" className="hb-create" disabled={!ok}>{v.id ? 'Сохранить привычку' : 'Создать привычку'}</button>
+        </footer>
       </form>
     </ScreenDialog>
   );
@@ -185,9 +189,9 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
   function quantity(h: Habit) {
     const recorded = habitRecordedValue(h, today, history);
     if (h.targetValue <= 1 || !isScheduled(h, today)) return null;
-    return <span className="quick-task-actions" aria-label={`Количество · ${h.title}`}>
+    return <span className="hb-quantity" role="group" aria-label={`Количество · ${h.title}`}>
       <button type="button" className="hb-btn" aria-label={`Уменьшить: ${h.title}`} disabled={recorded <= 0} onClick={() => adjust(h, -1)}>−</button>
-      <span>{recorded}/{h.targetValue} {h.unit}</span>
+      <span>{recorded} из {h.targetValue} {h.unit}</span>
       <button type="button" className="hb-btn" aria-label={`Увеличить: ${h.title}`} disabled={recorded >= h.targetValue} onClick={() => adjust(h, 1)}>＋</button>
     </span>;
   }
@@ -354,12 +358,7 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
         <div><h1>Привычки</h1><p>Маленькие шаги к большим переменам.</p></div>
         <button type="button" className="hb-add" onClick={() => setForm(emptyForm())}>＋ Новая привычка</button>
       </header>
-      <section className="hb-summary" aria-label="Сводка">
-        <div className="hb-sum"><Ring done={doneToday} total={dueToday.length} /><div><strong>Сегодня</strong><span>{!dueToday.length ? 'На сегодня ничего не запланировано' : left === 0 ? 'Все привычки выполнены' : `Осталось ${left}`}</span></div></div>
-        <div className="hb-sum is-flame"><Flame /><div><strong>{best} {daysWord(best)}</strong><span>Лучшая серия сейчас</span></div></div>
-        <div className="hb-sum"><span className="hb-sum-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="M8.5 15l2.3 2.3 4.7-5" /></svg></span><div><strong>{percent}%</strong><span>Выполнено за неделю</span></div></div>
-      </section>
-      <TickTickHabits habits={habits} onArchive={(id) => { const h = (state.habits ?? []).find((x) => x.id === id); if (h) run(() => saveHabit(state, { ...h, isActive: false }, ownerId), 'Привычка скрыта'); }} />
+      <section className="hb-sum hb-sum-today" aria-label="Сегодня"><Ring done={doneToday} total={dueToday.length} /><div><strong>Сегодня</strong><span>{!dueToday.length ? 'На сегодня ничего не запланировано' : left === 0 ? 'Все привычки выполнены' : `Осталось ${left}`}</span></div></section>
       {!habits.length ? (
         <section className="hb-empty"><h2>Привычек пока нет</h2><p>Создай первую: выбери сферу, дни и награду, а игра будет считать серии и показывать календарь.</p><button type="button" className="hb-add" onClick={() => setForm(emptyForm())}>＋ Новая привычка</button></section>
       ) : (
@@ -378,11 +377,13 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
                   <button type="button" className="hb-row-main" onClick={() => setOpenId(h.id)} aria-label={`Открыть: ${h.title}`}>
                     <span className="hb-row-icon" style={{ background: `linear-gradient(180deg, ${sp.color}, ${sp.color}cc)` }} aria-hidden="true">{iconOf(h.iconId)}</span>
                     <span className="hb-row-text"><strong>{h.title}{linkOf(h) && <span className="tth-source" title={tt?.lastSyncAt ? `Синхронизировано: ${syncedText(tt.lastSyncAt)}` : undefined}>TickTick</span>}</strong><small><i style={{ background: sp.color }} />{sp.name}</small></span>
-                    <span className="hb-row-days" aria-hidden="true">{lastDays(today, 7).map((day) => <i key={day} className={`is-${dayStatus(h, done, day, today)}${day === today ? ' is-today' : ''}`} />)}</span>
-                    <span className="hb-row-streak"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2.5c.9 3.2 4.3 4.3 4.3 8.3a4.3 4.3 0 0 1-8.6 0c0-2.1 1-3.4 2.2-4.3 0 2 1 2.5 1.2 2.5.2-2.2-.9-3.7.9-6.5z" fill="currentColor" /></svg>{streak}</span>
                   </button>
                   <button type="button" className={`hb-check${doneNow ? ' is-done' : ''}`} aria-pressed={doneNow} aria-label={doneNow ? `Выполнено: ${h.title}` : due ? `Отметить: ${h.title}` : `Сегодня не по расписанию: ${h.title}`} disabled={doneNow || !due} onClick={() => complete(h)}><Check /></button>
                   {quantity(h)}
+                  <span className="hb-row-meta">
+                    <span className="hb-row-days" aria-hidden="true">{lastDays(today, 7).map((day) => <i key={day} className={`is-${dayStatus(h, done, day, today)}${day === today ? ' is-today' : ''}`} />)}</span>
+                    <span className="hb-row-streak"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2.5c.9 3.2 4.3 4.3 4.3 8.3a4.3 4.3 0 0 1-8.6 0c0-2.1 1-3.4 2.2-4.3 0 2 1 2.5 1.2 2.5.2-2.2-.9-3.7.9-6.5z" fill="currentColor" /></svg>{streak}</span>
+                  </span>
                 </div>
               );
             })}
@@ -398,6 +399,11 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
           </aside>
         </div>
       )}
+      <section className="hb-summary" aria-label="Статистика привычек">
+        <div className="hb-sum is-flame"><Flame /><div><strong>{best} {daysWord(best)}</strong><span>Лучшая серия сейчас</span></div></div>
+        <div className="hb-sum"><span className="hb-sum-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="M8.5 15l2.3 2.3 4.7-5" /></svg></span><div><strong>{percent}%</strong><span>Выполнено за неделю</span></div></div>
+      </section>
+      <TickTickHabits habits={habits} onArchive={(id) => { const h = (state.habits ?? []).find((x) => x.id === id); if (h) run(() => saveHabit(state, { ...h, isActive: false }, ownerId), 'Привычка скрыта'); }} />
       {form && <HabitForm value={form} onClose={() => setForm(null)} onSave={save} />}
     </div>
   );

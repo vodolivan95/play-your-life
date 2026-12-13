@@ -56,6 +56,7 @@ try {
   await page.getByRole("button", { name: "Начать без аккаунта" }).click();
   await page.locator(".sidebar").getByRole("button", { name: /^Мои задачи/ }).click();
   // Список: сводка и блок «Задачи по целям и этапам» с фильтром.
+  await page.locator(".pyl-quest-modes").getByRole("button", { name: "Список", exact: true }).click();
   await page.locator(".tsum > div").first().waitFor();
   assert.equal(await page.locator(".tsum > div").count(), 6);
   const gtl = page.locator(".gtl");

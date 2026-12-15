@@ -278,10 +278,17 @@ export default function useTickTickHabits(manager: TickTickManager | null, state
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linksDirty, connected, links]);
-  // Обновление отметок из TickTick раз в пять минут, пока приложение открыто.
+  // Каталог привычек и отметки обновляются в открытом приложении и после возврата сети.
   useEffect(() => {
-    const timer = setInterval(() => { if (document.visibilityState === 'visible' && latest.current.connected && navigator.onLine) void refreshCheckins(); }, 300000);
-    return () => clearInterval(timer);
+    const refresh = () => { if (document.visibilityState === 'visible' && latest.current.connected && navigator.onLine) void load(); };
+    const timer = setInterval(refresh, 300000);
+    window.addEventListener('online', refresh);
+    window.addEventListener('pyl-app-resume', refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('pyl-app-resume', refresh);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -36,7 +36,7 @@ try {
     const open = async () => {
       if (page.url() === `${url}#/tasks/${id}`) await page.reload();
       else await page.goto(`${url}#/tasks/${id}`);
-      await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+      await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
       await page.locator('.focus').waitFor();
     };
     await open();

@@ -1,9 +1,54 @@
-/* global self */
+/* global self, URL, Request, Response, caches, fetch */
 /* PLAY YOUR LIFE 2.0 — сервис-воркер уведомлений.
  * Показывает системные уведомления и по нажатию открывает игру на нужном разделе.
- * Кэширования нет: игра всегда загружается с сайта. */
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+ * Хранит оболочку сайта и ассеты, а пользовательские ответы остаются вне кэша. */
+const shellVersion = /* @shell-version */ null;
+const shellFiles = /* @shell-files */ [];
+const scope = new URL(self.registration.scope);
+const prefix = `pyl-shell:${scope.pathname}:`;
+const shellName = prefix + shellVersion;
+const entry = new URL('index.html', scope).href;
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    if (shellVersion) {
+      const shell = await caches.open(shellName);
+      await shell.addAll(shellFiles.map(file => new Request(new URL(file, scope), { cache: 'reload', credentials: 'omit' })));
+    }
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith(prefix) && key !== shellName) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (event) => {
+  if (!shellVersion || event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  if (event.request.mode === 'navigate') {
+    if (url.pathname !== scope.pathname && url.pathname !== new URL(entry).pathname) return;
+    event.respondWith(fetch(event.request).catch(async () => (await caches.match(entry, { cacheName: shellName })) || Response.error()));
+    return;
+  }
+  if (!url.pathname.startsWith(`${scope.pathname}assets/`) || url.search) return;
+  event.respondWith((async () => {
+    const shell = await caches.open(shellName);
+    // Vite может добавлять Vary: Origin. Хешированные публичные файлы
+    // одинаковы для предварительной загрузки и запроса modulepreload.
+    const cached = await shell.match(url.href, { ignoreVary: true });
+    if (cached) return cached;
+    const response = await fetch(event.request);
+    if (response.ok && response.type === 'basic') await shell.put(event.request, response.clone()).catch(() => undefined);
+    return response;
+  })());
+});
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || self.registration.scope;

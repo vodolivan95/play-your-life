@@ -6,7 +6,7 @@
 export type MenuIconId =
   | 'home' | 'spheres' | 'tasks' | 'quests' | 'goals' | 'plan' | 'monthly'
   | 'tree' | 'achievements' | 'future' | 'shop' | 'city' | 'statistics' | 'profile' | 'budget' | 'knowledge' | 'notes' | 'psychology'
-  | 'ourChat' | 'ourCalendar' | 'ourPlaces' | 'ourMeetings';
+  | 'ourChat' | 'ourCalendar' | 'ourPlaces' | 'ourMeetings' | 'more';
 import { habitsIconSvg, tasksIconSvg } from './menuIconsNew';
 type Stop = readonly [number, string, number?];
 
@@ -20,6 +20,10 @@ const Rr = (x: number, y: number, w: number, h: number, r: number, f: string): s
 const Ci = (cx: number, cy: number, r: number, f: string): string => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${f})"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#sh)"/><circle cx="${cx}" cy="${cy}" r="${r - .5}" fill="none" stroke="url(#rim)" stroke-width="1.1"/>`;
 const SVGS: Record<MenuIconId, string> = {
   tasks: '',
+  more:
+    LG('light', [[0, '#f4f3ff'], [.55, '#d7d9ff'], [1, '#a3a6e5']]) + LG('violet', [[0, '#b9afff'], [.55, '#8a7ae8'], [1, '#584ab3']]) +
+    Rr(8, 8, 21, 21, 5, 'light') + Rr(35, 8, 21, 21, 5, 'light') +
+    Rr(8, 35, 21, 21, 5, 'violet') + Rr(35, 35, 21, 21, 5, 'violet'),
   home:
     LG('w', [[0, '#FFFFFF'], [.55, '#E4E9F2'], [1, '#B9C3D6']]) + LG('r', [[0, '#E0766F'], [.5, '#B84A4B'], [1, '#7E2D36']]) + LG('d', [[0, '#7FB2F2'], [1, '#2F63C2']]) + LG('g', [[0, '#FFF3C2'], [1, '#F2B84B']]) +
     P('M12 29 L32 14 L52 29 V51 a4 4 0 0 1-4 4 H16 a4 4 0 0 1-4-4z', 'w') + Rr(26, 37, 12, 18, 3.4, 'd') +

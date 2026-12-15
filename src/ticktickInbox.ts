@@ -35,6 +35,7 @@ export function incomingForScope(incoming: IncomingTask[], connection: TickTickC
 }
 
 export type IncomingChoice = {
+  linkLocalId?: string;
   labels?: TaskLabel[];
   editor?: Partial<Pick<Quest, 'name' | 'notes' | 'startsAt' | 'dueAt' | 'deadlineAt' | 'priority' | 'difficulty' | 'estimateMinutes' | 'details' | 'coverImage' | 'subtasks' | 'repeat' | 'planning' | 'rewardCoins' | 'virtualRewardId' | 'labelId' | 'tickTickSync' | 'weight' | 'required'>>;
   sphere: string;
@@ -97,6 +98,13 @@ type Ownership = { gameOwned: boolean; possibleDuplicate: boolean; changedFromSo
 function normalized(value?: string | null) {
   return (value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 }
+
+export function canLinkIncomingTask(task: Quest, connection: TickTickConnection, incoming: IncomingTask): boolean {
+  return !task.done && !task.wontDo && !task.planning?.archivedAt && task.tickTickSync !== false
+    && !connection.links[task.id]
+    && normalized(task.name).toLocaleLowerCase('ru') === normalized(incoming.remote.title).toLocaleLowerCase('ru');
+}
+
 function comparableNotes(value?: string | null) {
   return normalized((value ?? '')
     .replace(/\r\n?/g, '\n')
@@ -328,6 +336,19 @@ export function acceptIncomingTask(
   taskId: string = crypto.randomUUID(),
   ownerId = 'local',
 ): IncomingAccepted {
+  if (choice.linkLocalId) {
+    const sameRemote = Object.values(connection.links).some(link => link.remoteId === incoming.remote.id);
+    const local = state.quests.find(task => task.id === choice.linkLocalId);
+    if (!local || sameRemote || !canLinkIncomingTask(local, connection, incoming)) {
+      throw new Error('Эти записи уже связаны или одна из них изменилась. Обнови список.');
+    }
+    const task = { ...local, tickTickSharedAt: new Date().toISOString() };
+    const next = { ...state, quests: state.quests.map(item => item.id === task.id ? task : item) };
+    return { state: next, task, remoteUpdate: null, connection: { ...connection, links: { ...connection.links, [task.id]: {
+      remoteId: incoming.remote.id, projectId: incoming.projectId, goalId: task.goalId,
+      local: localFingerprint(task, next), remote: remoteFingerprint(incoming.remote),
+    } } } };
+  }
   if (choice.editor?.repeat && incoming.remote.repeatFlag) throw new Error('Повтор уже настроен в TickTick. Второй повтор создаст дубликаты.');
   if (choice.labels) {
     if (!validTaskLabels(choice.labels)) throw new Error('Проверь метки задач.');

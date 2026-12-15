@@ -365,6 +365,28 @@
 :root[data-theme="dark"] .app-shell .profile-page .profile-menu:not(.profile-settings) > button { border: 1px solid #354964; background: #151d33; }
 :root[data-theme="dark"] .app-shell .profile-page .profile-menu:not(.profile-settings) > button:hover { background: #141c31; }
 :root[data-theme="dark"] .app-shell .profile-page .profile-plan-import { border-top: 1px solid #273352; }
+@media (max-width: 760px) {
+  :root[data-theme="dark"] .footer,
+  :root[data-theme="dark"] .screen-home .footer { background: linear-gradient(180deg, #1b2b41, #f6faff00); }
+}
+:root[data-theme="dark"] .tsum > div:nth-child(n+4) { --k: #95ebc1; }
+:root[data-theme="dark"] .pplan-stats > :nth-child(n+4),
+:root[data-theme="dark"] .fin-kpis > :nth-child(n+4) { --k: #95ebc1; }
+:root[data-theme="dark"] .fin-kpis > .fin-kpi-income { --k: #95ebc1; }
+:root[data-theme="dark"] .app-shell .pplan-stats > span,
+:root[data-theme="dark"] .app-shell .pplan-stats > .pplan-stat,
+:root[data-theme="dark"] .app-shell .fin-kpis > .fin-kpi,
+:root[data-theme="dark"] .app-shell .tsum > div { border: 1px solid color-mix(in srgb, var(--k) 22%, #334666); background: linear-gradient(180deg, #151d33 0%, color-mix(in srgb, var(--k) 7%, #151d33) 100%); }
+:root[data-theme="dark"] .app-shell .pplan-stats > span::before,
+:root[data-theme="dark"] .app-shell .pplan-stats > .pplan-stat::before,
+:root[data-theme="dark"] .app-shell .fin-kpis > .fin-kpi::before,
+:root[data-theme="dark"] .app-shell .tsum > div::before { background: linear-gradient(90deg, var(--k), color-mix(in srgb, var(--k) 35%, #151d33)); }
+:root[data-theme="dark"] .app-shell .pplan-stats b { color: #d8e0f0; }
+:root[data-theme="dark"] .app-shell .pplan-stats > span,
+:root[data-theme="dark"] .app-shell .pplan-stats > .pplan-stat { color: #bac7e5; }
+:root[data-theme="dark"] .app-shell .fin-kpis > .fin-kpi span { color: color-mix(in srgb, var(--k) 70%, #bac7e5); }
+:root[data-theme="dark"] .app-shell .tsum > div small { color: color-mix(in srgb, var(--k) 70%, #bac7e5); }
+:root[data-theme="dark"] .app-shell .tsum > div b { color: #d8e0f0; }
 
 /* account.css */
 :root[data-theme="dark"] .account-screen { background: linear-gradient(140deg, #141b30, #1b2d41); color: #cad4eb; }
@@ -526,7 +548,6 @@
 :root[data-theme="dark"] .gl-section-heading { color: #e0e6f3; }
 :root[data-theme="dark"] .gl-featured-head h3 { color: #e0e6f3; }
 :root[data-theme="dark"] .gl-featured-count { background: #3d3419; color: #ffd066; }
-:root[data-theme="dark"] .gl-add-slot { border: 2px dashed #3b495e; }
 
 /* components/LifeCity.css */
 :root[data-theme="dark"] .city-summary b { color: #a5b6f1; }

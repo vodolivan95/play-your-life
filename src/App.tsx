@@ -9,10 +9,16 @@ import { readGoalRoute, goalRoute } from './goalRoutes';
 import { readTaskRoute } from './taskRoutes';
 import HomeDashboard from './components/HomeDashboard';
 import DashboardHeader from './components/DashboardHeader';
+import LyubertsyWeather from './components/LyubertsyWeather';
+import WeatherSettings from './components/WeatherSettings';
+import { readDeviceSetting, useDeviceSetting } from './components/useDeviceSetting';
+import { initialWeatherPlace, isWeatherPlace } from './liveWeather';
+import type { WeatherPlace } from './liveWeather';
 import footerEmblem from './assets/brand/emblem-128.png';
 import AppSidebar from './components/AppSidebar';
 import ThemeSwitch from './components/ThemeSwitch';
 import MobileNav from './components/MobileNav';
+import QuickTaskForm from './components/QuickTaskForm';
 import { navigation } from './navigation';
 import { isOwnerEmail } from './privateAccess';
 import { quickPlanningTask } from './planner';
@@ -20,10 +26,11 @@ import FutureVision from './components/FutureVision';
 import { isOurPage, isPairAccount, lastPageOf, ourRoute, readOurRoute, rememberPage, storedMode } from './ourLife';
 import type { LifeMode } from './ourLife';
 import { CityAppearanceContext } from './cityAppearanceContext';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import type { Dispatch, SetStateAction, ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { Dispatch, SetStateAction, ReactNode, RefObject } from 'react';
 import Icon from './components/Icon';
 import './components/Overlay.css';
+const compactLandscape = '(max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse)';
 const LifeCity = lazy(() => import('./components/LifeCity'));
 const OurBackground = lazy(() => import('./components/OurBackground'));
 const FocusBar = lazy(() => import('./components/FocusBar'));
@@ -54,6 +61,7 @@ import { stateStorageKey, recoveryStorageKey, adoptBackupOwner } from './backup'
 import { SphereProjects } from './components/SphereCity';
 import { SphereOverview, SphereQuickView, SphereScene, SphereSkills } from './components/SphereHub';
 import type { SphereTab } from './components/SphereHub';
+import type { TaskView } from './components/QuestBoard';
 import Onboarding, { ProfileEditor } from './components/Onboarding';
 import { GoalForm } from './components/PlanningForms';
 import { saveGoal } from './planning';
@@ -62,7 +70,7 @@ import TickTickConnection from './components/TickTickConnection';
 import TickTickInboxDialog from './components/TickTickInboxDialog';
 import { TickTickContext, TickTickHabitsContext } from './tickTickContext';
 import useTickTickHabits from './useTickTickHabits';
-import { openTaskCount } from './tasksCalendar';
+import { openTaskCount, questsForCalendarDay } from './tasksCalendar';
 import {
   achievements,
   completeQuest,
@@ -76,6 +84,7 @@ import {
   streak,
   streakRewards,
   removeQuest,
+  restoreRemovedQuest,
   isOverdue,
   hasClockTime,
 } from './game';
@@ -118,13 +127,40 @@ function Progress({
     </div>
   );
 }
-export default function App({ state: suppliedState, onChange, userId, userEmail, accountTools, tickTickToken }: {
-  state?: GameState; onChange?: Dispatch<SetStateAction<GameState>>; userId?: string; userEmail?: string | null; accountTools?: ReactNode; tickTickToken?: () => Promise<string>;
+
+type ScrollTarget = { page: string; top: number };
+const taskViews: readonly TaskView[] = ['workspace', 'today', 'inbox', 'list', 'calendar', 'plan'];
+const isTaskView = (value: unknown): value is TaskView => typeof value === 'string' && taskViews.some(view => view === value);
+const isResumePage = (page: string) => isOurPage(page) || navigation.some(item => item.id === page && !item.ownerOnly);
+const isScrollPositions = (value: unknown): value is Record<string, number> =>
+  !!value && typeof value === 'object' && !Array.isArray(value) &&
+  Object.entries(value).every(([section, top]) => isResumePage(section) && Number.isFinite(top) && top >= 0);
+
+function SectionArrival({ page, targetRef, mainRef }: {
+  page: string; targetRef: RefObject<ScrollTarget | null>; mainRef: RefObject<HTMLElement | null>;
+}) {
+  useLayoutEffect(() => {
+    if (targetRef.current?.page !== page) return;
+    const { top } = targetRef.current;
+    targetRef.current = null;
+    window.scrollTo({ top, behavior: 'instant' });
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const animation = mainRef.current?.animate?.([{ opacity: .9 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    return () => animation?.cancel();
+  }, [page, targetRef, mainRef]);
+  return null;
+}
+
+export default function App({ state: suppliedState, onChange, userId, userEmail, accountTools, accountStatus, accountToken }: {
+  state?: GameState; onChange?: Dispatch<SetStateAction<GameState>>; userId?: string; userEmail?: string | null; accountTools?: ReactNode; accountStatus?: string; accountToken?: () => Promise<string>;
 } = {}) {
   const [localState, setLocalState] = useState(() => suppliedState ?? loadState());
   const state = suppliedState ?? localState;
+  const ownerId = userId ?? 'local';
+  const scrollKey = `pyl-navigation-scroll:${ownerId}`;
+  const [weatherPlace, setWeatherPlace] = useDeviceSetting<WeatherPlace | false>(`pyl-weather:${userId ?? 'local'}`, initialWeatherPlace, isWeatherPlace);
   const setState = onChange ?? setLocalState;
-  const tickTick = useTickTick(state, setState, userId, tickTickToken);
+  const tickTick = useTickTick(state, setState, userId, accountToken);
   // Разделы владельца (сейчас «Психология») видны только в его аккаунте.
   const [owner, setOwner] = useState(false);
   useEffect(() => {
@@ -162,28 +198,34 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     if (result.coins) setTimeout(() => notify(`🪙 Начислено ${result.coins} лайфкоинов за ${result.tasks} закрытых задач`), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- проверяем при изменении задач
   }, [userId, state.quests, state.profile.onboardingComplete]);
-  const [page, setPage] = useState(() =>
-    readOpenRoute(location.hash) ?? readOurRoute(location.hash)?.page ?? (readTaskRoute() ? 'tasks' : !location.hash && storedMode() === 'our' ? lastPageOf('our') : readGoalRoute() || location.hash === '#goals' ? 'goals' : location.hash === '#city'
-      ? 'city'
-      : location.hash.startsWith('#ticktick=') || location.hash === '#profile'
-        ? 'profile'
-        : 'home'),
-  );
+  const [page, setPage] = useState(() => {
+    if (location.hash.startsWith('#zenmoney=')) return 'budget';
+    const opened = readOpenRoute(location.hash) ?? readOurRoute(location.hash)?.page;
+    if (opened && isResumePage(opened)) return opened;
+    if (readTaskRoute()) return 'tasks';
+    if (readGoalRoute() || location.hash === '#goals') return 'goals';
+    if (location.hash === '#city') return 'city';
+    if (location.hash.startsWith('#ticktick=') || location.hash === '#profile') return 'profile';
+    const saved = lastPageOf(storedMode(ownerId), ownerId);
+    return isResumePage(saved) ? saved : 'home';
+  });
   /** Код приглашения из ссылки `#our/join/КОД` (ТЗ 4.3). */
   const [joinCode, setJoinCode] = useState(() => readOurRoute(location.hash)?.joinCode ?? null);
-  useEffect(() => { rememberPage(page); }, [page]);
+  useEffect(() => { if (isResumePage(page)) rememberPage(page, ownerId); }, [page, ownerId]);
   const [goalOrigin, setGoalOrigin] = useState<string | null>(null);
   const [today, setToday] = useState(dateKey);
+  const todayTaskCount = useMemo(() => questsForCalendarDay(state.quests, today, userId ?? 'local').length, [state.quests, today, userId]);
   const tickTickHabits = useTickTickHabits(tickTick, state, setState, userId ?? 'local', today);
   const [focusedGoalId, setFocusedGoalId] = useState<string | null>(() => readGoalRoute()?.goalId ?? null);
   const [goalLocation, setGoalLocation] = useState(readGoalRoute);
   /** Задача из прямой ссылки `#/tasks/<id>` (пункт «Копировать ссылку» в меню «⋯» задачи). */
   const [pendingTask, setPendingTask] = useState<string | null>(() => readTaskRoute());
+  const [pendingHabit, setPendingHabit] = useState<string>();
   const [selected, setSelected] = useState<string | null>(null);
   const [profileTipDismissed, setProfileTipDismissed] = useState(false);
   const [newGoalPersistent, setNewGoalPersistent] = useState(false);
   const [modal, setModal] = useState<
-    'quest' | 'goal' | 'streak' | 'start' | 'profile' | null
+    'quest' | 'quick-task' | 'goal' | 'streak' | 'start' | 'profile' | null
   >(() => (state.profile.onboardingComplete || (!userId && isTaskReviewMode()) ? null : 'start'));
   useEffect(() => {
     if (userId && state.profile.onboardingComplete)
@@ -207,16 +249,50 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   }, []);
   const [achievementFilter, setAchievementFilter] = useState('all');
   const [sphereTab, setSphereTab] = useState('overview');
+  const [taskView, setTaskView] = useDeviceSetting<TaskView>(`pyl-task-view:${ownerId}`, 'list', isTaskView);
+  const mainRef = useRef<HTMLElement>(null);
+  const [initialScroll] = useState(() => readDeviceSetting<Record<string, number>>(scrollKey, {}, isScrollPositions));
+  const sectionScroll = useRef(new Map<string, number>(Object.entries(initialScroll)));
+  const sectionHistory = useRef<string[]>([]);
+  const [initialTarget] = useState<ScrollTarget | null>(() => {
+    const hash = location.hash;
+    const our = readOurRoute(hash);
+    const section = !hash || hash === '#profile' || hash === '#city' || hash === '#goals' || (our && !our.joinCode);
+    const lastPage = lastPageOf(storedMode(ownerId), ownerId);
+    return section && lastPage === page && initialScroll[page] ? { page, top: initialScroll[page] } : null;
+  });
+  const scrollTarget = useRef(initialTarget);
   const [quickSphere, setQuickSphere] = useState<string | null>(null);
   const [cityEnter, setCityEnter] = useState<string | null>(null);
   const [questSphere, setQuestSphere] = useState('english');
   const [questTemplate, setQuestTemplate] = useState<Partial<Quest> | null>(null);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<{ message: string; action?: { label: string; run: () => void } } | null>(null);
   const [storageError, setStorageError] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sphereTaskId, setSphereTaskId] = useState<string | null>(null);
   const [inboxSphereId, setInboxSphereId] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const inSectionDetail = selected !== null || focusedGoalId !== null || goalLocation !== null || pendingTask !== null;
+  useEffect(() => {
+    if (inSectionDetail || !isResumePage(page)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const save = () => {
+      if (scrollTarget.current?.page === page) return;
+      sectionScroll.current.set(page, window.scrollY);
+      try { localStorage.setItem(scrollKey, JSON.stringify(Object.fromEntries(sectionScroll.current))); } catch { /* Позиция доступна в этой сессии. */ }
+    };
+    const scroll = () => { clearTimeout(timer); timer = setTimeout(save, 120); };
+    const hidden = () => { if (document.hidden) save(); };
+    window.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('scroll', scroll);
+      window.removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, [page, inSectionDetail, scrollKey]);
   useEffect(() => {
     if (userId || getStorageProblem()) return;
     try {
@@ -236,7 +312,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     };
   }, []);
   useEffect(() => {
-    if (modal && modal !== 'quest') dialog.current?.showModal();
+    if (modal && modal !== 'quest' && modal !== 'quick-task') dialog.current?.showModal();
     else dialog.current?.close();
   }, [modal]);
   useEffect(
@@ -245,10 +321,10 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     },
     [],
   );
-  function notify(message: string) {
-    setToast(message);
+  function notify(message: string, action?: { label: string; run: () => void }) {
+    setToast({ message, action });
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(''), 3200);
+    toastTimer.current = setTimeout(() => setToast(null), action ? 6500 : 3200);
   }
   function openGoal(id: string | null) {
     setFocusedGoalId(id); setGoalLocation(id ? { goalId: id } : null);
@@ -283,21 +359,52 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     try { setState(quickPlanningTask(state, title.slice(0, 120), userId ?? 'local', day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined)); return true; } catch { return false; }
   }
   function switchMode(mode: LifeMode) {
-    navigate(lastPageOf(mode));
+    navigate(lastPageOf(mode, ownerId));
   }
-  function navigate(id: string) {
+  function navigate(id: string, restoreScroll = false, remember = true) {
+    const isDetail = selected !== null || focusedGoalId !== null || goalLocation !== null || pendingTask !== null;
+    if (id === page && restoreScroll && !isDetail) return;
+    if (remember && id !== page) sectionHistory.current = [...sectionHistory.current, page].slice(-30);
+    if (id !== page && !isDetail && scrollTarget.current?.page !== page && isResumePage(page)) {
+      sectionScroll.current.set(page, window.scrollY);
+    }
+    if (id !== page) scrollTarget.current = { page: id, top: restoreScroll ? sectionScroll.current.get(id) ?? 0 : 0 };
+    else window.scrollTo({ top: 0, behavior: 'instant' });
     if (isOurPage(id)) { if (location.hash !== ourRoute(id)) window.history.pushState(null, '', location.pathname + location.search + ourRoute(id)); }
     else if (location.hash.startsWith('#our/')) window.history.pushState(null, '', location.pathname + location.search + (id === 'profile' ? '#profile' : id === 'city' ? '#city' : ''));
     else if (id === 'profile') window.history.pushState(null, '', location.pathname + location.search + '#profile');
     else if (readGoalRoute() || readTaskRoute() || location.hash === '#goals' || location.hash === '#profile' || location.hash.startsWith('#ticktick=')) window.history.pushState(null, '', location.pathname + location.search + (id === 'city' ? '#city' : ''));
     setGoalLocation(null);
     setPage(id);
+    setPendingHabit(undefined);
     setSelected(null);
     setSphereTab('overview');
     setFocusedGoalId(null);
     setGoalOrigin(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  useEffect(() => {
+    function back(event: Event) {
+      const activeDialog = [...document.querySelectorAll<HTMLDialogElement>('dialog:modal')].at(-1);
+      if (activeDialog) {
+        event.preventDefault();
+        if (activeDialog.classList.contains('task-editor-draft')) {
+          activeDialog.querySelector('.twin')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        } else if (activeDialog.dispatchEvent(new Event('cancel', { cancelable: true }))) activeDialog.close();
+        return;
+      }
+      const taskDialog = document.querySelector('.twin[role="dialog"]');
+      if (taskDialog || document.querySelector('.pyl-more')) {
+        event.preventDefault();
+        (taskDialog ?? window).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        return;
+      }
+      if (readGoalRoute() || readTaskRoute()) return;
+      const prev = sectionHistory.current.pop();
+      if (prev) { event.preventDefault(); navigate(prev, true, false); }
+    }
+    window.addEventListener('pyl-android-back', back);
+    return () => window.removeEventListener('pyl-android-back', back);
+  });
   function finish(q: Quest) {
     if (q.done) return;
     const dependencyProblem = dependencyBlockMessage(state.quests, q);
@@ -310,12 +417,10 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     setState(next);
     notify(q.rewardClaimed
       ? 'Задача отмечена выполненной. Награда уже была получена и повторно не начислена.'
-      : `+${next.xp - state.xp} XP · Отличная работа!`);
+      : `+${next.xp - state.xp} XP · Отличная работа!`, { label: 'Отменить', run: () => undoFinish(q) });
   }
   function undoFinish(q: Quest) {
-    const next = reopenQuest(state, q.id);
-    if (next === state) return;
-    setState(next);
+    setState(current => reopenQuest(current, q.id));
     notify('Отметка выполнения снята. Полученная награда остаётся и повторно не начислится.');
   }
   const unlocked = achievements.filter((a) => a.unlocked(state)).length;
@@ -392,7 +497,10 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
           <button
             className="icon-button delete"
             aria-label={`Удалить: ${quest.name}`}
-            onClick={() => setState((s) => removeQuest(s, quest.id))}
+            onClick={() => {
+              setState(s => removeQuest(s, quest.id));
+              notify('Задача удалена', { label: 'Отменить', run: () => setState(s => restoreRemovedQuest(s, quest)) });
+            }}
           >
             <Icon name="trash" size={17} />
           </button>
@@ -400,6 +508,16 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       </div>
     );
   }
+  const taskBadge = openTaskCount(state.quests) + tickTick.incoming.length;
+  const [shortLandscape, setShortLandscape] = useState(() => window.matchMedia(compactLandscape).matches);
+  useEffect(() => {
+    const query = window.matchMedia(compactLandscape);
+    const update = () => setShortLandscape(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  const weatherBelowGreeting = page === 'home' && shortLandscape;
+  const openQuickTask = () => setModal('quick-task');
   return (
     <TickTickContext.Provider value={tickTick}>
       <TickTickHabitsContext.Provider value={tickTickHabits}>
@@ -407,12 +525,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       <div
         className={`app-shell pyl-shell app-page-${page} ${modal === 'quest' ? 'quest-dialog-open' : ''}`}
       >
-        <AppSidebar owner={owner} page={page} state={state} questCount={openTaskCount(state.quests) + tickTick.incoming.length} onNavigate={navigate} onMode={switchMode} />
+        <AppSidebar owner={owner} page={page} state={state} questCount={taskBadge} onNavigate={navigate} onMode={switchMode} />
         <div className="main-wrap">
-          <header className="topbar"><DashboardHeader state={state} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
+          <header className="topbar"><DashboardHeader state={state} weatherPlace={weatherBelowGreeting ? false : weatherPlace} accountStatus={accountStatus ?? (userId ? undefined : 'На устройстве')} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
           <main
+            ref={mainRef}
             className={`screen-${page} ${sphere ? 'screen-sphere-detail' : ''}`}
           >
+            {page !== 'tasks' && <div className="app-quick-task-bar"><button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button></div>}
             <div className="page-heading">
               <div>
                 <div className="eyebrow">ТВОЯ ЖИЗНЬ. ТВОИ ПРАВИЛА.</div>
@@ -444,6 +564,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   weekday: 'short',
                 })}
               </span>
+              {(page === 'goals' || page === 'budget') && <button type="button" className="secondary-button app-quick-task pyl-inline-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button>}
             </div>
             {!userId && getStorageProblem() && (
               <div className="storage-warning" role="alert">
@@ -472,7 +593,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 notify={notify}
               />
             )}
-            {page === 'home' && <HomeDashboard state={state} onSphere={(id) => { setSelected(id); setSphereTab('overview'); setPage('spheres'); }} onQuests={() => navigate('tasks')} onIntegration={() => navigate('profile')} onCreate={newQuest} onStart={() => setModal('start')} onNavigate={navigate} renderQuest={q => <QuestRow key={q.id} quest={q} />} />}
+            {page === 'home' && <HomeDashboard state={state} ownerId={userId ?? 'local'} onChange={setState} onSphere={(id) => { navigate('spheres'); setSelected(id); }} onQuests={() => { navigate('tasks'); setTaskView('today'); }} onTaskList={() => { navigate('tasks'); setTaskView('list'); }} onIntegration={() => navigate('profile')} onCreate={newQuest} onQuickTask={openQuickTask} mobileWeather={weatherBelowGreeting && weatherPlace ? <LyubertsyWeather key={`${weatherPlace.lat}:${weatherPlace.lon}`} place={weatherPlace} /> : null} onStart={() => setModal('start')} onNavigate={navigate} onOpenTask={id => { navigate('tasks'); setPendingTask(id); }} onOpenHabit={id => { navigate('quests'); setPendingHabit(id); }} renderQuest={q => <QuestRow key={q.id} quest={q} />} />}
             {page === 'spheres' && !sphere && <SpheresOverview state={state} onSelect={(id) => { setSelected(id); setSphereTab('overview'); window.scrollTo({ top: 0 }); }} onQuick={setQuickSphere} onQuest={(id) => { setQuestTemplate(null); setQuestSphere(id); setModal('quest'); }} onQuests={() => navigate('tasks')} renderQuest={(q) => <QuestRow key={q.id} quest={q} />} onAddRecommendation={(idea) => { setState(current => current.goals.some(g => g.sphere === idea.sphereId && g.name === idea.title && g.current < g.target) ? current : saveGoal(current, { name: idea.title, description: idea.description, sphere: idea.sphereId, target: 100, reward: 100, progressMode: 'tasks' })); notify('Проект добавлен в план. Открой его и добавь этапы и задачи.'); }} />}
             {sphere && (
               <>
@@ -626,11 +747,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             )}
             {isOurPage(page) && <OurLife page={page} userId={userId} userEmail={userEmail ?? undefined} userName={state.profile.name} userPhoto={state.profile.photo} userAvatar={state.profile.avatar} joinCode={joinCode} onJoined={() => setJoinCode(null)} onNavigate={navigate} onAddTask={(title, day) => { const ok = addTaskFromOur(title, day); if (ok) notify('Задача добавлена в «Мои задачи»'); return ok; }} />}
             {page === 'budget' && (
-              <FinancePage state={state} onChange={setState} notify={notify} />
+              <FinancePage state={state} onChange={setState} notify={notify} accountToken={accountToken} ownerId={ownerId} />
             )}
             {page === 'profile' && (
               <div className="profile-page">
                 {accountTools && <section className="panel profile-account" aria-label="Аккаунт и сохранение">{accountTools}</section>}
+                <WeatherSettings place={weatherPlace} onChange={setWeatherPlace} />
                 <section className="panel profile-hero">
                   <span className="player-avatar">
                     <Avatar
@@ -748,7 +870,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   <ChangeJournal />
                 </div>
                 {(() => {
-                  const taskBadge = openTaskCount(state.quests) + tickTick.incoming.length;
                   const byId = (id: string) => navigation.find((n) => n.id === id)!;
                   const quickIds = ['tasks', 'quests', 'goals', 'spheres'];
                   const progressIds = ['tree', 'achievements', 'statistics'];
@@ -830,11 +951,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 />
               </div>
             )}
-            {page === 'quests' && <HabitsPage state={state} onChange={setState} ownerId={userId ?? 'local'} today={today} notify={notify} />}
+            {page === 'quests' && <HabitsPage state={state} onChange={setState} ownerId={userId ?? 'local'} today={today} notify={notify} initialHabitId={pendingHabit} />}
             {state.focusSession && (page === 'tasks' || page === 'goals') && (
               <Suspense fallback={null}><FocusBar state={state} onChange={setState} onOpen={setSphereTaskId} /></Suspense>
             )}
             {page === 'tasks' && <QuestBoard
+              mode={taskView}
+              onQuickTask={openQuickTask}
+              onMode={setTaskView}
               initialTaskId={pendingTask}
               onInitialTaskOpened={() => setPendingTask(null)}
               state={state}
@@ -965,6 +1089,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 )}
               </>
             )}
+            <SectionArrival page={page} targetRef={scrollTarget} mainRef={mainRef} />
             </Suspense>
             </ErrorBoundary>
           <footer className="footer">
@@ -975,8 +1100,15 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             </footer>
           </main>
         </div>
-        <MobileNav owner={owner} page={page} state={state} onNavigate={navigate} onMode={switchMode} />
-        <TaskReminders key={userId ?? 'local'} tasks={state.quests} onOpen={setPendingTask} />
+        <MobileNav owner={owner} ownerId={userId ?? 'local'} page={page} state={state} todayTaskCount={todayTaskCount} onNavigate={id => navigate(id, true)} onMode={switchMode} />
+        {modal === 'quick-task' && <QuickTaskForm ownerId={userId ?? 'local'} onClose={closeModal}
+          onSave={name => {
+            setState(current => saveCustomQuest(current, { name, sphere: selected ?? 'tasks', difficulty: 'Simple' }, userId ?? 'local'));
+            setModal(null);
+            notify('Задача добавлена без даты');
+          }}
+          onAdvanced={name => { setQuestTemplate({ name }); setQuestSphere(selected ?? 'tasks'); setModal('quest'); }} />}
+        <TaskReminders key={userId ?? 'local'} ownerId={userId ?? 'local'} tasks={state.quests} habits={state.habits ?? []} history={state.habitCompletions ?? []} onOpen={setPendingTask} onOpenHabit={() => navigate('quests')} />
         {userId && isPairAccount(userEmail) && <Suspense fallback={null}><OurBackground userId={userId} userEmail={userEmail!} userName={state.profile.name} onAddTask={addTaskFromOur} onNotify={notify} /></Suspense>}
         {owner && <PsychologyReminder onOpen={() => navigate('psychology')} />}
         {userId && <NotifyPrompt owner={owner} />}
@@ -1092,9 +1224,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 sphereId={selected || 'english'}
                 persistent={newGoalPersistent}
                 onSave={(input) => {
-                  setState(saveGoal(state, input));
+                  const next = saveGoal(state, input);
+                  const created = next.goals.find(goal => !state.goals.some(existing => existing.id === goal.id));
+                  setState(next);
                   setModal(null);
-                  notify('Проект добавлен в твой план');
+                  notify('Проект добавлен в твой план', created ? {
+                    label: 'Добавить первую задачу',
+                    run: () => { setQuestTemplate({ goalId: created.id }); setQuestSphere(created.sphere); setModal('quest'); },
+                  } : undefined);
                 }}
               />
             ) : modal === 'streak' ? (
@@ -1124,7 +1261,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             ) : null}
           </div>
         </dialog>
-        {modal === 'quest' && <QuestWizard state={state} initial={{ sphere: questSphere, ...questTemplate }} taskLabels={state.taskLabels ?? []} onClose={closeModal} onQuest={(q, labels) => { setState(current => saveCustomQuest({ ...current, taskLabels: labels ?? current.taskLabels }, q, userId ?? 'local')); notify('Новая задача готова. Вперёд!'); }} onHabit={h => setState(saveHabit(state, h, userId ?? 'local'))} />}
+        {modal === 'quest' && <QuestWizard state={state} initial={{ sphere: questSphere, ...questTemplate }} draftKey={questTemplate?.goalId || questTemplate?.stageId ? undefined : `pyl-task-draft:${userId ?? 'local'}`} taskLabels={state.taskLabels ?? []} onClose={closeModal} onQuest={(q, labels) => { setState(current => saveCustomQuest({ ...current, taskLabels: labels ?? current.taskLabels }, q, userId ?? 'local')); notify('Новая задача готова. Вперёд!'); }} onHabit={h => setState(saveHabit(state, h, userId ?? 'local'))} />}
         {quickSphere && (
           <SphereQuickView
             state={state}
@@ -1140,7 +1277,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         {toast && (
           <div className="toast" role="status">
             <span>✦</span>
-            {toast}
+            {toast.message}
+            {toast.action && <button className="text-button" onClick={() => { setToast(null); toast.action?.run(); }}>{toast.action.label}</button>}
           </div>
         )}
       </div>

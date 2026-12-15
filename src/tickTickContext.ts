@@ -9,6 +9,7 @@ export type TickTickManager = {
   lastSyncError: boolean;
   busy: boolean;
   connected: boolean;
+  offline: boolean;
   signedIn: boolean;
   dirty: boolean;
   restoreBlocked: boolean;
@@ -26,7 +27,7 @@ export type TickTickManager = {
   linkedCalendar: Map<string, CalendarLinkSnapshot>;
   inboxBusy: boolean;
   inboxError: string;
-  loadIncoming: (calendar?: boolean) => Promise<void>;
+  loadIncoming: (calendar?: boolean) => Promise<boolean>;
   refreshAll: () => Promise<void>;
   inboxNew: number;
   acceptIncoming: (remoteId: string, choice: IncomingChoice) => Promise<string>;

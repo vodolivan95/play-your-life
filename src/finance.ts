@@ -27,7 +27,7 @@ export type FinanceTransaction = {
   date: string;
   note?: string;
   createdAt: string;
-  /** Как запись попала в игру; сейчас всегда 'manual', задел под будущую синхронизацию с ZenMoney. */
+  /** Источник записи в игре. */
   source: 'manual' | 'zenmoney';
 };
 
@@ -185,12 +185,25 @@ export function financeYears(state: GameState, now = new Date()) {
   return [...years].sort((a, b) => Number(b) - Number(a));
 }
 
-export type FinanceTotals = { expense: number; income: number; net: number; count: number };
+const wholeRubles = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+const rublesWithKopecks = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export function formatRubles(amount: number) {
+  const cents = Math.round(Math.abs(amount) * 100);
+  const formatter = cents % 100 ? rublesWithKopecks : wholeRubles;
+  return `${amount < 0 && cents ? '−' : ''}${formatter.format(cents / 100)} ₽`;
+}
+
+export type FinanceTotals = { expense: number; income: number; net: number; count: number; incomeCount: number };
 export function totals(list: FinanceTransaction[]): FinanceTotals {
   let expense = 0;
   let income = 0;
-  for (const t of list) if (t.type === 'expense') expense += t.amount; else income += t.amount;
-  return { expense, income, net: income - expense, count: list.length };
+  let incomeCount = 0;
+  for (const t of list) {
+    const cents = Math.round(t.amount * 100);
+    if (t.type === 'expense') expense += cents;
+    else { income += cents; incomeCount++; }
+  }
+  return { expense: expense / 100, income: income / 100, net: (income - expense) / 100, count: list.length, incomeCount };
 }
 
 export type CategoryBreakdownRow = {

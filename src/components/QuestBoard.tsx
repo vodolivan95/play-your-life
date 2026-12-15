@@ -1,8 +1,8 @@
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { removeQuest, reopenQuest } from "../game";
+import { removeQuest, reopenQuest, restoreRemovedQuest } from "../game";
 import type { GameState, Quest } from "../game";
-import { calendarItems, itemsForDay, reconcileCalendar } from "../tasksCalendar";
+import { questsForCalendarDay, reconcileCalendar } from "../tasksCalendar";
 import {
   duplicateQuest,
   progressQuest,
@@ -31,8 +31,8 @@ import "./TasksAside.css";
 
 const PlanningWorkspace = lazy(() => import("./PlanningWorkspace"));
 
-type Mode = "workspace" | "today" | "inbox" | "list" | "calendar" | "plan";
-const modes: [Mode, string][] = [
+export type TaskView = "workspace" | "today" | "inbox" | "list" | "calendar" | "plan";
+const modes: [TaskView, string][] = [
   ["workspace", "Мой план"],
   ["today", "Задачи на сегодня"],
   ["inbox", "Входящие"],
@@ -47,25 +47,30 @@ export default function QuestBoard({
   ownerId,
   today,
   onCreate,
+  onQuickTask,
   notify,
   initialTaskId = null,
   onInitialTaskOpened,
   planContent,
+  mode,
+  onMode,
 }: {
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
   ownerId: string;
   today: string;
   onCreate: (q?: Partial<Quest>) => void;
-  notify: (s: string) => void;
+  onQuickTask: () => void;
+  notify: (s: string, action?: { label: string; run: () => void }) => void;
   /** Задача, которую нужно открыть сразу (например, с кнопки «Показать задачу» на главной). */
   initialTaskId?: string | null;
   onInitialTaskOpened?: () => void;
   planContent?: ReactNode;
+  mode: TaskView;
+  onMode: (view: TaskView) => void;
 }) {
   const manager = useContext(TickTickContext);
-  const [mode, setMode] = useState<Mode>("list"),
-    [form, setForm] = useState<{
+  const [form, setForm] = useState<{
       quest?: Quest;
       habit?: Habit;
       habitMode: boolean;
@@ -73,7 +78,8 @@ export default function QuestBoard({
     [openTask, setOpenTask] = useState<string | null>(initialTaskId),
     [progress, setProgress] = useState<Quest | null>(null),
     [progressValue, setProgressValue] = useState(0),
-    [celebrate, setCelebrate] = useState("");
+    [celebrate, setCelebrate] = useState(''),
+    [celebratedId, setCelebratedId] = useState<string>();
   const [calendarTask, setCalendarTask] = useState<{ item: IncomingTask; canAccept: boolean } | null>(null);
   useEffect(() => {
     if (initialTaskId) onInitialTaskOpened?.();
@@ -81,12 +87,11 @@ export default function QuestBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const quests = state.quests.filter((q) => (!q.ownerId || q.ownerId === ownerId) && !q.planning?.archivedAt);
-  const todayCount = itemsForDay(calendarItems(quests), today).filter(
-    (item) => !item.quest.done,
-  ).length;
+  const todayCount = questsForCalendarDay(quests, today).length;
   const connected = Boolean(
     manager?.connection && manager.connected && state.profile.mode !== "demo",
   );
+  const cachedCalendar = Boolean(manager?.offline && manager.restoreBlocked && state.profile.mode !== "demo");
   const managerRef = useRef(manager);
   useEffect(() => { managerRef.current = manager; }, [manager]);
   useEffect(() => {
@@ -98,29 +103,31 @@ export default function QuestBoard({
       if (stopped || reading) return;
       clearTimeout(timer);
       const current = managerRef.current;
-      const busy = current?.busy || current?.dirty;
-      if (current && !busy && navigator.onLine && document.visibilityState === "visible") {
+      let busy = current?.busy;
+      if (current && !busy && !current.dirty && navigator.onLine && document.visibilityState === "visible") {
         reading = true;
-        try { await current.loadIncoming(true); } finally { reading = false; }
+        try { busy = !await current.loadIncoming(true); } finally { reading = false; }
       }
       if (!stopped) timer = setTimeout(read, busy ? 1000 : TICKTICK_CALENDAR_REFRESH_INTERVAL_MS);
     };
     timer = setTimeout(read, 0);
     window.addEventListener("focus", read);
     window.addEventListener("online", read);
+    window.addEventListener("pyl-app-resume", read);
     document.addEventListener("visibilitychange", read);
     return () => {
       stopped = true;
       clearTimeout(timer);
       window.removeEventListener("focus", read);
       window.removeEventListener("online", read);
+      window.removeEventListener("pyl-app-resume", read);
       document.removeEventListener("visibilitychange", read);
     };
   }, [mode, connected]);
   const calendar = mode === "calendar" && connected && manager?.connection
     ? reconcileCalendar(quests, manager.connection.links, manager.linkedCalendar)
     : { local: quests, remote: [] };
-  const calendarEntries = connected ? [...calendar.remote, ...(manager?.calendarTasks ?? [])] : [];
+  const calendarEntries = connected || cachedCalendar ? [...calendar.remote, ...(manager?.calendarTasks ?? [])] : [];
   function apply(action: (s: GameState) => GameState, message: string) {
     onChange(action(state));
     notify(message);
@@ -134,6 +141,7 @@ export default function QuestBoard({
       const next = progressQuest(state, q.id, value, ownerId);
       onChange(next);
       if (!q.done && next.quests.find((i) => i.id === q.id)?.done) {
+        setCelebratedId(q.id);
         if (q.rewardClaimed) setCelebrate("Задача снова отмечена выполненной. Награда повторно не начислена.");
         else {
           const item = virtualRewards.find((i) => i.id === q.virtualRewardId);
@@ -163,59 +171,59 @@ export default function QuestBoard({
       )
     ) {
       setOpenTask(null);
-      apply((s) => removeQuest(s, q.id), "Задача удалена");
+      onChange(current => removeQuest(current, q.id));
+      notify('Задача удалена', { label: 'Отменить', run: () => onChange(current => restoreRemovedQuest(current, q)) });
     }
   }
   return (
     <div className="pyl-quest-board">
       <header className="pyl-tasks-head">
         <nav className="pyl-quest-modes" aria-label="Раздел">
-          {modes.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={mode === id}
-              onClick={() => setMode(id)}
-            >
-              {label}
-              {id === "today" && todayCount ? (
-                <b className="pyl-tasks-badge">{todayCount}</b>
-              ) : null}
-              {id === "inbox" && manager?.incoming.length ? (
-                <b className="pyl-tasks-badge">{manager.incoming.length}</b>
-              ) : null}
-            </button>
+          {[
+            { label: 'Списки задач', items: modes.slice(0, 3) },
+            { label: 'Представление', items: modes.slice(3) },
+          ].map(group => (
+            <div key={group.label} role="group" aria-label={group.label} className="pyl-quest-mode-group">
+              {group.items.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={mode === id} onClick={() => onMode(id)}>
+                  {label}
+                  {id === "today" && todayCount ? <b className="pyl-tasks-badge">{todayCount}</b> : null}
+                  {id === "inbox" && manager?.incoming.length ? <b className="pyl-tasks-badge">{manager.incoming.length}</b> : null}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="pyl-tasks-actions">
+          {mode !== "plan" && <button className="primary-button" onClick={() => onCreate()}>＋ Новая задача</button>}
+          <button type="button" className="text-button app-quick-task" onClick={onQuickTask}>Быстрая задача</button>
           {mode !== "plan" && connected && manager && (
             <button
               type="button"
               className="secondary-button pyl-tasks-sync"
               aria-label={mode === "calendar" ? "Синхронизировать календарь с TickTick" : "Синхронизировать задачи с TickTick"}
               title={mode === "calendar" ? "Обновить связанные задачи и календарные записи TickTick" : "Сверить статусы и сроки связанных задач"}
-              disabled={manager.busy || manager.dirty}
+              disabled={manager.busy || manager.dirty || manager.offline}
               onClick={() => void (mode === "calendar" ? manager.refreshAll() : manager.sync())}
             >
               {manager.busy ? "Синхронизация…" : mode === "calendar" ? "Обновить календарь" : "Синхронизировать"}
             </button>
           )}
-          {mode !== "plan" && <button className="primary-button" onClick={() => onCreate()}>＋ Новая задача</button>}
         </div>
       </header>
       {mode === "plan" ? planContent : <>
-      {mode !== "workspace" && <TasksSummary quests={quests} today={today} />}
+      {(mode === "list" || mode === "inbox") && <TasksSummary quests={quests} today={today} />}
       <div className={`pyl-tasks-layout${mode === "workspace" ? " is-planning" : ""}`}>
       <div className="pyl-tasks-main">
       {mode === "workspace" && <Suspense fallback={<p>Загрузка плана…</p>}><PlanningWorkspace state={state} ownerId={ownerId} today={today} onChange={onChange} onOpen={setOpenTask} notify={notify} /></Suspense>}
       {mode === "today" && (
-        <TodayTasks
+        <><TodayTasks
           state={state}
           quests={quests}
           today={today}
           onOpen={setOpenTask}
           onChange={onChange}
-        />
+        /><TasksSummary quests={quests} today={today} /></>
       )}
       {mode === "inbox" &&
         (connected ? (
@@ -235,9 +243,10 @@ export default function QuestBoard({
           onChange={onChange}
         />
       )}
-      {mode === "calendar" && connected && manager?.inboxError && <p role="status">Календарь не обновился. {manager.inboxError}</p>}
+      {mode === "calendar" && cachedCalendar && <p role="status">Офлайн · последние загруженные записи TickTick.</p>}
+      {mode === "calendar" && connected && !cachedCalendar && manager?.inboxError && <p role="status">Календарь не обновился. {manager.inboxError}</p>}
       {mode === "calendar" && (
-        <TasksCalendar
+        <><TasksCalendar
           quests={calendar.local}
           today={today}
           incoming={calendarEntries}
@@ -263,6 +272,10 @@ export default function QuestBoard({
             }
           }}
         />
+        <details className="pyl-calendar-summary">
+          <summary>Статистика</summary>
+          <TasksSummary quests={quests} today={today} />
+        </details></>
       )}
       </div>
       {mode !== "workspace" && <TasksAside state={state} quests={quests} today={today} />}
@@ -281,14 +294,14 @@ export default function QuestBoard({
           }
         />
       )}
-      {calendarTask && connected && manager && (
+      {calendarTask && (connected || cachedCalendar) && manager && (
         <TickTickCalendarTask
           key={calendarTask.item.remote.id}
           item={calendarTask.item}
           state={state}
           onChange={onChange}
           onClose={() => setCalendarTask(null)}
-          onAccept={calendarTask.canAccept ? async (choice) => {
+          onAccept={calendarTask.canAccept && connected && !manager.offline ? async (choice) => {
             notify(await manager.acceptIncoming(calendarTask.item.remote.id, choice));
           } : undefined}
         />
@@ -361,6 +374,7 @@ export default function QuestBoard({
           <span>✦</span>
           <h2>{celebrate}</h2>
           <button onClick={() => setCelebrate("")}>Продолжить →</button>
+          {celebratedId && <button onClick={() => { onChange(current => reopenQuest(current, celebratedId)); setCelebrate(''); }}>Отменить выполнение</button>}
         </div>
       )}
     </div>

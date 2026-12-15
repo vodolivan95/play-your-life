@@ -53,9 +53,10 @@ try {
     s.quests.push({ id: "cal-range", name: "Многодневная задача", sphere: "sport", xp: 20, done: false, difficulty: "Medium", startsAt: rangeStart.toISOString(), dueAt: rangeEnd.toISOString() });
     localStorage.setItem("play-your-life-v1", JSON.stringify(s));
   });
-  await page.getByRole("button", { name: "Продолжить игру на этом устройстве" }).click();
+  await page.getByRole("button", { name: "Начать без аккаунта" }).click();
   await page.locator(".sidebar").getByRole("button", { name: /^Мои задачи/ }).click();
   // Список: сводка и блок «Задачи по целям и этапам» с фильтром.
+  await page.locator(".pyl-quest-modes").getByRole("button", { name: "Список", exact: true }).click();
   await page.locator(".tsum > div").first().waitFor();
   assert.equal(await page.locator(".tsum > div").count(), 6);
   const gtl = page.locator(".gtl");
@@ -208,14 +209,14 @@ try {
     localStorage.setItem('play-your-life-v1', JSON.stringify(s));
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+  await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
   await page.locator('.sidebar').getByRole('button', { name: /^Мои задачи/ }).click();
   await page.getByRole('button', { name: /^Задачи на сегодня/ }).click();
   const todayList = page.getByRole('region', { name: 'Задачи на сегодня', exact: true });
   await todayList.getByText('Ночная задача', { exact: true }).waitFor();
   assert.equal(await todayList.getByText('Ночное выполнение', { exact: true }).count(), 0, 'выполнение без плановой даты остаётся в итогах, а не в календарном списке');
   assert.equal(await todayList.getByText('Другая неделя', { exact: true }).count(), 0);
-  assert.equal(await todayList.getByText('Отменённая задача', { exact: true }).count(), 1);
+  assert.equal(await todayList.getByText('Отменённая задача', { exact: true }).count(), 0);
   assert.match(await page.locator('.tsum > div').filter({ has: page.getByText('Выполнено', { exact: true }) }).innerText(), /Выполнено\s+1\s+за неделю/);
   await page.getByRole('button', { name: 'Список', exact: true }).click();
   const nightRow = page.locator('.gtl-item').filter({ hasText: 'Ночная задача' });

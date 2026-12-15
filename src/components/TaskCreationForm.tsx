@@ -7,17 +7,42 @@ import { validateTaskEditorFields } from '../taskEditor';
 import TaskWindow from './TaskWindow';
 
 export type TaskInput = Partial<Quest> & Pick<Quest, 'name' | 'sphere' | 'difficulty'>;
+
+function saveEditorDraft(key: string, draft: Quest, text: { name: string; notes?: string }) {
+  const { sphere, difficulty, goalId, stageId, startsAt, dueAt, deadlineAt, priority, estimateMinutes, subtasks } = draft;
+  try { localStorage.setItem(key, JSON.stringify({ sphere, difficulty, goalId, stageId, startsAt, dueAt, deadlineAt, priority, estimateMinutes, subtasks, ...text })); } catch { /* Хранилище недоступно. */ }
+}
 /** The same editor as existing tasks, backed by an isolated draft until commit. */
-export default function TaskCreationForm({ quest, initial, state, taskLabels, onClose, onSave, submitLabel, scopeSphere, onGlobalChange }: {
+export default function TaskCreationForm({ quest, initial, state, taskLabels, onClose, onSave, submitLabel, scopeSphere, onGlobalChange, draftKey }: {
   quest?: Quest; initial?: Partial<Quest>; state: GameState; taskLabels?: TaskLabel[];
   onClose: () => void; onSave: (task: TaskInput, labels: TaskLabel[]) => void | Promise<void>;
   submitLabel?: string; scopeSphere?: string; onGlobalChange?: Dispatch<SetStateAction<GameState>>;
+  draftKey?: string;
 }) {
   const base = quest ?? initial;
+  const [restoredText] = useState(() => {
+    if (!draftKey || quest || initial?.name) return {};
+    try {
+      const saved = JSON.parse(localStorage.getItem(draftKey) ?? '{}') as Partial<Quest>;
+      const goal = state.goals.find(item => item.id === saved.goalId);
+      const fields: Partial<Quest> = {
+        name: typeof saved?.name === 'string' ? saved.name.slice(0, 100) : '',
+        notes: typeof saved?.notes === 'string' ? saved.notes.slice(0, 2000) : '',
+        ...(saved.sphere && state.spheres[saved.sphere] ? { sphere: saved.sphere } : {}),
+        ...(saved.difficulty && Object.hasOwn(difficulties, saved.difficulty) ? { difficulty: saved.difficulty } : {}),
+        ...(goal ? { goalId: goal.id, sphere: goal.sphere, stageId: goal.stages?.find(item => item.id === saved.stageId)?.id } : {}),
+        startsAt: saved.startsAt, dueAt: saved.dueAt, deadlineAt: saved.deadlineAt,
+        priority: saved.priority, estimateMinutes: saved.estimateMinutes, subtasks: saved.subtasks,
+      };
+      validateTaskEditorFields(fields);
+      return fields;
+    } catch { return {}; }
+  });
   const [draft, setDraft] = useState<Quest>(() => ({
     name: '', sphere: 'tasks', difficulty: 'Medium', xp: 20, done: false, sourceType: 'USER_CREATED',
-    ...base, id: quest?.id ?? crypto.randomUUID(),
+    ...base, ...restoredText, id: quest?.id ?? crypto.randomUUID(),
   }));
+  const draftTextRef = useRef({ name: draft.name, notes: draft.notes });
   const [initialLabels] = useState(taskLabels ?? state.taskLabels ?? []);
   const [draftLabels, setLabels] = useState(initialLabels);
   const labels = [...(state.taskLabels ?? []), ...draftLabels.filter(label => !initialLabels.some(old => old.id === label.id) && !state.taskLabels?.some(old => old.id === label.id))];
@@ -28,6 +53,9 @@ export default function TaskCreationForm({ quest, initial, state, taskLabels, on
     element?.showModal();
     return () => element?.close();
   }, []);
+  useEffect(() => {
+    if (draftKey) saveEditorDraft(draftKey, draft, draftTextRef.current);
+  }, [draftKey, draft]);
   function view(current: Quest): GameState {
     return { ...state, taskLabels: labels, quests: [...state.quests.filter(q => q.id !== current.id), current] };
   }
@@ -36,6 +64,10 @@ export default function TaskCreationForm({ quest, initial, state, taskLabels, on
     <TaskWindow taskId={draft.id} state={view(draft)} today={dateKey()} draftMode
       scopeSphere={scopeSphere} submitLabel={submitLabel ?? (quest ? 'Сохранить задачу' : 'Создать задачу')}
       notify={setNotice} onClose={onClose} notice={notice}
+      onDraftText={draftKey ? (name, notes) => {
+        draftTextRef.current = { name, notes };
+        saveEditorDraft(draftKey, draft, draftTextRef.current);
+      } : undefined}
       onChange={action => setDraft(current => {
         const next = typeof action === 'function' ? action(view(current)) : action;
         return next.quests.find(q => q.id === current.id) ?? current;
@@ -58,6 +90,7 @@ export default function TaskCreationForm({ quest, initial, state, taskLabels, on
         if (!quest) delete input.id;
         saveTask({ ...state, taskLabels: labels }, input);
         await onSave(input, labels);
+        if (draftKey) try { localStorage.removeItem(draftKey); } catch { /* Хранилище недоступно. */ }
         onClose();
       }} />
   </dialog>;

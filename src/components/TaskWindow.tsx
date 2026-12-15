@@ -11,6 +11,9 @@ import type { GameState, Quest, TaskLabel } from "../game";
 import { localFingerprint } from "../ticktick";
 import { TickTickContext } from "../tickTickContext";
 import { taskRoute } from "../taskRoutes";
+import { addDays, weekdayOf } from '../habitsView';
+import { dependencyBlockers } from '../taskDependencies';
+import { goalRoute } from '../goalRoutes';
 import {
   canChangeDifficulty,
   difficultyLockReason,
@@ -69,6 +72,7 @@ function TaskWindowContent({
   notify,
   draftMode = false,
   onSaveDraft,
+  onDraftText,
   submitLabel,
   notice,
   scopeSphere,
@@ -82,6 +86,7 @@ function TaskWindowContent({
   onNewStage?: (title: string) => void;
   draftMode?: boolean;
   onSaveDraft?: (q: Quest) => void | Promise<void>;
+  onDraftText?: (name: string, notes: string) => void;
   submitLabel?: string;
   notice?: string;
   scopeSphere?: string;
@@ -107,6 +112,7 @@ function TaskWindowContent({
   const task = state.quests.find((q) => q.id === taskId);
   const taskExists = !!task;
   const [tab, setTab] = useState<(typeof tabs)[number]>("Планирование");
+  const [compact, setCompact] = useState(() => draftMode && !!onDraftText && window.matchMedia('(max-width: 760px)').matches);
   const [name, setName] = useState(task?.name ?? "");
   const [description, setDescription] = useState(task?.notes ?? "");
   const [sub, setSub] = useState("");
@@ -443,7 +449,7 @@ function TaskWindowContent({
       <section
         ref={dialog}
         tabIndex={-1}
-        className="twin"
+        className={`twin${compact ? ' twin-basic' : ''}`}
         role={draftMode ? undefined : "dialog"}
         aria-modal={draftMode ? undefined : true}
         aria-label={draftMode ? (submitLabel ?? "Создать задачу") : task.name}
@@ -564,7 +570,7 @@ function TaskWindowContent({
               maxLength={100}
               disabled={locked}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setName(e.target.value); onDraftText?.(e.target.value, description); }}
             />
             {(onNewProject || onNewStage) && <div className="twin-inline">
               {onNewProject && <button type="button" onClick={() => { const title = window.prompt('Название нового проекта'); if (title) { try { onNewProject(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый проект</button>}
@@ -604,6 +610,7 @@ function TaskWindowContent({
                 </select>
               </label>
             </div>
+            {compact && <label>Дата в плане <input type="date" aria-label="Дата задачи" value={task.dueAt?.slice(0, 10) ?? ''} onChange={event => patch({ dueAt: event.target.value || null })} /></label>}
           </div>
           <div className="twin-cover">
             {cover ? (
@@ -704,6 +711,7 @@ function TaskWindowContent({
             />
           </div>
         </header>
+        {draftMode && !!onDraftText && <button type="button" className="text-button twin-options" aria-expanded={!compact} onClick={() => setCompact(!compact)}>{compact ? 'Дополнительные поля' : 'Основные поля'}</button>}
         <div className="twin-info">
           <div className="twin-card twin-sphere">
             <span className="twin-symbol">
@@ -908,6 +916,7 @@ function TaskWindowContent({
                 value={localValue(task.deadlineAt)}
                 onChange={(e) => patch({ deadlineAt: e.target.value || null })}
               />
+              <small>Крайний срок. В список «Сегодня» задачу ставит дата из плана.</small>
             </label>
             <label>
               <Icon name="layers" size={35} />
@@ -1142,6 +1151,12 @@ function TaskWindowContent({
                   <Icon name="calendar" size={24} />
                   Сроки и повтор
                 </h3>
+                {!locked && <div className="quick-task-actions">
+                  {([['Сегодня', today], ['Завтра', addDays(today, 1)], ['На выходных', addDays(today, (6 - weekdayOf(today) + 7) % 7)]] as const).map(([label, day]) => (
+                    <button key={label} type="button" className="secondary-button" onClick={() => patch({ startsAt: null, dueAt: day })}>{label}</button>
+                  ))}
+                  <button type="button" className="text-button" onClick={() => patch({ startsAt: null, dueAt: null })}>Без даты</button>
+                </div>}
                 <div className="twin-dates">
                   <label>
                     Дата начала
@@ -1580,7 +1595,7 @@ function TaskWindowContent({
                 value={description}
                 disabled={locked}
                 placeholder="Добавьте описание. Ссылки и изображения: Markdown."
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) => { setDescription(e.target.value); onDraftText?.(name, e.target.value); }}
               />
               <h3>Предпросмотр</h3>
               {description ? (
@@ -1862,6 +1877,14 @@ function TaskWindowContent({
             </button>
           )}
         </footer>
+        {!task.done && !draftMode && <div className="twin-save-hint">
+          {dependencyBlockers(state.quests, task).filter(blocker => !blocker.missing).map(blocker => (
+            <a key={blocker.id} href={`#${taskRoute(blocker.id).replace(/^#/, '')}`} onClick={onOpenRelated ? event => { event.preventDefault(); onOpenRelated(blocker.id); } : undefined}>Сначала выполнить «{blocker.name}»</a>
+          ))}
+          {task.goalId && task.stageId && state.goals.some(goal => goal.id === task.goalId && goal.stages?.some(stage => stage.id === task.stageId && stage.status !== 'active')) && (
+                    <a href={`#${goalRoute(task.goalId, task.stageId)}`}>Проверить этап задачи</a>
+          )}
+        </div>}
         <small className="twin-save-hint">
           {draftMode ? 'Задача будет добавлена только после подтверждения.' : 'Параметры сохраняются сразу. Название и описание — кнопкой «Сохранить».'}
         </small>

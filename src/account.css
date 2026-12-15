@@ -102,13 +102,38 @@
   color: #516b84;
   line-height: 1.5;
 }
+.account-login .account-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.account-login .account-tabs button,
+.account-login .primary-button,
+.account-login .account-guest { min-height: 48px; }
+.account-login form { gap: 13px; margin-block: 16px 8px; }
+.account-password { display: grid; gap: 7px; }
+.account-password-field { position: relative; }
+.account-login .account-password-field input { min-height: 48px; padding-inline-end: 54px; }
+.account-password-toggle {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.account-login .account-reset { justify-self: end; min-height: 44px; margin-block: -4px; }
+.account-login #account-password-hint { font-size: .8125rem; }
+.account-login .account-guest { background: transparent; margin-block: 8px 4px; }
 button:disabled {
   cursor: wait;
   opacity: 0.65;
 }
 @media (max-width: 600px) {
   .account-screen {
-    padding: 14px;
+    padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   }
   .account-card {
     padding: 23px;
@@ -119,4 +144,10 @@ button:disabled {
   .account-bar {
     font-size: 12px;
   }
+}
+@media (max-width: 350px) {
+  .account-login { padding-inline: 16px; }
+  .account-login h1 { margin-block: 8px; }
+  .account-login > p { margin-block: 0 8px; line-height: 1.4; }
+  .account-login form { gap: 10px; margin-block-start: 10px; }
 }

@@ -1521,10 +1521,14 @@ export default function GoalWorkspace(p: Props) {
       {goal.paused && !stage && (
         <div className="gw-paused-banner">
           <span>Проект на паузе — срок и серия активности не учитываются</span>
+          <label>Дата пересмотра <input type="date" value={goal.reviewOn ?? ''} onChange={event => {
+            const reviewOn = event.target.value || null;
+            mutate(current => ({ ...current, goals: current.goals.map(item => item.id === goal.id ? { ...item, reviewOn } : item) }));
+          }} /></label>
           <button
             className="primary-button"
             onClick={() => {
-              if (mutate((s) => saveGoal(s, { ...goal, paused: false })))
+              if (mutate((s) => saveGoal(s, { ...goal, paused: false, reviewOn: null })))
                 p.onNotify('Проект возобновлён.');
             }}
           >
@@ -1545,13 +1549,20 @@ export default function GoalWorkspace(p: Props) {
           alt=""
         />
         </div>
-        <div className={!stageId ? 'ss-hero-tools' : undefined}>{projectTools()}</div>
+        {stageId && projectTools()}
         <div className={stageId ? 'gw-banner-copy' : 'ss-hero-copy'}>
-          <div className="gw-banner-sphere">
-            <SphereIcon id={goal.sphere} />
-            <span>{sphere.name}</span>
+          <div className="gw-project-headline">
+            <div className="gw-banner-sphere">
+              <SphereIcon id={goal.sphere} />
+              <span>{sphere.name}</span>
+            </div>
+            {!stageId && <div className="ss-hero-tools">{projectTools()}</div>}
           </div>
           <h2>{goal.name}</h2>
+          {!stageId && nextTask && <div className="pw-mobile-continue">
+            <button type="button" className="ss-primary" aria-describedby="pw-mobile-next-task" onClick={() => setDetail({ kind: 'task', task: nextTask })}>Продолжить</button>
+            <p id="pw-mobile-next-task" title={nextTask.name}>{nextTask.name}</p>
+          </div>}
           {!stageId && goal.description && <p>{goal.description}</p>}
           <div className="gw-banner-metrics">
             {isMonthlyFocus && (
@@ -1610,7 +1621,7 @@ export default function GoalWorkspace(p: Props) {
               className="text-button gw-pause-toggle"
               onClick={() => {
                 const next = !goal.paused;
-                if (mutate((s) => saveGoal(s, { ...goal, paused: next })))
+                if (mutate((s) => saveGoal(s, { ...goal, paused: next, reviewOn: next ? goal.reviewOn ?? null : null })))
                   p.onNotify(
                     next
                       ? 'Проект на паузе — срок и серия активности не учитываются.'
@@ -2244,7 +2255,6 @@ export default function GoalWorkspace(p: Props) {
           </div>
         </>
       )}
-      {!stageId && nextTask && <button className="ss-primary pw-mobile-continue" onClick={() => { setTab('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Продолжить: {nextTask.name} ↑</button>}
       <dialog
         ref={dialog}
         aria-label={

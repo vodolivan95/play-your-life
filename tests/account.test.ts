@@ -6,6 +6,7 @@ import type { SaveDriver, SaveRow } from '../src/accountPersistence.ts';
 import { playerProgress, spheres } from '../src/game.ts';
 import type { GameState } from '../src/game.ts';
 import { restoreBackup, stateStorageKey } from '../src/backup.ts';
+import { saveTask } from '../src/planning.ts';
 class MemoryStorage implements Storage {
   private items = new Map<string, string>();
   get length() {
@@ -61,6 +62,19 @@ function driver(initial: SaveRow | null = null) {
   };
 }
 const factory = () => newAccountGame('Игрок');
+test('повтор отдельной записи оставляет другие изменения в очереди', async () => {
+  const cloud = driver();
+  const engine = new AccountSave('test', cloud.api, new MemoryStorage());
+  await engine.start(factory);
+  const first = saveTask(engine.current.state!, { id: 'one', name: 'Первая', sphere: 'health', difficulty: 'Simple' });
+  engine.change(saveTask(first, { id: 'two', name: 'Вторая', sphere: 'health', difficulty: 'Simple' }));
+  await engine.retryRecord(engine.pendingRecords.find(record => record.id === 'one')!);
+  assert.deepEqual(cloud.row!.state.quests.map(task => task.id), ['one']);
+  assert.deepEqual(engine.pendingRecords.map(record => record.id), ['two']);
+  await engine.flush();
+  assert.deepEqual(cloud.row!.state.quests.map(task => task.id), ['one', 'two']);
+  engine.dispose();
+});
 test('новый аккаунт: 0 XP и лайфкоинов, все 9 сфер нулевые, нет демо-проектов', () => {
   const state = factory();
   assert.equal(state.xp, 0);

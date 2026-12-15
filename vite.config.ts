@@ -1,9 +1,23 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { taskReviewPreviewBuild } from './src/taskReviewMode.ts';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'play-your-life-offline-shell',
+    apply: 'build',
+    generateBundle(_output, bundle) {
+      if (process.env.VITE_ANDROID_APP === 'true') return;
+      const assets = Object.keys(bundle).filter(file => /\.(?:js|css)$/.test(file)).sort();
+      const version = createHash('sha256').update(assets.join('\n')).update(readFileSync(new URL('./index.html', import.meta.url))).digest('hex').slice(0, 12);
+      const source = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8')
+        .replace('/* @shell-version */ null', JSON.stringify(version))
+        .replace('/* @shell-files */ []', JSON.stringify(['index.html', ...assets]));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  }],
   define: { 'import.meta.env.TASK_REVIEW_PREVIEW': JSON.stringify(taskReviewPreviewBuild(process.env.VERCEL_ENV, process.env.VERCEL_GIT_COMMIT_REF)) },
   base: process.env.VITE_BASE_PATH || '/',
   optimizeDeps: { include: ['nspell'] },

@@ -14,7 +14,7 @@ export async function askNotificationPermission(): Promise<boolean> {
 }
 
 export function registerNotificationWorker() {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || location.protocol === 'file:' || !import.meta.env?.PROD) return;
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || location.protocol === 'file:' || !import.meta.env?.PROD || import.meta.env.VITE_ANDROID_APP === 'true') return;
   navigator.serviceWorker.register(`${base()}sw.js`).catch(() => undefined);
   // Нажатие на уведомление при открытой игре: переходим по ссылке внутри приложения.
   navigator.serviceWorker.addEventListener('message', (event) => {

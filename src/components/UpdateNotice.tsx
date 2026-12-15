@@ -17,7 +17,7 @@ export default function UpdateNotice() {
   const version = current();
 
   useEffect(() => {
-    if (!version) return;
+    if (!version || import.meta.env.VITE_ANDROID_APP === 'true') return;
     let stopped = false;
     const check = async () => {
       try {

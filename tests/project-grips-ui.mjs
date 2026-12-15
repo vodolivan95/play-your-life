@@ -32,7 +32,7 @@ try {
       localStorage.setItem('play-your-life-v1', JSON.stringify(s));
       return { goalId, stageId };
     });
-    await page.getByRole('button', { name: 'Продолжить игру на этом устройстве' }).click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.evaluate(id => { location.hash = `/goals/${id}`; }, ids.goalId);
     const workspace = page.locator('.gw-project');
     await workspace.waitFor();

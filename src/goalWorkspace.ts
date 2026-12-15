@@ -352,7 +352,8 @@ export function projectControl(
   const confirmedPostponements = tasks.reduce((sum, q) => sum + (metrics.get(q.id)?.moves ?? 0), 0);
   const history = goalHistory(state, goal);
   const lastActivity = history[0]?.date;
-  const daysSinceActivity = lastActivity ? Math.floor((now.getTime() - Date.parse(lastActivity)) / 86400000) : undefined;
+  const activityDay = planningDay(lastActivity);
+  const daysSinceActivity = activityDay ? Math.max(0, Math.round((Date.parse(today) - Date.parse(activityDay)) / 86400000)) : undefined;
   const lastProgress = history.find((e) => e.kind === 'quest')?.date;
   const daysWithoutProgress = lastProgress ? Math.floor((now.getTime() - Date.parse(lastProgress)) / 86400000) : undefined;
   const openStages = (goal.stages ?? []).filter((s) => !stageMetrics(state, goal, s).complete);

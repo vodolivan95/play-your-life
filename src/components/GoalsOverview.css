@@ -3,8 +3,11 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
+.gl-summary-extra { margin-bottom: 12px; }
+.gl-summary-extra summary { display: list-item; padding: 8px; cursor: pointer; font-size: .8125rem; }
+.gl-summary-extra[open] summary { margin-bottom: 6px; }
 .gl-tile {
   display: flex;
   flex-direction: column;
@@ -408,18 +411,20 @@
 }
 .gl-featured-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid #8497b645;
+  border-radius: 14px;
 }
+.gl-featured-head > div { display: grid; justify-items: start; gap: 4px; }
+.gl-featured-head button { min-height: 48px; }
 .gl-featured-head h3 {
   margin: 0;
   font-size: 15px;
   color: #0f1b33;
-}
-.gl-featured-head .gl-section-sub {
-  margin: 4px 0 0;
 }
 .gl-featured-count {
   padding: 2px 10px;
@@ -431,30 +436,10 @@
 }
 .gl-featured-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 14px;
+  margin-top: 10px;
   align-items: stretch;
-}
-.gl-add-slot {
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 160px;
-  text-align: center;
-  background: transparent;
-  box-shadow: none;
-  border: 2px dashed #c7d4e8;
-  cursor: default;
-}
-.gl-add-slot-icon {
-  font-size: 22px;
-  color: #9aa8bf;
-}
-.gl-add-slot p {
-  margin: 0;
-  max-width: 220px;
-  font-size: 13px;
-  color: #7c8aa8;
 }
 
 .gl-card {
@@ -462,15 +447,22 @@
 }
 
 /* Телефон: компактная сводка и крупные зоны нажатия */
-@media (max-width: 600px) {
+@media (max-width: 760px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
   .gl-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
   }
-  .gl-tile {
-    gap: 10px;
-    padding: 12px;
+  .app-shell .screen-goals .gl-tile {
+    gap: 5px;
+    padding: 6px;
+    flex-wrap: wrap;
   }
+  .app-shell .screen-goals .gl-list-head p { display: none; }
+  .app-shell .screen-goals > .page-toolbar > .primary-button { margin-top: 0; }
+  .app-shell .screen-goals .gl-filters .goal-tabs { justify-content: start; width: 100%; gap: 4px; }
+  .app-shell .screen-goals .gl-filters :is(.goal-tabs, .gl-chips) button { flex: 0 0 auto; min-height: 40px; padding: 2px 9px; font-size: .8125rem; }
+  .app-shell .screen-goals .gl-filters :is(.goal-tabs, .gl-chips) button:not(.selected) { background: transparent; }
+  .app-shell .screen-goals .gl-filters { gap: 6px; margin-bottom: 10px; }
   .gl-ico {
     width: 34px;
     height: 34px;

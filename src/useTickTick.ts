@@ -56,7 +56,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     return null;
   });
   const [status, setStatus] = useState('');
-  const [history, setHistory] = useDeviceSetting(`${storageKey}:history`, {}, isSyncHistory);
+  const [syncHistory, setHistory] = useDeviceSetting(`${storageKey}:history`, {}, isSyncHistory);
   // Отдельный флаг (не выводится из текста status): завершилась ли последняя попытка обмена
   // ошибкой — нужен, чтобы явно показать «нужно переподключение/повтор», а не полагаться на
   // разбор текста сообщения (ТЗ «0.76.0», раздел 6: «не объявлять задачи актуальными, если
@@ -448,7 +448,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     const c = latest.current.connection;
     return c ? request<T>(c, path, method, data) : Promise.reject(new Error('TickTick не подключён.'));
   };
-  return { request: bridge, connection, status, lastSyncError, lastAttempt: history.attemptAt, busy, projects, connected, offline, signedIn, dirty, restoreBlocked, configure, refresh, sync, save, disconnect, incoming, calendarTasks, linkedCalendar, inboxBusy, inboxError, inboxNew, loadIncoming, refreshAll, acceptIncoming, dismissIncoming, deleteIncoming,
+  return { request: bridge, connection, status, lastSyncError, lastAttempt: syncHistory.attemptAt, busy, projects, connected, offline, signedIn, dirty, restoreBlocked, configure, refresh, sync, save, disconnect, incoming, calendarTasks, linkedCalendar, inboxBusy, inboxError, inboxNew, loadIncoming, refreshAll, acceptIncoming, dismissIncoming, deleteIncoming,
     update: patch => { if (!working.current) { setConnection(c => c ? { ...c, ...patch } : c); setDirty(true); } },
     suggest: () => { const c = latest.current.connection; if (c && !working.current) { setConnection({ ...c, sphereLists: matchSphereLists(projects, c.sphereLists) }); setDirty(true); } },
   };

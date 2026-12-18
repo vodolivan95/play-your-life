@@ -123,7 +123,7 @@ try {
   await panel.getByRole('button', { name: 'Подтвердить импорт' }).tap();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.fin-row')).some(row => row.textContent.includes('Операция из Дзен-мани') && row.textContent.includes('95')));
   assert.equal(await imported.count(), 1);
-  assert.equal(await page.locator('.fin-list button.fin-row-main').filter({ hasText: 'Ручная операция' }).count(), 1);
+  assert.equal(await page.locator('.fin-list button.fin-row-main').filter({ hasText: 'Ручная операция', hasNotText: 'Дзен-мани' }).count(), 1);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await context.setOffline(true);
   await panel.getByText('Офлайн', { exact: true }).waitFor();

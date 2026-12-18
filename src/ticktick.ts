@@ -1,4 +1,4 @@
-import { completeQuest, removeQuest, spheres } from './game.ts';
+import { completeQuest, questRepeatAncestors, removeQuest, spheres } from './game.ts';
 import { dependencyBlockMessage } from './taskDependencies.ts';
 import type { GameState, Quest } from './game.ts';
 import { isGoalTask, saveTask } from './planning.ts';
@@ -123,7 +123,7 @@ export function shouldAutoLinkTask(
   explicitlyRequested = false,
 ): boolean {
   if (task.done || task.wontDo || !canSyncTask(state, task)) return false;
-  if (task.repeatParentId && state.quests.some(parent => parent.id === task.repeatParentId && parent.tickTickRepeatFlag)) return false;
+  if (questRepeatAncestors(state.quests, task).some(parent => parent.tickTickRepeatFlag)) return false;
   if (explicitlyRequested) return true;
   const createdDay = task.createdAt?.slice(0, 10) ?? '';
   return /^\d{4}-\d{2}-\d{2}$/.test(createdDay) && createdDay >= TICKTICK_AUTO_LINK_FROM;
@@ -611,11 +611,12 @@ async function syncTickTickProject(
       taskProject(connection, q) === connection.projectId,
   )) {
     if (plan.stopped) break;
-    if (local.repeatParentId && plan.nativeSeries.has(local.repeatParentId)) {
+    const ancestors = questRepeatAncestors(state.quests, local);
+    if (ancestors.some(parent => plan.nativeSeries.has(parent.id))) {
       result.warnings.push(`${local.name}: повторением управляет TickTick. Локальная задача не отправлена второй раз.`);
       continue;
     }
-    if (local.repeatParentId && plan.uncertainSeries.has(local.repeatParentId)) {
+    if (ancestors.some(parent => plan.uncertainSeries.has(parent.id))) {
       result.warnings.push(`${local.name}: не удалось проверить предыдущее повторение в TickTick. Отправка отложена.`);
       continue;
     }
@@ -696,7 +697,7 @@ export async function syncTickTick(
     )
       continue;
     const project = taskProject(connection, task);
-    if (task.repeatParentId) parentIds.add(task.repeatParentId);
+    for (const parent of questRepeatAncestors(state.quests, task)) parentIds.add(parent.id);
     if (project) projects.add(project);
     else
       result.warnings.push(
@@ -879,6 +880,14 @@ export async function syncTickTick(
   if (!plan.stopped && !result.warnings.length) result.connection.lastSync = new Date().toISOString();
   return result;
 }
+export function removeTickTickTaskLink(task: Quest): Quest {
+  if (!task.tickTickSharedAt && !task.tickTickRepeatFlag) return task;
+  const unlinked = { ...task };
+  delete unlinked.tickTickSharedAt;
+  delete unlinked.tickTickRepeatFlag;
+  return unlinked;
+}
+
 export function applyTickTickResult(state: GameState, result: TickTickResult) {
   let next = state;
   for (const id of result.removed ?? []) if (next.quests.some((q) => q.id === id && !q.done)) next = removeQuest(next, id);
@@ -890,7 +899,16 @@ export function applyTickTickResult(state: GameState, result: TickTickResult) {
     let local = next.quests.find((q) => q.id === change.id);
     if (!local || !canSyncTask(next, local)) continue;
     const unchangedSinceRead = localFingerprint(local, next) === change.snapshot;
-    const nativeRepeat = remoteFields(change.remote).tickTickRepeatFlag;
+    const received = remoteFields(change.remote);
+    const nativeRepeat = received.tickTickRepeatFlag;
+    if (local.done && nativeRepeat && change.remote.status !== 2 && change.previousRemote) {
+      const previous = fingerprintFields(change.previousRemote);
+      if (previous && ((previous.startsAt ?? undefined) !== received.startsAt ||
+          (previous.dueAt ?? undefined) !== received.dueAt)) {
+        // Отметка могла появиться после чтения TickTick. Сохраняем дату, к которой она относилась.
+        rejected.set(change.id, change.previousRemote);
+      }
+    }
     if (local.tickTickRepeatFlag !== nativeRepeat) {
       const updated = { ...local };
       if (nativeRepeat) updated.tickTickRepeatFlag = nativeRepeat;
@@ -936,10 +954,7 @@ export function applyTickTickResult(state: GameState, result: TickTickResult) {
   const quests = next.quests.map((task) => {
     if (linkedIds.has(task.id))
       return task.tickTickSharedAt ? task : { ...task, tickTickSharedAt: linkedAt };
-    if (!task.tickTickSharedAt) return task;
-    const unlinked = { ...task };
-    delete unlinked.tickTickSharedAt;
-    return unlinked;
+    return removeTickTickTaskLink(task);
   });
   if (quests.some((task, index) => task !== next.quests[index]))
     next = { ...next, quests };

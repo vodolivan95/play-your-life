@@ -4,7 +4,7 @@ import { useDeviceSetting } from './components/useDeviceSetting';
 import { isSyncHistory } from './syncHistory';
 import type { GameState } from './game';
 import type { HeldRemovals, RemoteTask, SyncOptions } from './ticktick';
-import { applyTickTickResult, bridgeRequest, connectionStorageKey, describeHeldRemovals, isNotFound, newConnection, hasTickTickTargets, matchSphereLists, summarizeHeldRemovals, syncTickTick } from './ticktick';
+import { applyTickTickResult, bridgeRequest, connectionStorageKey, describeHeldRemovals, isNotFound, newConnection, hasTickTickTargets, matchSphereLists, removeTickTickTaskLink, summarizeHeldRemovals, syncTickTick } from './ticktick';
 import type { TickTickConnection } from './ticktick';
 import { emptyTickTickSettings, validateTickTickSettings } from './ticktickSettings';
 import type { TickTickSettings } from './ticktickSettings';
@@ -352,12 +352,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       setLinkedCalendar(new Map()); setConnection(null); setProjects([]); setIncoming([]); setCalendarTasks([]); setConnected(false); setDirty(false); setLastSyncError(false);
       onChange(current => ({
         ...current,
-        quests: current.quests.map(task => {
-          if (!task.tickTickSharedAt) return task;
-          const unlinked = { ...task };
-          delete unlinked.tickTickSharedAt;
-          return unlinked;
-        }),
+        quests: current.quests.map(removeTickTickTaskLink),
       }));
       setStatus('TickTick отключён. Задачи и прогресс в обоих приложениях сохранены.');
     } finally { working.current = false; setBusy(false); }

@@ -1,9 +1,11 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 
 const FinanceCompare = lazy(() => import('./FinanceCompare'));
 import type { Dispatch, SetStateAction } from 'react';
 import type { GameState } from '../game';
 import {
+  MAX_FINANCE_AMOUNT,
+  MAX_FINANCE_TRANSACTIONS,
   addCategory,
   addPayment,
   addTransaction,
@@ -46,7 +48,7 @@ import BrandIcon from '../brandIcons';
 import Icon from './Icon';
 import ScreenDialog from './ScreenDialog';
 import ZenMoneyConnection from './ZenMoneyConnection';
-import { useDeviceSetting } from './useDeviceSetting';
+import { isBoolean, useDeviceSetting } from './useDeviceSetting';
 import './FinancePage.css';
 
 const dayLabel = (iso: string) =>
@@ -78,6 +80,16 @@ type FormState = {
   date: string;
   note: string;
 };
+type FinanceDraft = { id: string | null; form: FormState };
+function isFinanceDraft(value: unknown): value is FinanceDraft | null {
+  if (value === null) return true;
+  if (!value || typeof value !== 'object') return false;
+  const draft = value as FinanceDraft;
+  const form = draft.form;
+  return (draft.id === null || typeof draft.id === 'string') && !!form &&
+    (form.type === 'expense' || form.type === 'income') &&
+    [form.amount, form.categoryId, form.date, form.note].every(value => typeof value === 'string');
+}
 
 function blankForm(type: FinanceKind, date: string, categoryId: string): FormState {
   return { type, amount: '', categoryId, date, note: '' };
@@ -111,7 +123,7 @@ export default function FinancePage({
 }: {
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
-  notify: (message: string) => void;
+  notify: (message: string, action?: { label: string; run: () => void }) => void;
   accountToken?: () => Promise<string>;
   ownerId: string;
 }) {
@@ -121,6 +133,19 @@ export default function FinancePage({
   const [year, setYear] = useDeviceSetting(`pyl-finance-year:${ownerId}`, yearKey(), isFinanceYear);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
+  const [draft, setDraft] = useDeviceSetting<FinanceDraft | null>(`pyl-finance-draft:${ownerId}`, null, isFinanceDraft);
+  const [hideAmounts, setHideAmounts] = useDeviceSetting(`pyl-finance-private:${ownerId}`, false, isBoolean);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [amountError, setAmountError] = useState('');
+  const [readOnly, setReadOnly] = useState<FinanceTransaction>();
+  const [query, setQuery] = useState('');
+  const [kind, setKind] = useState('');
+  const [category, setCategory] = useState('');
+  const [source, setSource] = useState('');
+  const initialForm = useRef<FormState | null>(null);
+  const amountField = useRef<HTMLInputElement>(null);
+  const ledger = useRef<HTMLElement>(null);
+  const displayMoney = (value: number) => hideAmounts ? '••• ₽' : money(value);
   const [newCategoryOpen, setNewCategoryOpen] = useState(false);
   const [paymentFilter, setPaymentFilter] = useState<'all' | PaymentGroup>('all');
   const [paymentEditId, setPaymentEditId] = useState<string | null>(null);
@@ -131,6 +156,14 @@ export default function FinancePage({
 
   const monthList = monthTransactions(state, month);
   const monthSorted = [...monthList].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt.localeCompare(a.createdAt)));
+  const needle = query.trim().toLocaleLowerCase('ru');
+  const visibleOperations = monthSorted.filter(transaction =>
+    (!kind || transaction.type === kind) &&
+    (!category || transaction.categoryId === category) &&
+    (!source || (transaction.source === 'zenmoney') === (source === 'zenmoney')) &&
+    (!needle || (transaction.note ?? '').toLocaleLowerCase('ru').includes(needle) ||
+      (!hideAmounts && (String(transaction.amount).includes(needle.replace(',', '.')) || money(transaction.amount).includes(needle)))),
+  );
   const monthTotals = totals(monthList);
   const monthExpenseCount = monthList.filter((t) => t.type === 'expense').length;
   const prevMonthTotals = totals(monthTransactions(state, moveMonth(month, -1)));
@@ -187,20 +220,33 @@ export default function FinancePage({
     setEditId(null);
     const today = todayKey();
     const defaultDate = view === 'month' && month !== monthKey() ? `${month}-01` : today;
-    setForm(blankForm(type, defaultDate, firstOfType?.id ?? ''));
+    initialForm.current = blankForm(type, defaultDate, firstOfType?.id ?? '');
+    setForm(draft?.id === null ? draft.form : initialForm.current);
   }
   function openEdit(t: FinanceTransaction) {
     setEditId(t.id);
-    setForm({ type: t.type, amount: String(t.amount), categoryId: t.categoryId, date: t.date, note: t.note ?? '' });
+    initialForm.current = { type: t.type, amount: String(t.amount), categoryId: t.categoryId, date: t.date, note: t.note ?? '' };
+    setForm(draft?.id === t.id ? draft.form : initialForm.current);
   }
   function closeForm() {
     setForm(null);
     setEditId(null);
     setNewCategoryOpen(false);
+    setConfirmClose(false);
+    setAmountError('');
+  }
+  function requestClose() {
+    if (JSON.stringify(form) !== JSON.stringify(initialForm.current)) setConfirmClose(true);
+    else closeForm();
   }
   function save() {
     if (!form) return;
     const amount = Number(form.amount.replace(',', '.'));
+    if (!/^\s*\d+(?:[,.]\d{1,2})?\s*$/.test(form.amount) || amount <= 0 || !Number.isFinite(amount) || amount > MAX_FINANCE_AMOUNT) {
+      setAmountError('Введите сумму больше нуля, до двух знаков после запятой. Пример — 125,50.');
+      amountField.current?.focus();
+      return;
+    }
     const input: TransactionInput = {
       type: form.type,
       amount,
@@ -211,14 +257,27 @@ export default function FinancePage({
     try {
       onChange((s) => (editId ? updateTransaction(s, editId, input) : addTransaction(s, input)));
       notify(editId ? 'Запись обновлена' : 'Запись добавлена');
+      if (draft?.id === editId) setDraft(null);
       closeForm();
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Проверь сумму, категорию и дату.');
     }
   }
   function remove(id: string) {
+    const record = (state.financeTransactions ?? []).find(transaction => transaction.id === id);
+    if (!record || record.source === 'zenmoney') return;
     onChange((s) => removeTransaction(s, id));
-    notify('Запись удалена');
+    notify('Запись удалена', {
+      label: 'Отменить',
+      run: () => {
+        onChange(current => {
+          const transactions = current.financeTransactions ?? [];
+          return transactions.length >= MAX_FINANCE_TRANSACTIONS || transactions.some(transaction => transaction.id === id)
+            ? current
+            : { ...current, financeTransactions: [...transactions, record] };
+        });
+      },
+    });
     if (editId === id) closeForm();
   }
   function createCategory(name: string, icon: string, type: FinanceKind) {
@@ -301,11 +360,12 @@ export default function FinancePage({
     <div className="fin">
       <div className="fin-top">
         <div className="fin-tabs" role="tablist" aria-label="Раздел">
-          <button type="button" role="tab" aria-selected={view === 'month'} className={view === 'month' ? 'active' : ''} onClick={() => setView('month')}>Помесячно</button>
+          <button type="button" role="tab" aria-label="Помесячно" aria-selected={view === 'month'} className={view === 'month' ? 'active' : ''} onClick={() => setView('month')}><span className="fin-wide-label">Помесячно</span><span className="fin-short-label">Месяц</span></button>
           <button type="button" role="tab" aria-selected={view === 'year'} className={view === 'year' ? 'active' : ''} onClick={() => setView('year')}>По году</button>
-          <button type="button" role="tab" aria-selected={view === 'compare'} className={view === 'compare' ? 'active' : ''} onClick={() => setView('compare')}>Сравнение</button>
+          <button type="button" role="tab" aria-label="Сравнение" aria-selected={view === 'compare'} className={view === 'compare' ? 'active' : ''} onClick={() => setView('compare')}><span className="fin-wide-label">Сравнение</span><span className="fin-short-label">Сравнить</span></button>
           <button type="button" role="tab" aria-selected={view === 'payments'} className={view === 'payments' ? 'active' : ''} onClick={() => setView('payments')}>Платежи</button>
         </div>
+        <button type="button" className="text-button fin-privacy" aria-pressed={hideAmounts} onClick={() => setHideAmounts(!hideAmounts)}>{hideAmounts ? 'Показать суммы' : 'Скрыть суммы'}</button>
         {view === 'month' && (
           <div className="fin-nav fin-month-nav">
             <button className="icon-button outlined" aria-label="Предыдущий месяц" onClick={() => setMonth(moveMonth(month, -1))}>←</button>
@@ -341,55 +401,68 @@ export default function FinancePage({
         )}
       </div>
 
-      <ZenMoneyConnection state={state} onChange={onChange} accountToken={accountToken} />
+      {view === 'month' && (<button type="button" className="text-button fin-jump" onClick={() => {
+            ledger.current?.focus({ preventScroll: true });
+            ledger.current?.scrollIntoView({ block: 'start' });
+          }}>К операциям ↓</button>)}
+      <ZenMoneyConnection ownerId={ownerId} state={state} onChange={onChange} accountToken={accountToken} hideAmounts={hideAmounts} />
 
       {view === 'month' ? (
         <>
           <div className="fin-kpis fin-month-kpis">
             <div className="panel fin-kpi fin-kpi-expense">
               <span>Траты за месяц</span>
-              <b>{money(monthTotals.expense)}</b>
+              <b>{displayMoney(monthTotals.expense)}</b>
               <em>{monthExpenseChange === null ? 'нет данных за прошлый месяц' : `${monthExpenseChange >= 0 ? '+' : ''}${monthExpenseChange}% к прошлому`}</em>
             </div>
             <div className="panel fin-kpi fin-kpi-income">
               <span>Доход за месяц</span>
-              <b>{money(monthTotals.income)}</b>
+              <b>{displayMoney(monthTotals.income)}</b>
               <em>{monthTotals.incomeCount} {wordRecords(monthTotals.incomeCount)}</em>
             </div>
             <div className="panel fin-kpi fin-kpi-net">
               <span>Остаток</span>
-              <b className={monthTotals.net < 0 ? 'negative' : ''}>{monthTotals.net >= 0 ? '+' : ''}{money(monthTotals.net)}</b>
+              <b className={monthTotals.net < 0 ? 'negative' : ''}>{monthTotals.net >= 0 ? '+' : ''}{displayMoney(monthTotals.net)}</b>
               <em>доход минус траты</em>
             </div>
           </div>
 
-          <section className="panel fin-list">
+          <section className="panel fin-list" tabIndex={-1} ref={ledger}>
             <div className="section-heading">
               <div><h2>Операции</h2><p>{monthLabel(month)}, последние сверху</p></div>
-              <span className="count-chip">{monthSorted.length}</span>
+              <span className="count-chip">{visibleOperations.length}</span>
             </div>
-            {monthSorted.length === 0 ? (
-              <p className="fin-empty">Пока нет записей за этот месяц. Добавь первую трату или доход.</p>
+            {monthSorted.length > 0 && <details className="fin-operations-filter">
+              <summary>Поиск и фильтры</summary>
+              <div>
+                <input type="search" aria-label="Поиск операций" placeholder={hideAmounts ? 'Заметка' : 'Заметка или сумма'} value={query} onChange={event => setQuery(event.target.value)} />
+                <select aria-label="Категория операций" value={category} onChange={event => setCategory(event.target.value)}><option value="">Все категории</option>{categories.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select>
+                <select aria-label="Вид операций" value={kind} onChange={event => setKind(event.target.value)}><option value="">Все операции</option><option value="expense">Расходы</option><option value="income">Доходы</option></select>
+                <select aria-label="Источник операций" value={source} onChange={event => setSource(event.target.value)}><option value="">Все источники</option><option value="manual">Ручные записи</option><option value="zenmoney">Дзен-мани</option></select>
+                <button type="button" className="text-button" onClick={() => { setQuery(''); setKind(''); setCategory(''); setSource(''); }}>Сбросить фильтры</button>
+              </div>
+            </details>}
+            {visibleOperations.length === 0 ? (
+              <p className="fin-empty">{monthSorted.length ? 'По этим условиям операций нет.' : 'Пока нет записей за этот месяц. Добавь первую трату или доход.'}</p>
             ) : (
               <div className="fin-rows">
-                {monthSorted.map((t) => {
+                {visibleOperations.map((t) => {
                   const category = categories.find((c) => c.id === t.categoryId);
                   const imported = t.source === 'zenmoney';
-                  const Row = imported ? 'div' : 'button';
                   return (
                     <div className="fin-row fin-operation" key={t.id}>
-                      <Row className="fin-row-main" {...(!imported && { type: 'button', onClick: () => openEdit(t) })}>
+                      <button className="fin-row-main" type="button" onClick={() => imported ? setReadOnly(t) : openEdit(t)}>
                         <span className="fin-row-icon" aria-hidden="true">{category?.icon ?? '❔'}</span>
                         <span className="fin-row-text">
                           <strong>{category?.name ?? 'Без категории'}</strong>
                           <small>{dayLabel(t.date)}{t.note ? ` · ${t.note}` : ''}{imported ? ' · Дзен-мани' : ''}</small>
                         </span>
                         <span className={t.type === 'expense' ? 'fin-row-amount negative' : 'fin-row-amount positive'}>
-                          {t.type === 'expense' ? '−' : '+'}{money(t.amount)}
+                          {t.type === 'expense' ? '−' : '+'}{displayMoney(t.amount)}
                         </span>
-                      </Row>
+                      </button>
                       {!imported && <details className="fin-operation-menu">
-                        <summary aria-label={`Действия с записью: ${category?.name ?? 'Без категории'} ${money(t.amount)}`}>⋯</summary>
+                        <summary aria-label={`Действия с записью: ${category?.name ?? 'Без категории'} ${displayMoney(t.amount)}`}>⋯</summary>
                         <button type="button" className="text-button" onClick={event => {
                           event.currentTarget.closest('details')?.removeAttribute('open');
                           remove(t.id);
@@ -403,47 +476,47 @@ export default function FinancePage({
           </section>
 
           <div className="fin-kpis fin-kpis-more">
-            <div className="panel fin-kpi fin-kpi-avg"><span>Средняя трата</span><b>{monthExpenseCount ? money(monthTotals.expense / monthExpenseCount) : '—'}</b><em>{monthExpenseCount ? `по ${monthExpenseCount} ${wordRecords(monthExpenseCount)}` : 'трат пока нет'}</em></div>
+            <div className="panel fin-kpi fin-kpi-avg"><span>Средняя трата</span><b>{monthExpenseCount ? displayMoney(monthTotals.expense / monthExpenseCount) : '—'}</b><em>{monthExpenseCount ? `по ${monthExpenseCount} ${wordRecords(monthExpenseCount)}` : 'трат пока нет'}</em></div>
             <div className="panel fin-kpi"><span>Норма сбережений</span><b>{savingsRate(monthTotals)}</b><em>какая доля дохода осталась</em></div>
-            <div className="panel fin-kpi"><span>Тратишь в день</span><b>{money(monthTotals.expense / Math.max(1, monthDays))}</b><em>в среднем за {monthDays} {wordDays(monthDays)}</em></div>
-            <div className="panel fin-kpi"><span>Крупнейшая трата</span><b>{biggestExpense ? money(biggestExpense.amount) : '—'}</b><em>{biggestExpense ? `${biggestExpenseCategory?.name ?? 'Без категории'} · ${dayLabel(biggestExpense.date)}` : 'трат пока нет'}</em></div>
+            <div className="panel fin-kpi"><span>Тратишь в день</span><b>{displayMoney(monthTotals.expense / Math.max(1, monthDays))}</b><em>в среднем за {monthDays} {wordDays(monthDays)}</em></div>
+            <div className="panel fin-kpi"><span>Крупнейшая трата</span><b>{biggestExpense ? displayMoney(biggestExpense.amount) : '—'}</b><em>{biggestExpense ? `${biggestExpenseCategory?.name ?? 'Без категории'} · ${dayLabel(biggestExpense.date)}` : 'трат пока нет'}</em></div>
             <div className="panel fin-kpi"><span>Главная статья</span><b>{topMonthCategory ? `${topMonthCategory.category.icon} ${Math.round(topMonthCategory.share * 100)}%` : '—'}</b><em>{topMonthCategory ? topMonthCategory.category.name : 'трат пока нет'}</em></div>
           </div>
 
-          <CategoryBreakdown title="На что ушли траты" rows={monthCategories} total={monthTotals.expense} />
+          <CategoryBreakdown formatAmount={displayMoney} title="На что ушли траты" rows={monthCategories} total={monthTotals.expense} />
         </>
       ) : view === 'compare' ? (
         <Suspense fallback={<p role="status">Считаем сравнение…</p>}>
-          <FinanceCompare state={state} slot={compareSlot} />
+          <FinanceCompare formatAmount={displayMoney} state={state} slot={compareSlot} />
         </Suspense>
       ) : view === 'year' ? (
         <>
           <div className="fin-kpis">
             <div className="panel fin-kpi fin-kpi-expense">
               <span>Траты за {yearLabel(year)}</span>
-              <b>{money(yearTotals.expense)}</b>
-              <em>в среднем {money(yearTotals.expense / 12)} в месяц</em>
+              <b>{displayMoney(yearTotals.expense)}</b>
+              <em>в среднем {displayMoney(yearTotals.expense / 12)} в месяц</em>
             </div>
             <div className="panel fin-kpi fin-kpi-income">
               <span>Доход за {yearLabel(year)}</span>
-              <b>{money(yearTotals.income)}</b>
+              <b>{displayMoney(yearTotals.income)}</b>
               <em>{yearTotals.incomeCount} {wordRecords(yearTotals.incomeCount)}</em>
             </div>
             <div className="panel fin-kpi fin-kpi-net">
               <span>Остаток</span>
-              <b className={yearTotals.net < 0 ? 'negative' : ''}>{yearTotals.net >= 0 ? '+' : ''}{money(yearTotals.net)}</b>
+              <b className={yearTotals.net < 0 ? 'negative' : ''}>{yearTotals.net >= 0 ? '+' : ''}{displayMoney(yearTotals.net)}</b>
               <em>доход минус траты</em>
             </div>
             <div className="panel fin-kpi fin-kpi-plus"><span>Месяцев в плюсе</span><b>{activeMonths.length ? `${plusMonths} из ${activeMonths.length}` : '—'}</b><em>доход больше трат</em></div>
-            <div className="panel fin-kpi fin-kpi-avg"><span>Остаток в среднем</span><b className={activeMonths.length && yearTotals.net < 0 ? 'negative' : ''}>{activeMonths.length ? `${yearTotals.net >= 0 ? '+' : ''}${money(yearTotals.net / activeMonths.length)}` : '—'}</b><em>{activeMonths.length ? 'в месяц с записями' : 'данных пока нет'}</em></div>
+            <div className="panel fin-kpi fin-kpi-avg"><span>Остаток в среднем</span><b className={activeMonths.length && yearTotals.net < 0 ? 'negative' : ''}>{activeMonths.length ? `${yearTotals.net >= 0 ? '+' : ''}${displayMoney(yearTotals.net / activeMonths.length)}` : '—'}</b><em>{activeMonths.length ? 'в месяц с записями' : 'данных пока нет'}</em></div>
           </div>
 
           <div className="fin-kpis fin-kpis-more">
             <div className="panel fin-kpi"><span>Норма сбережений</span><b>{savingsRate(yearTotals)}</b><em>доля дохода, оставшаяся за год</em></div>
             <div className="panel fin-kpi"><span>К прошлому году</span><b className={yearExpenseChange !== null && yearExpenseChange > 0 ? 'negative' : ''}>{yearExpenseChange === null ? '—' : `${yearExpenseChange >= 0 ? '+' : ''}${yearExpenseChange}%`}</b><em>{yearExpenseChange === null ? 'нет данных за прошлый год' : 'изменение трат'}</em></div>
-            <div className="panel fin-kpi"><span>Самый дорогой месяц</span><b>{priciestMonth ? money(priciestMonth.expense) : '—'}</b><em>{priciestMonth ? priciestMonth.label : 'данных пока нет'}</em></div>
-            <div className="panel fin-kpi"><span>Самый экономный месяц</span><b>{cheapestMonth ? money(cheapestMonth.expense) : '—'}</b><em>{cheapestMonth ? cheapestMonth.label : 'данных пока нет'}</em></div>
-            <div className="panel fin-kpi"><span>Средний доход в месяц</span><b>{activeMonths.length ? money(avgIncomeMonth) : '—'}</b><em>по {activeMonths.length} {activeMonths.length === 1 ? 'месяцу' : 'месяцам'} с записями</em></div>
+            <div className="panel fin-kpi"><span>Самый дорогой месяц</span><b>{priciestMonth ? displayMoney(priciestMonth.expense) : '—'}</b><em>{priciestMonth ? priciestMonth.label : 'данных пока нет'}</em></div>
+            <div className="panel fin-kpi"><span>Самый экономный месяц</span><b>{cheapestMonth ? displayMoney(cheapestMonth.expense) : '—'}</b><em>{cheapestMonth ? cheapestMonth.label : 'данных пока нет'}</em></div>
+            <div className="panel fin-kpi"><span>Средний доход в месяц</span><b>{activeMonths.length ? displayMoney(avgIncomeMonth) : '—'}</b><em>по {activeMonths.length} {activeMonths.length === 1 ? 'месяцу' : 'месяцам'} с записями</em></div>
           </div>
 
           <section className="panel fin-chart">
@@ -456,7 +529,7 @@ export default function FinancePage({
                   type="button"
                   key={m.month}
                   className={`fin-bar${m.month === month ? ' current' : ''}`}
-                  title={`${m.label}: траты ${money(m.expense)}, доход ${money(m.income)}`}
+                  title={`${m.label}: траты ${displayMoney(m.expense)}, доход ${displayMoney(m.income)}`}
                   onClick={() => { setMonth(m.month); setView('month'); }}
                 >
                   <span className="fin-bar-track"><i style={{ height: `${(m.expense / maxMonthExpense) * 100}%` }} /></span>
@@ -466,8 +539,8 @@ export default function FinancePage({
             </div>
           </section>
 
-          <CategoryBreakdown title="На что ушли траты за год" rows={yearCategories} total={yearTotals.expense} />
-          <CategoryBreakdown title="Откуда пришли доходы" rows={yearIncomeCategories} total={yearTotals.income} empty="Доходов пока нет." />
+          <CategoryBreakdown formatAmount={displayMoney} title="На что ушли траты за год" rows={yearCategories} total={yearTotals.expense} />
+          <CategoryBreakdown formatAmount={displayMoney} title="Откуда пришли доходы" rows={yearIncomeCategories} total={yearTotals.income} empty="Доходов пока нет." />
         </>
       ) : (
         <>
@@ -480,7 +553,7 @@ export default function FinancePage({
                     <span aria-hidden="true">{p.icon}</span>
                     <span className="fin-soon-text">
                       <strong>{p.name}</strong>
-                      <small>{p.amount === null ? 'уточнить' : money(p.amount)} · {daysLeftLabel(daysUntilPayment(p.nextDate))}</small>
+                      <small>{p.amount === null ? 'уточнить' : displayMoney(p.amount)} · {daysLeftLabel(daysUntilPayment(p.nextDate))}</small>
                     </span>
                   </div>
                 ))}
@@ -491,12 +564,12 @@ export default function FinancePage({
           <div className="fin-kpis">
             <div className="panel fin-kpi">
               <span>Следующий платёж</span>
-              <b>{upcoming ? (upcoming.amount === null ? 'уточнить' : money(upcoming.amount)) : '—'}</b>
+              <b>{upcoming ? (upcoming.amount === null ? 'уточнить' : displayMoney(upcoming.amount)) : '—'}</b>
               <em>{upcoming ? `${paymentDayLabel(upcoming.nextDate)} · ${upcoming.name}` : 'реестр пуст'}</em>
             </div>
             <div className="panel fin-kpi">
               <span>Подписки в этом месяце</span>
-              <b>{thisMonthPayments.length ? money(thisMonthPaymentsTotal) : '—'}</b>
+              <b>{thisMonthPayments.length ? displayMoney(thisMonthPaymentsTotal) : '—'}</b>
               <em>
                 {thisMonthPayments.length
                   ? `${thisMonthPayments.length} ${wordRecords(thisMonthPayments.length)}${thisMonthPaymentsUnknown ? `, ${thisMonthPaymentsUnknown} без суммы` : ''}`
@@ -510,14 +583,14 @@ export default function FinancePage({
             </div>
             <div className="panel fin-kpi fin-kpi-avg">
               <span>Нагрузка за год</span>
-              <b>{monthlyLoad ? money(monthlyLoad * 12) : '—'}</b>
+              <b>{monthlyLoad ? displayMoney(monthlyLoad * 12) : '—'}</b>
               <em>{monthlyLoad ? 'регулярные платежи за 12 месяцев' : 'регулярных платежей нет'}</em>
             </div>
           </div>
 
           <div className="fin-kpis fin-kpis-more">
-            <div className="panel fin-kpi"><span>Нагрузка в месяц</span><b>{monthlyLoad ? money(monthlyLoad) : '—'}</b><em>регулярные платежи в пересчёте на месяц</em></div>
-            <div className="panel fin-kpi"><span>Ближайшие 7 дней</span><b>{dueSoon.length ? money(dueSoonTotal) : '—'}</b><em>{dueSoon.length ? `${dueSoon.length} ${wordRecords(dueSoon.length)}` : 'платежей нет'}</em></div>
+            <div className="panel fin-kpi"><span>Нагрузка в месяц</span><b>{monthlyLoad ? displayMoney(monthlyLoad) : '—'}</b><em>регулярные платежи в пересчёте на месяц</em></div>
+            <div className="panel fin-kpi"><span>Ближайшие 7 дней</span><b>{dueSoon.length ? displayMoney(dueSoonTotal) : '—'}</b><em>{dueSoon.length ? `${dueSoon.length} ${wordRecords(dueSoon.length)}` : 'платежей нет'}</em></div>
             <div className="panel fin-kpi"><span>Доля от дохода</span><b>{currentMonthIncome > 0 && monthlyLoad ? `${Math.round((monthlyLoad / currentMonthIncome) * 100)}%` : '—'}</b><em>{currentMonthIncome > 0 ? 'нагрузка к доходу этого месяца' : 'нет дохода за этот месяц'}</em></div>
             <div className="panel fin-kpi"><span>Автоплатежи</span><b>{allPayments.length ? `${autopayCount} из ${allPayments.length}` : '—'}</b><em>{pendingCount ? `уточнить: ${pendingCount}` : 'все суммы и даты известны'}</em></div>
           </div>
@@ -574,7 +647,7 @@ export default function FinancePage({
                               </span>
                             </span>
                             <strong className={p.amount === null ? 'fin-payment-amount unknown' : 'fin-payment-amount'}>
-                              {p.amount === null ? 'уточнить' : money(p.amount)}
+                              {p.amount === null ? 'уточнить' : displayMoney(p.amount)}
                             </strong>
                           </span>
                         </button>
@@ -592,11 +665,11 @@ export default function FinancePage({
       )}
 
       {form && (
-        <ScreenDialog className="fin-modal-backdrop" label={editId ? 'Изменить запись' : 'Новая запись'} onClose={closeForm}>
+        <ScreenDialog className="fin-modal-backdrop" label={editId ? 'Изменить запись' : 'Новая запись'} onClose={requestClose}>
           <section className="panel fin-modal">
             <div className="section-heading">
               <h2>{editId ? 'Изменить запись' : 'Новая запись'}</h2>
-              <button type="button" className="icon-button" aria-label="Закрыть" onClick={closeForm}><Icon name="close" size={18} /></button>
+              <button type="button" className="icon-button" aria-label="Закрыть" onClick={requestClose}><Icon name="close" size={18} /></button>
             </div>
             <div className="fin-modal-content">
               <div className="fin-type-toggle" role="group" aria-label="Тип записи">
@@ -604,7 +677,8 @@ export default function FinancePage({
                 <button type="button" className={form.type === 'income' ? 'active' : ''} onClick={() => setForm({ ...form, type: 'income', categoryId: categories.find((c) => c.type === 'income')?.id ?? '' })}>Доход</button>
               </div>
               <label className="fin-field fin-amount-field">Сумма, ₽
-                <input inputMode="decimal" placeholder="0" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} autoFocus />
+                <input ref={amountField} inputMode="decimal" placeholder="0" value={form.amount} onChange={(e) => { setAmountError(''); setForm({ ...form, amount: e.target.value }); }} aria-invalid={!!amountError} aria-describedby={amountError ? 'finance-amount-error' : undefined} autoFocus />
+                {amountError && <span id="finance-amount-error" role="alert">{amountError}</span>}
               </label>
               <label className="fin-field">Дата
                 <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
@@ -631,12 +705,31 @@ export default function FinancePage({
             </div>
             <div className="fin-modal-actions">
               {editId && <button type="button" className="icon-button outlined" aria-label="Удалить запись" onClick={() => remove(editId)}><Icon name="trash" size={16} /></button>}
-              <button type="button" className="secondary-button" onClick={closeForm}>Отмена</button>
-              <button type="button" className="primary-button" disabled={!form.categoryId || !form.amount} onClick={save}>{editId ? 'Сохранить' : 'Добавить'}</button>
+              {confirmClose ? <>
+                <p role="status">Сохранить введённые данные как черновик?</p>
+                <button type="button" className="primary-button" onClick={() => { setDraft({ id: editId, form }); closeForm(); }}>Сохранить черновик</button>
+                <button type="button" className="secondary-button" onClick={() => { if (draft?.id === editId) setDraft(null); closeForm(); }}>Закрыть без сохранения</button>
+                <button type="button" className="text-button" onClick={() => setConfirmClose(false)}>Продолжить ввод</button>
+              </> : <>
+                <button type="button" className="secondary-button" onClick={requestClose}>Отмена</button>
+                <button type="button" className="primary-button" disabled={!form.categoryId} onClick={save}>{editId ? 'Сохранить' : 'Добавить'}</button>
+              </>}
             </div>
           </section>
         </ScreenDialog>
       )}
+      {readOnly && <ScreenDialog className="quick-task-dialog" label="Операция из Дзен-мани" onClose={() => setReadOnly(undefined)}>
+        <section className="panel quick-task-form fin-import-details">
+          <h2>Операция из Дзен-мани</h2>
+          <dl>
+            <dt>Сумма</dt><dd>{displayMoney(readOnly.amount)}</dd>
+            <dt>Дата</dt><dd>{readOnly.date.split('-').reverse().join('.')}</dd>
+            <dt>Категория</dt><dd>{categories.find(item => item.id === readOnly.categoryId)?.name ?? 'Без категории'}</dd>
+            {readOnly.note && <><dt>Заметка</dt><dd>{readOnly.note}</dd></>}
+          </dl>
+          <button type="button" className="secondary-button" onClick={() => setReadOnly(undefined)}>Закрыть</button>
+        </section>
+      </ScreenDialog>}
 
       {paymentForm && (
         <ScreenDialog className="fin-modal-backdrop" label={paymentEditId ? 'Изменить платёж' : 'Новый платёж'} onClose={closePaymentForm}>
@@ -721,17 +814,19 @@ function CategoryBreakdown({
   title,
   rows,
   total,
+  formatAmount,
   empty = 'Трат пока нет.',
 }: {
   title: string;
   rows: ReturnType<typeof categoryBreakdown>;
   total: number;
   empty?: string;
+  formatAmount: (value: number) => string;
 }) {
   return (
     <section className="panel fin-categories">
       <div className="section-heading">
-        <div><h2>{title}</h2><p>Всего {money(total)}</p></div>
+        <div><h2>{title}</h2><p>Всего {formatAmount(total)}</p></div>
       </div>
       {rows.length === 0 ? (
         <p className="fin-empty">{empty}</p>
@@ -741,7 +836,7 @@ function CategoryBreakdown({
             <div className="fin-category-row" key={row.category.id}>
               <span className="fin-category-name"><i aria-hidden="true">{row.category.icon}</i>{row.category.name}</span>
               <div className="fin-category-track"><i style={{ width: `${row.share}%` }} /></div>
-              <strong>{money(row.amount)}</strong>
+              <strong>{formatAmount(row.amount)}</strong>
               <b>{Math.round(row.share)}%</b>
             </div>
           ))}

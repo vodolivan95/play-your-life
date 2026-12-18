@@ -56,6 +56,7 @@ function localValue(value?: string) {
 }
 function TaskWindowContent({
   taskId,
+  pendingSync,
   state,
   today,
   onChange,
@@ -82,6 +83,7 @@ function TaskWindowContent({
   onNewStage,
 }: {
   taskId: string;
+  pendingSync?: boolean;
   onNewProject?: (title: string) => void;
   onNewStage?: (title: string) => void;
   draftMode?: boolean;
@@ -550,6 +552,7 @@ function TaskWindowContent({
             </button>
           </div>
         </div>
+        {pendingSync && <p className="score-note" role="status">На устройстве · ждёт отправки</p>}
         <header className="twin-head">
           <div
             className="twin-ring"

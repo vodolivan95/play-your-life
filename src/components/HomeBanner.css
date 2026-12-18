@@ -220,3 +220,7 @@
 :root:not([data-theme='dark']) .home-dashboard .peak-features > li { display: flex; }
 :root:not([data-theme='dark']) .home-dashboard .peak-features button { height: 100%; overflow: visible; }
 :root:not([data-theme='dark']) .home-dashboard .peak-features button > span:last-child { overflow-wrap: anywhere; hyphens: auto; }
+@media (min-width: 1024px) {
+  .home-dashboard .peak-stage:has(.peak-card-empty) { height: auto; min-height: 430px; }
+  .home-dashboard .peak-card:has(.peak-card-empty) { height: auto; min-height: 0; align-self: center; }
+}

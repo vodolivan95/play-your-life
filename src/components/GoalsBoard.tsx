@@ -21,6 +21,7 @@ import Icon from './Icon';
 import GameArt from './GameArt';
 import ProjectArt from './ProjectArt';
 import MonthlyFocusPicker from './MonthlyFocusPicker';
+import ProjectCopyDialog from './ProjectCopyDialog';
 import GoalWorkspace from './GoalWorkspace';
 import QuestWizard from './QuestWizard';
 import { goalProgressValue, projectControl, projectStatusLabels } from '../goalWorkspace';
@@ -94,6 +95,7 @@ export default function GoalsBoard({
   const [goalFilter, setGoalFilter] = useState('active');
   const [sphereFilter, setSphereFilter] = useState('all');
   const [focusPicker, setFocusPicker] = useState(false);
+  const [copySource, setCopySource] = useState<Goal | null>(null);
   const [sort, setSort] = useState<GoalSort>('due');
   const [editor, setEditor] = useState<Editor | null>(null);
   const [taskDraft, setTaskDraft] = useState<Partial<Quest> | null>(null);
@@ -177,6 +179,12 @@ export default function GoalsBoard({
     ),
     sort,
   );
+  if (goalFilter === 'paused') {
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    const reviewDue = (item: Goal) => !!item.reviewOn && new Date(`${item.reviewOn}T12:00:00`) <= today;
+    visibleGoals.sort((a, b) => Number(reviewDue(b)) - Number(reviewDue(a)));
+  }
   const usedSpheres = spheres.filter((sp) =>
     state.goals.some((g) => g.sphere === sp.id),
   );
@@ -278,6 +286,7 @@ export default function GoalsBoard({
           >
             {goalStatus(state, g)}
           </span>
+          {g.paused && g.reviewOn && <span className="gl-tag">Пересмотреть {new Date(`${g.reviewOn}T12:00:00`).toLocaleDateString('ru-RU')}</span>}
           {isMain && <span className="gl-tag is-main">★ Главная</span>}
           {isMonthlyFocus && (
             <span className="gl-tag is-monthly-focus">
@@ -324,6 +333,7 @@ export default function GoalsBoard({
           </div>
           <details className="goal-controls">
             <summary>Прогресс и сроки</summary>{' '}
+            <button type="button" className="text-button" onClick={() => setCopySource(g)}>Создать по образцу</button>
             <button
               className="text-button main-goal-button"
               aria-pressed={isMain}
@@ -559,6 +569,12 @@ export default function GoalsBoard({
         </div>
       )}
       {focusPicker && <MonthlyFocusPicker state={state} onChange={onChange} now={monthNow} onClose={() => setFocusPicker(false)} />}
+      {copySource && <ProjectCopyDialog state={state} source={copySource} onClose={() => setCopySource(null)} onSave={(next, id) => {
+        onChange(next);
+        setCopySource(null);
+        onNotify('Проект создан по образцу.');
+        onSelect(id);
+      }} />}
       {!goal ? (
         <div className="gl-list">
           <div className="gl-list-head">

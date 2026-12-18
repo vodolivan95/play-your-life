@@ -123,6 +123,7 @@ export function shouldAutoLinkTask(
   explicitlyRequested = false,
 ): boolean {
   if (task.done || task.wontDo || !canSyncTask(state, task)) return false;
+  if (task.repeatParentId && state.quests.some(parent => parent.id === task.repeatParentId && parent.tickTickRepeatFlag)) return false;
   if (explicitlyRequested) return true;
   const createdDay = task.createdAt?.slice(0, 10) ?? '';
   return /^\d{4}-\d{2}-\d{2}$/.test(createdDay) && createdDay >= TICKTICK_AUTO_LINK_FROM;
@@ -223,7 +224,7 @@ export function remoteFields(remote: RemoteTask) {
         : 'normal') as Quest['priority'],
     // Не отправляется обратно в TickTick; только чтобы не путать наступление следующего
     // повтора с переносом (planningData.ts → recordTaskSchedule).
-    tickTickRepeatFlag: remote.repeatFlag || undefined,
+    tickTickRepeatFlag: remote.repeatFlag?.trim().slice(0, 200) || undefined,
   };
 }
 export function remoteFingerprint(remote: RemoteTask) {
@@ -359,6 +360,8 @@ type Plan = {
   orphans: Pending[];
   /** Где найдена каждая задача TickTick среди сопоставленных списков (перенос между списками — не удаление). */
   elsewhere: Map<string, string>;
+  nativeSeries: Set<string>;
+  uncertainSeries: Set<string>;
   stopped: unknown;
 };
 function plural(count: number) {
@@ -484,6 +487,18 @@ async function syncTickTickProject(
     const currentRemote = fingerprintFields(remoteFingerprint(remote));
     const baseRemote = fingerprintFields(link.remote);
     const remoteValues = remoteFields(remote);
+    const repeatChanged = local.tickTickRepeatFlag !== remoteValues.tickTickRepeatFlag;
+    if (remoteValues.tickTickRepeatFlag) plan.nativeSeries.add(localId);
+    const nextOccurrence = !!remoteValues.tickTickRepeatFlag && remote.status !== 2 && (
+      (!!baseRemote && (currentRemote?.startsAt !== baseRemote.startsAt || currentRemote?.dueAt !== baseRemote.dueAt)) ||
+      (local.done && link.done === true)
+    );
+    if (nextOccurrence && (local.done || locallyReopened)) {
+      if (repeatChanged) result.changes.push({ id: localId, snapshot, previousRemote: link.remote, remote: { ...remote, status: 0 } });
+      if (locallyReopened) result.warnings.push(`${local.name}: TickTick уже перешёл к другому повторению. История не отправлена в новый экземпляр.`);
+      result.connection.links[localId] = { ...link, done: true };
+      return;
+    }
     // Старые связи могли запомнить разные даты игры и TickTick как уже сверенные.
     // Сравниваем нормализованные даты, чтобы другой формат того же момента не вызвал запись.
     const localSchedule = remoteFields({ ...remote, startDate: local.startsAt, dueDate: local.dueAt });
@@ -523,7 +538,15 @@ async function syncTickTickProject(
       remote = { ...remote, status: 0 };
       reopenedInTickTick = true;
     } else if (local.done && remote.status !== 2) {
-      await request(`${path}/complete`, 'POST');
+      if (remoteValues.tickTickRepeatFlag) {
+        await request(`${path}/complete-occurrence`, 'POST', {
+          startDate: remote.startDate ?? null,
+          dueDate: remote.dueDate ?? null,
+          repeatFlag: remote.repeatFlag,
+        });
+      } else {
+        await request(`${path}/complete`, 'POST');
+      }
       remote = { ...remote, status: 2 };
     }
     if (!local.done && localChanged && !reopenedInTickTick) {
@@ -536,7 +559,7 @@ async function syncTickTickProject(
       );
       if (!remote.id)
         throw new Error('Изменение задачи не подтверждено TickTick.');
-      if (remoteWasCompleted && remote.status !== 2) {
+      if (remoteWasCompleted && remote.status !== 2 && !remoteValues.tickTickRepeatFlag) {
         await request(`${path}/complete`, 'POST');
         remote = { ...remote, status: 2 };
       }
@@ -547,7 +570,7 @@ async function syncTickTickProject(
       remote.status === 2 ||
       remoteWasCompleted
     );
-    if (remoteChanged || wasCompleted || (!localChanged && scheduleDiffers))
+    if (repeatChanged || remoteChanged || wasCompleted || (!localChanged && scheduleDiffers))
       result.changes.push({
         id: localId,
         snapshot,
@@ -588,6 +611,14 @@ async function syncTickTickProject(
       taskProject(connection, q) === connection.projectId,
   )) {
     if (plan.stopped) break;
+    if (local.repeatParentId && plan.nativeSeries.has(local.repeatParentId)) {
+      result.warnings.push(`${local.name}: повторением управляет TickTick. Локальная задача не отправлена второй раз.`);
+      continue;
+    }
+    if (local.repeatParentId && plan.uncertainSeries.has(local.repeatParentId)) {
+      result.warnings.push(`${local.name}: не удалось проверить предыдущее повторение в TickTick. Отправка отложена.`);
+      continue;
+    }
     try {
       const remote = await request<RemoteTask>('/create', 'POST', {
         ...remotePayload(local, state, connection),
@@ -620,7 +651,7 @@ async function syncTickTickProject(
       );
     }
   }
-  result.connection.lastSync = new Date().toISOString();
+  if (!plan.stopped && !result.warnings.length) result.connection.lastSync = new Date().toISOString();
   return result;
 }
 export async function syncTickTick(
@@ -655,6 +686,7 @@ export async function syncTickTick(
       if (projectId) projects.add(projectId);
     }
   }
+  const parentIds = new Set<string>();
   for (const task of state.quests) {
     if (
       (taskIds && !taskIds.includes(task.id)) ||
@@ -664,6 +696,7 @@ export async function syncTickTick(
     )
       continue;
     const project = taskProject(connection, task);
+    if (task.repeatParentId) parentIds.add(task.repeatParentId);
     if (project) projects.add(project);
     else
       result.warnings.push(
@@ -671,7 +704,7 @@ export async function syncTickTick(
       );
   }
   for (const [id, link] of Object.entries(connection.links)) {
-    if (taskIds && !taskIds.includes(id)) continue;
+    if (taskIds && !taskIds.includes(id) && !parentIds.has(id)) continue;
     const project = link.projectId || connection.projectId;
     if (project) projects.add(project);
   }
@@ -679,6 +712,8 @@ export async function syncTickTick(
     deletions: [],
     orphans: [],
     elsewhere: new Map(),
+    nativeSeries: new Set(),
+    uncertainSeries: new Set(),
     stopped: null,
   };
   // Сначала читаем все списки: так видно, что задача не удалена, а перенесена в другой список.
@@ -699,6 +734,21 @@ export async function syncTickTick(
       if (stopsWholeSync(error)) {
         plan.stopped = error;
         break;
+      }
+    }
+  }
+  const nativeIds = new Set([...listings.values()].flat().filter(task => task.repeatFlag?.trim()).map(task => task.id));
+  for (const [id, link] of Object.entries(connection.links)) {
+    if (nativeIds.has(link.remoteId)) plan.nativeSeries.add(id);
+    else if (parentIds.has(id) && !plan.elsewhere.has(link.remoteId) && !plan.stopped) {
+      const projectId = link.projectId || connection.projectId;
+      if (!projectId) continue;
+      try {
+        const previous = await request<RemoteTask>(`/api/project/${encodeURIComponent(projectId)}/task/${encodeURIComponent(link.remoteId)}`);
+        if (previous.repeatFlag?.trim()) plan.nativeSeries.add(id);
+      } catch (error) {
+        if (!isNotFound(error)) plan.uncertainSeries.add(id);
+        if (stopsWholeSync(error)) plan.stopped = error;
       }
     }
   }
@@ -826,7 +876,7 @@ export async function syncTickTick(
       `Обмен прерван: ${result.stopped}. Выполненное сохранено, остальное будет передано позже.`,
     );
   }
-  result.connection.lastSync = new Date().toISOString();
+  if (!plan.stopped && !result.warnings.length) result.connection.lastSync = new Date().toISOString();
   return result;
 }
 export function applyTickTickResult(state: GameState, result: TickTickResult) {
@@ -837,9 +887,17 @@ export function applyTickTickResult(state: GameState, result: TickTickResult) {
   const applied = new Set<string>();
   const blockedCompletions = new Set<string>();
   for (const change of result.changes) {
-    const local = next.quests.find((q) => q.id === change.id);
+    let local = next.quests.find((q) => q.id === change.id);
     if (!local || !canSyncTask(next, local)) continue;
     const unchangedSinceRead = localFingerprint(local, next) === change.snapshot;
+    const nativeRepeat = remoteFields(change.remote).tickTickRepeatFlag;
+    if (local.tickTickRepeatFlag !== nativeRepeat) {
+      const updated = { ...local };
+      if (nativeRepeat) updated.tickTickRepeatFlag = nativeRepeat;
+      else delete updated.tickTickRepeatFlag;
+      next = { ...next, quests: next.quests.map(task => task.id === updated.id ? updated : task) };
+      local = updated;
+    }
     if (!local.done && unchangedSinceRead) {
       try {
         next = saveTask(

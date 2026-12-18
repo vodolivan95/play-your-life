@@ -5,7 +5,6 @@ import { cagr, categoryBreakdown, compareCategories, formatRubles as money, year
 import type { FinanceCategory } from '../finance';
 import './FinanceCompare.css';
 
-const signedMoney = (n: number) => `${n >= 0.005 ? '+' : ''}${money(n)}`;
 const pct = (n: number | null, digits = 0) => (n === null ? '—' : `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(digits)}%`);
 const pp = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)} п.п.`;
 
@@ -22,7 +21,10 @@ function Delta({ value, kind, text }: { value: number | null; kind: 'expense' | 
 }
 
 /** Вкладка «Сравнение»: доходы и расходы по годам и статьи расходов год к году. */
-export default function FinanceCompare({ state, slot }: { state: GameState; slot?: HTMLElement | null }) {
+export default function FinanceCompare({ state, slot, formatAmount = money }: {
+  state: GameState; slot?: HTMLElement | null; formatAmount?: (value: number) => string;
+}) {
+  const signedMoney = (n: number) => `${n >= 0.005 ? '+' : ''}${formatAmount(n)}`;
   const years = useMemo(() => yearsSummary(state), [state]);
   const [picked, setPicked] = useState<string[] | null>(null);
 
@@ -102,7 +104,7 @@ export default function FinanceCompare({ state, slot }: { state: GameState; slot
           {list.map((d) => (
             <tr key={d.category.id}>
               <th scope="row"><span aria-hidden="true">{d.category.icon}</span> {d.category.name}</th>
-              {d.values.map((v, i) => <td key={chosen[i]}>{money(v)}</td>)}
+              {d.values.map((v, i) => <td key={chosen[i]}>{formatAmount(v)}</td>)}
               <td className="fc-num">{signedMoney(d.diff)}</td>
               <td>{d.first === 0 ? <span className="fc-tag is-new">новая</span> : d.last === 0 ? <span className="fc-tag">нет в {yearB}</span> : <Delta value={d.pct} kind={kind} />}</td>
               <td className="fc-bars" aria-hidden="true">
@@ -138,8 +140,8 @@ export default function FinanceCompare({ state, slot }: { state: GameState; slot
       <small className="fc-span">{years[0].year}–{years[years.length - 1].year}: {years.length} {years.length < 5 ? 'года' : 'лет'} данных{partial}</small>
 
       <div className="fc-kpis">
-        <div className="panel fc-kpi"><span>Доход {yearA} → {yearB}</span><b>{money(B.income)}</b><em>было {money(A.income)} · <Delta value={incomeChange} kind="income" /></em></div>
-        <div className="panel fc-kpi"><span>Расходы {yearA} → {yearB}</span><b>{money(B.expense)}</b><em>было {money(A.expense)} · <Delta value={expenseChange} kind="expense" /></em></div>
+        <div className="panel fc-kpi"><span>Доход {yearA} → {yearB}</span><b>{formatAmount(B.income)}</b><em>было {formatAmount(A.income)} · <Delta value={incomeChange} kind="income" /></em></div>
+        <div className="panel fc-kpi"><span>Расходы {yearA} → {yearB}</span><b>{formatAmount(B.expense)}</b><em>было {formatAmount(A.expense)} · <Delta value={expenseChange} kind="expense" /></em></div>
         <div className="panel fc-kpi"><span>Остаток за год</span><b className={B.net < 0 ? 'negative' : ''}>{signedMoney(B.net)}</b><em>было {signedMoney(A.net)} · <Delta value={B.net - A.net} kind="income" text={signedMoney(B.net - A.net)} /></em></div>
         <div className="panel fc-kpi"><span>Норма сбережений</span><b>{B.savingsRate === null ? '—' : `${B.savingsRate.toFixed(0)}%`}</b><em>было {A.savingsRate === null ? '—' : `${A.savingsRate.toFixed(0)}%`}{rateDiff !== null && <> · <Delta value={rateDiff} kind="income" text={pp(rateDiff)} /></>}</em></div>
         <div className="panel fc-kpi"><span>Среднегодовой рост дохода</span><b>{pct(incomeCagr, 1)}</b><em>CAGR {first.year}–{lastFull.year}</em></div>
@@ -162,13 +164,13 @@ export default function FinanceCompare({ state, slot }: { state: GameState; slot
               {[...years].reverse().map((y) => (
                 <tr key={y.year} className={chosen.includes(y.year) ? 'is-picked' : ''}>
                   <th scope="row">{y.year}{y.months < 12 && <small> · {y.months} мес.</small>}</th>
-                  <td>{money(y.income)}</td>
+                  <td>{formatAmount(y.income)}</td>
                   <td><Delta value={y.incomeChange} kind="income" /></td>
-                  <td>{money(y.expense)}</td>
+                  <td>{formatAmount(y.expense)}</td>
                   <td><Delta value={y.expenseChange} kind="expense" /></td>
                   <td className={y.net < 0 ? 'negative' : ''}>{signedMoney(y.net)}</td>
                   <td>{y.savingsRate === null ? '—' : `${y.savingsRate.toFixed(0)}%`}</td>
-                  <td>{money(y.expense / Math.max(1, y.months))}</td>
+                  <td>{formatAmount(y.expense / Math.max(1, y.months))}</td>
                   <td className="fc-bars" aria-hidden="true">
                     <i className="is-b is-income" style={{ width: `${(y.income / maxValue) * 100}%` }} />
                     <i className="is-b is-expense" style={{ width: `${(y.expense / maxValue) * 100}%` }} />

@@ -5,7 +5,9 @@ import { assertDocumentFits } from '../firebaseSave';
 import { formatRubles } from '../finance';
 import type { GameState } from '../game';
 import { monthKey } from '../monthly';
-import { mergeZenMoney, possibleZenDuplicates } from '../zenMoneyFinance';
+import { mergeZenMoney, possibleZenDuplicates, zenChanges } from '../zenMoneyFinance';
+import { isSyncHistory, syncHistoryDate } from '../syncHistory';
+import { useDeviceSetting } from './useDeviceSetting';
 import { zenDate } from '../zenMoneyProtocol';
 import type { ZenErrorCode, ZenPreview, ZenSnapshot, ZenStatus } from '../zenMoneyProtocol';
 
@@ -16,11 +18,16 @@ class ZenRequestError extends Error {
   constructor(message: string, readonly code?: ZenErrorCode) { super(message); }
 }
 
-export default function ZenMoneyConnection({ state, onChange, accountToken }: {
+export default function ZenMoneyConnection({ state, onChange, accountToken, ownerId, hideAmounts }: {
+  ownerId: string;
+  hideAmounts: boolean;
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
   accountToken?: () => Promise<string>;
 }) {
+  const [history, setHistory] = useDeviceSetting(`pyl-zen-history:${ownerId}`, {}, isSyncHistory);
+  const historyRef = useRef(history);
+  useEffect(() => { historyRef.current = history; }, [history]);
   const available = !!accountToken && state.profile.mode !== 'demo';
   const latest = useRef({ state, onChange, accountToken });
   useEffect(() => { latest.current = { state, onChange, accountToken }; }, [state, onChange, accountToken]);
@@ -34,6 +41,7 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [message, setMessage] = useState('');
   const [problem, setProblem] = useState<{ message: string; code?: ZenErrorCode } | null>(null);
+  const [changes, setChanges] = useState<ReturnType<typeof zenChanges>>();
   const [preview, setPreview] = useState<ZenPreview | null>(null);
   const [success, setSuccess] = useState<{ syncedAt: string; count: number; excluded: number } | null>(null);
 
@@ -45,6 +53,11 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
     setBusy(true);
     setMessage('');
     setProblem(null);
+    const attemptAt = new Date().toISOString();
+    if (action !== 'connect' && action !== 'disconnect') {
+      last.current = Date.now();
+      setHistory({ ...historyRef.current, attemptAt });
+    }
     const request = async <T,>(path: string, method: string, data?: object): Promise<T> => {
       let token: string;
       try { token = await latest.current.accountToken!(); }
@@ -67,6 +80,7 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
         if (controller.signal.aborted) return;
         setConnected(false);
         setSuccess(null);
+        setHistory({});
         setPreview(null);
         waitingForReview.current = false;
         setMessage('Дзен-мани отключён. Загруженные операции сохранены.');
@@ -100,8 +114,9 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
       };
       const current = latest.current.state;
       const updated = applySnapshot(current);
-      if (!review && (result.reviewRequired || possibleZenDuplicates(current, result.operations).length > 0)) {
+      if (!review && (action === 'sync' || result.reviewRequired || possibleZenDuplicates(current, result.operations).length > 0)) {
         waitingForReview.current = true;
+        setChanges(zenChanges(current, updated));
         setPreview(result);
         return;
       }
@@ -114,6 +129,7 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
       waitingForReview.current = false;
       setPreview(null);
       last.current = Date.now();
+      setHistory({ attemptAt, successAt: new Date().toISOString() });
       setSuccess({ syncedAt: result.syncedAt, count: result.operations.length, excluded: result.excluded });
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -132,12 +148,12 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
         setBusy(false);
       }
     }
-  }, [available]);
+  }, [available, setHistory]);
 
   useEffect(() => {
     if (!available || !bridge) return;
     const outcome = location.hash;
-    if (outcome.startsWith('#zenmoney=')) history.replaceState(null, '', location.pathname + location.search);
+    if (outcome.startsWith('#zenmoney=')) window.history.replaceState(null, '', location.pathname + location.search);
     const refresh = () => {
       if (!document.hidden && Date.now() - last.current >= fiveMinutes) void run('refresh');
     };
@@ -174,6 +190,7 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
     [excluded.pending, 'ожидают подтверждения'], [excluded.amounts, 'сумма вне диапазона'],
   ].filter(([count]) => count).map(([count, label]) => `${label} — ${count}`).join(', ');
   const expanded = disclosure ?? connected;
+  const amount = (value: number) => hideAmounts ? '••• ₽' : formatRubles(value);
 
   return <section className="panel fin-zenmoney" aria-label="Дзен-мани">
     <button type="button" className="fin-zenmoney-toggle" aria-label="Настройки Дзен-мани" aria-expanded={expanded} aria-controls="fin-zenmoney-settings" onClick={() => setDisclosure(!expanded)}>
@@ -186,6 +203,8 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
       : !bridge ? <p>Подключение Дзен-мани для Play Your Life ещё настраивается.</p>
       : <>
         <p>Загружаем доходы и расходы в рублях. Пока раздел открыт, операции обновляются автоматически и после восстановления сети.</p>
+        <p className="score-note">Последняя успешная синхронизация · {syncHistoryDate(history.successAt)}<br />
+          Последняя попытка · {syncHistoryDate(history.attemptAt)}</p>
         <div className="fin-zenmoney-controls">
           <label>Дата начала <input type="date" value={from} disabled={busy || !!preview} onChange={event => {
             waitingForReview.current = true;
@@ -209,10 +228,20 @@ export default function ZenMoneyConnection({ state, onChange, accountToken }: {
       <h3>Предпросмотр импорта</h3>
       <p>Период с {preview.from.split('-').reverse().join('.')} · операций к синхронизации {preview.operations.length}</p>
       {preview.excluded > 0 && <p>Пропущено {preview.excluded}{skipReasons ? ` · ${skipReasons}` : ''}</p>}
+      {changes && ([
+        ['Новые операции', changes.added], ['Изменённые операции', changes.changed],
+        ['Отсутствуют в выгрузке и будут удалены', changes.missing],
+      ] as const).map(([label, rows]) => <details key={label}>
+        <summary>{label} · {rows.length}</summary>
+        {rows.length ? <ul>{rows.slice(0, 10).map(row => <li key={row.id}>
+          {row.date.split('-').reverse().join('.')} · {amount(row.amount)} · {row.note || 'Дзен-мани'}
+        </li>)}</ul> : <p>Операций нет.</p>}
+        {rows.length > 10 && <p>И ещё {rows.length - 10}.</p>}
+      </details>)}
       {duplicates.length > 0 && <>
         <p>Возможные дубли в ручных записях · {duplicates.length}. Сверьте операции перед подтверждением.</p>
         <ul>{duplicates.slice(0, 5).map(({ incoming, manual }) => <li key={incoming.id}>
-          {incoming.date.split('-').reverse().join('.')} · {formatRubles(incoming.amount)} · {incoming.note || 'Дзен-мани'} ↔ {manual.note || 'Ручная запись'}
+          {incoming.date.split('-').reverse().join('.')} · {amount(incoming.amount)} · {incoming.note || 'Дзен-мани'} ↔ {manual.note || 'Ручная запись'}
         </li>)}</ul>
         {duplicates.length > 5 && <p>И ещё {duplicates.length - 5} возможных совпадений.</p>}
       </>}

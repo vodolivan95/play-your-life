@@ -107,7 +107,11 @@ try {
   assert.equal(await imported.count(), 0, 'предпросмотр ещё не добавил операции');
   await preview.getByRole('button', { name: 'Импортировать вместе с возможными дублями' }).tap();
   await imported.waitFor();
-  assert.equal(await imported.getByRole('button').count(), 0, 'импортированная операция управляется источником');
+  await imported.getByRole('button').tap();
+  const details = page.getByRole('dialog', { name: 'Операция из Дзен-мани' });
+  await details.waitFor();
+  assert.equal(await details.getByRole('button', { name: /изменить|удалить/i }).count(), 0);
+  await details.getByRole('button', { name: 'Закрыть' }).tap();
   assert.match(await imported.innerText(), /25/);
   amount = 95;
   rateLimit = true;
@@ -115,6 +119,8 @@ try {
   await panel.getByRole('alert').getByText(/ограничил частоту/).waitFor();
   rateLimit = false;
   await panel.getByRole('button', { name: 'Повторить', exact: true }).tap();
+  await panel.getByText('Изменённые операции · 1', { exact: true }).waitFor();
+  await panel.getByRole('button', { name: 'Подтвердить импорт' }).tap();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.fin-row')).some(row => row.textContent.includes('Операция из Дзен-мани') && row.textContent.includes('95')));
   assert.equal(await imported.count(), 1);
   assert.equal(await page.locator('.fin-list button.fin-row-main').filter({ hasText: 'Ручная операция' }).count(), 1);

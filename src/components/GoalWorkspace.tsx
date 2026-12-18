@@ -1127,6 +1127,9 @@ export default function GoalWorkspace(p: Props) {
                       {s.description || 'Описание этапа пока не добавлено.'}
                     </p>
                     <small>{stageLabels[status]}</small>
+                    {blocked && s.prerequisiteId && stages.some(item => item.id === s.prerequisiteId) && (
+                      <a className="text-button" href={`#${goalRoute(goal.id, s.prerequisiteId)}`}>{blocked}</a>
+                    )}
                     {stageDateLine(s, status)}
                   </div>
                   <div className="gw-stage-numbers">
@@ -1562,6 +1565,9 @@ export default function GoalWorkspace(p: Props) {
           {!stageId && nextTask && <div className="pw-mobile-continue">
             <button type="button" className="ss-primary" aria-describedby="pw-mobile-next-task" onClick={() => setDetail({ kind: 'task', task: nextTask })}>Продолжить</button>
             <p id="pw-mobile-next-task" title={nextTask.name}>{nextTask.name}</p>
+          </div>}
+          {!stageId && !nextTask && !goal.paused && !goal.rewarded && <div className="pw-first-step">
+            <button type="button" className="ss-primary" onClick={() => p.onAddTask()}>Добавить первый шаг</button>
           </div>}
           {!stageId && goal.description && <p>{goal.description}</p>}
           <div className="gw-banner-metrics">

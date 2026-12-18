@@ -1,3 +1,4 @@
+import { inAndroidApp, takeAndroidShare } from './androidBridge';
 import { changeJournal, journalDate } from './changeJournal';
 import TaskReminders from './components/TaskReminders';
 import { NotifyPrompt, PsychologyReminder } from './components/SystemReminders';
@@ -151,8 +152,8 @@ function SectionArrival({ page, targetRef, mainRef }: {
   return null;
 }
 
-export default function App({ state: suppliedState, onChange, userId, userEmail, accountTools, accountStatus, accountToken }: {
-  state?: GameState; onChange?: Dispatch<SetStateAction<GameState>>; userId?: string; userEmail?: string | null; accountTools?: ReactNode; accountStatus?: string; accountToken?: () => Promise<string>;
+export default function App({ state: suppliedState, onChange, userId, userEmail, accountTools, accountStatus, accountToken, pendingTaskIds }: {
+  state?: GameState; onChange?: Dispatch<SetStateAction<GameState>>; userId?: string; userEmail?: string | null; accountTools?: ReactNode; accountStatus?: string; pendingTaskIds?: ReadonlySet<string>; accountToken?: () => Promise<string>;
 } = {}) {
   const [localState, setLocalState] = useState(() => suppliedState ?? loadState());
   const state = suppliedState ?? localState;
@@ -187,6 +188,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       });
       setTimeout(() => { if (summary) notify(`Личный план загружен: проектов ${summary.projects}, задач ${summary.tasks}, закрыто выполненных ${summary.completed}.`); }, 0);
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- импорт запускается один раз, уведомление относится к исходному разделу
   }, [owner, userEmail, userId, state, setState]);
   // 0.90.7: лайфкоины за ранее закрытые задачи без награды — один раз; открытым задачам — награда по умолчанию.
   useEffect(() => {
@@ -266,7 +268,21 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const [cityEnter, setCityEnter] = useState<string | null>(null);
   const [questSphere, setQuestSphere] = useState('english');
   const [questTemplate, setQuestTemplate] = useState<Partial<Quest> | null>(null);
-  const [toast, setToast] = useState<{ message: string; action?: { label: string; run: () => void } } | null>(null);
+  useEffect(() => {
+    if (!inAndroidApp || modal || !state.profile.onboardingComplete) return;
+    const openShare = () => {
+      const shared = takeAndroidShare();
+      if (!shared) return;
+      const name = (shared.subject.trim() || shared.text.trim().split(/\n/, 1)[0] || 'Из меню «Поделиться»').slice(0, 100);
+      setQuestTemplate({ name, notes: shared.text });
+      setQuestSphere('tasks');
+      setModal('quest');
+    };
+    openShare();
+    window.addEventListener('pyl-android-share', openShare);
+    return () => window.removeEventListener('pyl-android-share', openShare);
+  }, [modal, state.profile.onboardingComplete]);
+  const [toast, setToast] = useState<{ page: string; message: string; action?: { label: string; run: () => void } } | null>(null);
   const [storageError, setStorageError] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sphereTaskId, setSphereTaskId] = useState<string | null>(null);
@@ -322,7 +338,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     [],
   );
   function notify(message: string, action?: { label: string; run: () => void }) {
-    setToast({ message, action });
+    setToast({ page, message, action });
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), action ? 6500 : 3200);
   }
@@ -363,7 +379,10 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   }
   function navigate(id: string, restoreScroll = false, remember = true) {
     const isDetail = selected !== null || focusedGoalId !== null || goalLocation !== null || pendingTask !== null;
-    if (id === page && restoreScroll && !isDetail) return;
+    if (id === page && restoreScroll && !isDetail) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
     if (remember && id !== page) sectionHistory.current = [...sectionHistory.current, page].slice(-30);
     if (id !== page && !isDetail && scrollTarget.current?.page !== page && isResumePage(page)) {
       sectionScroll.current.set(page, window.scrollY);
@@ -952,11 +971,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               </div>
             )}
             {page === 'quests' && <HabitsPage state={state} onChange={setState} ownerId={userId ?? 'local'} today={today} notify={notify} initialHabitId={pendingHabit} />}
-            {state.focusSession && (page === 'tasks' || page === 'goals') && (
+            {state.focusSession && (
               <Suspense fallback={null}><FocusBar state={state} onChange={setState} onOpen={setSphereTaskId} /></Suspense>
             )}
             {page === 'tasks' && <QuestBoard
               mode={taskView}
+              pendingTaskIds={pendingTaskIds}
               onQuickTask={openQuickTask}
               onMode={setTaskView}
               initialTaskId={pendingTask}
@@ -1103,9 +1123,10 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         <MobileNav owner={owner} ownerId={userId ?? 'local'} page={page} state={state} todayTaskCount={todayTaskCount} onNavigate={id => navigate(id, true)} onMode={switchMode} />
         {modal === 'quick-task' && <QuickTaskForm ownerId={userId ?? 'local'} onClose={closeModal}
           onSave={name => {
-            setState(current => saveCustomQuest(current, { name, sphere: selected ?? 'tasks', difficulty: 'Simple' }, userId ?? 'local'));
+            const id = crypto.randomUUID();
+            setState(current => saveCustomQuest(current, { name, sphere: selected ?? 'tasks', difficulty: 'Simple' }, userId ?? 'local', id));
             setModal(null);
-            notify('Задача добавлена без даты');
+            notify('Задача добавлена без даты', { label: 'Открыть задачу', run: () => setSphereTaskId(id) });
           }}
           onAdvanced={name => { setQuestTemplate({ name }); setQuestSphere(selected ?? 'tasks'); setModal('quest'); }} />}
         <TaskReminders key={userId ?? 'local'} ownerId={userId ?? 'local'} tasks={state.quests} habits={state.habits ?? []} history={state.habitCompletions ?? []} onOpen={setPendingTask} onOpenHabit={() => navigate('quests')} />
@@ -1116,6 +1137,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         {sphereTaskId && (
           <TaskWindow
             taskId={sphereTaskId}
+            pendingSync={pendingTaskIds?.has(sphereTaskId)}
             state={state}
             today={today}
             onChange={setState}
@@ -1274,7 +1296,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
           />
         )}
         <UpdateNotice />
-        {toast && (
+        {toast && (toast.action || toast.page === page) && (
           <div className="toast" role="status">
             <span>✦</span>
             {toast.message}

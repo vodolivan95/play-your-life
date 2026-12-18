@@ -356,3 +356,4 @@
   .home-dashboard .home-today-progress { grid-template-columns: 25px minmax(0, 1fr) auto; gap: 3px 4px; padding-inline: 6px; }
   .home-today-progress > img { width: 25px; height: 25px; }
 }
+.home-next-context { display: block; opacity: .8; }

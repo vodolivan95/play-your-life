@@ -382,6 +382,7 @@ export class TickTickAccount {
     }
     if (url.pathname === '/disconnect' && request.method === 'POST') {
       await this.storage.delete('token');
+      await this.storage.delete('recentOccurrences');
       await this.storage.delete('completedCalendarHistory');
       await this.storage.delete('pending');
       const settings = await this.storage.get<ReturnType<typeof emptyTickTickSettings>>('settings');
@@ -598,6 +599,35 @@ export class TickTickAccount {
       return json(saved);
     }
     const path = url.pathname.replace(/^\/api/, '');
+    const occurrence = /^\/project\/[\w-]+\/task\/[\w-]+\/complete-occurrence$/.test(path);
+    if (url.pathname.startsWith('/api/') && occurrence && request.method === 'POST') {
+      const data = await body(request, 1500);
+      if ((data.startDate !== null && typeof data.startDate !== 'string')
+        || (data.dueDate !== null && typeof data.dueDate !== 'string')
+        || typeof data.repeatFlag !== 'string' || !data.repeatFlag.trim())
+        throw new BridgeError('Проверь дату повторения TickTick.', 400);
+      const taskPath = path.replace(/\/complete-occurrence$/, '');
+      const occurrenceKey = JSON.stringify([taskPath, data.startDate, data.dueDate, data.repeatFlag]);
+      const attempts = await this.storage.get<Array<{ key: string; until: number; completed?: boolean }>>('recentOccurrences') ?? [];
+      const now = Date.now();
+      const prior = attempts.find(item => item.key === occurrenceKey && item.until > now);
+      if (prior?.completed) return new Response(null, { status: 204 });
+      if (prior) throw new BridgeError('Завершение уже отправлено в TickTick. Повторите обмен позже.', 409);
+      const current = await this.api(taskPath);
+      if (!current.ok) throw new BridgeError('Не удалось сверить повторение TickTick.', current.status);
+      const task = await current.json() as { startDate?: string; dueDate?: string; repeatFlag?: string; status?: number };
+      if (task.status === 2) return new Response(null, { status: 204 });
+      if ((task.startDate ?? null) !== data.startDate || (task.dueDate ?? null) !== data.dueDate || task.repeatFlag !== data.repeatFlag)
+        throw new BridgeError('TickTick уже перешёл к другому повторению. Обновите календарь.', 409);
+      const recent = attempts.filter(item => item.until > now).slice(-499);
+      const record = { key: occurrenceKey, until: now + 60_000 };
+      await this.storage.put('recentOccurrences', [...recent, record]);
+      const completed = await this.api(`${taskPath}/complete`, 'POST');
+      if (completed.ok) {
+        await this.storage.put('recentOccurrences', [...recent, { ...record, completed: true, until: now + 24 * 60 * 60_000 }]);
+      }
+      return new Response(await completed.text() || null, { status: completed.status, headers: { 'Content-Type': 'application/json' } });
+    }
     // Only the official task/project endpoints are exposed; no arbitrary upstream URLs.
     const allowed =
       (request.method === 'GET' &&

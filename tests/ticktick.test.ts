@@ -27,6 +27,47 @@ function setup() {
   connection.sphereLists = { english: 'life' };
   return { state, connection };
 }
+test('новый повтор в TickTick не создаёт независимую игровую копию', async () => {
+  const { state, connection } = setup();
+  const task = state.quests[0];
+  task.repeat = 'daily';
+  const api = upstream();
+  let result = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  const remoteId = result.connection.links[task.id].remoteId;
+  api.tasks.get(remoteId)!.repeatFlag = 'RRULE:FREQ=DAILY';
+  result = applyTickTickResult(result.state, await syncTickTick(result.state, result.connection, api.request));
+  const completed = completeQuest(result.state, task.id);
+  assert.equal(completed.quests.length, 1, 'следующий экземпляр ведёт только TickTick');
+});
+test('завершение серии отправляется один раз и не закрывает следующее наступление той же задачи', async () => {
+  const { state, connection } = setup();
+  const task = state.quests[0];
+  task.repeat = 'daily';
+  task.dueAt = '2026-10-01';
+  const api = upstream();
+  let result = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  const remoteId = result.connection.links[task.id].remoteId;
+  const current = api.tasks.get(remoteId)!;
+  current.repeatFlag = 'RRULE:FREQ=DAILY';
+  // Пользователь успел завершить задачу до получения нового правила.
+  const finished = completeQuest(result.state, task.id);
+  assert.equal(finished.quests.length, 2);
+  let completions = 0;
+  const request: typeof api.request = async (path, method, body) => {
+    if (path.endsWith('/complete-occurrence')) {
+      completions++;
+      current.dueDate = '2026-10-02';
+      return undefined as never;
+    }
+    return api.request(path, method, body);
+  };
+  result = applyTickTickResult(finished, await syncTickTick(finished, result.connection, request));
+  result = applyTickTickResult(result.state, await syncTickTick(result.state, result.connection, request));
+  assert.equal(result.connection.links[task.id].done, true);
+  assert.equal(completions, 1);
+  assert.equal(api.calls.filter(call => call.path === '/create').length, 1);
+  assert.equal(current.dueDate, '2026-10-02');
+});
 function upstream(initial: RemoteTask[] = []) {
   const tasks = new Map(initial.map((t) => [t.id, { ...t }]));
   const calls: { path: string; method: string; body?: unknown }[] = [];

@@ -64,6 +64,7 @@ export function validQuestExtension(q: Record<string, unknown>) {
         String(q.tickTickRepeatFlag).length <= 200)) &&
     (q.repeat === undefined ||
       ["daily", "weekdays", "weekly", "monthly"].includes(String(q.repeat))) &&
+    (q.repeatParentId === undefined || (text(q.repeatParentId) && q.repeatParentId.length <= 120)) &&
     (q.subtasks === undefined ||
       (Array.isArray(q.subtasks) &&
         q.subtasks.length <= 30 &&
@@ -102,6 +103,7 @@ export function validPersonalState(s: Record<string, unknown>) {
         h.timezoneMinutes >= -720 &&
         h.timezoneMinutes <= 840 &&
         text(h.ownerId) &&
+        (h.archivedAt === undefined || date(h.archivedAt)) &&
         !!h.ownerId &&
         text(h.title) &&
         !!String(h.title).trim() &&

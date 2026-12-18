@@ -1,3 +1,4 @@
+import { androidNotificationPermission, androidReminder, inAndroidApp, requestAndroidNotifications } from './androidBridge.ts';
 import { BRAND_ASSET_ROOT } from './brandAssets.ts';
 
 /* PLAY YOUR LIFE 2.0 — системные уведомления телефона и компьютера (без сервера):
@@ -5,10 +6,11 @@ import { BRAND_ASSET_ROOT } from './brandAssets.ts';
 const base = () => (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || './';
 const icon = () => `${base()}${BRAND_ASSET_ROOT}icon-192.png`;
 
-export const notificationsSupported = () => typeof window !== 'undefined' && 'Notification' in window;
-export const notificationPermission = (): NotificationPermission | 'unsupported' => (notificationsSupported() ? Notification.permission : 'unsupported');
+export const notificationsSupported = () => inAndroidApp || typeof window !== 'undefined' && 'Notification' in window;
+export const notificationPermission = (): NotificationPermission | 'unsupported' => inAndroidApp ? androidNotificationPermission() : (notificationsSupported() ? Notification.permission : 'unsupported');
 
 export async function askNotificationPermission(): Promise<boolean> {
+  if (inAndroidApp) return requestAndroidNotifications();
   if (!notificationsSupported()) return false;
   try { return (await Notification.requestPermission()) === 'granted'; } catch { return false; }
 }
@@ -25,6 +27,7 @@ export function registerNotificationWorker() {
 
 /** Показать системное уведомление. hash — раздел игры, который откроется по нажатию (например, «#our/chat»). */
 export async function showSystemNotification(title: string, body: string, hash = '', tag?: string): Promise<boolean> {
+  if (inAndroidApp) return androidReminder(title, body, hash, tag);
   if (notificationPermission() !== 'granted') return false;
   const url = new URL(hash || '', location.href).toString();
   const options: NotificationOptions = { body, icon: icon(), badge: icon(), tag, data: { url } };

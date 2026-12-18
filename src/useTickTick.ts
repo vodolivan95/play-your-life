@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
+import { useDeviceSetting } from './components/useDeviceSetting';
+import { isSyncHistory } from './syncHistory';
 import type { GameState } from './game';
 import type { HeldRemovals, RemoteTask, SyncOptions } from './ticktick';
 import { applyTickTickResult, bridgeRequest, connectionStorageKey, describeHeldRemovals, isNotFound, newConnection, hasTickTickTargets, matchSphereLists, summarizeHeldRemovals, syncTickTick } from './ticktick';
@@ -54,6 +56,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     return null;
   });
   const [status, setStatus] = useState('');
+  const [history, setHistory] = useDeviceSetting(`${storageKey}:history`, {}, isSyncHistory);
   // Отдельный флаг (не выводится из текста status): завершилась ли последняя попытка обмена
   // ошибкой — нужен, чтобы явно показать «нужно переподключение/повтор», а не полагаться на
   // разбор текста сообщения (ТЗ «0.76.0», раздел 6: «не объявлять задачи актуальными, если
@@ -153,6 +156,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     if (!navigator.onLine) { setStatus(offlineStatus); return; }
     working.current = true; setBusy(true);
     lastSyncAttemptAt.current = Date.now();
+    setHistory({ attemptAt: new Date(lastSyncAttemptAt.current).toISOString() });
     let held: HeldRemovals | undefined;
     try {
       let c = current.connection;
@@ -177,9 +181,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       held = result.held;
       const lines = [...(held && automatic ? [summarizeHeldRemovals(held)] : []), ...applied.warnings];
       setStatus(lines.length ? lines.join('\n') : 'Связанные задачи проектов синхронизированы.');
-      // Прерванный обмен (result.stopped) — не полная ошибка: часть изменений уже сохранена,
-      // и предупреждения уже видны в status. Полноценной ошибкой считается исключение ниже.
-      setLastSyncError(false);
+      setLastSyncError(Boolean(result.stopped || applied.warnings.length));
     } catch (error) {
       if (error instanceof Error && error.message.endsWith('(401)')) setConnected(false);
       setStatus(error instanceof Error ? error.message : 'Не удалось синхронизировать.');
@@ -346,6 +348,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     working.current = true; setBusy(true);
     try {
       await request(c, '/disconnect', 'POST');
+      setHistory({});
       setLinkedCalendar(new Map()); setConnection(null); setProjects([]); setIncoming([]); setCalendarTasks([]); setConnected(false); setDirty(false); setLastSyncError(false);
       onChange(current => ({
         ...current,
@@ -445,7 +448,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     const c = latest.current.connection;
     return c ? request<T>(c, path, method, data) : Promise.reject(new Error('TickTick не подключён.'));
   };
-  return { request: bridge, connection, status, lastSyncError, busy, projects, connected, offline, signedIn, dirty, restoreBlocked, configure, refresh, sync, save, disconnect, incoming, calendarTasks, linkedCalendar, inboxBusy, inboxError, inboxNew, loadIncoming, refreshAll, acceptIncoming, dismissIncoming, deleteIncoming,
+  return { request: bridge, connection, status, lastSyncError, lastAttempt: history.attemptAt, busy, projects, connected, offline, signedIn, dirty, restoreBlocked, configure, refresh, sync, save, disconnect, incoming, calendarTasks, linkedCalendar, inboxBusy, inboxError, inboxNew, loadIncoming, refreshAll, acceptIncoming, dismissIncoming, deleteIncoming,
     update: patch => { if (!working.current) { setConnection(c => c ? { ...c, ...patch } : c); setDirty(true); } },
     suggest: () => { const c = latest.current.connection; if (c && !working.current) { setConnection({ ...c, sphereLists: matchSphereLists(projects, c.sphereLists) }); setDirty(true); } },
   };

@@ -95,6 +95,10 @@ export default function HomeDashboard({
   const tasksDone = tasks.filter(task => task.done).length;
   const undatedCount = openTaskCount(state.quests.filter(task => !calendarItem(task)));
   const nextTask = tasks.find(task => !task.done && !task.wontDo);
+  const nextTaskProject = nextTask && state.goals.find(goal => goal.id === nextTask.goalId);
+  const nextTaskTime = nextTask?.startsAt?.includes('T')
+    ? new Date(nextTask.startsAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+    : undefined;
   const habits = (state.habits ?? []).filter(habit => habit.ownerId === ownerId && isScheduled(habit, todayKey));
   const habitsDone = habits.filter(habit =>
     doneDays(habit, state.habitCompletions ?? [], tickTickHabits?.external.get(habit.id)).has(todayKey),
@@ -129,7 +133,10 @@ export default function HomeDashboard({
         </div>
         {mobileWeather}
         {undatedCount > 0 && <button className="text-button home-up-next" onClick={onTaskList}>Открытых задач без даты — {undatedCount}</button>}
-        {nextTask ? <button className="text-button home-up-next" onClick={() => onOpenTask(nextTask.id)}>Следующая задача — {nextTask.name}</button>
+        {nextTask ? <button className="text-button home-up-next" onClick={() => onOpenTask(nextTask.id)}>
+          Следующая задача — {nextTask.name}
+          {(nextTaskTime || nextTaskProject) && <small className="home-next-context">{[nextTaskTime, nextTaskProject?.name].filter(Boolean).join(' · ')}</small>}
+        </button>
           : nextHabit && <button className="text-button home-up-next" onClick={() => onOpenHabit(nextHabit.id)}>Следующая привычка — {nextHabit.title}</button>}
       </section>
       {bannerHidden ? <button className="text-button home-expand-banner" onClick={() => setBannerHidden(false)}>Показать баннер «Ты творец своей истории»</button> : <HomeBanner

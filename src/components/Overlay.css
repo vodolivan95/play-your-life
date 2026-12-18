@@ -59,3 +59,6 @@ dialog.pyl-screen-dialog {
   dialog .planning-form > button[type='submit'] { position: sticky; bottom: 0; z-index: 1; }
   :is(.hb-form-top, .dashboard-profile-text) { min-width: 0; }
 }
+.project-copy { display: grid; gap: 8px; }
+.project-copy fieldset { min-width: 0; border: 1px solid #8497b645; border-radius: 12px; }
+.project-copy input:not([type='checkbox']) { flex: 1; width: auto; }

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { GameState, Quest } from '../game';
-import { questsForCalendarDay } from '../tasksCalendar';
+import { addDays, calendarItem, questsForCalendarDay } from '../tasksCalendar';
 import { taskContribution } from '../taskSettings';
 import TaskLabelBadge from './TaskLabelBadge';
 import TaskReorderList from './TaskReorderList';
 import { reorderTaskList } from '../planning';
+import { isBoolean, useDeviceSetting } from './useDeviceSetting';
 import './GoalTaskList.css';
 
 const short = (day: string) =>
@@ -18,44 +19,81 @@ const short = (day: string) =>
 export default function TodayTasks({
   state,
   quests,
+  pendingTaskIds,
   today,
+  ownerId,
   onOpen,
   onChange,
+  onComplete,
+  onMove,
+  onCreate,
 }: {
   state: GameState;
   quests: Quest[];
+  pendingTaskIds?: ReadonlySet<string>;
   today: string;
+  ownerId: string;
   onOpen: (id: string) => void;
   onChange: Dispatch<SetStateAction<GameState>>;
+  onComplete: (task: Quest) => void;
+  onMove: (task: Quest, day: string) => void;
+  onCreate: () => void;
 }) {
-  const [showDone, setShowDone] = useState(true);
-  const [sort, setSort] = useState<'time' | 'order'>('time');
+  const [showDone, setShowDone] = useDeviceSetting(`pyl-today-completed:${ownerId}`, true, isBoolean);
+  const [sort, setSort] = useDeviceSetting<Sort>(`pyl-today-sort:${ownerId}`, 'time', isSort);
+  const [moveId, setMoveId] = useState<string>();
+  const weekday = new Date(`${today}T12:00:00`).getDay();
+  const weekend = addDays(today, (6 - weekday + 7) % 7 || 7);
   const scheduledToday = questsForCalendarDay(quests, today);
   const scheduledIds = new Set(scheduledToday.map((task) => task.id));
   const manualOrder = quests.filter((task) => scheduledIds.has(task.id));
-  const tasks = (sort === 'order' ? manualOrder : scheduledToday).filter((q) => showDone || !q.done);
+  const tasks = (sort === 'order' ? manualOrder : scheduledToday).filter(q => showDone || !q.done);
+  if (sort === 'time') tasks.sort((a, b) => Number(b.planning?.mainDay === today) - Number(a.planning?.mainDay === today));
+  const reorder = (sourceId: string, targetId: string, placement: 'before' | 'after' | 'end') =>
+    onChange(latest => reorderTaskList(latest, tasks.map(task => task.id), sourceId, targetId, placement));
 
   const row = (q: Quest) => {
     const c = taskContribution(state, q);
+    const slot = calendarItem(q);
+    const schedule = [slot?.start, slot?.end].filter(Boolean).join('–') || short(today);
+    const index = tasks.indexOf(q);
     return (
       <div className={q.done ? 'gtl-item is-done' : 'gtl-item'}>
         <button type="button" className="gtl-row" onClick={() => onOpen(q.id)}>
           <span className="gtl-name">
             <span>
-              {q.pinned ? '📌 ' : ''}
+              {q.planning?.mainDay === today ? '★ ' : q.pinned ? '📌 ' : ''}
               {q.tickTickSharedAt ? '⟳ ' : ''}
               {q.name}
             </span>
+            {pendingTaskIds?.has(q.id) && <small className="gtl-pending">На устройстве · ждёт отправки</small>}
             <TaskLabelBadge labelId={q.labelId} labels={state.taskLabels} />
           </span>
-          <span className="gtl-due">{short(today)}</span>
+          <span className="gtl-due">{schedule}{q.deadlineAt ? ` · срок ${short(q.deadlineAt)}` : ''}</span>
+          {(q.targetValue ?? 1) > 1 && <span className="gtl-value">{q.currentValue ?? 0} из {q.targetValue} {q.unit}</span>}
           <span className="gtl-xp">+{c.xp} XP</span>
         </button>
-        {q.done && (
+        {q.done ? (
           <span className="gtl-ok" aria-label="Выполнено">
             ✓
           </span>
-        )}
+        ) : <button type="button" className="secondary-button gtl-complete" aria-label={`Выполнить: ${q.name}`} onClick={() => onComplete(q)}>✓</button>}
+        {!q.done && <details className="gtl-row-tools">
+          <summary aria-label={`Действия: ${q.name}`}>⋯</summary>
+          <div>
+            <button type="button" onClick={() => onMove(q, addDays(today, 1))}>На завтра</button>
+            <button type="button" onClick={() => onMove(q, weekend)}>На выходные</button>
+            <button type="button" onClick={() => setMoveId(moveId === q.id ? undefined : q.id)}>Выбрать дату</button>
+            {moveId === q.id && <input type="date" aria-label={`Перенести: ${q.name}`} onChange={event => {
+              if (event.currentTarget.value) { onMove(q, event.currentTarget.value); setMoveId(undefined); }
+            }} />}
+            {sort === 'order' && <>
+              <button type="button" disabled={index === 0} onClick={() => reorder(q.id, tasks[index - 1].id, 'before')}>Выше</button>
+              <button type="button" disabled={index === tasks.length - 1} onClick={() => reorder(q.id, tasks[index + 1].id, 'after')}>Ниже</button>
+              <button type="button" disabled={index === 0} onClick={() => reorder(q.id, tasks[0].id, 'before')}>В начало</button>
+            </>}
+          </div>
+        </details>}
       </div>
     );
   };
@@ -79,13 +117,20 @@ export default function TodayTasks({
             tasks={tasks}
             label="Задачи на сегодня"
             enabled={sort === 'order'}
-            onReorder={(sourceId, targetId, placement) => onChange((latest) => reorderTaskList(latest, tasks.map((task) => task.id), sourceId, targetId, placement))}
+            onReorder={reorder}
             renderTask={row}
           />
         </div>
       ) : (
-        <p className="gtl-empty">На сегодня задач нет. Добавь новую задачу или загляни во «Входящие».</p>
+        <div className="gtl-empty">
+          <p>{scheduledToday.length ? 'Все задачи на сегодня выполнены.' : 'На сегодня ничего не запланировано.'}</p>
+          <button type="button" className="text-button" onClick={scheduledToday.length ? () => setShowDone(true) : onCreate}>
+            {scheduledToday.length ? 'Показать выполненные' : 'Запланировать задачу'}
+          </button>
+        </div>
       )}
     </section>
   );
 }
+type Sort = 'time' | 'order';
+const isSort = (value: unknown): value is Sort => value === 'time' || value === 'order';

@@ -1,5 +1,6 @@
 package life.playyourlife.android;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -10,6 +11,8 @@ import android.os.Bundle;
 import android.view.WindowInsets;
 import android.view.ViewGroup;
 import android.webkit.MimeTypeMap;
+import android.webkit.WebMessage;
+import android.webkit.WebMessagePort;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -22,13 +25,21 @@ import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Collections;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final String SITE = "https://vodolivan95.github.io";
     private static final String BASE = "/play-your-life/";
     private static final String HOME = SITE + BASE;
     private static final int WINDOW_BACKGROUND = Color.rgb(7, 13, 32);
+    private static final int EXPORT_DOCUMENT = 1;
+    private static final int NOTIFICATION_PERMISSION = 2;
     private WebView web;
+    private WebMessagePort nativePort;
+    private Bundle pendingShare;
+    private String pendingExport;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -42,6 +53,14 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                closeChannel();
+            }
+
+            @Override public void onPageFinished(WebView view, String url) {
+                if (url.equals(view.getUrl()) && isApp(Uri.parse(url))) connectChannel();
+            }
+
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 if (!request.getMethod().equals("GET") || !isApp(request.getUrl())) return null;
                 return bundledResponse(request.getUrl());
@@ -86,7 +105,127 @@ public final class MainActivity extends Activity {
         setContentView(content);
         content.requestApplyInsets();
         String path = saved == null ? null : saved.getString("page");
-        web.loadUrl(path != null && isApp(Uri.parse(path)) ? path : HOME);
+        pendingShare = saved == null ? readShare(getIntent()) : saved.getBundle("share");
+        String route = reminderRoute(getIntent());
+        web.loadUrl(route != null ? HOME + route : path != null && isApp(Uri.parse(path)) ? path : HOME);
+    }
+
+    private static String reminderRoute(Intent intent) {
+        Uri data = intent.getData();
+        if (data == null || !"pyl-reminder".equals(data.getScheme()) || !"open".equals(data.getAuthority())) return null;
+        String route = intent.getStringExtra(ReminderReceiver.ROUTE);
+        return ReminderReceiver.validRoute(route) ? route : null;
+    }
+
+    private static Bundle readShare(Intent intent) {
+        if (!Intent.ACTION_SEND.equals(intent.getAction()) || !"text/plain".equals(intent.getType())) return null;
+        CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        if (text == null || text.toString().trim().isEmpty()) return null;
+        Bundle share = new Bundle();
+        share.putString("text", clip(text.toString(), 2000));
+        share.putString("subject", clip(intent.getStringExtra(Intent.EXTRA_SUBJECT), 100));
+        return share;
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        Bundle share = readShare(intent);
+        if (share != null) {
+            pendingShare = share;
+            deliverShare();
+        }
+        String route = reminderRoute(intent);
+        if (route != null) web.loadUrl(HOME + route);
+    }
+
+    private static String clip(String value, int limit) {
+        if (value == null || value.length() <= limit) return value == null ? "" : value;
+        int end = Character.isHighSurrogate(value.charAt(limit - 1)) ? limit - 1 : limit;
+        return value.substring(0, end);
+    }
+
+    private void connectChannel() {
+        closeChannel();
+        WebMessagePort[] channels = web.createWebMessageChannel();
+        nativePort = channels[0];
+        nativePort.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+            @Override public void onMessage(WebMessagePort port, WebMessage message) {
+                if (port == nativePort) handleMessage(message.getData());
+            }
+        });
+        web.postWebMessage(new WebMessage("pyl-native-v1", new WebMessagePort[] { channels[1] }), Uri.parse(SITE));
+        deliverPermission(true);
+        deliverShare();
+    }
+
+    private void closeChannel() {
+        if (nativePort != null) { nativePort.close(); nativePort = null; }
+    }
+
+    private void deliverShare() {
+        if (pendingShare == null || nativePort == null) return;
+        nativePort.postMessage(new WebMessage("{\"type\":\"share\",\"subject\":" + JSONObject.quote(pendingShare.getString("subject")) +
+            ",\"text\":" + JSONObject.quote(pendingShare.getString("text")) + "}"));
+    }
+
+    private void deliverPermission(boolean initial) {
+        if (nativePort == null) return;
+        String value = ReminderReceiver.permitted(this) ? "granted" : initial && Build.VERSION.SDK_INT >= 33 ? "default" : "denied";
+        nativePort.postMessage(new WebMessage("{\"type\":\"permission\",\"initial\":" + initial + ",\"value\":\"" + value + "\"}"));
+    }
+
+    private void handleMessage(String data) {
+        if (data == null || data.length() > 5_000_000) return;
+        try {
+            JSONObject message = new JSONObject(data);
+            switch (message.optString("type")) {
+                case "share-accepted" -> pendingShare = null;
+                case "request-permission" -> {
+                    if (Build.VERSION.SDK_INT >= 33 && !ReminderReceiver.permitted(this))
+                        requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATION_PERMISSION);
+                    else deliverPermission(false);
+                }
+                case "reminder" -> ReminderReceiver.send(this, clip(message.optString("title"), 120),
+                    clip(message.optString("text"), 250), message.optString("hash"), clip(message.optString("tag"), 180));
+                case "export" -> createDocument(message);
+                default -> { }
+            }
+        } catch (JSONException ignored) { /* Malformed messages require no action. */ }
+    }
+
+    private void createDocument(JSONObject message) {
+        if (pendingExport != null) return;
+        String mime = message.optString("mime").split(";", 2)[0];
+        if (!mime.matches("text/(plain|markdown|html)|application/json")) return;
+        Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(mime).putExtra(Intent.EXTRA_TITLE, clip(message.optString("name"), 120));
+        pendingExport = message.optString("text");
+        try { startActivityForResult(picker, EXPORT_DOCUMENT); }
+        catch (ActivityNotFoundException error) {
+            pendingExport = null;
+            Toast.makeText(this, "Не удалось открыть приложение для выбора файла", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == NOTIFICATION_PERMISSION) deliverPermission(false);
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != EXPORT_DOCUMENT) return;
+        String text = pendingExport;
+        pendingExport = null;
+        if (text == null || result != RESULT_OK || data == null || data.getData() == null) return;
+        try (var stream = getContentResolver().openOutputStream(data.getData())) {
+            if (stream == null) throw new IOException("Output unavailable");
+            stream.write(text.getBytes(StandardCharsets.UTF_8));
+            Toast.makeText(this, "Файл сохранён", Toast.LENGTH_SHORT).show();
+        } catch (IOException | SecurityException error) {
+            Toast.makeText(this, "Не удалось сохранить файл", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private static boolean isHttps(Uri url) {
@@ -161,6 +300,7 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putString("page", web.getUrl());
+        out.putBundle("share", pendingShare);
     }
 
     @SuppressWarnings("deprecation")
@@ -182,6 +322,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        closeChannel();
         if (web.getParent() instanceof ViewGroup parent) parent.removeView(web);
         web.destroy();
         super.onDestroy();

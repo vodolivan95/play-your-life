@@ -2,7 +2,7 @@ import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { removeQuest, reopenQuest, restoreRemovedQuest } from "../game";
 import type { GameState, Quest } from "../game";
-import { questsForCalendarDay, reconcileCalendar } from "../tasksCalendar";
+import { parseDay, questsForCalendarDay, reconcileCalendar } from "../tasksCalendar";
 import {
   duplicateQuest,
   progressQuest,
@@ -50,6 +50,7 @@ export default function QuestBoard({
   onQuickTask,
   notify,
   initialTaskId = null,
+  pendingTaskIds,
   onInitialTaskOpened,
   planContent,
   mode,
@@ -64,6 +65,7 @@ export default function QuestBoard({
   notify: (s: string, action?: { label: string; run: () => void }) => void;
   /** Задача, которую нужно открыть сразу (например, с кнопки «Показать задачу» на главной). */
   initialTaskId?: string | null;
+  pendingTaskIds?: ReadonlySet<string>;
   onInitialTaskOpened?: () => void;
   planContent?: ReactNode;
   mode: TaskView;
@@ -82,10 +84,9 @@ export default function QuestBoard({
     [celebratedId, setCelebratedId] = useState<string>();
   const [calendarTask, setCalendarTask] = useState<{ item: IncomingTask; canAccept: boolean } | null>(null);
   useEffect(() => {
-    if (initialTaskId) onInitialTaskOpened?.();
-    // Один раз при открытии страницы: задача уже передана в начальное состояние.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!initialTaskId) return;
+    queueMicrotask(() => { setOpenTask(initialTaskId); onInitialTaskOpened?.(); });
+  }, [initialTaskId, onInitialTaskOpened]);
   const quests = state.quests.filter((q) => (!q.ownerId || q.ownerId === ownerId) && !q.planning?.archivedAt);
   const todayCount = questsForCalendarDay(quests, today).length;
   const connected = Boolean(
@@ -220,9 +221,21 @@ export default function QuestBoard({
         <><TodayTasks
           state={state}
           quests={quests}
+          pendingTaskIds={pendingTaskIds}
           today={today}
+          ownerId={ownerId}
           onOpen={setOpenTask}
           onChange={onChange}
+          onCreate={() => onCreate({ dueAt: today })}
+          onComplete={q => (q.targetValue ?? 1) > 1 ? startProgress(q) : finish(q, 1)}
+          onMove={(q, day) => {
+            try {
+              const days = Math.round((parseDay(day).getTime() - parseDay(today).getTime()) / 86400000);
+              if (!days) return;
+              onChange(updateTaskSettings(state, q.id, { shiftDays: days }));
+              notify(`Задача перенесена на ${new Date(`${day}T12:00:00`).toLocaleDateString('ru-RU')}`);
+            } catch (error) { notify((error as Error).message); }
+          }}
         /><TasksSummary quests={quests} today={today} /></>
       )}
       {mode === "inbox" &&
@@ -236,6 +249,7 @@ export default function QuestBoard({
         ))}
       {mode === "list" && (
         <GoalTaskList
+          pendingTaskIds={pendingTaskIds}
           state={state}
           quests={quests}
           today={today}
@@ -249,6 +263,8 @@ export default function QuestBoard({
         <><TasksCalendar
           quests={calendar.local}
           today={today}
+          ownerId={ownerId}
+          onCreate={(day, start, end) => onCreate({ startsAt: `${day}T${start}`, dueAt: `${day}T${end}` })}
           incoming={calendarEntries}
           onOpenIncoming={(remoteId) => {
             const incomingTask = manager?.incoming.find((task) => task.remote.id === remoteId);
@@ -312,6 +328,7 @@ export default function QuestBoard({
           onOpenRelated={setOpenTask}
           ownerId={ownerId}
           taskId={openTask}
+          pendingSync={pendingTaskIds?.has(openTask)}
           state={state}
           today={today}
           onChange={onChange}

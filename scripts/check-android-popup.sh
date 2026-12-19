@@ -5,9 +5,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 export ANDROID_SERIAL=emulator-5554
+# avdmanager and the emulator can use different default directories on hosted runners.
+export ANDROID_AVD_HOME="$RUNNER_TEMP/popup-avd"
+mkdir -p "$ANDROID_AVD_HOME"
 image='system-images;android-35;google_apis;x86_64'
 sdkmanager 'platform-tools' emulator "$image" >/dev/null
-echo no | avdmanager create avd --name popup --package "$image" --device pixel_6
+echo no | avdmanager create avd --name popup --package "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/popup.avd"
+if [[ ! -f "$ANDROID_AVD_HOME/popup.ini" ]]; then
+  printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/popup.avd" > "$ANDROID_AVD_HOME/popup.ini"
+fi
+emulator -list-avds
 sudo chgrp "$(id -gn)" /dev/kvm
 sudo chmod g+rw /dev/kvm
 adb start-server
@@ -16,7 +23,7 @@ emulator_pid=$!
 cleanup() {
   if [[ $? != 0 ]]; then
     tail -45 "$RUNNER_TEMP/emulator.log"
-    timeout 10 adb logcat -d -s AndroidRuntime:E AlarmManager:W WindowManager:W | tail -65 || true
+    timeout 10 adb logcat -d -s AndroidRuntime:E AlarmManager:W WindowManager:W TestRunner:E | tail -65 || true
   fi
   kill "$emulator_pid" || true
 }

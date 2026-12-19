@@ -27,7 +27,7 @@ test('без времени напоминание в 09:00 по местном�
   assert.equal(new Date(taskSchedule([simple])[1].at).getHours(), 9);
   assert.deepEqual(taskSchedule([{ ...task, done: true }, { ...task, wontDo: true },
     { ...task, planning: { archivedAt: today.toISOString() } }, { ...simple, dueAt: undefined },
-    { ...task, details: {} }]), []);
+    { ...task, details: { reminders: [] } }]), []);
 });
 
 test('отсрочка сохраняется при перезагрузке, не меняет задачу и не создаёт дубли', () => {
@@ -79,4 +79,24 @@ test('этап берётся только из связанного проек�
   const [alarm] = taskSchedule([{ ...task, goalId: 'b', stageId: 'step' }], 'anna', goals);
   assert.equal(alarm.project, 'Б');
   assert.equal(alarm.stage, undefined);
+});
+
+test('время само создаёт один сигнал, включая срок без времени начала', () => {
+  const timed = { ...task, details: undefined };
+  assert.deepEqual(taskSchedule([timed]).map(r => r.at), [now]);
+  assert.equal(taskSchedule([timed])[0].key, taskSchedule([task])[1].key);
+  for (const startsAt of [undefined, '2026-12-05']) {
+    assert.deepEqual(taskSchedule([{ ...timed, startsAt }]).map(r => r.at), [now + 90 * 60000]);
+  }
+  assert.equal(taskSchedule([{ ...timed, startsAt: '2026-12-05T00:00' }])[0].at, new Date(2026, 11, 5).getTime());
+  assert.deepEqual(taskSchedule([{ ...timed, startsAt: undefined, dueAt: '2026-12-05' }]), []);
+  assert.deepEqual(taskSchedule([{ ...timed, startsAt: '2026-12-05', dueAt: undefined }]), []);
+  assert.deepEqual(taskSchedule([timed], 'ivan'), []);
+});
+
+test('ручной выбор заменяет автоматический сигнал, снятый сигнал не возвращается', () => {
+  assert.deepEqual(taskSchedule([{ ...task, details: { reminders: [15] } }]).map(r => r.at), [now - 900000]);
+  const muted = { ...task, details: { reminders: [] } };
+  assert.deepEqual(taskSchedule([muted]), []);
+  assert.deepEqual(taskSchedule([{ ...muted, startsAt: '2026-12-05T10:40' }]), []);
 });

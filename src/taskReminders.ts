@@ -20,12 +20,21 @@ function localDateTime(value: string) {
   return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? undefined : value;
 }
 
+// No saved preference means one alert at the first explicit clock time.
+// An empty array records a deliberate opt-out and survives rescheduling.
+export function reminderPlan(task: Pick<Quest, 'startsAt' | 'dueAt' | 'details'>) {
+  const { startsAt, dueAt } = task;
+  const timed = startsAt?.includes('T') ? startsAt : dueAt?.includes('T') ? dueAt : undefined;
+  const offsets = task.details?.reminders ?? (timed ? [0] : []);
+  return { base: timed ?? (startsAt || dueAt), offsets };
+}
+
 export function taskSchedule(tasks: Quest[], owner?: string, goals: Pick<Goal, 'id' | 'name' | 'stages'>[] = []): TaskAlarm[] {
   const projects = new Map(goals.map(g => [g.id, g]));
   return tasks.flatMap(q => {
     if (q.done || q.wontDo || q.planning?.archivedAt || (owner && q.ownerId && q.ownerId !== owner)) return [];
-    const base = q.startsAt || q.dueAt;
-    if (!base || !q.details?.reminders?.length) return [];
+    const { base, offsets } = reminderPlan(q);
+    if (!base || !offsets.length) return [];
     const start = Date.parse(base.length === 10 ? base + 'T09:00:00' : base);
     if (!Number.isFinite(start)) return [];
     const finish = q.dueAt ? Date.parse(q.dueAt) : NaN;
@@ -36,7 +45,7 @@ export function taskSchedule(tasks: Quest[], owner?: string, goals: Pick<Goal, '
     const level = q.priority === 'high' && q.planning?.urgent ? 'critical' : q.priority ?? 'normal';
     const description = q.notes?.replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1')
       .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^#{1,6} /gm, '').replace(/\n{3,}/g, '\n\n').trim();
-    return [...new Set(q.details.reminders)].map(minutes => ({
+    return [...new Set(offsets)].map(minutes => ({
       key: JSON.stringify([q.id, q.startsAt, q.dueAt, minutes]),
       sphere: area?.name ?? 'Мои задачи', sphereIcon: area?.icon,
       project: project?.name, stage: stage?.name,

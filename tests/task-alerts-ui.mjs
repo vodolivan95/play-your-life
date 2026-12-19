@@ -37,7 +37,7 @@ try {
     seed = saveCustomQuest(seed, { name: 'Подготовить презентацию', sphere: 'career', difficulty: 'Micro',
       priority, planning: { urgent: early }, stageId: 'step', goalId: seed.goals.at(-1).id, notes: 'Собрать цифры за квартал и добавить график продаж'
         + (early ? '.\nПроверить динамику по регионам, сверить отчёт с аналитиком и согласовать выводы с командой.'.repeat(12) + ' Финальная проверка.' : ''),
-      startsAt: '2026-12-22T07:30:00Z', dueAt: '2026-12-22T09:00:00Z', details: { reminders: [early ? 15 : 0] } }, 'local');
+      startsAt: '2026-12-22T07:30:00Z', dueAt: '2026-12-22T09:00:00Z', details: early ? { reminders: [15] } : width === 320 ? { reminders: [0] } : undefined }, 'local');
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     const errors = [];
@@ -69,6 +69,9 @@ try {
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('play-your-life-v1')));
     if (native) {
       await page.waitForFunction(() => window.alarm);
+      const synced = await page.evaluate(() => window.commands.filter(c => c.type === 'alarm-sync').at(-1).items);
+      assert.equal(synced.length, 1);
+      assert.equal(synced[0].at, now.getTime() - 1000);
       await page.evaluate(() => {
         const item = { key: window.alarm.key, token: 'abc' };
         window.sendAlarms('other', [{ ...item, command: 'finish' }]);
@@ -185,11 +188,25 @@ try {
     assert.equal(result.quests[0].startsAt, seed.quests[0].startsAt);
     if (native && width === 384) {
       await page.evaluate(() => window.sendAlarms('local', [{ key: window.alarm.key, token: 'time', command: 'plan' }]));
-      await page.getByLabel('Время начала', { exact: true }).waitFor();
+      const start = page.getByLabel('Время начала', { exact: true });
+      await start.waitFor();
       await page.waitForFunction(() => {
         const bounds = document.querySelector('.twin-dates')?.getBoundingClientRect();
         return bounds && bounds.top >= 0 && bounds.top < innerHeight;
       });
+      const signal = page.getByRole('button', { name: 'В момент начала', exact: true });
+      assert.equal(await signal.getAttribute('aria-pressed'), 'true');
+      await page.getByText(/Сигнал в 10:30 включён автоматически/).waitFor();
+      await page.getByRole('button', { name: 'Разрешить уведомления' }).waitFor();
+      await start.fill('10:45');
+      await page.waitForFunction(() => window.alarm?.at === Date.parse('2026-12-22T10:45:00+03:00'));
+      await signal.click();
+      await page.waitForFunction(() => window.commands.filter(c => c.type === 'alarm-sync').at(-1).items.length === 0);
+      assert.deepEqual((await saved()).quests[0].details.reminders, []);
+      await start.fill('10:50');
+      assert.equal(await signal.getAttribute('aria-pressed'), 'false');
+      await signal.click();
+      await page.waitForFunction(() => window.alarm?.at === Date.parse('2026-12-22T10:50:00+03:00'));
     }
     assert.deepEqual(errors, []);
     await context.close();

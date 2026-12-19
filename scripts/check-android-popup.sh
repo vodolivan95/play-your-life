@@ -22,7 +22,8 @@ emulator -avd popup -port 5554 -accel on -gpu swiftshader_indirect -no-window -n
 emulator_pid=$!
 cleanup() {
   if [[ $? != 0 ]]; then
-    tail -45 "$RUNNER_TEMP/emulator.log"
+    tail -45 "$RUNNER_TEMP/emulator.log" | grep -v -i 'adb.*key' || true
+    timeout 10 adb shell dumpsys alarm | grep -F 'life.playyourlife.android' | tail -25 || true
     timeout 10 adb logcat -d -s AndroidRuntime:E AlarmManager:W WindowManager:W TestRunner:E | tail -65 || true
   fi
   kill "$emulator_pid" || true

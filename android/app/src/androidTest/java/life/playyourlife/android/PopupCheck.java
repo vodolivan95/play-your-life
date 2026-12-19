@@ -116,7 +116,9 @@ public final class PopupCheck extends Instrumentation {
             check(channel.getImportance() == NotificationManager.IMPORTANCE_HIGH && channel.shouldVibrate(), "channel");
             long trigger = System.currentTimeMillis() + 6000;
             long start = trigger + (overlay ? 15 * 60000 : 0), end = start + 90 * 60000;
-            var row = new JSONObject().put("key", "range").put("at", trigger).put("name", TITLE)
+            // A new occurrence must not inherit the previous run's snoozed token.
+            String key = new JSONArray().put("range").put(start).put(end).put(overlay ? 15 : 0).toString();
+            var row = new JSONObject().put("key", key).put("at", trigger).put("name", TITLE)
                 .put("start", start).put("end", end).put("sphere", "Карьера и бизнес").put("sphereIcon", "💼")
                 .put("priority", "Высокий").put("priorityColor", "#ff9d49")
                 .put("project", "Проект").put("stage", "Проверка").put("description", "Описание задачи");
@@ -125,8 +127,11 @@ public final class PopupCheck extends Instrumentation {
                 new TaskScheduler(c).sync(OWNER, new JSONArray().put(row));
                 return null;
             });
+            var scheduled = new JSONObject(prefs.getString("rows", "{}")).getJSONObject(key);
+            check(scheduled.getLong("at") == trigger && !scheduled.has("token"), "unexpected schedule " + scheduled);
             check(System.currentTimeMillis() < trigger && main(PopupCheck::popup) == null, "early popup");
             waitUntil(() -> notifications.getActiveNotifications().length == 1, "no notification from AlarmManager");
+            trace.append("overlay=").append(overlay).append(", delayMs=").append(System.currentTimeMillis() - trigger).append(", ");
             var note = notifications.getActiveNotifications()[0].getNotification();
             check(note.actions.length == 3, "missing actions");
             var fmt = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).withZone(ZoneId.systemDefault());
@@ -161,7 +166,7 @@ public final class PopupCheck extends Instrumentation {
                 tap("Отсрочка");
                 tap("5");
                 waitUntil(() -> popup() == null && notifications.getActiveNotifications().length == 0, "dismiss after snooze");
-                var saved = new JSONObject(prefs.getString("rows", "{}")).getJSONObject("range");
+                var saved = new JSONObject(prefs.getString("rows", "{}")).getJSONObject(key);
                 check(saved.getBoolean("snoozed") && saved.getLong("start") == start && saved.getLong("end") == end
                     && Math.abs(saved.getLong("at") - System.currentTimeMillis() - 300000) < 15000, "snooze moved task");
                 trace.append(", touch snooze 5m OK");
@@ -171,6 +176,8 @@ public final class PopupCheck extends Instrumentation {
                 trace.append(", notification fallback OK");
             }
             main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+            // Finish the test process only after pending SharedPreferences writes have drained.
+            check(prefs.edit().commit(), "failed to flush fixture");
             report.putString("stream", "POPUP_PASS " + trace);
             result = Activity.RESULT_OK;
         } catch (Throwable error) {

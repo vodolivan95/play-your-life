@@ -57,6 +57,7 @@ function localValue(value?: string) {
 }
 function TaskWindowContent({
   taskId,
+  revealDates,
   pendingSync,
   state,
   today,
@@ -84,6 +85,7 @@ function TaskWindowContent({
   onNewStage,
 }: {
   taskId: string;
+  revealDates?: boolean;
   pendingSync?: boolean;
   onNewProject?: (title: string) => void;
   onNewStage?: (title: string) => void;
@@ -172,6 +174,13 @@ function TaskWindowContent({
       duplicateGuard.current = false;
     };
   }, [taskExists]);
+  useEffect(() => {
+    if (!revealDates || !taskExists) return;
+    const frame = requestAnimationFrame(() => {
+      dialog.current?.querySelector('.twin-dates')?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [revealDates, taskExists]);
   if (!task) return null;
   const c = taskContribution(state, draftMode ? { ...task, rewardCoins: Number.isSafeInteger(task.rewardCoins) && (task.rewardCoins ?? 0) >= 0 && (task.rewardCoins ?? 0) <= 100 ? task.rewardCoins : 0 } : task);
   const forecast = taskGoalForecast(state, task);

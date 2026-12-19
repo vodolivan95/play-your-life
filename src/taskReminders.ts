@@ -1,7 +1,18 @@
-import type { Quest } from './game.ts';
+import { spheres } from './game.ts';
+import type { Goal, Quest } from './game.ts';
 
 export type TaskAlarm = {
+  sphere: string; sphereIcon?: string; project?: string; stage?: string; description?: string;
+  priority: string; priorityColor: string;
   key: string; taskId: string; name: string; at: number; start: number; end?: number; localStart?: string; localEnd?: string;
+};
+
+// Same four levels as the priority selector in TaskWindow. Share the color with Android.
+const priorities = {
+  low: { priority: 'Низкий', priorityColor: '#20d887' },
+  normal: { priority: 'Средний', priorityColor: '#ffdb44' },
+  high: { priority: 'Высокий', priorityColor: '#ff9d49' },
+  critical: { priority: 'Критичный', priorityColor: '#ff5b78' },
 };
 
 function localDateTime(value: string) {
@@ -9,7 +20,8 @@ function localDateTime(value: string) {
   return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? undefined : value;
 }
 
-export function taskSchedule(tasks: Quest[], owner?: string): TaskAlarm[] {
+export function taskSchedule(tasks: Quest[], owner?: string, goals: Pick<Goal, 'id' | 'name' | 'stages'>[] = []): TaskAlarm[] {
+  const projects = new Map(goals.map(g => [g.id, g]));
   return tasks.flatMap(q => {
     if (q.done || q.wontDo || q.planning?.archivedAt || (owner && q.ownerId && q.ownerId !== owner)) return [];
     const base = q.startsAt || q.dueAt;
@@ -18,8 +30,18 @@ export function taskSchedule(tasks: Quest[], owner?: string): TaskAlarm[] {
     if (!Number.isFinite(start)) return [];
     const finish = q.dueAt ? Date.parse(q.dueAt) : NaN;
     const end = q.startsAt && q.dueAt && q.dueAt.length > 10 && finish > start ? finish : undefined;
+    const area = spheres.find(s => s.id === q.sphere);
+    const project = q.goalId ? projects.get(q.goalId) : undefined;
+    const stage = q.stageId ? project?.stages?.find(s => s.id === q.stageId) : undefined;
+    const level = q.priority === 'high' && q.planning?.urgent ? 'critical' : q.priority ?? 'normal';
+    const description = q.notes?.replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1')
+      .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^#{1,6} /gm, '').replace(/\n{3,}/g, '\n\n').trim();
     return [...new Set(q.details.reminders)].map(minutes => ({
       key: JSON.stringify([q.id, q.startsAt, q.dueAt, minutes]),
+      sphere: area?.name ?? 'Мои задачи', sphereIcon: area?.icon,
+      project: project?.name, stage: stage?.name,
+      ...priorities[level],
+      description,
       taskId: q.id, name: q.name, at: start - minutes * 60000, start, end,
       localStart: localDateTime(base), localEnd: end && q.dueAt ? localDateTime(q.dueAt) : undefined,
     }));

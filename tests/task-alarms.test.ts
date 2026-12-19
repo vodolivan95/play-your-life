@@ -44,3 +44,39 @@ test('отсрочка сохраняется при перезагрузке, �
   assert.equal(task.startsAt, today.toISOString());
   assert.equal(webAlarmQueue([], persisted, now).memory.size, 0);
 });
+
+test('в карточке есть сфера, проект, важность и текст без адреса вложения', () => {
+  const [alarm] = taskSchedule([{ ...task, sphere: 'growth', priority: 'high', planning: { urgent: true }, goalId: 'goal', stageId: 'step',
+    notes: '**Собрать** цифры ![График](https://example.org/chart)' }], 'anna', [{ id: 'goal', name: 'Презентация', stages: [{ id: 'step', name: 'Слайды' }] }]);
+  assert.match(alarm.sphere, /Саморазвитие/);
+  assert.equal(alarm.project, 'Презентация');
+  assert.equal(alarm.stage, 'Слайды');
+  assert.equal(alarm.priority, 'Критичный');
+  assert.equal(alarm.priorityColor, '#ff5b78');
+  assert.equal(alarm.description, 'Собрать цифры График');
+  assert.equal(alarm.key, taskSchedule([task])[0].key);
+});
+
+test('изменение приоритета обновляет цвет и подпись того же сигнала с сохранением отсрочки', () => {
+  const [first] = taskSchedule([task]);
+  const memory = new Map([[first.key, now + 60000]]);
+  for (const [priority, urgent, text, color] of [
+    ['low', false, 'Низкий', '#20d887'], [undefined, false, 'Средний', '#ffdb44'],
+    ['high', false, 'Высокий', '#ff9d49'], ['high', true, 'Критичный', '#ff5b78'],
+    ['normal', true, 'Средний', '#ffdb44'],
+  ] as const) {
+    const [alarm] = taskSchedule([{ ...task, priority, planning: { urgent } }]);
+    assert.equal(alarm.key, first.key);
+    assert.equal(alarm.priority, text);
+    assert.equal(alarm.priorityColor, color);
+    assert.deepEqual(webAlarmQueue([alarm], memory, now).active, []);
+    assert.deepEqual(webAlarmQueue([alarm], memory, now + 60000).active, [alarm]);
+  }
+});
+
+test('этап берётся только из связанного проекта', () => {
+  const goals = [{ id: 'a', name: 'А', stages: [{ id: 'step', name: 'Чужой этап' }] }, { id: 'b', name: 'Б' }];
+  const [alarm] = taskSchedule([{ ...task, goalId: 'b', stageId: 'step' }], 'anna', goals);
+  assert.equal(alarm.project, 'Б');
+  assert.equal(alarm.stage, undefined);
+});

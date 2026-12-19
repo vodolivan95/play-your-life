@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { newAccountGame } from '../src/accountGame.ts';
+import { saveGoal } from '../src/planning.ts';
 import { saveCustomQuest } from '../src/personalQuests.ts';
 
 const url = 'http://127.0.0.1:5182/';
@@ -27,7 +28,15 @@ try {
     const now = new Date(early ? '2026-12-22T10:15:01+03:00' : '2026-12-22T10:30:01+03:00');
     let seed = newAccountGame('Проверка');
     seed.profile.onboardingComplete = true;
-    seed = saveCustomQuest(seed, { name: 'Подготовить презентацию', sphere: 'growth', difficulty: 'Micro',
+    seed = saveGoal(seed, { name: 'Презентация для клиента', sphere: 'career', target: 100, reward: 100 });
+    seed.goals.at(-1).stages = [{ id: 'step', name: 'Подготовка слайдов', status: 'active' }];
+    const [priority, label, color] = {
+      320: ['low', 'Низкий', '#20d887'], 384: ['high', 'Высокий', '#ff9d49'],
+      412: ['high', 'Критичный', '#ff5b78'], 1280: ['normal', 'Средний', '#ffdb44']
+    }[width];
+    seed = saveCustomQuest(seed, { name: 'Подготовить презентацию', sphere: 'career', difficulty: 'Micro',
+      priority, planning: { urgent: early }, stageId: 'step', goalId: seed.goals.at(-1).id, notes: 'Собрать цифры за квартал и добавить график продаж'
+        + (early ? '.\nПроверить динамику по регионам, сверить отчёт с аналитиком и согласовать выводы с командой.'.repeat(12) + ' Финальная проверка.' : ''),
       startsAt: '2026-12-22T07:30:00Z', dueAt: '2026-12-22T09:00:00Z', details: { reminders: [early ? 15 : 0] } }, 'local');
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
@@ -68,10 +77,33 @@ try {
     }
     await card.waitFor();
     assert.match(await card.textContent(), /Сегодня, 10:30 – 12:00/);
+    await card.getByText('Презентация для клиента', { exact: true }).waitFor();
+    await card.getByText('Подготовка слайдов', { exact: true }).waitFor();
+    await card.getByText(label, { exact: true }).waitFor();
+    const priorityTag = card.locator('.pyl-alarm-priority');
+    assert.ok(await priorityTag.evaluate((tag, hex) => {
+      const expected = 'rgb(' + hex.slice(1).match(/../g).map(n => parseInt(n, 16)).join(', ') + ')';
+      return getComputedStyle(tag).borderTopColor === expected && getComputedStyle(tag.querySelector('svg')).fill === expected;
+    }, color));
+    await card.getByText(/Карьера и бизнес/).waitFor();
+    await card.getByText(/Собрать цифры за квартал/).waitFor();
+    if (native) {
+      assert.equal(await page.evaluate(() => window.alarm.priority), label);
+      assert.equal(await page.evaluate(() => window.alarm.priorityColor), color);
+      assert.equal(await page.evaluate(() => window.alarm.stage), 'Подготовка слайдов');
+      assert.match(await page.evaluate(() => window.alarm.description), /график продаж/);
+    }
     await page.screenshot({ animations: 'disabled', path: 'work/task-alerts/' + width + '.png' });
     assert.ok(await card.evaluate(node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().bottom <= innerHeight));
     if (width === 412) assert.ok(await card.evaluate(node => node.getBoundingClientRect().bottom <= innerHeight - 32));
     if (early) {
+      await card.getByText('Развернуть', { exact: true }).click();
+      const notes = card.locator('.pyl-alarm-notes');
+      assert.ok((await notes.textContent()).endsWith('Финальная проверка.'));
+      assert.ok(await notes.evaluate(el => el.clientHeight > 500));
+      assert.ok(await card.locator('.pyl-alarm-actions').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight - 32));
+      await page.screenshot({ animations: 'disabled', path: 'work/task-alerts/412-expanded.png' });
+      await card.getByText('Свернуть', { exact: true }).click();
       await card.getByRole('button', { name: 'Завершить' }).click();
       await card.getByRole('alert').waitFor();
       assert.ok(!(await saved()).quests[0].done);
@@ -151,6 +183,14 @@ try {
       assert.ok(!result.quests[0].done);
     }
     assert.equal(result.quests[0].startsAt, seed.quests[0].startsAt);
+    if (native && width === 384) {
+      await page.evaluate(() => window.sendAlarms('local', [{ key: window.alarm.key, token: 'time', command: 'plan' }]));
+      await page.getByLabel('Время начала', { exact: true }).waitFor();
+      await page.waitForFunction(() => {
+        const bounds = document.querySelector('.twin-dates')?.getBoundingClientRect();
+        return bounds && bounds.top >= 0 && bounds.top < innerHeight;
+      });
+    }
     assert.deepEqual(errors, []);
     await context.close();
     console.log(width, native ? 'Android bridge' : 'web', 'OK');

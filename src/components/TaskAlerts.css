@@ -8,7 +8,7 @@ dialog.pyl-alarm {
   border-radius: 24px; box-shadow: 0 6px 26px #020e2366; text-align: left;
 }
 .pyl-alarm::backdrop { background: #020b2066; backdrop-filter: blur(3px); }
-.pyl-alarm header, .pyl-alarm-list { display:flex; gap: 8px; align-items:center; padding-left: 9px; font-size: 15px; font-weight: 600; }
+.pyl-alarm header { display:flex; gap: 8px; align-items:center; padding-left: 9px; font-size: 15px; font-weight: 600; }
 .pyl-alarm header { color:#ffda7c; }
 .pyl-alarm header svg { flex: none; }
 .pyl-alarm button { display:flex; align-items:center; justify-content:center; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer; transition:transform .14s; }
@@ -16,7 +16,7 @@ dialog.pyl-alarm {
 .pyl-alarm button:active { transform:scale(.96); }
 .pyl-alarm header button { margin-left:auto; min-width:44px; min-height:44px; border-radius:50%; color:#a0b2ca; }
 .pyl-alarm .pyl-alarm-title { display:block; padding: 0 9px; text-align:left; font-size: clamp(21px,6.6vw,27px); line-height:1.2; font-weight:700; overflow-wrap:anywhere; max-height:26dvh; overflow-y:auto; }
-.pyl-alarm-list { margin: 10px 0 16px; color:#98c9f8; font-size:14px; }
+.pyl-alarm-count { overflow-wrap:anywhere; margin: 10px 0; color:#98c9f8; font-size:14px; }
 .pyl-alarm-actions, .pyl-alarm-delays { display:grid; gap:6px; grid-template-columns:repeat(3,minmax(0,1fr)); }
 .pyl-alarm-actions button, .pyl-alarm-delays button {
   flex-direction:column; gap:4px; padding:7px 1px; border:1px solid #2e5075;
@@ -34,4 +34,36 @@ dialog.pyl-alarm {
 }
 .pyl-alarm [role="alert"] { color:#ffda7c; font-size:14px; margin:4px 9px 14px; }
 .pyl-alarm-actions button svg { height:48px; }
-.pyl-alarm-actions button:not(:last-child) { background:linear-gradient(155deg,#284977,#112442 63%,#1d3962); border-color:#81b7f880; box-shadow:inset 0 2px 6px #cbebff20; }
+.pyl-alarm-actions button:not(:last-child) { background:linear-gradient(155deg,#284977,#112442 63%,#1d3962); border-color:#81b7f8bd; box-shadow:inset 0 2px 8px #cbebff38; }
+.pyl-alarm header .pyl-alarm-when { color:inherit; margin:0; gap:8px; border-radius:12px; text-align:left; font-size:clamp(13px,3.8vw,16px); }
+.pyl-alarm-when svg:last-child { color:#b0c5e1; }
+.pyl-alarm-notes { color:#c6d5ec; margin:9px 9px 0; font-size:15px; line-height:1.4; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; white-space:pre-line; overflow:hidden; }
+
+.pyl-alarm-tags { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:12px 0 15px; }
+.pyl-alarm-tags > div {
+  --accent:#6cc4ff;
+  position:relative; padding:7px 6px 7px 37px; border-radius:14px; border:1px solid var(--accent);
+  display:flex; flex-direction:column; justify-content:center;
+  font-size:clamp(12px,3.35vw,14px); line-height:1.24; overflow-wrap:anywhere;
+  background:linear-gradient(155deg,#254f7d,#102947);
+  background:linear-gradient(155deg,color-mix(in srgb,var(--accent) 30%,#0d2243),color-mix(in srgb,var(--accent) 9%,#071632));
+  box-shadow:inset 0 2px 6px #cbebff27;
+}
+.pyl-alarm-tags > div:nth-child(3):last-child { grid-column:1/-1; }
+.pyl-alarm-tags dt { color:var(--accent); font-weight:600; font-size:.91em; }
+.pyl-alarm-tags dd { margin:2px 0 0; color:white; font-weight:650; }
+.pyl-alarm-tags :is(svg,i) { position:absolute; top:50%; transform:translateY(-50%); left:7px; font-size:20px; font-style:normal; }
+.pyl-alarm-tags .pyl-alarm-priority svg { fill:currentColor; }
+.pyl-alarm-tags > div:nth-child(4) svg { color:#b5a2ff; fill:#8874f7; }
+.pyl-alarm-more svg { margin-left:6px; }
+.pyl-alarm-more[aria-expanded=true] svg { transform:rotate(180deg); }
+@media (max-width:359px) {
+  .pyl-alarm-tags > div { padding-left:29px; }
+  .pyl-alarm-tags :is(svg,i) { width:18px; font-size:16px; left:5px; }
+}
+
+.pyl-alarm[open] { display:flex; flex-direction:column; }
+.pyl-alarm-content { overflow-y:auto; overscroll-behavior:contain; min-height:min(65px,18dvh); }
+.pyl-alarm header,.pyl-alarm-actions,.pyl-alarm-delays { flex:none; }
+.pyl-alarm .pyl-alarm-more { min-height:44px; padding:0 10px; color:#ffda7c; font-size:14px; font-weight:600; }
+.pyl-alarm-notes[data-expanded=true] { display:block; overflow:visible; }

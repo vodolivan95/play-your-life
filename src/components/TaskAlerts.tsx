@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
+import type { CSSProperties, Dispatch, SetStateAction } from 'react';
 import type { GameState, Quest } from '../game';
 import ReminderFocus from './ReminderFocus';
 import FocusGlass from './FocusGlass';
@@ -13,7 +13,7 @@ import './TaskAlerts.css';
 
 type Props = {
   owner: string; state: GameState; onChange: Dispatch<SetStateAction<GameState>>;
-  onOpen: (id: string) => void; onFinish: (task: Quest) => string | undefined; notify: (message: string) => void;
+  onOpen: (id: string, schedule: boolean) => void; onFinish: (task: Quest) => string | undefined; notify: (message: string) => void;
 };
 
 function readMemory(key: string) {
@@ -51,7 +51,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
       setActive(items => [...new Set([...items, ...next.active.map(r => r.key)])]);
       if (document.visibilityState === 'visible') navigator.vibrate?.([220, 100, 300]);
       for (const r of next.active) {
-        void showSystemNotification(r.name, reminderTime(r), '#' + taskRoute(r.taskId), owner + r.key);
+        void showSystemNotification(r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, r.description].filter(Boolean).join(' · '), '#' + taskRoute(r.taskId), owner + r.key);
       }
     }
     const timer = window.setInterval(check, 5000);
@@ -83,7 +83,7 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
   }, []);
   // Reparse floating calendar times after a timezone change.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const schedule = useMemo(() => taskSchedule(state.quests, owner), [owner, state.quests, zone]);
+  const schedule = useMemo(() => taskSchedule(state.quests, owner, state.goals), [owner, state.quests, state.goals, zone]);
   const [focusKey, setFocusKey] = useState<string>();
   const [failure, setFailure] = useState<{ key: string; message: string }>();
   useEffect(() => {
@@ -96,10 +96,10 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
   const visible = schedule.filter(r => inAndroidApp
     ? rows.some(item => item.key === r.key && !item.command) : web.active.includes(r.key));
 
-  function execute(alarm: TaskAlarm, action: 'open' | 'finish') {
+  function execute(alarm: TaskAlarm, action: 'open' | 'plan' | 'finish') {
     const task = state.quests.find(q => q.id === alarm.taskId);
     if (!task) return;
-    if (action === 'open') { onOpen(task.id); return; }
+    if (action !== 'finish') { onOpen(task.id, action === 'plan'); return; }
     return onFinish(task);
   }
 
@@ -151,8 +151,27 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
   }} />;
 }
 
+function AlarmDescription({ text }: { text: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    const node = ref.current!;
+    const observer = new ResizeObserver(() => {
+      if (!expanded) setLong(node.scrollHeight > node.clientHeight + 1);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [text, expanded]);
+  return <>
+    <div className="pyl-alarm-notes" id="alarm-description" ref={ref} data-expanded={expanded}>{text}</div>
+    {long && <button className="pyl-alarm-more" aria-expanded={expanded} aria-controls="alarm-description"
+      onClick={() => setExpanded(!expanded)}>{expanded ? 'Свернуть' : 'Развернуть'}<Icon name="chevronDown" size={17} /></button>}
+  </>;
+}
+
 function AlertCard({ alarm, count, act, error }: {
-  alarm: TaskAlarm; count: number; error?: string; act: (action: 'open' | 'focus' | 'finish' | number) => void;
+  alarm: TaskAlarm; count: number; error?: string; act: (action: 'open' | 'plan' | 'focus' | 'finish' | number) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [choose, setChoose] = useState(false);
@@ -163,12 +182,33 @@ function AlertCard({ alarm, count, act, error }: {
   }, []);
   return <dialog ref={ref} className="pyl-alarm" aria-labelledby="pyl-alarm-title"
     onCancel={event => { event.preventDefault(); act(0); }}>
-    <header><Icon name="bell" size={20} />{reminderTime(alarm)}
+    <header><button className="pyl-alarm-when" aria-label={'Изменить время задачи · ' + reminderTime(alarm)} onClick={() => act('plan')}>
+      <Icon name="bell" size={20} />{reminderTime(alarm)}<Icon name="pencil" size={16} />
+    </button>
       <button aria-label="Закрыть напоминание" onClick={() => act(0)}><Icon name="close" /></button>
     </header>
+    <div className="pyl-alarm-content">
     <button className="pyl-alarm-title" id="pyl-alarm-title" onClick={() => act('open')}>{alarm.name}</button>
-    <div className="pyl-alarm-list"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M2 7a2 2 0 0 1 2-2h6l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>Мои задачи{count > 1 && ' · ещё ' + (count - 1)}</div>
+    {alarm.description && <AlarmDescription text={alarm.description} />}
+    <dl className="pyl-alarm-tags">
+      <div><dt>{alarm.sphereIcon === '💼'
+        ? <svg width="23" height="23" viewBox="0 0 24 24" fill="#2789eb" stroke="#7adeff" strokeWidth="1.6" aria-hidden="true">
+            <path d="M8 7V4Q8 3 10 3H14Q16 3 16 4V7M2 10Q2 7 5 7H19Q22 7 22 10V18Q22 21 19 21H5Q2 21 2 18ZM2 12H22M12 12V15"/>
+          </svg>
+        : <i aria-hidden="true">{alarm.sphereIcon}</i>}Сфера</dt><dd>{alarm.sphere}</dd></div>
+      <div className="pyl-alarm-priority" style={{ '--accent': alarm.priorityColor } as CSSProperties}>
+        <dt><Icon name="flag" size={23} />Приоритет</dt><dd>{alarm.priority}</dd>
+      </div>
+      {alarm.project && <div>
+        <dt><svg width="23" height="23" viewBox="0 0 24 24" fill="#268cea" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+          <path d="M2 7a2 2 0 0 1 2-2h6l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20"/>
+        </svg>Проект</dt><dd>{alarm.project}</dd>
+      </div>}
+      {alarm.stage && <div><dt><Icon name="layers" size={23} />Этап</dt><dd>{alarm.stage}</dd></div>}
+    </dl>
+    {count > 1 && <div className="pyl-alarm-count">Ещё напоминаний · {count - 1}</div>}
     {error && <p role="alert">{error}</p>}
+    </div>
     {choose ? <div className="pyl-alarm-delays">
       <button onClick={() => setChoose(false)}>← Назад</button>
       {snoozeChoices.map(n => <button key={n} onClick={() => act(n)}>{n} мин</button>)}

@@ -128,6 +128,10 @@ final class TaskScheduler {
             }
             if (row.has("dismissed") && at <= now - 5 * MINUTE) continue;
             row.put("key", key).put("name", item.getString("name")).put("start", item.getLong("start"))
+                .put("sphere", item.optString("sphere")).put("project", item.optString("project"))
+                .put("sphereIcon", item.optString("sphereIcon")).put("stage", item.optString("stage"))
+                .put("priority", item.optString("priority")).put("priorityColor", item.optString("priorityColor"))
+                .put("description", item.optString("description"))
                 .put("end", item.optLong("end")).put("localStart", item.opt("localStart"))
                 .put("localEnd", item.opt("localEnd")).put("advance", item.getLong("start") - at);
             updated.put(key, row);
@@ -240,7 +244,7 @@ final class TaskScheduler {
     void accept(Intent intent) {
         if (!ACTION.equals(intent.getAction())) return;
         String action = intent.getStringExtra("command");
-        if (!"open".equals(action) && !"focus".equals(action) && !"finish".equals(action)) return;
+        if (!"open".equals(action) && !"plan".equals(action) && !"focus".equals(action) && !"finish".equals(action)) return;
         var row = find(intent.getStringExtra("token"));
         if (row == null || row.has("command")) return;
         try {
@@ -280,6 +284,11 @@ final class TaskScheduler {
         return text;
     }
 
+    static int priorityColor(JSONObject row) {
+        try { return android.graphics.Color.parseColor(row.optString("priorityColor", "#ffdb44")); }
+        catch (IllegalArgumentException ignored) { return 0xffffdb44; }
+    }
+
     private void post(JSONObject row) {
         if (!ReminderReceiver.permitted(context)) return;
         String token = row.optString("token"), name = row.optString("name"), when = time(row);
@@ -287,10 +296,17 @@ final class TaskScheduler {
         if (channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return;
         var finish = new Notification.Action.Builder(null, "Завершить", open(token, "finish"));
         if (Build.VERSION.SDK_INT >= 31) finish.setAuthenticationRequired(true);
+        String summary = when + " · " + row.optString("sphere");
+        String detail = summary + "\nПриоритет · " + row.optString("priority");
+        if (!row.optString("project").isEmpty()) detail += "\n📁 " + row.optString("project");
+        if (!row.optString("stage").isEmpty()) detail += "\nЭтап · " + row.optString("stage");
+        if (!row.optString("description").isEmpty()) detail += "\n" + row.optString("description");
         var note = new Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setColor(priorityColor(row))
             .setCategory(Notification.CATEGORY_REMINDER)
-            .setContentTitle(name).setContentText(when + " · Мои задачи")
+            .setContentTitle(name).setContentText(summary)
+            .setStyle(new Notification.BigTextStyle().bigText(detail))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(open(token, "open")).setDeleteIntent(dismiss(token, 0))
             .addAction(new Notification.Action.Builder(null, "Отсрочка 15 мин", dismiss(token, 15)).build())
@@ -300,7 +316,7 @@ final class TaskScheduler {
         if (foreground == null && Settings.canDrawOverlays(context)
                 && notifications.getCurrentInterruptionFilter() == NotificationManager.INTERRUPTION_FILTER_ALL
                 && channel.getImportance() >= NotificationManager.IMPORTANCE_HIGH) {
-            TaskOverlay.show(context, token, when, name);
+            TaskOverlay.show(context, token, when, row);
         }
     }
 

@@ -286,6 +286,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const [toast, setToast] = useState<{ page: string; message: string; action?: { label: string; run: () => void } } | null>(null);
   const [storageError, setStorageError] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [planTaskId, setPlanTaskId] = useState<string | null>(null);
   const [sphereTaskId, setSphereTaskId] = useState<string | null>(null);
   const [inboxSphereId, setInboxSphereId] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -1131,7 +1132,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             notify('Задача добавлена без даты', { label: 'Открыть задачу', run: () => setSphereTaskId(id) });
           }}
           onAdvanced={name => { setQuestTemplate({ name }); setQuestSphere(selected ?? 'tasks'); setModal('quest'); }} />}
-        <Suspense fallback={null}><TaskAlerts key={ownerId} owner={ownerId} state={state} onChange={setState} onOpen={setSphereTaskId} onFinish={finish} notify={notify} /></Suspense>
+        <Suspense fallback={null}><TaskAlerts key={ownerId} owner={ownerId} state={state} onChange={setState} onOpen={(id, planning) => { setPlanTaskId(planning ? id : null); setSphereTaskId(id); }} onFinish={finish} notify={notify} /></Suspense>
         <TaskReminders key={ownerId} ownerId={ownerId} habits={state.habits ?? []} history={state.habitCompletions ?? []} onOpenHabit={() => navigate('quests')} />
         {userId && isPairAccount(userEmail) && <Suspense fallback={null}><OurBackground userId={userId} userEmail={userEmail!} userName={state.profile.name} onAddTask={addTaskFromOur} onNotify={notify} /></Suspense>}
         {owner && <PsychologyReminder onOpen={() => navigate('psychology')} />}
@@ -1140,11 +1141,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         {sphereTaskId && (
           <TaskWindow
             taskId={sphereTaskId}
+            revealDates={planTaskId === sphereTaskId}
             pendingSync={pendingTaskIds?.has(sphereTaskId)}
             state={state}
             today={today}
             onChange={setState}
-            onClose={() => setSphereTaskId(null)}
+            onClose={() => { setPlanTaskId(null); setSphereTaskId(null); }}
             onAdvanced={(q) => {
               setQuestTemplate(q);
               setQuestSphere(q.sphere);

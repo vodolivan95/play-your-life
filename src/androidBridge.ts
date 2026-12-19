@@ -17,10 +17,19 @@ if (android) window.addEventListener('message', event => {
         window.dispatchEvent(new Event('pyl-android-share'));
       } else if (data.type === 'permission' && ['default', 'granted', 'denied'].includes(data.value)) {
         permission = data.value;
+        settings = { permission, overlay: !!data.overlay, exact: !!data.exact, enabled: !!data.enabled };
+        window.dispatchEvent(new Event('pyl-alarms'));
         if (!data.initial) { permissionResponse?.(permission === 'granted'); permissionResponse = undefined; }
+      } else if (data.type === 'guest-reminder' && alarmOwner === '') {
+        window.dispatchEvent(new Event('pyl-guest-reminder'));
+      } else if (data.type === 'alarms' && data.owner === alarmOwner && Array.isArray(data.active)) {
+        alarms = data;
+        window.dispatchEvent(new Event('pyl-alarms'));
       }
     } catch { /* Ignore malformed messages. */ }
   };
+  if (alarmOwner !== undefined) port.postMessage(JSON.stringify({ type: 'alarm-owner', owner: alarmOwner }));
+  if (schedule) port.postMessage(schedule);
 });
 
 export const inAndroidApp = android;
@@ -52,4 +61,40 @@ export function androidExport(name: string, text: string, mime: string) {
   if (!port) return false;
   port.postMessage(JSON.stringify({ type: 'export', name, text, mime }));
   return true;
+}
+
+export type NativeAlarm = { key: string; token: string; command?: 'open' | 'finish' | 'focus' };
+let alarmOwner: string | undefined;
+let schedule: string | undefined;
+let alarms: { owner: string; active: NativeAlarm[] } | undefined;
+let settings = { permission, overlay: false, exact: false, enabled: false } as {
+  permission: NotificationPermission; overlay: boolean; exact: boolean; enabled: boolean;
+};
+
+export function setAlarmOwner(owner: string) {
+  if (!android || owner === alarmOwner) return;
+  alarmOwner = owner;
+  schedule = undefined;
+  alarms = undefined;
+  port?.postMessage(JSON.stringify({ type: 'alarm-owner', owner }));
+}
+export function syncAndroidAlarms(owner: string, items: import('./taskReminders').TaskAlarm[]) {
+  setAlarmOwner(owner);
+  const message = JSON.stringify({ type: 'alarm-sync', owner, items });
+  if (schedule !== message) {
+    schedule = message;
+    port?.postMessage(message);
+  }
+}
+export function listenAndroidAlarms(listener: () => void) {
+  window.addEventListener('pyl-alarms', listener);
+  return () => window.removeEventListener('pyl-alarms', listener);
+}
+export const androidAlarms = () => alarms;
+export const androidAlarmSettings = () => settings;
+export function alarmSetting(page: 'overlay' | 'exact' | 'channel') {
+  port?.postMessage(JSON.stringify({ type: 'alarm-settings', page }));
+}
+export function resolveAndroidAlarm(token: string, minutes = 0, retry = false) {
+  port?.postMessage(JSON.stringify({ type: retry ? 'alarm-retry' : 'alarm-resolve', token, minutes }));
 }

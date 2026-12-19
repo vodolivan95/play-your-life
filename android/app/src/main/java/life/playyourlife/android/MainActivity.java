@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.WindowInsets;
 import android.view.ViewGroup;
 import android.webkit.MimeTypeMap;
@@ -106,6 +107,7 @@ public final class MainActivity extends Activity {
         content.requestApplyInsets();
         String path = saved == null ? null : saved.getString("page");
         pendingShare = saved == null ? readShare(getIntent()) : saved.getBundle("share");
+        if (saved == null) new TaskScheduler(this).accept(getIntent());
         String route = reminderRoute(getIntent());
         web.loadUrl(route != null ? HOME + route : path != null && isApp(Uri.parse(path)) ? path : HOME);
     }
@@ -130,6 +132,7 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        new TaskScheduler(this).accept(intent);
         Bundle share = readShare(intent);
         if (share != null) {
             pendingShare = share;
@@ -172,7 +175,29 @@ public final class MainActivity extends Activity {
     private void deliverPermission(boolean initial) {
         if (nativePort == null) return;
         String value = ReminderReceiver.permitted(this) ? "granted" : initial && Build.VERSION.SDK_INT >= 33 ? "default" : "denied";
-        nativePort.postMessage(new WebMessage("{\"type\":\"permission\",\"initial\":" + initial + ",\"value\":\"" + value + "\"}"));
+        boolean enabled = TaskScheduler.channel(this).getImportance() != android.app.NotificationManager.IMPORTANCE_NONE;
+        nativePort.postMessage(new WebMessage("{\"overlay\":" + Settings.canDrawOverlays(this)
+            + ",\"enabled\":" + enabled + ",\"exact\":" + TaskScheduler.exact(this) + ",\"type\":\"permission\",\"initial\":" + initial + ",\"value\":\"" + value + "\"}"));
+    }
+
+    void sendAlarms(String json) {
+        if (nativePort != null) nativePort.postMessage(new WebMessage(json));
+    }
+
+    private void alarmSettings(String page) {
+        Uri app = Uri.parse("package:" + getPackageName());
+        Intent target;
+        if ("overlay".equals(page)) target = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app);
+        else if ("exact".equals(page) && Build.VERSION.SDK_INT >= 31)
+            target = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app);
+        else if ("channel".equals(page)) target = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+            .putExtra(Settings.EXTRA_CHANNEL_ID, TaskScheduler.CHANNEL);
+        else return;
+        try { startActivity(target); }
+        catch (ActivityNotFoundException | SecurityException error) {
+            Toast.makeText(this, "Откройте настройки приложения в Android", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void handleMessage(String data) {
@@ -188,6 +213,16 @@ public final class MainActivity extends Activity {
                 }
                 case "reminder" -> ReminderReceiver.send(this, clip(message.optString("title"), 120),
                     clip(message.optString("text"), 250), message.optString("hash"), clip(message.optString("tag"), 180));
+                case "alarm-owner" -> {
+                    var scheduler = new TaskScheduler(this);
+                    String owner = message.getString("owner");
+                    if (owner.isEmpty() && scheduler.hasGuestCommand()) sendAlarms("{\"type\":\"guest-reminder\"}");
+                    else scheduler.selectOwner(owner);
+                }
+                case "alarm-retry" -> new TaskScheduler(this).retry(message.getString("token"));
+                case "alarm-sync" -> new TaskScheduler(this).sync(message.getString("owner"), message.getJSONArray("items"));
+                case "alarm-resolve" -> new TaskScheduler(this).resolve(message.getString("token"), message.getInt("minutes"));
+                case "alarm-settings" -> alarmSettings(message.getString("page"));
                 case "export" -> createDocument(message);
                 default -> { }
             }
@@ -286,6 +321,8 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         web.onResume();
+        deliverPermission(true);
+        TaskScheduler.resume(this);
         String current = web.getUrl();
         if (current != null && isApp(Uri.parse(current))) {
             web.evaluateJavascript("window.dispatchEvent(new Event('pyl-app-resume'))", null);
@@ -293,6 +330,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        TaskScheduler.pause(this);
         web.onPause();
         super.onPause();
     }

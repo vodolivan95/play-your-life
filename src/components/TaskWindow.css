@@ -1931,3 +1931,8 @@
 .twin.twin-basic .twin-head { display: block; }
 .twin.twin-basic :is(.twin-ring, .twin-cover, .twin-info, .twin-sphere-picker, .twin-parameters, .twin-tabs, .twin-body) { display: none; }
 .twin-options { min-height: 44px; margin-inline-start: 12px; }
+
+.twin-reminders .pyl-alarm-settings { flex-basis:100%; min-width:0; font-size:14px; }
+.twin-reminders .pyl-alarm-settings summary { cursor:pointer; padding:12px 0; }
+.twin-reminders .pyl-alarm-settings p { margin:8px 0; line-height:1.45; }
+.twin-reminders .pyl-alarm-settings button { min-height:44px; margin:4px 6px 4px 0; white-space:normal; }

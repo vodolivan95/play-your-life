@@ -1,4 +1,5 @@
 import { TASK_LABEL_LIMIT, TASK_LABEL_NAME_LIMIT, validTaskLabels } from '../taskLabels';
+import AlarmSettings from './AlarmSettings';
 import TaskCalendar from './TaskCalendar';
 import TaskPeople from './TaskPeople';
 import GameArt from './GameArt';
@@ -1270,7 +1271,8 @@ function TaskWindowContent({
                     onClick={() => updateDetails({ reminders: details.reminders?.includes(minutes)
                       ? details.reminders.filter(n => n !== minutes) : [...(details.reminders ?? []), minutes] })}>
                     {minutes === 0 ? 'В момент начала' : minutes === 15 ? 'За 15 минут' : minutes === 60 ? 'За 1 час' : 'За 1 день'}</button>)}
-                  <small>Напомним в открытом приложении до начала (или окончания, если начало не задано). Настройки TickTick не меняются.</small>
+                  <small>{task.startsAt || task.dueAt ? 'Отсчёт от начала задачи или от срока, если начало не задано. Для даты без времени используем 09:00.' : 'Укажи начало или срок задачи, чтобы получить напоминание.'} Настройки TickTick не меняются.</small>
+                  <AlarmSettings />
                 </fieldset>
                 {task.tickTickRepeatFlag && (
                   <small>Повтором управляет TickTick: {task.tickTickRepeatFlag}. Второй повтор в игре не создаётся.</small>

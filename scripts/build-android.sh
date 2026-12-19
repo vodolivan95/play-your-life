@@ -14,7 +14,8 @@ export VITE_BASE_PATH=/play-your-life/
 export VITE_ANDROID_APP=true
 
 npm run build -- --outDir work/android-web
-mkdir -p work/android-res/mipmap-xxxhdpi
+mkdir -p work/android-res/mipmap-xxxhdpi work/android-res/drawable-nodpi
+cp src/assets/focus_rocket.webp work/android-res/drawable-nodpi/focus_rocket.webp
 cp public/icon-192.png work/android-res/mipmap-xxxhdpi/app_icon.png
 
 "${PYL_GRADLE:-gradle}" -p android ":app:$android_task"

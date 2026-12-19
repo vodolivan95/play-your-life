@@ -22,6 +22,7 @@ Codex читает правила корневого AGENTS.md автомати�
 | Город и погода | CoastalCity.tsx, LiveCityCanvas.tsx, city3d/ | cityLive/, coastalCity.ts, weatherSystem.ts | live-city.test.ts, weatherSystem.test.ts, live-city-ui.mjs |
 | Комнаты и магазин | room3d/, shop3d/ | roomEngine.ts, roomViews.ts, shop.ts, shopModels.ts | room-engine.test.ts, room-views.test.ts, shop.test.ts |
 | Вход и сохранения | ../AccountRoot.tsx | firebaseClient.ts, firebaseSave.ts, accountPersistence.ts, stateValidation.ts, stateMerge.ts | state-roundtrip.test.ts, state-merge.test.ts, firebase-rules.test.mjs |
+| Напоминания о задачах | TaskAlerts.tsx, AlarmSettings.tsx, ReminderFocus.tsx | taskReminders.ts, androidBridge.ts, TaskAlarmReceiver.java, TaskOverlay.java | task-alarms.test.ts, task-alerts-ui.mjs, PopupCheck.java, scripts/check-android-popup.sh |
 | Android | ../AccountRoot.tsx | `android/app/`, `scripts/build-android.sh` | Сборка APK в Project checks, ticktick-flow-ui.mjs |
 | Орфография | ../spellcheck.css | spellcheck.ts, spellcheck.worker.ts, spellcheckText.ts | spellcheck.test.ts, spellcheck-ui.mjs |
 | Верхний баннер, «Что нового» | DashboardHeader.tsx, UpdateNotice.tsx | whatsNew.ts | knowledge-base.test.ts, smoke-ui.mjs |

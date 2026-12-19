@@ -1,0 +1,197 @@
+package life.playyourlife.android;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.graphics.Point;
+import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.Display;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.InputDevice;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.inspector.WindowInspector;
+import android.widget.TextView;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.Callable;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Runs only on a fresh Android emulator. No Activity, WebView, user account or network. */
+public final class PopupCheck extends Instrumentation {
+    private static final String OWNER = "isolated-emulator";
+    private static final String TITLE = "Проверка интервала";
+    private final StringBuilder trace = new StringBuilder();
+    private boolean overlay;
+    private boolean cold;
+
+    @Override public void onCreate(Bundle args) {
+        cold = "cold".equals(args.getString("overlay"));
+        overlay = cold || "yes".equals(args.getString("overlay"));
+        start();
+    }
+
+    private static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    private <T> T main(Callable<T> work) throws Exception {
+        var task = new FutureTask<>(work);
+        runOnMainSync(task);
+        return task.get();
+    }
+
+    private static View find(View view, String text) {
+        if (text.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription())
+            || (view instanceof TextView && text.contentEquals(((TextView) view).getText()))) return view;
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View result = find(group.getChildAt(i), text);
+                if (result != null) return result;
+            }
+        }
+        return null;
+    }
+
+    private static View popup() {
+        for (View root : WindowInspector.getGlobalWindowViews()) {
+            if (root.getLayoutParams() instanceof WindowManager.LayoutParams p
+                    && p.type == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    && root.isShown() && root.getHeight() > 0) return root;
+        }
+        return null;
+    }
+
+    private void waitUntil(Callable<Boolean> condition, String reason) throws Exception {
+        long end = SystemClock.elapsedRealtime() + 25000;
+        while (!main(condition)) {
+            check(SystemClock.elapsedRealtime() < end, reason);
+            SystemClock.sleep(120);
+        }
+    }
+
+    private void tap(String text) throws Exception {
+        waitUntil(() -> popup() != null && find(popup(), text) != null && find(popup(), text).getWidth() > 0, text);
+        Point point = main(() -> {
+            View button = find(popup(), text);
+            int[] xy = new int[2];
+            button.getLocationOnScreen(xy);
+            return new Point(xy[0] + button.getWidth() / 2, xy[1] + button.getHeight() / 2);
+        });
+        long down = SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, point.x, point.y, 0);
+            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            sendPointerSync(event);
+            event.recycle();
+            SystemClock.sleep(100);
+        }
+    }
+
+    @Override public void onStart() {
+        Bundle report = new Bundle();
+        int result = Activity.RESULT_CANCELED;
+        try {
+            Context c = getTargetContext();
+            check(android.os.Build.MODEL.contains("sdk") || android.os.Build.HARDWARE.startsWith("ranchu")
+                || android.os.Build.FINGERPRINT.contains("generic"), "Use a fresh emulator");
+            var prefs = c.getSharedPreferences("task-alarms", Context.MODE_PRIVATE);
+            check(prefs.getAll().isEmpty() || OWNER.equals(prefs.getString("owner", "")), "Use an empty installation");
+            var notifications = c.getSystemService(NotificationManager.class);
+            check(ReminderReceiver.permitted(c), "notifications disabled");
+            check(Settings.canDrawOverlays(c) == overlay, "overlay permission");
+            check(TaskScheduler.exact(c), "exact alarms disabled");
+            check(notifications.getCurrentInterruptionFilter() == NotificationManager.INTERRUPTION_FILTER_ALL, "DND");
+            var channel = TaskScheduler.channel(c);
+            check(channel.getImportance() == NotificationManager.IMPORTANCE_HIGH && channel.shouldVibrate(), "channel");
+            long trigger = System.currentTimeMillis() + (cold ? 20000 : 6000);
+            long start = trigger + (overlay ? 15 * 60000 : 0), end = start + 90 * 60000;
+            // A new occurrence must not inherit the previous run's snoozed token.
+            String key = new JSONArray().put("range").put(start).put(end).put(overlay ? 15 : 0).toString();
+            var row = new JSONObject().put("key", key).put("at", trigger).put("name", TITLE)
+                .put("start", start).put("end", end).put("sphere", "Карьера и бизнес").put("sphereIcon", "💼")
+                .put("priority", "Высокий").put("priorityColor", "#ff9d49")
+                .put("project", "Проект").put("stage", "Проверка").put("description", "Описание задачи");
+            main(() -> {
+                new TaskScheduler(c).selectOwner(OWNER);
+                new TaskScheduler(c).sync(OWNER, new JSONArray().put(row));
+                return null;
+            });
+            var scheduled = new JSONObject(prefs.getString("rows", "{}")).getJSONObject(key);
+            check(scheduled.getLong("at") == trigger && !scheduled.has("token"), "unexpected schedule " + scheduled);
+            check(System.currentTimeMillis() < trigger && main(PopupCheck::popup) == null, "early popup");
+            if (cold) {
+                // Leave the scheduled alarm in place and let adb verify the new process and window.
+                check(prefs.edit().commit(), "failed to flush cold alarm");
+                report.putString("stream", "POPUP_ARMED pid=" + android.os.Process.myPid() + " at=" + trigger);
+                finish(Activity.RESULT_OK, report);
+                return;
+            }
+            waitUntil(() -> notifications.getActiveNotifications().length == 1, "no notification from AlarmManager");
+            trace.append("overlay=").append(overlay).append(", delayMs=").append(System.currentTimeMillis() - trigger).append(", ");
+            var note = notifications.getActiveNotifications()[0].getNotification();
+            check(note.actions.length == 3, "missing actions");
+            var fmt = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).withZone(ZoneId.systemDefault());
+            String from = fmt.format(Instant.ofEpochMilli(start)), to = fmt.format(Instant.ofEpochMilli(end));
+            String summary = note.extras.getString(android.app.Notification.EXTRA_TEXT, "");
+            check(summary.contains(from) && summary.contains(to), "range: " + summary);
+            trace.append("alarm, vibration channel, 3 actions, range ").append(from).append(" - ").append(to);
+            if (overlay) {
+                waitUntil(() -> popup() != null, "no overlay on launcher");
+                main(() -> {
+                    View root = popup();
+                    var params = (WindowManager.LayoutParams) root.getLayoutParams();
+                    check((params.gravity & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.BOTTOM, "gravity");
+                    int[] xy = new int[2];
+                    root.getLocationOnScreen(xy);
+                    var screen = new Point();
+                    c.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getRealSize(screen);
+                    int gap = screen.y - xy[1] - root.getHeight();
+                    float density = c.getResources().getDisplayMetrics().density;
+                    trace.append(", screen=").append(screen).append(", top=").append(xy[1])
+                        .append(", height=").append(root.getHeight()).append(", gap=").append(gap);
+                    check(xy[1] > 0 && gap >= 0 && gap < 100 * density, "not near bottom");
+                    check(find(root, TITLE) != null, "wrong task");
+                    for (String action : new String[]{"Отсрочка", "Фокус", "Завершить"}) {
+                        View button = find(root, action);
+                        Rect visible = new Rect();
+                        check(button != null && button.isClickable() && button.getLocalVisibleRect(visible)
+                            && visible.height() == button.getHeight() && visible.width() == button.getWidth(), action);
+                    }
+                    return null;
+                });
+                tap("Отсрочка");
+                tap("5");
+                waitUntil(() -> popup() == null && notifications.getActiveNotifications().length == 0, "dismiss after snooze");
+                var saved = new JSONObject(prefs.getString("rows", "{}")).getJSONObject(key);
+                check(saved.getBoolean("snoozed") && saved.getLong("start") == start && saved.getLong("end") == end
+                    && Math.abs(saved.getLong("at") - System.currentTimeMillis() - 300000) < 15000, "snooze moved task");
+                trace.append(", touch snooze 5m OK");
+            } else {
+                SystemClock.sleep(800);
+                check(main(PopupCheck::popup) == null, "overlay without permission");
+                trace.append(", notification fallback OK");
+            }
+            main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+            // Finish the test process only after pending SharedPreferences writes have drained.
+            check(prefs.edit().commit(), "failed to flush fixture");
+            report.putString("stream", "POPUP_PASS " + trace);
+            result = Activity.RESULT_OK;
+        } catch (Throwable error) {
+            report.putString("stream", "POPUP_FAIL " + trace + "\n" + Log.getStackTraceString(error));
+        }
+        finish(result, report);
+    }
+}

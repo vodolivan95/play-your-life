@@ -12,7 +12,7 @@ export type TaskAttachment = {
 export type TaskDetails = {
   motivation?: string;
   participants?: { id: string; name: string; phone?: string; role: "participant" | "assignee" }[];
-  /** Minutes before start (or end when no start); delivered while the application is open. */
+  /** Minutes before the alarm base. Omitted = automatic for timed tasks, [] = off. */
   reminders?: number[];
   coverHidden?: boolean;
   place?: string;

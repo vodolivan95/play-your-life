@@ -34,6 +34,7 @@ import './components/Overlay.css';
 const compactLandscape = '(max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse)';
 const LifeCity = lazy(() => import('./components/LifeCity'));
 const OurBackground = lazy(() => import('./components/OurBackground'));
+const TaskAlerts = lazy(() => import('./components/TaskAlerts'));
 const FocusBar = lazy(() => import('./components/FocusBar'));
 // Страницы разделов грузятся по требованию: при первом открытии сайта виден
 // только «Главная», остальные разделы не нужны и не должны лежать в главном
@@ -285,6 +286,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const [toast, setToast] = useState<{ page: string; message: string; action?: { label: string; run: () => void } } | null>(null);
   const [storageError, setStorageError] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [planTaskId, setPlanTaskId] = useState<string | null>(null);
   const [sphereTaskId, setSphereTaskId] = useState<string | null>(null);
   const [inboxSphereId, setInboxSphereId] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -427,11 +429,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   function finish(q: Quest) {
     if (q.done) return;
     const dependencyProblem = dependencyBlockMessage(state.quests, q);
-    if (dependencyProblem) { notify(dependencyProblem); return; }
+    if (dependencyProblem) { notify(dependencyProblem); return dependencyProblem; }
     const next = completeQuest(state, q.id);
     if (next === state) {
-      notify('Эту задачу пока нельзя выполнить: проверь этап и время начала.');
-      return;
+      const reason = 'Пока нельзя завершить задачу. Проверь этап и время начала.';
+      notify(reason);
+      return reason;
     }
     setState(next);
     notify(q.rewardClaimed
@@ -1129,7 +1132,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             notify('Задача добавлена без даты', { label: 'Открыть задачу', run: () => setSphereTaskId(id) });
           }}
           onAdvanced={name => { setQuestTemplate({ name }); setQuestSphere(selected ?? 'tasks'); setModal('quest'); }} />}
-        <TaskReminders key={userId ?? 'local'} ownerId={userId ?? 'local'} tasks={state.quests} habits={state.habits ?? []} history={state.habitCompletions ?? []} onOpen={setPendingTask} onOpenHabit={() => navigate('quests')} />
+        <Suspense fallback={null}><TaskAlerts key={ownerId} owner={ownerId} state={state} onChange={setState} onOpen={(id, planning) => { setPlanTaskId(planning ? id : null); setSphereTaskId(id); }} onFinish={finish} notify={notify} /></Suspense>
+        <TaskReminders key={ownerId} ownerId={ownerId} habits={state.habits ?? []} history={state.habitCompletions ?? []} onOpenHabit={() => navigate('quests')} />
         {userId && isPairAccount(userEmail) && <Suspense fallback={null}><OurBackground userId={userId} userEmail={userEmail!} userName={state.profile.name} onAddTask={addTaskFromOur} onNotify={notify} /></Suspense>}
         {owner && <PsychologyReminder onOpen={() => navigate('psychology')} />}
         {userId && <NotifyPrompt owner={owner} />}
@@ -1137,11 +1141,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         {sphereTaskId && (
           <TaskWindow
             taskId={sphereTaskId}
+            revealDates={planTaskId === sphereTaskId}
             pendingSync={pendingTaskIds?.has(sphereTaskId)}
             state={state}
             today={today}
             onChange={setState}
-            onClose={() => setSphereTaskId(null)}
+            onClose={() => { setPlanTaskId(null); setSphereTaskId(null); }}
             onAdvanced={(q) => {
               setQuestTemplate(q);
               setQuestSphere(q.sphere);

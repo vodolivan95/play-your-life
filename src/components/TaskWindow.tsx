@@ -1,4 +1,6 @@
 import { TASK_LABEL_LIMIT, TASK_LABEL_NAME_LIMIT, validTaskLabels } from '../taskLabels';
+import AlarmSettings from './AlarmSettings';
+import { reminderPlan } from '../taskReminders';
 import TaskCalendar from './TaskCalendar';
 import TaskPeople from './TaskPeople';
 import GameArt from './GameArt';
@@ -56,6 +58,7 @@ function localValue(value?: string) {
 }
 function TaskWindowContent({
   taskId,
+  revealDates,
   pendingSync,
   state,
   today,
@@ -83,6 +86,7 @@ function TaskWindowContent({
   onNewStage,
 }: {
   taskId: string;
+  revealDates?: boolean;
   pendingSync?: boolean;
   onNewProject?: (title: string) => void;
   onNewStage?: (title: string) => void;
@@ -171,11 +175,20 @@ function TaskWindowContent({
       duplicateGuard.current = false;
     };
   }, [taskExists]);
+  useEffect(() => {
+    if (!revealDates || !taskExists) return;
+    const frame = requestAnimationFrame(() => {
+      dialog.current?.querySelector('.twin-dates')?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [revealDates, taskExists]);
   if (!task) return null;
   const c = taskContribution(state, draftMode ? { ...task, rewardCoins: Number.isSafeInteger(task.rewardCoins) && (task.rewardCoins ?? 0) >= 0 && (task.rewardCoins ?? 0) <= 100 ? task.rewardCoins : 0 } : task);
   const forecast = taskGoalForecast(state, task);
   const locked = task.done;
   const details = task.details ?? {};
+  const { base: alarmBase, offsets } = reminderPlan(task);
+  const atDueTime = !task.startsAt?.includes('T') && task.dueAt?.includes('T');
   const attachments = details.attachments ?? [];
   const tickTickImage = task.tickTickSharedAt
     ? firstDescriptionImage(task.notes)
@@ -1266,11 +1279,19 @@ function TaskWindowContent({
                 <TaskCalendar task={task} disabled={locked} onDate={(field, value) => patch({ [field]: value })} />
                 <fieldset className="twin-reminders"><legend>Напоминания</legend>
                   {[0, 15, 60, 1440].map(minutes => <button type="button" key={minutes} disabled={locked}
-                    aria-pressed={details.reminders?.includes(minutes) ?? false}
-                    onClick={() => updateDetails({ reminders: details.reminders?.includes(minutes)
-                      ? details.reminders.filter(n => n !== minutes) : [...(details.reminders ?? []), minutes] })}>
-                    {minutes === 0 ? 'В момент начала' : minutes === 15 ? 'За 15 минут' : minutes === 60 ? 'За 1 час' : 'За 1 день'}</button>)}
-                  <small>Напомним в открытом приложении до начала (или окончания, если начало не задано). Настройки TickTick не меняются.</small>
+                    aria-pressed={offsets.includes(minutes)}
+                    onClick={() => patch(current => {
+                      const selected = reminderPlan(current).offsets;
+                      const reminders = selected.includes(minutes) ? selected.filter(n => n !== minutes) : [...selected, minutes];
+                      return { details: { ...current.details, reminders } };
+                    })}>
+                    {minutes === 0 ? (atDueTime ? 'В момент окончания' : 'В момент начала') : minutes === 15 ? 'За 15 минут' : minutes === 60 ? 'За 1 час' : 'За 1 день'}</button>)}
+                  <small aria-live="polite">{!alarmBase ? 'Укажи начало или срок задачи, чтобы получить напоминание.'
+                    : !offsets.length ? 'Сигнал выключен. Выбери, когда напомнить.'
+                    : !alarmBase.includes('T') ? 'Для даты без времени отсчёт идёт от 09:00.'
+                    : details.reminders === undefined ? 'Сигнал в ' + localValue(alarmBase).slice(11) + ' включён автоматически. Нажми выбранную кнопку, чтобы отключить.'
+                    : atDueTime ? 'Отсчёт от времени окончания.' : 'Отсчёт от времени начала.'} Настройки TickTick не меняются.</small>
+                  <AlarmSettings active={!!alarmBase && !!offsets.length && !locked} />
                 </fieldset>
                 {task.tickTickRepeatFlag && (
                   <small>Повтором управляет TickTick: {task.tickTickRepeatFlag}. Второй повтор в игре не создаётся.</small>

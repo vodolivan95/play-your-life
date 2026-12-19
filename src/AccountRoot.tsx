@@ -11,6 +11,7 @@ import {
 import type { User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import App from './App';
+import { setAlarmOwner } from './androidBridge';
 import { isTaskReviewMode } from './taskReviewMode';
 import BrandLogo from './components/BrandLogo';
 import GuestTransfer from './components/GuestTransfer';
@@ -497,6 +498,14 @@ export default function AccountRoot() {
     [guest, setGuest] = useState(() => isTaskReviewMode() || resumeDeviceGameOffline());
   const [deviceGame, setDeviceGame] = useState<GameState | null>(null);
   useEffect(() => onAuthStateChanged(auth, setUser), []);
+  useEffect(() => {
+    function resumeGuest() {
+      if (!user && !guest) { rememberDeviceGame(true); setGuest(true); }
+    }
+    window.addEventListener('pyl-guest-reminder', resumeGuest);
+    if (guest || user !== undefined) setAlarmOwner(guest ? 'local' : user?.uid ?? '');
+    return () => window.removeEventListener('pyl-guest-reminder', resumeGuest);
+  }, [guest, user]);
   if (!guest && user === undefined)
     return (
       <div className="account-screen">

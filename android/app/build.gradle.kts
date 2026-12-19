@@ -23,6 +23,7 @@ android {
 
     defaultConfig {
         applicationId = "life.playyourlife.android"
+        testInstrumentationRunner = "life.playyourlife.android.PopupCheck"
         minSdk = 26
         targetSdk = 35
         versionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
@@ -32,6 +33,7 @@ android {
     }
 
     buildFeatures { buildConfig = true }
+    testBuildType = "preview"
 
     signingConfigs {
         if (hasReleaseSigning) create("distribution") {

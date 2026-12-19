@@ -1,0 +1,37 @@
+dialog.pyl-alarm {
+  position: fixed; inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0;
+  margin: 0 auto; padding: 7px 10px 14px; box-sizing: border-box;
+  width: min(440px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto; overscroll-behavior: contain; color: #f7fbff;
+  background: linear-gradient(155deg,#152b4b,#09182f) !important; border: 1px solid #ffda7c !important;
+  border-radius: 24px; box-shadow: 0 6px 26px #020e2366; text-align: left;
+}
+.pyl-alarm::backdrop { background: #020b2066; backdrop-filter: blur(3px); }
+.pyl-alarm header, .pyl-alarm-list { display:flex; gap: 8px; align-items:center; padding-left: 9px; font-size: 15px; font-weight: 600; }
+.pyl-alarm header { color:#ffda7c; }
+.pyl-alarm header svg { flex: none; }
+.pyl-alarm button { display:flex; align-items:center; justify-content:center; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer; transition:transform .14s; }
+.pyl-alarm button:focus-visible { outline:2px solid #80d5ff; outline-offset: -2px; }
+.pyl-alarm button:active { transform:scale(.96); }
+.pyl-alarm header button { margin-left:auto; min-width:44px; min-height:44px; border-radius:50%; color:#a0b2ca; }
+.pyl-alarm .pyl-alarm-title { display:block; padding: 0 9px; text-align:left; font-size: clamp(21px,6.6vw,27px); line-height:1.2; font-weight:700; overflow-wrap:anywhere; max-height:26dvh; overflow-y:auto; }
+.pyl-alarm-list { margin: 10px 0 16px; color:#98c9f8; font-size:14px; }
+.pyl-alarm-actions, .pyl-alarm-delays { display:grid; gap:6px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.pyl-alarm-actions button, .pyl-alarm-delays button {
+  flex-direction:column; gap:4px; padding:7px 1px; border:1px solid #2e5075;
+  border-radius:18px; background:linear-gradient(#1c395e,#102442); min-height:86px;
+  font-size:clamp(12px,3.55vw,15px); font-weight:650; line-height:1.15; overflow-wrap:anywhere;
+}
+.pyl-alarm-actions button:last-child { background:linear-gradient(145deg,#ffe38a,#efb34d); border-color:#ffe698; color:#0a1c37; }
+.pyl-alarm-actions span { font-size:29px; }
+.pyl-alarm-actions small { color:#9dcaf3; }
+.pyl-alarm-delays { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.pyl-alarm-delays button { min-height:45px; border-radius:14px; }
+.pyl-alarm-delays button:first-child { grid-column:1/-1; background:transparent; color:#ffda7c; border:0; }
+@media (min-width: 760px) { dialog.pyl-alarm { margin-right:24px; bottom:24px; } }
+@media (prefers-reduced-motion:no-preference) {
+  dialog.pyl-alarm[open] { animation: pyl-alarm-in .2s ease-out; }
+  @keyframes pyl-alarm-in { from { opacity:0; transform:translateY(12px); } }
+}
+.pyl-alarm [role="alert"] { color:#ffda7c; font-size:14px; margin:4px 9px 14px; }

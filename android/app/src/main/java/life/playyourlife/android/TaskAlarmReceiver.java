@@ -294,7 +294,7 @@ final class TaskScheduler {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(open(token, "open")).setDeleteIntent(dismiss(token, 0))
             .addAction(new Notification.Action.Builder(null, "Отсрочка 15 мин", dismiss(token, 15)).build())
-            .addAction(new Notification.Action.Builder(null, "🍅 25 мин", open(token, "focus")).build())
+            .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(context, R.drawable.focus_rocket), "Фокус", open(token, "focus")).build())
             .addAction(finish.build());
         notifications.notify(token, 2, note.build());
         if (foreground == null && Settings.canDrawOverlays(context)

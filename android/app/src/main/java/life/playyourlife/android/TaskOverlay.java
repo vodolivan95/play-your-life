@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 /** Optional, transient window. A private notification remains available after timeout. */
@@ -106,7 +107,7 @@ final class TaskOverlay {
                 button(String.valueOf(delay), "мин", false, b -> resolve(delay));
             }
         });
-        button("🍅", "Помидор\n25 мин", false, v -> open("focus"));
+        button(null, "Фокус", false, v -> open("focus"));
         button("✓", "Завершить", true, v -> open("finish"));
     }
 
@@ -126,9 +127,17 @@ final class TaskOverlay {
         button.setMinimumHeight(dp(88));
         button.setPadding(0,dp(5),0,dp(5));
         button.setBackground(gold ? surface(0xffffe38a, 0xffefb34d, 0xffffe698, 18)
-            : surface(0xff1c395e, 0xff102442, 0xff2e5075, 18));
+            : surface(0xff284977, 0xff112442, 0xff5d8abf, 18));
         int ink = gold ? 0xff0a1c37 : Color.WHITE;
-        button.addView(label(icon, 25, ink));
+        if (icon == null) {
+            var rocket = new ImageView(context);
+            rocket.setImageResource(R.drawable.focus_rocket);
+            button.addView(rocket, dp(48), dp(48));
+        } else {
+            var symbol = label(icon, 27, ink);
+            symbol.setGravity(Gravity.CENTER);
+            button.addView(symbol, -1, dp(48));
+        }
         var caption = label(text, context.getResources().getConfiguration().screenWidthDp < 360 ? 12 : 14, ink);
         caption.setGravity(Gravity.CENTER);
         button.addView(caption);

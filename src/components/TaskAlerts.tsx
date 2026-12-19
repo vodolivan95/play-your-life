@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { GameState, Quest } from '../game';
-import { startFocus } from '../focusSessions';
+import ReminderFocus from './ReminderFocus';
+import FocusGlass from './FocusGlass';
 import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, syncAndroidAlarms } from '../androidBridge';
 import { reminderTime, snoozeChoices, taskSchedule, webAlarmQueue } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
@@ -83,6 +84,7 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
   // Reparse floating calendar times after a timezone change.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const schedule = useMemo(() => taskSchedule(state.quests, owner), [owner, state.quests, zone]);
+  const [focusKey, setFocusKey] = useState<string>();
   const [failure, setFailure] = useState<{ key: string; message: string }>();
   useEffect(() => {
     if (inAndroidApp) syncAndroidAlarms(owner, schedule);
@@ -94,39 +96,49 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
   const visible = schedule.filter(r => inAndroidApp
     ? rows.some(item => item.key === r.key && !item.command) : web.active.includes(r.key));
 
-  function execute(alarm: TaskAlarm, action: 'open' | 'finish' | 'focus') {
+  function execute(alarm: TaskAlarm, action: 'open' | 'finish') {
     const task = state.quests.find(q => q.id === alarm.taskId);
     if (!task) return;
     if (action === 'open') { onOpen(task.id); return; }
-    if (action === 'finish') return onFinish(task);
-    if (state.focusSession) {
-      return state.focusSession.taskId === task.id ? 'Фокус по этой задаче уже начат.' : 'Сначала заверши текущую сессию фокуса.';
-    }
-    const id = crypto.randomUUID();
-    const now = new Date();
-    onChange(current => {
-      if (current.focusSession || !taskSchedule(current.quests, owner).some(r => r.key === alarm.key)) return current;
-      return startFocus(current, { taskId: task.id, minutes: 25 }, now, id);
-    });
-    notify('🍅 Фокус запущен на 25 минут');
+    return onFinish(task);
   }
 
   // Resolve only the exact occurrence for the loaded account, never an id from an external URL.
   useEffect(() => {
     const item = rows.find(row => row.command && !handled.current.has(row.token));
     if (!item?.command) return;
-    handled.current.add(item.token);
     const alarm = schedule.find(r => r.key === item.key);
-    const reason = alarm && execute(alarm, item.command);
+    if (alarm && item.command === 'focus') return;
+    handled.current.add(item.token);
+    const reason = alarm && item.command !== 'focus' && execute(alarm, item.command);
     if (!alarm) notify('Это напоминание уже неактуально.');
     if (reason) queueMicrotask(() => setFailure({ key: item.key, message: reason }));
     resolveAndroidAlarm(item.token, 0, !!reason);
   });
 
+  const command = rows.find(row => row.command === 'focus');
+  const selected = command ? schedule.find(r => r.key === command.key) : visible.find(r => r.key === focusKey);
+  const target = selected && state.quests.find(q => q.id === selected.taskId);
+  if (selected && target) {
+    const leave = (message?: string) => {
+      setFocusKey(undefined);
+      if (command) handled.current.add(command.token);
+      if (message) {
+        const token = rows.find(r => r.key === selected.key)?.token;
+        if (token) resolveAndroidAlarm(token);
+        else web.dismiss(selected.key, 0);
+        notify(message);
+      } else if (command) resolveAndroidAlarm(command.token, 0, true);
+    };
+    return <ReminderFocus key={selected.key} owner={owner} alarm={selected} state={state} task={target}
+      onChange={onChange} onBack={() => leave()} onStarted={leave} />;
+  }
+
   const alarm = visible[0];
   if (!alarm) return null;
   return <AlertCard key={alarm.key} alarm={alarm} count={visible.length}
     error={failure?.key === alarm.key ? failure.message : undefined} act={action => {
+    if (action === 'focus') { setFocusKey(alarm.key); return; }
     const reason = typeof action === 'string' && execute(alarm, action);
     if (reason) { setFailure({ key: alarm.key, message: reason }); return; }
     setFailure(undefined);
@@ -161,8 +173,8 @@ function AlertCard({ alarm, count, act, error }: {
       <button onClick={() => setChoose(false)}>← Назад</button>
       {snoozeChoices.map(n => <button key={n} onClick={() => act(n)}>{n} мин</button>)}
     </div> : <div className="pyl-alarm-actions">
-      <button onClick={() => setChoose(true)}><Icon name="clock" size={30} />Отсрочка</button>
-      <button aria-label="Запустить помидор на 25 минут" onClick={() => act('focus')}><span aria-hidden="true">🍅</span>Помидор<small>25 мин</small></button>
+      <button onClick={() => setChoose(true)}><Icon name="clock" size={34} />Отсрочка</button>
+      <button onClick={() => act('focus')}><FocusGlass size={48} />Фокус</button>
       <button onClick={() => act('finish')}><Icon name="check" size={32} />Завершить</button>
     </div>}
   </dialog>;

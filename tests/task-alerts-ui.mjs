@@ -88,8 +88,6 @@ try {
         window.sendAlarms('local', cmd);
         window.sendAlarms('local', cmd);
       }, width === 320 ? 'finish' : 'focus');
-      await page.waitForFunction(() => window.commands.some(c => c.token === 'new'));
-      assert.equal(await page.evaluate(() => window.commands.filter(c => c.token === 'new').length), 1);
     } else {
       assert.deepEqual(await page.evaluate(() => window.pulses), [[220, 100, 300]]);
       await card.getByText('Отсрочка').click();
@@ -99,7 +97,45 @@ try {
       await page.locator('.mobile-nav, main').first().waitFor({ state: 'attached' });
       await page.clock.fastForward(301000);
       await card.waitFor();
-      await card.getByRole('button', { name: width === 320 ? 'Завершить' : /Запустить помидор/ }).click();
+      await card.getByRole('button', { name: width === 320 ? 'Завершить' : 'Фокус' }).click();
+    }
+    const stopwatch = width === 1280;
+    if (width !== 320) {
+      const focus = page.locator('dialog.rf-dialog[open]');
+      await focus.waitFor();
+      assert.ok(!(await saved()).focusSession, 'Таймер ждёт нажатия «Начать»');
+      assert.equal(await focus.getByLabel('Минуты помо', { exact: true }).inputValue(), '25');
+      const capture = async view => {
+        assert.ok(await focus.evaluate(el => el.scrollWidth <= el.clientWidth));
+        await page.screenshot({ animations: 'disabled', path: 'work/task-alerts/' + width + '-' + view + '.png' });
+      };
+      await capture('pomo');
+      await focus.getByText('Секундомер', { exact: true }).click();
+      await focus.getByText('00:00', { exact: true }).waitFor();
+      await capture('stopwatch');
+      const estimate = focus.getByRole('button', { name: 'Оценка', exact: true });
+      await estimate.click();
+      await focus.getByLabel('Количество помидоров', { exact: true }).fill('2');
+      await focus.getByText('2 × 25 мин = 50 мин').waitFor();
+      await capture('count');
+      await focus.getByText('ОК', { exact: true }).click();
+      await page.waitForFunction(() => JSON.parse(localStorage.getItem('play-your-life-v1')).quests[0].estimateMinutes === 50);
+      await estimate.click();
+      await focus.getByText('Предполагаемая длительность').click();
+      await focus.getByLabel('Часы', { exact: true }).fill('1');
+      await focus.getByLabel('Минуты оценки', { exact: true }).fill('30');
+      await capture('duration');
+      await focus.getByText(stopwatch ? 'Отмена' : 'ОК', { exact: true }).click();
+      if (!stopwatch) {
+        await focus.getByText('Помо', { exact: true }).click();
+        await focus.getByLabel('Увеличить — Минуты помо').click();
+      }
+      assert.ok(!(await saved()).focusSession);
+      await focus.getByRole('button', { name: 'Начать', exact: true }).click();
+    }
+    if (native) {
+      await page.waitForFunction(() => window.commands.some(c => c.token === 'new'));
+      assert.equal(await page.evaluate(() => window.commands.filter(c => c.token === 'new').length), 1);
     }
     await page.waitForFunction(() => {
       const state = JSON.parse(localStorage.getItem('play-your-life-v1'));
@@ -109,7 +145,9 @@ try {
     if (width === 320) assert.ok(result.quests[0].done);
     else {
       assert.equal(result.focusSession.taskId, seed.quests[0].id);
-      assert.equal(result.focusSession.plannedSeconds, 1500);
+      assert.equal(result.quests[0].estimateMinutes, stopwatch ? 50 : 90);
+      if (stopwatch) assert.equal(result.focusSession.mode, 'stopwatch');
+      else assert.equal(result.focusSession.plannedSeconds, 26 * 60);
       assert.ok(!result.quests[0].done);
     }
     assert.equal(result.quests[0].startsAt, seed.quests[0].startsAt);

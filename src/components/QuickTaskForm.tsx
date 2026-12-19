@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { TaskLabel } from '../game';
 import { parseQuickTask, type QuickInput } from '../quickTask';
 import { repeatLabels } from '../taskSettings';
@@ -15,11 +15,15 @@ function stamp(value: string) {
 export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onClose }: {
   ownerId: string;
   labels?: TaskLabel[];
-  onSave: (task: QuickInput) => void;
+  onSave: (task: QuickInput, again: boolean) => void;
   onAdvanced: (task: QuickInput) => void;
   onClose: () => void;
 }) {
   const [name, setName] = useDeviceSetting(`pyl-quick-task:${ownerId}`, '', isDraftName);
+  const [steps, setSteps] = useDeviceSetting('pyl-quick-steps:' + ownerId, '', (v): v is string => typeof v === 'string' && v.length <= 4000);
+  const items = steps.split(/\r?\n/).map(s => s.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, '')).filter(Boolean);
+  const invalid = items.length > 30 || items.some(s => s.length > 100);
+  const input = useRef<HTMLTextAreaElement>(null);
   const [literal, setLiteral] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const parsed = parseQuickTask(name, now, labels);
@@ -33,21 +37,30 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
     task.priority && (task.planning?.urgent ? 'Критичный' : task.priority === 'high' ? 'Высокий' : 'Низкий'),
     task.labelId && '#' + labels?.find(l => l.id === task.labelId)?.name,
     task.estimateMinutes && task.estimateMinutes + ' мин',
-    advance ? 'Сигнал за ' + (advance === 1440 ? 'сутки' : advance + ' мин') : task.dueAt?.includes('T') && 'Сигнал в момент начала',
+    task.pinned && 'Закреплена',
+    task.details?.reminders?.length === 0 ? 'Без сигнала' : advance ? 'Сигнал за ' + (advance === 1440 ? 'сутки' : advance + ' мин') : task.dueAt?.includes('T') && 'Сигнал в момент начала',
   ].filter(Boolean);
   function edit(value: string) {
     setName(value);
     setNow(new Date());
   }
+  function commit(mode: 'save' | 'more' | 'edit') {
+    if (invalid || (!task.name && mode !== 'edit')) return;
+    const draft = items.length ? { ...task, subtasks: items.map(title => ({ id: crypto.randomUUID(), title, done: false })) } : task;
+    if (mode === 'edit') onAdvanced(draft);
+    else onSave(draft, mode === 'more');
+    setName('');
+    setSteps('');
+    setLiteral(false);
+    if (mode === 'more') input.current?.focus();
+  }
   return <ScreenDialog label="Быстрая задача" className="quick-task-dialog" onClose={onClose}>
     <form className="panel quick-task-form" onSubmit={event => {
       event.preventDefault();
-      if (!task.name) return;
-      onSave(task);
-      setName('');
+      commit('save');
     }}>
       <div className="quick-heading"><strong>Быстрая задача</strong><button type="button" className="text-button" aria-label="Закрыть" onClick={onClose}>×</button></div>
-      <label>Название задачи<textarea required autoFocus rows={2} enterKeyHint="done" maxLength={100} value={name}
+      <label>Название задачи<textarea ref={input} required autoFocus rows={2} enterKeyHint="done" maxLength={100} value={name}
         placeholder="Созвон завтра в 10:30" onChange={event => edit(event.target.value.replace(/[\n\r]/g, ' '))}
         onKeyDown={event => {
           if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -55,24 +68,31 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
             event.currentTarget.form?.requestSubmit();
           }
         }} /></label>
+      {name.length >= 75 && <small aria-live="polite">{name.length} из 100 символов</small>}
       {!literal && !parsed.dueAt && <div className="quick-picks">{['Сегодня', 'Завтра', 'Через 30 мин'].map(token =>
         <button key={token} type="button" disabled={!name.trim() || name.trim().length + token.length >= 100}
           onClick={() => edit(name.trim() + ' ' + token.toLowerCase())}>{token}</button>)}</div>}
       <div aria-live="polite">{!literal && detected && <div className="quick-preview">
         <strong>{task.name}</strong><div>{preview.map(value => <span key={String(value)}>{value}</span>)}</div>
-        {task.dueAt?.includes('T') && Date.parse(task.startsAt || task.dueAt) - (advance || 0) * 60000 < now.getTime() && <small>Время сигнала уже прошло. Проверь дату.</small>}
+        {task.details?.reminders?.length !== 0 && task.dueAt?.includes('T') && Date.parse(task.startsAt || task.dueAt) - (advance || 0) * 60000 < now.getTime() && <small>Время сигнала уже прошло. Проверь дату.</small>}
       </div>}</div>
       {(detected || literal) && <button className="text-button" type="button" onClick={() => setLiteral(!literal)}>
         {literal ? 'Распознать параметры' : 'Оставить всё в названии'}</button>}
+      <details className="quick-help quick-steps" open={steps ? true : undefined}><summary>Чек-лист{items.length ? ' · ' + items.length : ''}</summary>
+        <textarea aria-label="Пункты чек-листа" rows={3} maxLength={4000} placeholder="Вставь по одному пункту в строке" value={steps} onChange={e => setSteps(e.target.value)} />
+        {invalid && <small role="alert">До 30 пунктов, каждый до 100 символов.</small>}
+        {steps && <button className="text-button" type="button" onClick={() => setSteps('')}>Очистить пункты</button>}
+      </details>
       <details className="quick-help"><summary>Как вводить в одну строку</summary>
         <p>Созвон в пятницу 10:00–11:30 за 15 мин</p>
         <p>Отчёт 25.12 на 40 мин !! #Работа</p>
-        <p>Подойдут «через 2 часа», «послезавтра», «каждый день», «по будням», «каждую неделю», «каждый месяц». Для сигнала укажи время и «за 15 мин», «за 1 час» или «за 24 часа».</p>
+        <p>Можно указать «5 мая», «пт в 9», «через 3 дня», «через 2 недели». Подойдут «через 2 часа», «послезавтра», «каждый день», «по будням», «каждую неделю», «каждый месяц». Для сигнала укажи время и опережение от минуты до 30 дней, например «за 10 мин». Команда «без сигнала» отключит его, «!закрепить» закрепит задачу.</p>
         <p>! низкий, !! высокий, !!! критичный. Используй существующую метку, например #«Мой дом».</p>
       </details>
       <div className="quick-task-actions">
-        <button type="button" className="secondary-button" onClick={() => { onAdvanced(task); setName(''); }}>Все поля</button>
-        <button type="submit" className="primary-button" disabled={!task.name}>Сохранить</button>
+        <button type="button" className="secondary-button" disabled={invalid} onClick={() => commit('edit')}>Все поля</button>
+        <button type="submit" className="primary-button" disabled={!task.name || invalid}>Сохранить</button>
+        {task.name && <button type="button" className="text-button" style={{gridColumn:'1 / -1'}} disabled={invalid} onClick={() => commit('more')}>Сохранить и добавить ещё</button>}
       </div>
     </form>
   </ScreenDialog>;

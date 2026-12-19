@@ -1125,10 +1125,10 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         </div>
         <MobileNav owner={owner} ownerId={userId ?? 'local'} page={page} state={state} todayTaskCount={todayTaskCount} onNavigate={id => navigate(id, true)} onMode={switchMode} />
         {modal === 'quick-task' && <Suspense fallback={null}><QuickTaskForm labels={state.taskLabels} ownerId={userId ?? 'local'} onClose={closeModal}
-          onSave={task => {
+          onSave={(task, again) => {
             const id = crypto.randomUUID();
             setState(current => saveCustomQuest(current, { ...task, sphere: selected ?? 'tasks', difficulty: 'Simple' }, userId ?? 'local', id));
-            setModal(null);
+            if (!again) setModal(null);
             notify(task.dueAt ? 'Задача добавлена в календарь' : 'Задача добавлена без даты', { label: 'Открыть задачу', run: () => setSphereTaskId(id) });
           }}
           onAdvanced={task => { setQuestTemplate(task); setQuestSphere(selected ?? 'tasks'); setModal('quest'); }} /></Suspense>}

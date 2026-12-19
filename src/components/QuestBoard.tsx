@@ -226,7 +226,7 @@ export default function QuestBoard({
           ownerId={ownerId}
           onOpen={setOpenTask}
           onChange={onChange}
-          onCreate={() => onCreate({ dueAt: today })}
+          onCreate={initial => onCreate(initial ?? { dueAt: today })}
           onComplete={q => (q.targetValue ?? 1) > 1 ? startProgress(q) : finish(q, 1)}
           onMove={(q, day) => {
             try {

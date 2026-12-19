@@ -9,6 +9,8 @@ import TaskLabelBadge from './TaskLabelBadge';
 import TaskReorderList from './TaskReorderList';
 import { reorderTaskList } from '../planning';
 import './GoalTaskList.css';
+import TaskBatch from './TaskBatch';
+import { applyBatch, batchActions } from '../taskBatch';
 import SmartFilters from './SmartFilters';
 import { initialList, smartTasks, deadlineText, type SmartList } from '../smartTasks';
 
@@ -38,7 +40,7 @@ export default function GoalTaskList({ ownerId, state, quests, today, pendingTas
     if (!ids.length || !/^\d{4}-\d{2}-\d{2}$/.test(moveDay)) return;
     const change = (current: GameState) => ids.reduce((result, id) => {
       const task = result.quests.find(q => q.id === id);
-      if (!task || task.done || task.wontDo || task.planning?.archivedAt) throw new Error('В списке есть недоступная задача. Проверь выбор.');
+      if (!task || (task.ownerId && task.ownerId !== ownerId) || task.done || task.wontDo || task.planning?.archivedAt) throw new Error('В списке есть недоступная задача. Проверь выбор.');
       const day = calendarItem(task)?.day;
       const shiftDays = day ? (Date.parse(moveDay) - Date.parse(day)) / 86400000 : 0;
       return day ? shiftDays ? updateTaskSettings(result, id, { shiftDays }) : result : updateTaskSettings(result, id, { dueAt: moveDay });
@@ -107,6 +109,23 @@ export default function GoalTaskList({ ownerId, state, quests, today, pendingTas
           {visiblePicks.length === selectable.length && selectable.length > 0 ? 'Снять выбор' : 'Выбрать все найденные'}</button>
           <label>Перенести на <input type="date" value={moveDay} onChange={event => setMoveDay(event.target.value)} /></label><button type="button" className="primary-button" disabled={!visiblePicks.length || !moveDay} onClick={() => move(visiblePicks)}>Перенести ({visiblePicks.length})</button></>}
       </div>
+      {picked && <TaskBatch tasks={shown.filter(q => visiblePicks.includes(q.id))}
+        invert={() => setPicked(selectable.filter(id => !visiblePicks.includes(id)))}
+        apply={(action,value) => {
+          try {
+            const next = applyBatch(state, ownerId, visiblePicks, action, value);
+            onChange(current => {
+              if (current === state) return next;
+              if (current.quests !== state.quests) {
+                queueMicrotask(() => setMoveStatus('Список изменился. Повтори действие.'));
+                return current;
+              }
+              return applyBatch(current, ownerId, visiblePicks, action, value);
+            });
+            setPicked(null);
+            setMoveStatus(batchActions[action] + ' · ' + visiblePicks.length);
+          } catch (error) { setMoveStatus((error as Error).message); }
+        }} />}
       {moveStatus && <p role="status">{moveStatus}</p>}
       {withoutDate.length > 0 && <details className="gtl-goal">
         <summary>Без даты · {withoutDate.length}</summary>

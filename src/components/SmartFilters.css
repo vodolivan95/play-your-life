@@ -23,3 +23,20 @@
   .gtl-smart .gtl-due small { display:inline; margin-left:6px }
   .gtl-smart .gtl-done select,.gtl-smart .gtl-filter button { min-height:44px }
 }
+.daily-batch { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px; background:#8296ac0d; border:1px solid #879cc44f; border-radius:16px; font-size:14px; min-width:0 }
+.daily-batch small { flex-basis:100%; overflow-wrap:anywhere; font-size:13px }
+.daily-batch :is(label,select) { min-width:0; max-width:100% }
+.daily-batch label input { width:95px }
+.daily-batch button:last-child { background:#3384ef18; border-color:#4f9ef1 }
+:root[data-theme=dark] .daily-batch button:last-child { background:#ffcb4217; color:#ffda8b; border-color:#ffcd6a }
+.daily-batch button:disabled { opacity:.55 }
+.smart-tags > div button + button { font-size:17px; min-width:44px }
+.smart-list input[type=date] { width:100% }
+.gtl-smart .gtl-name { flex-wrap:wrap }
+.gtl-smart .gtl-name > span:first-child { white-space:normal; overflow-wrap:anywhere }
+.gtl-smart .gtl-row { grid-template-columns:minmax(0,1fr) auto auto }
+@media(max-width:500px){
+  .gtl-smart .gtl-row { grid-template-columns:minmax(0,1fr) auto }
+  .gtl-smart .quick-task-actions label { display:grid; min-width:0; max-width:100% }
+  .gtl-smart .quick-task-actions input { max-width:100%; min-width:0 }
+}

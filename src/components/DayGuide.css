@@ -1,0 +1,28 @@
+.day-guide { display:grid; gap:7px; grid-template-columns:minmax(0,1fr); min-width:0; border:1px solid #7d9eca50; background:linear-gradient(125deg,#4588ec14,#929ec507); border-radius:18px; padding:14px; font-size:14px; }
+.day-gauge { display:flex; gap:14px; align-items:center }
+.day-gauge progress { min-width:0; flex:1; height:8px; border:0; border-radius:8px; overflow:hidden; background:#8296ac38; accent-color:#2875ce }
+.day-gauge progress::-webkit-progress-bar { background:#8296ac38 }
+.day-gauge progress::-webkit-progress-value { background:linear-gradient(90deg,#4cb5f2,#4e79de); border-radius:8px }
+:root[data-theme=dark] .day-gauge progress::-webkit-progress-value { background:linear-gradient(90deg,#ffad41,#ffe897) }
+.day-guide :is(button,input,select),.daily-batch :is(button,select,input) { min-width:0; max-width:100%; min-height:44px; padding:8px 10px; font:inherit; border-radius:12px; color:inherit; border:1px solid #839fc852; background:#8092b512; cursor:pointer; overflow-wrap:anywhere }
+.day-guide button { display:grid; text-align:left; gap:5px; width:100% }
+.day-guide button:active,.daily-batch button:active { background:#4e8bee36 }
+.day-guide details button { margin-top:6px }
+.day-guide summary { cursor:pointer; min-height:44px; padding:12px 0 }
+.day-guide .day-now,.day-guide .day-next { background:#197dec0e }
+.day-guide b { color:#1e609e; font-weight:600 }
+.day-guide small { font-size:13px; line-height:1.45; opacity:.88 }
+.day-collisions summary { color:#a54326 }
+:root[data-theme=dark] .day-collisions summary { color:#ffb38d }
+:root[data-theme=dark] .day-guide b { color:#ffda8b }
+:root[data-theme=dark] :is(.day-guide,.daily-batch) option { background:#132440 }
+.day-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:8px }
+.day-range label { min-width:0; display:grid; gap:4px }
+.gtl-today .gtl-context { grid-column:1/-1; overflow-wrap:anywhere; color:inherit; opacity:.85; font-size:12px }
+.gtl-today .gtl-item { min-width:0 }
+.gtl-today .gtl-row-tools[open] { grid-column:1/-1; display:grid; z-index:auto }
+.gtl-today .gtl-row-tools[open] summary { justify-self:end }
+.gtl-today .gtl-row-tools > div { position:static; width:100%; box-shadow:none; grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr)) }
+.gtl-today .gtl-row-tools :is(button,input) { min-width:0; min-height:44px; font:inherit; font-size:13px; border:1px solid #8497b645; background:#8497b615; color:inherit; border-radius:10px; padding:6px }
+.gtl-today .gtl-row-tools input { grid-column:1/-1 }
+.gtl-today .gtl-due { overflow-wrap:anywhere }

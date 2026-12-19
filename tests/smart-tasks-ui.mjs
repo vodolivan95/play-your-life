@@ -7,7 +7,7 @@ import { saveCustomQuest } from '../src/personalQuests.ts';
 
 const url = 'http://127.0.0.1:5186/';
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5186', '--strictPort'], { stdio: 'ignore' });
-let browser;
+let browser, activePage;
 try {
   let ready = false;
   for (let i = 0; i < 180 && server.exitCode === null; i++) {
@@ -20,7 +20,7 @@ try {
   for (const width of [412, 320, 1366]) {
     const mobile = width < 500;
     const page = await browser.newPage({ viewport: { width, height: width === 320 ? 640 : 883 }, isMobile: mobile, hasTouch: mobile, timezoneId: 'Europe/Moscow' });
-    page.setDefaultTimeout(18000);
+    activePage = page; page.setDefaultTimeout(18000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
@@ -45,6 +45,7 @@ try {
     };
     const fits = async locator => assert.ok(await locator.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
       el.getBoundingClientRect().right <= innerWidth + 1 && el.getBoundingClientRect().left >= -1), 'width ' + width);
+    await page.clock.install({ time: new Date('2026-12-22T09:00:00+03:00') });
     await signIn();
     await button(page,'Быстрая задача').first().click();
     const quick = page.locator('.quick-task-form');
@@ -89,8 +90,59 @@ try {
     await button(filters,'Работа на неделю').click();
     assert.equal(await list.locator('.gtl-row').count(),1);
     await list.locator('.gtl-row').getByText('Созвон',{exact:true}).waitFor();
+    await filters.getByRole('button',{name:/^Фильтры/}).click();
+    await button(filters,'Изменить список «Работа на неделю»').click();
+    await filters.getByLabel('Название умного списка').fill('Рабочее утро');
+    await filters.getByLabel('Время',{exact:true}).selectOption('morning');
+    await button(filters,'Обновить').click();
+    await button(filters,'Рабочее утро').waitFor();
+    await button(list,'Выбрать несколько').click();
+    await button(list,'Выбрать все найденные').click();
+    const batch = list.locator('.daily-batch');
+    await fits(batch);
+    await batch.getByLabel('Действие с выбранными').selectOption('review');
+    page.once('dialog',d=>d.accept());
+    await button(batch,'Применить к выбранным').click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('play-your-life-v1')).quests.at(-1).planning?.needsReview);
+    assert.ok(!await page.evaluate(() => JSON.parse(localStorage.getItem('play-your-life-v1')).quests[0].planning?.needsReview));
+    await button(page.locator('.pyl-quest-modes'),'Задачи на сегодня').click();
+    await button(page.locator('.pyl-quest-board'), 'Быстрая задача').click();
+    await quick.getByLabel('Название задачи').fill('Письмо сегодня 10:00–11:00 за 12 мин');
+    await quick.locator('.quick-steps summary').click();
+    await quick.getByLabel('Пункты чек-листа').fill('1. Вставить цифры\n2. Проверить вложение');
+    await button(quick,'Сохранить и добавить ещё').click();
+    assert.equal(await quick.getByLabel('Название задачи').inputValue(),'');
+    await quick.getByLabel('Название задачи').fill('Встреча сегодня 10:30–12:00');
+    await button(quick,'Сохранить').click();
+    const guide = page.locator('.day-guide');
+    await guide.getByText('Пересечения в расписании · 2').waitFor();
+    await guide.getByText(/Свободное время/).click();
+    await guide.getByLabel('Нужно').selectOption('25');
+    await fits(guide);
+    await guide.scrollIntoViewIfNeeded();
+    await page.screenshot({path:'work/smart-tasks/today-' + width + '.png'});
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('play-your-life-v1')).quests);
+    assert.deepEqual(saved.at(-2).subtasks.map(s => s.title), ['Вставить цифры','Проверить вложение']);
+    assert.ok(!saved.at(-1).subtasks);
+    await page.locator('.gtl-today .gtl-row').filter({hasText:'Письмо'}).click();
+    const editor = page.locator('.twin');
+    await editor.getByRole('tab',{name:/Планирование/}).click();
+    await button(editor,'Завтра').first().click();
+    assert.equal(await editor.getByLabel('Дата начала',{exact:true}).inputValue(),'2026-12-23');
+    assert.equal(await editor.getByLabel('Время начала',{exact:true}).inputValue(),'10:00');
+    await button(editor.locator('.daily-length'),'45 мин').click();
+    assert.equal(await editor.getByLabel('Время окончания',{exact:true}).inputValue(),'10:45');
+    await editor.locator('.daily-custom summary').click();
+    await editor.getByLabel('За сколько напомнить').fill('35');
+    await button(editor,'Добавить сигнал').click();
+    await editor.getByText(/09:25/).first().waitFor();
+    await fits(editor.locator('.twin-reminders'));
+    await button(editor,'Выключить все').click();
+    await editor.getByText(/Сигнал выключен/).waitFor();
+    await button(editor,'Вернуть автосигнал').click();
+    await editor.getByText(/Сигнал в 10:00 включён/).waitFor();
     assert.deepEqual(errors,[]);
     await page.close();
     console.log('Quick input and saved filters OK at',width);
   }
-} finally { await browser?.close(); server.kill(); }
+} catch (error) { await activePage?.screenshot({path:"work/smart-tasks/failed.png"}).catch(() => {}); throw error; } finally { await browser?.close(); server.kill(); }

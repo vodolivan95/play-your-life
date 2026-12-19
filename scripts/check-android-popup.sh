@@ -51,3 +51,31 @@ for mode in yes no; do
   timeout 90 adb shell am instrument -w -e overlay "$mode" "$app.test/$app.PopupCheck" | tee "$RUNNER_TEMP/popup.txt"
   grep -q 'POPUP_PASS' "$RUNNER_TEMP/popup.txt"
 done
+
+# Test a cold delivery on the launcher. Android's explicit force-stop clears alarms.
+adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+timeout 60 adb shell am instrument -w -e overlay cold "$app.test/$app.PopupCheck" | tee "$RUNNER_TEMP/cold.txt"
+grep -q 'POPUP_ARMED' "$RUNNER_TEMP/cold.txt"
+adb shell am kill --user current "$app"
+sleep 2
+if adb shell pidof "$app"; then echo 'Process still alive before deadline'; exit 1; fi
+if adb shell cmd notification list | grep -F "|$app|2|"; then echo 'Unexpected previous notification'; exit 1; fi
+echo 'POPUP_COLD: no running application process or task notification before alarm'
+for n in {1..50}; do
+  if adb shell cmd notification list | grep -F "|$app|2|" >/dev/null; then
+    adb shell dumpsys window windows > "$RUNNER_TEMP/cold-window.txt"
+    if grep -F 'PLAY YOUR LIFE' "$RUNNER_TEMP/cold-window.txt" >/dev/null &&
+       grep -F 'APPLICATION_OVERLAY' "$RUNNER_TEMP/cold-window.txt" >/dev/null; then
+      pid=$(adb shell pidof "$app")
+      echo "POPUP_COLD_PASS new pid=$pid, task notification and overlay on launcher"
+      exit 0
+    fi
+  fi
+  sleep 1
+done
+echo 'No task popup after cold start'
+adb shell cmd notification list
+adb shell dumpsys window windows | grep -E 'PLAY YOUR LIFE|APPLICATION_OVERLAY|life.playyourlife.android' || true
+exit 1

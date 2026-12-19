@@ -35,9 +35,11 @@ public final class PopupCheck extends Instrumentation {
     private static final String TITLE = "Проверка интервала";
     private final StringBuilder trace = new StringBuilder();
     private boolean overlay;
+    private boolean cold;
 
     @Override public void onCreate(Bundle args) {
-        overlay = "yes".equals(args.getString("overlay"));
+        cold = "cold".equals(args.getString("overlay"));
+        overlay = cold || "yes".equals(args.getString("overlay"));
         start();
     }
 
@@ -114,7 +116,7 @@ public final class PopupCheck extends Instrumentation {
             check(notifications.getCurrentInterruptionFilter() == NotificationManager.INTERRUPTION_FILTER_ALL, "DND");
             var channel = TaskScheduler.channel(c);
             check(channel.getImportance() == NotificationManager.IMPORTANCE_HIGH && channel.shouldVibrate(), "channel");
-            long trigger = System.currentTimeMillis() + 6000;
+            long trigger = System.currentTimeMillis() + (cold ? 20000 : 6000);
             long start = trigger + (overlay ? 15 * 60000 : 0), end = start + 90 * 60000;
             // A new occurrence must not inherit the previous run's snoozed token.
             String key = new JSONArray().put("range").put(start).put(end).put(overlay ? 15 : 0).toString();
@@ -130,6 +132,13 @@ public final class PopupCheck extends Instrumentation {
             var scheduled = new JSONObject(prefs.getString("rows", "{}")).getJSONObject(key);
             check(scheduled.getLong("at") == trigger && !scheduled.has("token"), "unexpected schedule " + scheduled);
             check(System.currentTimeMillis() < trigger && main(PopupCheck::popup) == null, "early popup");
+            if (cold) {
+                // Leave the scheduled alarm in place and let adb verify the new process and window.
+                check(prefs.edit().commit(), "failed to flush cold alarm");
+                report.putString("stream", "POPUP_ARMED pid=" + android.os.Process.myPid() + " at=" + trigger);
+                finish(Activity.RESULT_OK, report);
+                return;
+            }
             waitUntil(() -> notifications.getActiveNotifications().length == 1, "no notification from AlarmManager");
             trace.append("overlay=").append(overlay).append(", delayMs=").append(System.currentTimeMillis() - trigger).append(", ");
             var note = notifications.getActiveNotifications()[0].getNotification();

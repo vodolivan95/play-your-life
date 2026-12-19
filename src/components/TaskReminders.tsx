@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Quest } from '../game';
+import { taskRoute } from '../taskRoutes';
 import { dueTaskReminders } from '../taskReminders';
 import { showSystemNotification } from '../systemNotify';
 import { habitDate, habitDue, habitRecordedValue } from '../personalQuests';
@@ -30,7 +31,7 @@ export default function TaskReminders({ tasks, habits, history, ownerId, onOpen,
       if (!next.length) return;
       next.forEach(r => {
         fired.current.add(r.key);
-        void showSystemNotification(r.kind === 'habit' ? 'Напоминание о привычке' : '⏰ Напоминание о задаче', r.name, r.kind === 'habit' ? '#open=quests' : '#open=tasks', r.key);
+        void showSystemNotification(r.kind === 'habit' ? 'Напоминание о привычке' : '⏰ Напоминание о задаче', r.name, r.kind === 'habit' ? '#open=quests' : '#' + taskRoute(r.id), r.key);
       });
       setAlerts(old => [...old, ...next].slice(-10));
     }

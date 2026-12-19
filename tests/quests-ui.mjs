@@ -127,7 +127,7 @@ try {
     assert.equal(await page.locator(".gtl-item").count(), 1, "в списке только задача с датой на сегодня");
     assert.equal(await page.locator(".gtl-item").filter({ hasText: "Тестовая задача сегодня" }).count(), 1);
     assert.equal(
-      await page.locator(".gtl-item").filter({ hasText: /вчера|завтра|без даты/ }).count(),
+      await page.locator(".gtl-item .gtl-name").filter({ hasText: /вчера|завтра|без даты/ }).count(),
       0,
       "просроченные, будущие и бессрочные задачи не должны попадать в список на сегодня",
     );

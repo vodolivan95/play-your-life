@@ -475,6 +475,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
       userEmail={user.email}
       accountToken={() => user.getIdToken()}
       accountStatus={syncStatus}
+      pendingTaskIds={new Set(pendingRecords.filter(record => record.collection === 'quests' && record.action !== 'удаление').map(record => record.id))}
       accountTools={<>{bar}{engine.pending && <details>
         <summary>Ожидает синхронизации · {pendingRecords.length}</summary>
         {pendingRecords.map(record => <p key={`${record.collection}:${record.id}`}>

@@ -13,7 +13,7 @@ import './GoalTaskList.css';
 const filters = [['all', 'Все'], ['game', 'Игра'], ['ticktick', 'TickTick']] as const;
 const short = (day?: string) => (day ? new Date(`${day.slice(0, 10)}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : 'без срока');
 
-export default function GoalTaskList({ state, quests, today, onOpen, onChange }: { state: GameState; quests: Quest[]; today: string; onOpen: (id: string) => void; onChange: Dispatch<SetStateAction<GameState>> }) {
+export default function GoalTaskList({ state, quests, today, pendingTaskIds, onOpen, onChange }: { state: GameState; quests: Quest[]; today: string; pendingTaskIds?: ReadonlySet<string>; onOpen: (id: string) => void; onChange: Dispatch<SetStateAction<GameState>> }) {
   const [filter, setFilter] = useState<(typeof filters)[number][0]>('all');
   const [showDone, setShowDone] = useState(false);
   const [sort, setSort] = useState<'pinned' | 'manual'>('pinned');
@@ -55,7 +55,7 @@ export default function GoalTaskList({ state, quests, today, onOpen, onChange }:
       <div className={q.wontDo ? 'gtl-item is-wontdo' : q.done ? 'gtl-item is-done' : 'gtl-item'}>
         {picked && !q.done && !q.wontDo && <input type="checkbox" aria-label={`Выбрать «${q.name}»`} checked={picked.includes(q.id)} onChange={event => setPicked(event.target.checked ? [...picked, q.id] : picked.filter(id => id !== q.id))} />}
         <button type="button" className="gtl-row" onClick={() => onOpen(q.id)}>
-          <span className="gtl-name"><span>{q.pinned ? '📌 ' : ''}{q.tickTickSharedAt ? '⟳ ' : ''}{q.name}</span><TaskLabelBadge labelId={q.labelId} labels={state.taskLabels} />{focused > 0 && <small className="gtl-focus">⏱ {formatFocus(focused)}</small>}</span>
+          <span className="gtl-name"><span>{q.pinned ? '📌 ' : ''}{q.tickTickSharedAt ? '⟳ ' : ''}{q.name}</span>{pendingTaskIds?.has(q.id) && <small className="gtl-pending">На устройстве · ждёт отправки</small>}<TaskLabelBadge labelId={q.labelId} labels={state.taskLabels} />{focused > 0 && <small className="gtl-focus">⏱ {formatFocus(focused)}</small>}</span>
           <span className={late ? 'gtl-due is-late' : 'gtl-due'}>{short(calendarItem(q)?.day)}</span>
           <span className="gtl-xp">+{c.xp} XP</span>
         </button>

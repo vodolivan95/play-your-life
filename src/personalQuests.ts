@@ -53,6 +53,7 @@ export type Habit = {
   rewardCoins: number;
   rewardXp: number;
   isActive: boolean;
+  archivedAt?: string;
   currentStreak: number;
   bestStreak: number;
   totalCompletions: number;
@@ -110,6 +111,7 @@ export function saveCustomQuest(
   state: GameState,
   input: Partial<Quest> & Pick<Quest, "name" | "sphere" | "difficulty">,
   ownerId: string,
+  newId?: string,
 ): GameState {
   validateTaskEditorFields(input);
   const old = input.id
@@ -167,7 +169,7 @@ export function saveCustomQuest(
     throw new Error("Цель не может быть меньше прогресса.");
   const q: Quest = {
     ...old,
-    id: old?.id ?? crypto.randomUUID(),
+    id: old?.id ?? newId ?? crypto.randomUUID(),
     ownerId,
     sourceType: "USER_CREATED",
     details: input.details ?? old?.details,
@@ -250,6 +252,8 @@ export function duplicateQuest(
   delete copy.rewardLocked;
   delete copy.tickTickSharedAt;
   delete copy.tickTickSync;
+  delete copy.tickTickRepeatFlag;
+  delete copy.repeatParentId;
   const clean = Object.fromEntries(
     Object.entries(copy).filter(([, v]) => v !== undefined),
   ) as Quest;
@@ -487,6 +491,7 @@ export function saveHabit(
     rewardCoins,
     rewardXp: HABIT_XP,
     isActive: input.isActive ?? true,
+    archivedAt: input.isActive === false ? old?.archivedAt ?? new Date().toISOString() : undefined,
     currentStreak: old?.currentStreak ?? 0,
     bestStreak: old?.bestStreak ?? 0,
     totalCompletions: old?.totalCompletions ?? 0,

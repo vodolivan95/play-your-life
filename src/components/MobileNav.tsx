@@ -29,6 +29,7 @@ export default function MobileNav({ page, state, todayTaskCount, onNavigate, own
   const mode = lifeModeOf(page);
   const sections = moreIds.filter(id => mode === 'our' ? id !== 'city' : !mobileQuickSections.some(quick => quick === id));
   const [pinned, setPinned] = useDeviceSetting<string[]>(`pyl-more-pins:${ownerId}:${mode}`, [], isPinnedList);
+  const [visited, setVisited] = useDeviceSetting<string[]>(`pyl-more-recent:${ownerId}:${mode}`, [], isPinnedList);
   const more: MenuIconId[] = [...sections, ...(owner ? ['psychology' as const] : []), 'profile'];
   const ordered = [...more].sort((a, b) => Number(pinned.includes(b)) - Number(pinned.includes(a)));
   const [theme] = useMenuTheme();
@@ -64,6 +65,7 @@ export default function MobileNav({ page, state, todayTaskCount, onNavigate, own
     };
   }, [open]);
   const go = (id: string) => {
+    if (more.some(section => section === id)) setVisited([id, ...visited.filter(previous => previous !== id)].slice(0, 3));
     setOpen(false);
     onNavigate(id);
   };
@@ -82,6 +84,13 @@ export default function MobileNav({ page, state, todayTaskCount, onNavigate, own
             <summary>Закрепить разделы</summary>
             {more.map(id => <label key={id}><input type="checkbox" checked={pinned.includes(id)} onChange={event => setPinned(event.target.checked ? [...pinned, id] : pinned.filter(item => item !== id))} /> {navigation.find(item => item.id === id)?.label}</label>)}
           </details>
+          {visited.some(id => more.some(section => section === id)) && <div className="pyl-more-recent" role="group" aria-label="Недавние разделы">
+            <strong>Недавние</strong>
+            {visited.filter(id => more.some(section => section === id)).map(id => {
+              const label = navigation.find(item => item.id === id)?.label;
+              return <button key={id} type="button" className="text-button" aria-label={`Снова открыть ${label}`} onClick={() => go(id)}>{label}</button>;
+            })}
+          </div>}
           <div className="pyl-more-grid">
             {ordered.map((id) => (
               <button key={id} type="button" className="pyl-more-item" aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}>

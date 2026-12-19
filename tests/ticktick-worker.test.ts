@@ -343,3 +343,29 @@ test('неподтверждённое создание не повторяет�
   );
   assert.equal(attempted, 1);
 });
+
+test('повтор запроса завершает только подтверждённое наступление серии TickTick', async t => {
+  const { storage, env } = fixture();
+  await storage.put('token', { access_token: 'provider-token', expiresAt: Date.now() + 3600000 });
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const expected = { startDate: '2026-12-18T06:00:00+0000', dueDate: null, repeatFlag: 'RRULE:FREQ=DAILY' };
+  let completionCalls = 0;
+  let advanced = true;
+  globalThis.fetch = async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith('/complete') && init?.method === 'POST') {
+      completionCalls++;
+      return new Response(null, { status: 204 });
+    }
+    return Response.json({ ...expected, status: 0, startDate: advanced ? '2026-12-19T06:00:00+0000' : expected.startDate });
+  };
+  const path = '/api/project/list/task/series/complete-occurrence';
+  const complete = () => worker.fetch(request(path, 'POST', expected), env);
+  assert.equal((await complete()).status, 409);
+  assert.equal(completionCalls, 0);
+  advanced = false;
+  const responses = await Promise.all([complete(), complete()]);
+  assert.deepEqual(responses.map(response => response.status), [204, 204]);
+  assert.equal(completionCalls, 1);
+});

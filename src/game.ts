@@ -3,6 +3,7 @@ import { SPHERE_PROGRESSION_MODEL, MAX_SPHERE_LEVEL, sphereProgress } from './sp
 import { repairState, validateState } from './stateValidation.ts';
 import { questCoins, recordQuestReward } from './personalQuests.ts';
 import { dependencyBlockMessage } from './taskDependencies.ts';
+import { hash53 } from './stateFingerprint.ts';
 export const spheres = [
   {
     id: 'health',
@@ -170,6 +171,7 @@ export type Quest = {
   /** RRULE активного повторения из TickTick (поле repeatFlag Open API v1), только для чтения. Не отправляется обратно. Используется, чтобы не считать переносом автоматическое наступление следующего повторения той же связанной задачи. */
   tickTickRepeatFlag?: string;
   repeat?: 'daily' | 'weekdays' | 'weekly' | 'monthly';
+  repeatParentId?: string;
   subtasks?: { id: string; title: string; done: boolean }[];
   /** Закреплена в меню «⋯» задачи — показывается первой в списках задач. */
   pinned?: boolean;
@@ -662,6 +664,24 @@ export function award(
     ],
   };
 }
+export function questRepeatAncestors(
+  quests: readonly Quest[],
+  quest: Quest,
+): Pick<Quest, 'id' | 'tickTickRepeatFlag'>[] {
+  if (!quest.repeatParentId) return [];
+  const byId = new Map(quests.map(task => [task.id, task]));
+  const seen = new Set([quest.id]);
+  const ancestors: Pick<Quest, 'id' | 'tickTickRepeatFlag'>[] = [];
+  let id: string | undefined = quest.repeatParentId;
+  while (id && !seen.has(id)) {
+    const parent = byId.get(id);
+    ancestors.push(parent ?? { id });
+    seen.add(id);
+    id = parent?.repeatParentId;
+  }
+  return ancestors;
+}
+
 export function completeQuest(state: GameState, id: string): GameState {
   const quest = state.quests.find((q) => q.id === id);
   if (!quest || quest.done || quest.wontDo || quest.planning?.archivedAt) return state;
@@ -726,11 +746,14 @@ export function completeQuest(state: GameState, id: string): GameState {
         : e);
     }
   }
-  if (quest.repeat) {
+  if (quest.repeat && !quest.tickTickRepeatFlag && !questRepeatAncestors(state.quests, quest).some(task => task.tickTickRepeatFlag)) {
     const day = nextRepeatDay(quest.dueAt?.slice(0, 10) ?? today, quest.repeat, today);
+    const repeatId = `pyl-repeat-${hash53(quest.id).toString(36)}-${day}`;
+    if (next.quests.some(task => task.id === repeatId)) return next;
     const copy = Object.fromEntries(Object.entries({
       ...quest,
-      id: crypto.randomUUID(),
+      id: repeatId,
+      repeatParentId: quest.id,
       done: false,
       completedAt: undefined,
       currentValue: 0,
@@ -743,7 +766,7 @@ export function completeQuest(state: GameState, id: string): GameState {
       // Дедлайн относился к прошлому повтору — для нового переносить не нужно.
       deadlineAt: undefined,
       planning: quest.planning ? { important: !!quest.planning.important, urgent: !!quest.planning.urgent } : undefined,
-      subtasks: quest.subtasks?.map((t) => ({ ...t, id: crypto.randomUUID(), done: false })),
+      subtasks: quest.subtasks?.map((t, i) => ({ ...t, id: `${repeatId}-step-${i}`, done: false })),
     }).filter(([, v]) => v !== undefined)) as Quest;
     next = { ...next, quests: [...next.quests, copy] };
     if (quest.goalId) next = syncGoalTasks(next, quest.goalId);

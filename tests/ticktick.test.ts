@@ -8,6 +8,7 @@ import {
   syncTickTick,
   matchSphereLists,
   remoteFields,
+  removeTickTickTaskLink,
   remoteFingerprint,
   remotePayload,
   TICKTICK_AUTO_LINK_FROM,
@@ -27,6 +28,105 @@ function setup() {
   connection.sphereLists = { english: 'life' };
   return { state, connection };
 }
+test('новый повтор в TickTick не создаёт независимую игровую копию', async () => {
+  const { state, connection } = setup();
+  const task = state.quests[0];
+  task.repeat = 'daily';
+  const api = upstream();
+  let result = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  const remoteId = result.connection.links[task.id].remoteId;
+  api.tasks.get(remoteId)!.repeatFlag = 'RRULE:FREQ=DAILY';
+  result = applyTickTickResult(result.state, await syncTickTick(result.state, result.connection, api.request));
+  const completed = completeQuest(result.state, task.id);
+  assert.equal(completed.quests.length, 1, 'следующий экземпляр ведёт только TickTick');
+});
+test('после отключения TickTick собственное правило задачи снова создаёт повтор в игре', () => {
+  const { state, connection } = setup();
+  const task = state.quests[0];
+  task.repeat = 'daily';
+  task.tickTickRepeatFlag = 'RRULE:FREQ=DAILY';
+  task.tickTickSharedAt = '2026-10-01T10:00:00Z';
+
+  const unlinkedStates = [
+    { ...state, quests: state.quests.map(removeTickTickTaskLink) },
+    applyTickTickResult(state, { connection, changes: [], removed: [], warnings: [] }).state,
+  ];
+  for (const unlinked of unlinkedStates) {
+    assert.equal(unlinked.quests[0].tickTickRepeatFlag, undefined);
+    assert.equal(unlinked.quests[0].tickTickSharedAt, undefined);
+    const completed = completeQuest(unlinked, task.id);
+    assert.equal(completed.quests.filter(q => q.repeatParentId === task.id).length, 1);
+  }
+  assert.equal(completeQuest(state, task.id).quests.length, 1);
+});
+test('завершение серии отправляется один раз и не закрывает следующее наступление той же задачи', async () => {
+  const { state, connection } = setup();
+  const task = state.quests[0];
+  task.repeat = 'daily';
+  task.dueAt = '2026-10-01';
+  const api = upstream();
+  let result = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  const remoteId = result.connection.links[task.id].remoteId;
+  const current = api.tasks.get(remoteId)!;
+  current.repeatFlag = 'RRULE:FREQ=DAILY';
+  // Пользователь успел завершить задачу до получения нового правила.
+  const finished = completeQuest(result.state, task.id);
+  assert.equal(finished.quests.length, 2);
+  let completions = 0;
+  const request: typeof api.request = async (path, method, body) => {
+    if (path.endsWith('/complete-occurrence')) {
+      completions++;
+      current.dueDate = '2026-10-02';
+      return undefined as never;
+    }
+    return api.request(path, method, body);
+  };
+  result = applyTickTickResult(finished, await syncTickTick(finished, result.connection, request));
+  result = applyTickTickResult(result.state, await syncTickTick(result.state, result.connection, request));
+  assert.equal(result.connection.links[task.id].done, true);
+  assert.equal(completions, 1);
+  assert.equal(api.calls.filter(call => call.path === '/create').length, 1);
+  assert.equal(current.dueDate, '2026-10-02');
+});
+test('поздно обнаруженная серия TickTick блокирует экспорт потомков и создание новых копий', async () => {
+  const { state, connection } = setup();
+  const task = state.quests[0];
+  task.repeat = 'daily';
+  const api = upstream();
+  const linked = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  const finished = completeQuest(linked.state, task.id);
+  const child = finished.quests.find(q => q.repeatParentId === task.id)!;
+  const finishedChild = completeQuest(finished, child.id);
+  const grandchild = finishedChild.quests.find(q => q.repeatParentId === child.id)!;
+  const remote = api.tasks.get(linked.connection.links[task.id].remoteId)!;
+  remote.repeatFlag = 'RRULE:FREQ=DAILY';
+  remote.dueDate = '2026-10-02';
+  const partial = await syncTickTick(finishedChild, linked.connection, api.request, [grandchild.id]);
+  assert.equal(partial.connection.links[grandchild.id], undefined);
+  const synced = applyTickTickResult(finishedChild, await syncTickTick(finishedChild, partial.connection, api.request));
+  assert.equal(api.calls.filter(call => call.path === '/create').length, 1);
+  assert.equal(completeQuest(synced.state, grandchild.id).quests.length, 3);
+});
+
+test('отметка в пути не закрывает новое наступление, полученное от TickTick', async () => {
+  const { state, connection } = setup();
+  const task = state.quests[0];
+  task.dueAt = '2026-10-01';
+  const api = upstream();
+  const first = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  const remote = api.tasks.get(first.connection.links[task.id].remoteId)!;
+  remote.repeatFlag = 'RRULE:FREQ=DAILY';
+  const confirmed = applyTickTickResult(first.state, await syncTickTick(first.state, first.connection, api.request));
+  remote.dueDate = '2026-10-02';
+  const inFlight = await syncTickTick(confirmed.state, confirmed.connection, api.request);
+  const completed = completeQuest(confirmed.state, task.id);
+  const applied = applyTickTickResult(completed, inFlight);
+  assert.equal(applied.connection.links[task.id].remote, confirmed.connection.links[task.id].remote);
+  const synced = await syncTickTick(applied.state, applied.connection, api.request);
+  assert.equal(synced.connection.links[task.id].done, true);
+  assert.equal(api.calls.filter(call => call.path.endsWith('/complete-occurrence')).length, 0);
+});
+
 function upstream(initial: RemoteTask[] = []) {
   const tasks = new Map(initial.map((t) => [t.id, { ...t }]));
   const calls: { path: string; method: string; body?: unknown }[] = [];

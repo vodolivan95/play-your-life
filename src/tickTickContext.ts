@@ -7,6 +7,7 @@ export type TickTickManager = {
   status: string;
   /** Последняя попытка обмена (sync) завершилась ошибкой — сам текст status не парсится, это отдельный флаг (0.76.0, раздел 6). */
   lastSyncError: boolean;
+  lastAttempt?: string;
   busy: boolean;
   connected: boolean;
   offline: boolean;

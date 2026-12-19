@@ -30,6 +30,21 @@ export function possibleZenDuplicates(state: GameState, operations: ZenOperation
   });
 }
 
+const sameOperation = (old: FinanceTransaction | undefined, row: FinanceTransaction) =>
+  old?.amount === row.amount && old.date === row.date && old.type === row.type &&
+  old.categoryId === row.categoryId && old.note === row.note && old.createdAt === row.createdAt;
+
+export function zenChanges(before: GameState, after: GameState) {
+  const imported = (state: GameState) => new Map(transactions(state).filter(row => row.source === 'zenmoney').map(row => [row.id, row]));
+  const previous = imported(before);
+  const updated = imported(after);
+  return {
+    added: [...updated.values()].filter(row => !previous.has(row.id)),
+    changed: [...updated.values()].filter(row => previous.has(row.id) && !sameOperation(previous.get(row.id), row)),
+    missing: [...previous.values()].filter(row => !updated.has(row.id)),
+  };
+}
+
 export function mergeZenMoney(state: GameState, snapshot: ZenSnapshot): GameState {
   if (!snapshot || !zenDate(snapshot.from) || !Array.isArray(snapshot.operations) || !Number.isFinite(Date.parse(snapshot.syncedAt)))
     throw new Error('Сервер вернул неполные данные Дзен-мани.');
@@ -77,11 +92,7 @@ export function mergeZenMoney(state: GameState, snapshot: ZenSnapshot): GameStat
     };
   });
 
-  if (!addedCategories.length && imported.length === previous.size && imported.every(row => {
-    const old = previous.get(row.id);
-    return old?.amount === row.amount && old.date === row.date && old.type === row.type &&
-      old.categoryId === row.categoryId && old.note === row.note && old.createdAt === row.createdAt;
-  })) return state;
+  if (!addedCategories.length && imported.length === previous.size && imported.every(row => sameOperation(previous.get(row.id), row))) return state;
 
   return {
     ...state,

@@ -251,3 +251,13 @@
 
 /* 0.89.7: дублирующий заголовок страницы «Привычки» и дата скрыты — остаётся заголовок раздела. */
 .app-page-quests main > .page-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hb-page .hb-group-title { font-size: .95rem; margin-block: 4px; }
+.hb-next, .hb-full-mark { flex-basis: 100%; grid-column: 1 / -1; }
+.hb-full-mark { min-height: 44px; justify-self: start; }
+.hb-row-days > span { display: grid; justify-items: center; gap: 3px; }
+.hb-row-days small { font-size: .65rem; }
+.hb-row-days i { display: grid; place-items: center; font-size: .7rem; font-style: normal; color: var(--hb-text); }
+.hb-archive summary { cursor: pointer; min-height: 44px; }
+.hb-archive ul { list-style: none; padding: 0; }
+.hb-archive li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-block: 6px; }
+.hb-archive li small { display: block; color: var(--hb-muted); }

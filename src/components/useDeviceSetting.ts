@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 export function readDeviceSetting<T>(key: string, initial: T, isValid: (value: unknown) => value is T): T {
   try {
@@ -14,10 +14,10 @@ export function useDeviceSetting<T>(key: string, initial: T, isValid: (value: un
     setLoadedKey(key);
     setValue(readDeviceSetting(key, initial, isValid));
   }
-  function update(next: T) {
+  const update = useCallback((next: T) => {
     setValue(next);
     try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Настройка действует до закрытия страницы. */ }
-  }
+  }, [key]);
   return [value, update] as const;
 }
 

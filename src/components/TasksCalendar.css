@@ -207,3 +207,14 @@
 .tcal .tcal-seg button { font-size: 14px; }
 @media (max-width: 720px) { .tcal .tcal-chip { font-size: 11px; } }
 .tcal-hour-labels span:first-child { margin-top: 7px; }
+.tcal-jump { color: var(--t-text); font: inherit; }
+.tcal-legend-toggle summary, .tcal-agenda header button { cursor: pointer; min-height: 44px; }
+.tcal-more { border: 0; background: transparent; cursor: pointer; max-width: 100%; }
+.tcal-free-slot { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; cursor: crosshair; }
+.tcal-free-slot:focus-visible { outline: 2px solid #ffd36b; outline-offset: -2px; }
+.tcal-agenda { padding: 12px; }
+.tcal-agenda header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tcal-agenda ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 240px; overflow: auto; }
+.tcal-agenda li button { display: grid; width: 100%; text-align: left; min-height: 44px; border-radius: 8px; border: 1px solid #8497b645; background: transparent; color: inherit; overflow-wrap: anywhere; }
+.tcal-swipe-tip { display: none; }
+@media (pointer: coarse) { .tcal-swipe-tip { display: block; font-size: .75rem; } }

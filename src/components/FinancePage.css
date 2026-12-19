@@ -171,3 +171,17 @@
   .fin-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
   .fin-tabs button { padding-inline: 2px; font-size: .75rem; overflow-wrap: anywhere; }
 }
+
+.fin-short-label,.fin-jump { display:none; }
+.fin-operations-filter > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:8px; margin-block:8px; }
+.fin-operations-filter :is(input, select) { width:100%; min-width:0; }
+.fin-import-details dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:8px 12px; }
+.fin-import-details dd { margin:0; overflow-wrap:anywhere; }
+.fin-zenmoney-preview details > summary { cursor:pointer; padding-block:6px; }
+@media (max-width:350px) {
+  .fin-wide-label { display:none; }
+  .fin-short-label { display:inline; }
+}
+@media (max-width:700px) {
+  .fin-jump { display:inline-flex; align-self:flex-start; }
+}

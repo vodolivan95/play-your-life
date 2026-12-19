@@ -1,3 +1,4 @@
+import { downloadText as download } from '../downloadText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, ReactNode } from 'react';
 import {
@@ -37,13 +38,6 @@ const COVERS = [
 const date = (iso: string) => new Date(iso).toLocaleDateString('ru-RU');
 const dateTime = (iso: string) => new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const initials = (name: string) => name.trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase() || 'Я';
-const download = (name: string, body: string, type: string) => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([body], { type }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
 const fileName = (title: string) => (title || 'Без названия').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80);
 
 function Avatar({ name, photo }: { name: string; photo?: string }) {
@@ -377,6 +371,8 @@ export default function KnowledgeBase({ ownerId, author, photo, spheres, sphereI
       </div>
       <div className="kb-meta">
         <Avatar name={page.author} photo={page.author === author ? photo : undefined} /><b>{page.author}</b>
+        <span className="kb-muted">Хранится на этом устройстве</span>
+        <button type="button" className="kb-secondary" onClick={() => exportPage(page, 'md')}>Скачать Markdown</button>
         <span className="kb-muted">{date(page.createdAt)} · обн. {date(page.updatedAt)}</span>
         <button type="button" className={`kb-status is-${page.status}`} disabled={!editing} title={editing ? 'Сменить статус' : undefined} onClick={() => patch({ status: page.status === 'published' ? 'draft' : 'published' })}>● {page.status === 'published' ? 'Опубликовано' : 'Черновик'}</button>
         {page.locked && <span className="kb-muted">🔒 Только чтение</span>}

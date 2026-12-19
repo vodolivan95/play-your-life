@@ -19,6 +19,7 @@ import {
 } from '../tasksCalendar';
 import type { CalendarItem, CalendarView } from '../tasksCalendar';
 import type { IncomingTask } from '../ticktickInbox';
+import { useDeviceSetting } from './useDeviceSetting';
 import './TasksCalendar.css';
 
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -39,6 +40,7 @@ const itemDateRange = (item: CalendarItem) => item.spanStartDay && item.spanEndD
   : `${longDate(item.day)}${item.start ? `, ${item.start}–${item.end}` : ', весь день'}`;
 const resizeStep = 5;
 const minDuration = 15;
+const isCalendarView = (value: unknown): value is CalendarView => calendarViews.some(view => view.id === value);
 const clockOf = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 /** Время по положению курсора в колонке дня: привязка к 5 минутам, в пределах видимых часов. */
 const timeFromOffset = (y: number) => {
@@ -81,6 +83,8 @@ function Chip({ item, selected, onPick, onDragStart, onDragEnd, dragging }: { it
 export default function TasksCalendar({
   quests,
   today,
+  ownerId = 'local',
+  onCreate,
   onOpen,
   incoming = [],
   onOpenIncoming,
@@ -89,6 +93,8 @@ export default function TasksCalendar({
 }: {
   quests: Quest[];
   today: string;
+  ownerId?: string;
+  onCreate?: (day: string, start: string, end: string) => void;
   onOpen: (quest: Quest) => void;
   /** Внешняя задача открывается по её ID в TickTick. */
   incoming?: IncomingTask[];
@@ -98,9 +104,11 @@ export default function TasksCalendar({
   /** Протяжка начала/конца задачи за стрелочку на краю блока: новые «ЧЧ:ММ» начала и конца в тот же день. */
   onResize?: (quest: Quest, day: string, start: string, end: string) => void;
 }) {
-  const [view, setView] = useState<CalendarView>('month');
+  const [view, setView] = useDeviceSetting<CalendarView>(`pyl-calendar-view:${ownerId}`, 'month', isCalendarView);
   const [anchor, setAnchor] = useState(today);
   const [focus, setFocus] = useState('');
+  const [chooseMonth, setChooseMonth] = useState(false);
+  const agendaRef = useRef<HTMLElement>(null);
   const [selectedId, setSelectedId] = useState('');
   const [draggedId, setDraggedId] = useState('');
   const [draggedDay, setDraggedDay] = useState('');
@@ -186,6 +194,12 @@ export default function TasksCalendar({
   const maxLoad = Math.max(1, ...load.map((x) => x.count));
   const selected = items.find((item) => item.quest.id === selectedId);
   const grid = view === 'month' || view === 'twoWeeks';
+  const agenda = focus ? calendarSegmentsForDay(items, focus) : [];
+  function showDay(day: string) {
+    setFocus(focus === day ? '' : day);
+    if (focus !== day && window.matchMedia('(pointer: coarse)').matches)
+      requestAnimationFrame(() => agendaRef.current?.scrollIntoView({ block: 'center' }));
+  }
   const limit = view === 'month' ? 3 : 7;
   const ringLength = 2 * Math.PI * 42;
   const until = upcoming ? minutesUntil(upcoming, now) : undefined;
@@ -216,8 +230,14 @@ export default function TasksCalendar({
     <section className="tcal" aria-label="Календарь задач">
       <div className="tcal-toolbar">
         <div className="tcal-title">
-          <h2>{monthNames[anchorDate.getMonth()]} {anchorDate.getFullYear()}</h2>
+          <h2><button type="button" className="text-button tcal-jump" aria-expanded={chooseMonth} onClick={() => setChooseMonth(!chooseMonth)}>{monthNames[anchorDate.getMonth()]} {anchorDate.getFullYear()}</button></h2>
           <span>{rangeNote} · {longDate(today)}</span>
+          {chooseMonth && <label>Месяц и год <input type="month" value={anchor.slice(0, 7)} onChange={event => {
+            if (!/^\d{4}-\d{2}$/.test(event.currentTarget.value)) return;
+            setAnchor(`${event.currentTarget.value}-01`);
+            setFocus('');
+            setChooseMonth(false);
+          }} /></label>}
         </div>
         <div className="tcal-controls">
           <div className="tcal-seg" role="group" aria-label="Вид календаря">
@@ -276,10 +296,13 @@ export default function TasksCalendar({
         </div>
       </div>
 
-      <div className="tcal-legend">
-        {spheres.map((s) => (<span key={s.id}><i style={{ background: s.color }} />{s.name}</span>))}
-        <span className="tcal-sync">⟳ из TickTick</span>
-      </div>
+      <details className="tcal-legend-toggle">
+        <summary>Цвета и источники</summary>
+        <div className="tcal-legend">
+          {spheres.map((s) => (<span key={s.id}><i style={{ background: s.color }} />{s.name}</span>))}
+          <span className="tcal-sync">⟳ из TickTick</span>
+        </div>
+      </details>
 
       <div className="tcal-panel">
         {grid ? (
@@ -306,7 +329,7 @@ export default function TasksCalendar({
                       className="tcal-num"
                       aria-pressed={focused}
                       aria-label={`${focused ? 'Свернуть' : 'Развернуть'} день ${longDate(day)}`}
-                      onClick={() => setFocus(focused ? '' : day)}
+                      onClick={() => showDay(day)}
                     >
                       {dayNumber(day)}
                     </button>
@@ -315,12 +338,20 @@ export default function TasksCalendar({
                         <Chip key={item.quest.id} item={item} selected={selectedId === item.quest.id} onPick={() => pickItem(item)} onDragStart={startDrag(item)} onDragEnd={endDrag} dragging={draggedId === item.quest.id} />
                       ))}
                     </div>
-                    {!focused && list.length > limit && <span className="tcal-more">ещё {list.length - limit}</span>}
-                    {focused && <span className="tcal-hint">Колесо мыши листает · нажмите на число, чтобы выйти</span>}
+                    {!focused && list.length > limit && <button type="button" className="tcal-more" onClick={() => showDay(day)}>ещё {list.length - limit}</button>}
                   </div>
                 );
               })}
             </div>
+            {focus && <section ref={agendaRef} className="tcal-agenda" aria-label={`Задачи за ${longDate(focus)}`}>
+              <header><h3>{longDate(focus)}</h3><button type="button" onClick={() => setFocus('')}>Свернуть список</button></header>
+              <p className="tcal-swipe-tip">Проведите пальцем вверх, чтобы прокрутить список.</p>
+              {agenda.length ? <ul>{agenda.map(item => <li key={item.quest.id}>
+                <button type="button" onClick={() => pickItem(item)}><strong>{item.quest.name}</strong>
+                  <small>{itemDateRange(item)} · {item.quest.done ? 'Выполнено' : 'Запланировано'}{item.source === 'ticktick' ? ' · TickTick' : ''}</small>
+                </button>
+              </li>)}</ul> : <p>На этот день задач нет.</p>}
+            </section>}
           </>
         ) : (
           <div className="tcal-timed-wrap">
@@ -362,6 +393,11 @@ export default function TasksCalendar({
                     onDragLeave={() => setOverDay((d) => (d === day ? '' : d))}
                     onDrop={dropOnDay(day)}
                   >
+                    {onCreate && <button type="button" className="tcal-free-slot" aria-label={`Добавить задачу на ${longDate(day)}`} onClick={event => {
+                      const y = event.detail ? event.clientY - event.currentTarget.getBoundingClientRect().top : 0;
+                      const start = Math.min(lastHour * 60 - 30, timeFromOffset(y));
+                      onCreate(day, clockOf(start), clockOf(start + 30));
+                    }} />}
                     {calendarSegmentsForDay(items, day).filter((item) => item.start && item.end).map((item) => {
                       const live = resize?.id === item.quest.id ? resize : null;
                       const start = live?.start ?? item.start!;

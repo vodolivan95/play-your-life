@@ -330,3 +330,5 @@ main[class*='screen-our-'] > .page-heading { display: none; }
 /* 0.90.8: отступ между логотипом и переключателем «Моя / Наша жизнь». */
 .pyl-menu .pyl-brand { margin-bottom: 10px; }
 @media (min-width: 761px) and (max-height: 699px) { .pyl-menu .pyl-brand { margin-bottom: 4px; } }
+.pyl-more-recent { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.pyl-more-recent button { min-height: 44px; }

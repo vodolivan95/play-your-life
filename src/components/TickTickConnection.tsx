@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 import { TickTickContext } from '../tickTickContext';
 import { spheres } from '../game';
+import { syncHistoryDate } from '../syncHistory';
 import { hasTickTickTargets } from '../ticktick';
 export default function TickTickConnection({ demo }: { demo: boolean }) {
   const manager = useContext(TickTickContext);
@@ -61,11 +62,12 @@ export default function TickTickConnection({ demo }: { demo: boolean }) {
           <button className="primary-button" disabled={manager.offline || manager.busy || !manager.dirty || spheres.some(s => c.sphereLists?.[s.id] && !manager.projects.some(p => p.id === c.sphereLists?.[s.id]))} onClick={() => void action(manager.save)}>Сохранить настройки</button>
           <button className="secondary-button" disabled={manager.offline || manager.busy || manager.dirty || !hasTickTickTargets(c)} onClick={() => void action(() => manager.sync())}>Синхронизировать сейчас</button>
         </div>
-        {c.lastSync && <p className={manager.lastSyncError ? 'ticktick-unsaved' : 'score-note'} role={manager.lastSyncError ? 'alert' : undefined}>
-          {manager.lastSyncError ? 'Последняя попытка обмена завершилась ошибкой' : 'Последняя успешная синхронизация'}: {new Date(c.lastSync).toLocaleString('ru-RU')}.
-          {manager.lastSyncError ? ' Задачи могут быть не актуальны — повторите синхронизацию или переподключите TickTick.' : ''}
-        </p>}
       </>}
+      {c && <p className="score-note">
+        Последняя успешная синхронизация · {syncHistoryDate(c.lastSync)}<br />
+        Последняя попытка · {syncHistoryDate(manager.lastAttempt)}
+      </p>}
+      {manager.lastSyncError && <p className="ticktick-unsaved" role="alert">Последняя попытка завершилась частично или с ошибкой. Повторите синхронизацию.</p>}
       {c && <button className="text-button" disabled={manager.offline || manager.busy} onClick={() => {
         if (window.confirm('Отключить TickTick для этого подключения? Задачи и прогресс сохранятся.')) void action(manager.disconnect);
       }}>Отключить TickTick</button>}

@@ -1,3 +1,4 @@
+import { downloadText } from '../downloadText';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import {
@@ -155,8 +156,12 @@ export default function SphereNotes({ ownerId, sphereId, sphereName, author, not
             onError={notify}
             footer={<div className="sn-count"><span>{stats.words} слов · {stats.chars} знаков</span><span>Ctrl+B — жирный · Ctrl+I — курсив · Ctrl+U — подчёркнутый</span></div>}
           />
-          <p className="sn-saved">Сохранено · {short(savedAt?.toISOString() ?? note.updatedAt)} · {note.author}</p>
+          <p className="sn-saved">На этом устройстве · {short(savedAt?.toISOString() ?? note.updatedAt)} · {note.author}</p>
           <footer className="sn-editor-foot">
+            <button type="button" className="sn-share" onClick={() => downloadText(
+              `${note.title.trim().replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 80) || 'Заметка'}.txt`,
+              `${note.title}\n\n${htmlToText(note.html)}`, 'text/plain;charset=utf-8'
+            )}>Скачать текст</button>
             <button type="button" className={`sn-icon${note.pinned ? ' on' : ''}`} title={note.pinned ? 'Открепить' : 'Закрепить'} aria-label={note.pinned ? 'Открепить' : 'Закрепить'} aria-pressed={note.pinned} onClick={() => patch(note.id, { pinned: !note.pinned, archived: false })}><Ico n="pinned" fill={note.pinned} /></button>
             <span className="sn-pop-wrap">
               <button type="button" className={`sn-icon${note.reminderAt ? ' on' : ''}`} title="Напоминание" aria-label="Напоминание" aria-expanded={pop === 'reminder'} onClick={() => setPop(pop === 'reminder' ? '' : 'reminder')}><Ico n="reminders" /></button>

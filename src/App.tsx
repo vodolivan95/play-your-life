@@ -268,6 +268,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const [quickSphere, setQuickSphere] = useState<string | null>(null);
   const [cityEnter, setCityEnter] = useState<string | null>(null);
   const [questSphere, setQuestSphere] = useState('english');
+  const quickDraft = useRef<{ task: Partial<Quest>; clear: () => void } | null>(null);
   const [questTemplate, setQuestTemplate] = useState<Partial<Quest> | null>(null);
   useEffect(() => {
     if (!inAndroidApp || modal || !state.profile.onboardingComplete) return;
@@ -459,6 +460,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     setModal('quest');
   }
   function closeModal() {
+    quickDraft.current = null;
     if (!state.profile.onboardingComplete && modal === 'start') return;
     setModal(null);
   }
@@ -1131,7 +1133,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             if (!again) setModal(null);
             notify(task.dueAt ? 'Задача добавлена в календарь' : 'Задача добавлена без даты', { label: 'Открыть задачу', run: () => setSphereTaskId(id) });
           }}
-          onAdvanced={task => { setQuestTemplate(task); setQuestSphere(selected ?? 'tasks'); setModal('quest'); }} /></Suspense>}
+          onAdvanced={(task, clear) => { quickDraft.current = { task, clear }; setQuestTemplate(task); setQuestSphere(selected ?? 'tasks'); setModal('quest'); }} /></Suspense>}
         <Suspense fallback={null}><TaskAlerts key={ownerId} owner={ownerId} state={state} onChange={setState} onOpen={(id, planning) => { setPlanTaskId(planning ? id : null); setSphereTaskId(id); }} onFinish={finish} notify={notify} /></Suspense>
         <TaskReminders key={ownerId} ownerId={ownerId} habits={state.habits ?? []} history={state.habitCompletions ?? []} onOpenHabit={() => navigate('quests')} />
         {userId && isPairAccount(userEmail) && <Suspense fallback={null}><OurBackground userId={userId} userEmail={userEmail!} userName={state.profile.name} onAddTask={addTaskFromOur} onNotify={notify} /></Suspense>}
@@ -1288,7 +1290,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             ) : null}
           </div>
         </dialog>
-        {modal === 'quest' && <QuestWizard state={state} initial={{ sphere: questSphere, ...questTemplate }} draftKey={questTemplate ? undefined : `pyl-task-draft:${userId ?? 'local'}`} taskLabels={state.taskLabels ?? []} onClose={closeModal} onQuest={(q, labels) => { setState(current => saveCustomQuest({ ...current, taskLabels: labels ?? current.taskLabels }, q, userId ?? 'local')); notify('Новая задача готова. Вперёд!'); }} onHabit={h => setState(saveHabit(state, h, userId ?? 'local'))} />}
+        {modal === 'quest' && <QuestWizard state={state} initial={{ sphere: questSphere, ...questTemplate }} draftKey={questTemplate ? undefined : `pyl-task-draft:${userId ?? 'local'}`} taskLabels={state.taskLabels ?? []} onClose={closeModal} onQuest={(q, labels) => { setState(current => saveCustomQuest({ ...current, taskLabels: labels ?? current.taskLabels }, q, userId ?? 'local')); if (quickDraft.current?.task === questTemplate) quickDraft.current.clear(); notify('Новая задача готова. Вперёд!'); }} onHabit={h => setState(saveHabit(state, h, userId ?? 'local'))} />}
         {quickSphere && (
           <SphereQuickView
             state={state}

@@ -5,7 +5,7 @@ import { saveCustomQuest } from '../src/personalQuests.ts';
 import { parseQuickTask } from '../src/quickTask.ts';
 import { deadlineText, initialList, isPresets, smartTasks, type SmartList } from '../src/smartTasks.ts';
 import { taskSchedule } from '../src/taskReminders.ts';
-import type { Quest } from '../src/game.ts';
+import { completeQuest, type Quest } from '../src/game.ts';
 
 const now = new Date(2026, 11, 31, 23, 45);
 const labels = [{id:'work',name:'Работа'}, {id:'home',name:'Мой дом'}];
@@ -76,4 +76,27 @@ test('Повреждённые или неполные настройки спи
   assert.equal(isPresets([{name:'Мои',filters:initialList}]),true);
   assert.equal(isPresets([{name:'Мои',filters:{}}]),false);
   assert.equal(isPresets([null]),false);
+});
+
+test('Повтор из быстрого ввода сохраняет время, ночной интервал и выбранный сигнал', t => {
+  const friday = new Date(2026, 11, 18, 8);
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 19, 2).getTime() });
+  const repeat = (text: string) => {
+    const input = parseQuickTask(text, friday);
+    const game = saveCustomQuest(newAccountGame('Проверка'), { ...input, sphere: 'tasks', difficulty: 'Simple' }, 'u1');
+    const task = game.quests.at(-1)!;
+    const updated = completeQuest(game, task.id);
+    const copies = updated.quests.filter(q => q.repeatParentId === task.id);
+    assert.equal(copies.length, 1);
+    return taskSchedule(copies, 'u1');
+  };
+  const morning = repeat('Разминка по будням 09:00');
+  assert.equal(morning.length, 1);
+  assert.equal(morning[0].at, new Date(2026, 11, 21, 9).getTime());
+  const night = repeat('Смена каждый день 23:30–01:15 за 12 минут');
+  assert.equal(night.length, 1);
+  assert.equal(night[0].at, new Date(2026, 11, 19, 23, 18).getTime());
+  assert.equal(night[0].end, new Date(2026, 11, 20, 1, 15).getTime());
+  assert.equal(repeat('Разминка каждый день 09:00 без сигнала').length, 0);
+  assert.equal(repeat('Запись каждый день').length, 0);
 });

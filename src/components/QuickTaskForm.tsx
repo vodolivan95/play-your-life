@@ -16,7 +16,7 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
   ownerId: string;
   labels?: TaskLabel[];
   onSave: (task: QuickInput, again: boolean) => void;
-  onAdvanced: (task: QuickInput) => void;
+  onAdvanced: (task: QuickInput, clear: () => void) => void;
   onClose: () => void;
 }) {
   const [name, setName] = useDeviceSetting(`pyl-quick-task:${ownerId}`, '', isDraftName);
@@ -47,8 +47,20 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
   function commit(mode: 'save' | 'more' | 'edit') {
     if (invalid || (!task.name && mode !== 'edit')) return;
     const draft = items.length ? { ...task, subtasks: items.map(title => ({ id: crypto.randomUUID(), title, done: false })) } : task;
-    if (mode === 'edit') onAdvanced(draft);
-    else onSave(draft, mode === 'more');
+    if (mode === 'edit') {
+      return onAdvanced(draft, () => {
+        const titleKey = 'pyl-quick-task:' + ownerId;
+        const stepsKey = 'pyl-quick-steps:' + ownerId;
+        try {
+          // A newer draft may already exist in another tab.
+          if ((localStorage.getItem(titleKey) ?? '""') !== JSON.stringify(name) ||
+              (localStorage.getItem(stepsKey) ?? '""') !== JSON.stringify(steps)) return;
+          localStorage.removeItem(titleKey);
+          localStorage.removeItem(stepsKey);
+        } catch { /* Storage is optional. */ }
+      });
+    }
+    onSave(draft, mode === 'more');
     setName('');
     setSteps('');
     setLiteral(false);

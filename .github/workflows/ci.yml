@@ -68,6 +68,13 @@ jobs:
           path: android/app/build/outputs/apk/preview/app-preview.apk
           if-no-files-found: error
 
+      - name: Verify bottom reminder on Android 15 launcher with and without overlay access
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 12
+        run: |
+          gradle -p android :app:assemblePreviewAndroidTest
+          bash scripts/check-android-popup.sh
+
   quests-ui:
     runs-on: ubuntu-latest
     steps:

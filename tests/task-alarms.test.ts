@@ -100,3 +100,30 @@ test('ручной выбор заменяет автоматический си
   assert.deepEqual(taskSchedule([muted]), []);
   assert.deepEqual(taskSchedule([{ ...muted, startsAt: '2026-12-05T10:40' }]), []);
 });
+
+test('интервал через полночь сохраняет обе границы и не даёт второй сигнал при окончании', () => {
+  const startsAt = '2026-12-05T23:45';
+  const dueAt = '2026-12-06T01:15';
+  const start = Date.parse(startsAt);
+  const end = Date.parse(dueAt);
+  const alarms = taskSchedule([{ ...task, startsAt, dueAt, details: undefined }]);
+  assert.equal(alarms.length, 1);
+  assert.deepEqual([alarms[0].at, alarms[0].start, alarms[0].end], [start, start, end]);
+  assert.match(reminderTime(alarms[0], new Date(start)), /Сегодня, 23:45 – 6 .+01:15/);
+  const early = webAlarmQueue(alarms, new Map(), start - 1000);
+  assert.deepEqual(early.active, []);
+  const due = webAlarmQueue(alarms, early.memory, start);
+  assert.deepEqual(due.active, alarms);
+  assert.deepEqual(webAlarmQueue(alarms, due.memory, end).active, []);
+});
+
+test('интервал 10:30–12:00 при напоминании за 15 минут и в момент начала', () => {
+  const alarms = taskSchedule([task]);
+  const early = webAlarmQueue(alarms, new Map(), now - 15 * 60000);
+  assert.deepEqual(early.active, [alarms[0]]);
+  assert.equal(reminderTime(early.active[0], today), 'Сегодня, 10:30 – 12:00');
+  const atStart = webAlarmQueue(alarms, early.memory, now);
+  assert.deepEqual(atStart.active, [alarms[1]]);
+  assert.equal(reminderTime(atStart.active[0], today), 'Сегодня, 10:30 – 12:00');
+  assert.deepEqual(webAlarmQueue(alarms, atStart.memory, now + 90 * 60000).active, []);
+});

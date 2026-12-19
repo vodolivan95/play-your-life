@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Только одноразовый эмулятор GitHub Actions, не подключённый телефон.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
+cd "$(dirname "$0")/.."
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+export ANDROID_SERIAL=emulator-5554
+image='system-images;android-35;google_apis;x86_64'
+sdkmanager 'platform-tools' emulator "$image" >/dev/null
+echo no | avdmanager create avd --name popup --package "$image" --device pixel_6
+sudo chgrp "$(id -gn)" /dev/kvm
+sudo chmod g+rw /dev/kvm
+adb start-server
+emulator -avd popup -port 5554 -accel on -gpu swiftshader_indirect -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
+emulator_pid=$!
+cleanup() {
+  if [[ $? != 0 ]]; then
+    tail -45 "$RUNNER_TEMP/emulator.log"
+    timeout 10 adb logcat -d -s AndroidRuntime:E AlarmManager:W WindowManager:W | tail -65 || true
+  fi
+  kill "$emulator_pid" || true
+}
+trap cleanup EXIT
+for i in {1..100}; do
+  kill -0 "$emulator_pid"
+  if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+  sleep 3
+done
+[[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+adb shell svc power stayon true
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb shell input keyevent KEYCODE_HOME
+app=life.playyourlife.android
+adb install android/app/build/outputs/apk/preview/app-preview.apk
+adb install -t android/app/build/outputs/apk/androidTest/preview/app-preview-androidTest.apk
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+adb shell appops set "$app" SCHEDULE_EXACT_ALARM allow
+for mode in yes no; do
+  if [[ "$mode" == yes ]]; then permission=allow; else permission=deny; fi
+  adb shell appops set "$app" SYSTEM_ALERT_WINDOW "$permission"
+  sleep 2
+  timeout 90 adb shell am instrument -w -e overlay "$mode" "$app.test/$app.PopupCheck" | tee "$RUNNER_TEMP/popup.txt"
+  grep -q 'POPUP_PASS' "$RUNNER_TEMP/popup.txt"
+done

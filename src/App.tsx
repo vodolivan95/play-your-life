@@ -19,7 +19,6 @@ import footerEmblem from './assets/brand/emblem-128.png';
 import AppSidebar from './components/AppSidebar';
 import ThemeSwitch from './components/ThemeSwitch';
 import MobileNav from './components/MobileNav';
-import QuickTaskForm from './components/QuickTaskForm';
 import { navigation } from './navigation';
 import { isOwnerEmail } from './privateAccess';
 import { quickPlanningTask } from './planner';
@@ -32,6 +31,7 @@ import type { Dispatch, SetStateAction, ReactNode, RefObject } from 'react';
 import Icon from './components/Icon';
 import './components/Overlay.css';
 const compactLandscape = '(max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse)';
+const QuickTaskForm = lazy(() => import('./components/QuickTaskForm'));
 const LifeCity = lazy(() => import('./components/LifeCity'));
 const OurBackground = lazy(() => import('./components/OurBackground'));
 const TaskAlerts = lazy(() => import('./components/TaskAlerts'));
@@ -1124,14 +1124,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
           </main>
         </div>
         <MobileNav owner={owner} ownerId={userId ?? 'local'} page={page} state={state} todayTaskCount={todayTaskCount} onNavigate={id => navigate(id, true)} onMode={switchMode} />
-        {modal === 'quick-task' && <QuickTaskForm ownerId={userId ?? 'local'} onClose={closeModal}
-          onSave={name => {
+        {modal === 'quick-task' && <Suspense fallback={null}><QuickTaskForm labels={state.taskLabels} ownerId={userId ?? 'local'} onClose={closeModal}
+          onSave={task => {
             const id = crypto.randomUUID();
-            setState(current => saveCustomQuest(current, { name, sphere: selected ?? 'tasks', difficulty: 'Simple' }, userId ?? 'local', id));
+            setState(current => saveCustomQuest(current, { ...task, sphere: selected ?? 'tasks', difficulty: 'Simple' }, userId ?? 'local', id));
             setModal(null);
-            notify('Задача добавлена без даты', { label: 'Открыть задачу', run: () => setSphereTaskId(id) });
+            notify(task.dueAt ? 'Задача добавлена в календарь' : 'Задача добавлена без даты', { label: 'Открыть задачу', run: () => setSphereTaskId(id) });
           }}
-          onAdvanced={name => { setQuestTemplate({ name }); setQuestSphere(selected ?? 'tasks'); setModal('quest'); }} />}
+          onAdvanced={task => { setQuestTemplate(task); setQuestSphere(selected ?? 'tasks'); setModal('quest'); }} /></Suspense>}
         <Suspense fallback={null}><TaskAlerts key={ownerId} owner={ownerId} state={state} onChange={setState} onOpen={(id, planning) => { setPlanTaskId(planning ? id : null); setSphereTaskId(id); }} onFinish={finish} notify={notify} /></Suspense>
         <TaskReminders key={ownerId} ownerId={ownerId} habits={state.habits ?? []} history={state.habitCompletions ?? []} onOpenHabit={() => navigate('quests')} />
         {userId && isPairAccount(userEmail) && <Suspense fallback={null}><OurBackground userId={userId} userEmail={userEmail!} userName={state.profile.name} onAddTask={addTaskFromOur} onNotify={notify} /></Suspense>}

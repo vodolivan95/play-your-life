@@ -1,0 +1,25 @@
+.smart-list { display:grid; gap:10px; padding:12px; border:1px solid #879cc44f; background:#8296ac0d; border-radius:18px; font-size:14px; min-width:0 }
+.smart-list > *, .smart-grid label, .smart-list input, .smart-list select { min-width:0; max-width:100% }
+.smart-bar,.smart-grid { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px }
+.smart-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)) }
+.smart-grid label { display:grid; gap:5px; font-size:13px }
+.smart-list :is(button,input,select) { background:#8497b615; color:inherit; border:1px solid #8497b655; border-radius:12px; min-height:44px; padding:8px 10px; font:inherit }
+.smart-list button { cursor:pointer; overflow-wrap:anywhere; transition:background .15s }
+.smart-list button:disabled { opacity:.55; cursor:default }
+.smart-list button:is([aria-pressed=true],[aria-expanded=true],:active) { background:#2f7de121; border-color:#2f7de1; color:#195caa }
+:root[data-theme=dark] .smart-list button:is([aria-pressed=true],[aria-expanded=true],:active) { background:#ffc34f16; border-color:#ffcd6a; color:#ffda8b }
+:root[data-theme=dark] .smart-list option { background:#14223a }
+.smart-info,.smart-tags,.smart-tags > div { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0 }
+.smart-tags > div button + button { min-width:44px }
+.smart-info { font-size:13px; justify-content:space-between }
+.smart-info > span,.smart-list small { opacity:.85; overflow-wrap:anywhere }
+.gtl-smart,.gtl-smart .gtl-goal,.gtl-smart .gtl-stage,.gtl-smart .gtl-item,.gtl-smart .gtl-row { min-width:0; overflow-wrap:anywhere }
+.gtl-smart .gtl-item:has(input[type=checkbox]) { grid-template-columns:auto minmax(0,1fr) }
+.gtl-smart .gtl-due small { display:block; font-size:11px }
+@media(max-width:500px){
+  .smart-list input { font-size:16px }
+  .gtl-smart .gtl-row { grid-template-columns:minmax(0,1fr) auto; gap:5px }
+  .gtl-smart .gtl-due { grid-column:1/-1; grid-row:2 }
+  .gtl-smart .gtl-due small { display:inline; margin-left:6px }
+  .gtl-smart .gtl-done select,.gtl-smart .gtl-filter button { min-height:44px }
+}

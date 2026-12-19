@@ -248,7 +248,7 @@ export default function QuestBoard({
           </p>
         ))}
       {mode === "list" && (
-        <GoalTaskList
+        <GoalTaskList key={ownerId} ownerId={ownerId}
           pendingTaskIds={pendingTaskIds}
           state={state}
           quests={quests}

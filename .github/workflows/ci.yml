@@ -93,6 +93,8 @@ jobs:
       - name: Verify redesigned task window and six responsive widths
         run: node tests/task-window-ui.mjs
       - run: npm run test:quests-ui
+      - name: Verify quick task input and saved filters on phone and desktop
+        run: node tests/smart-tasks-ui.mjs
       - run: npm run test:planner-ui
       - run: npm run test:tasks-calendar
       - run: npm run test:goals-ui
@@ -114,6 +116,7 @@ jobs:
           name: quests-previews
           path: |
             work/task-window/
+            work/smart-tasks/
             work/planner/
             work/quests-*.png
             work/logo-*.png

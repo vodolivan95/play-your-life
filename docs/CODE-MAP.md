@@ -11,6 +11,7 @@ Codex читает правила корневого AGENTS.md автомати�
 | Главная, следующая вершина | HomeDashboard.tsx, HomeBanner.tsx, HomeYearSummary.tsx | nextPeak.ts, monthlyFocus.ts, yearReport.ts | home-ui.mjs, next-peak.test.ts |
 | Проекты, этапы, материалы | GoalsBoard.tsx, GoalWorkspace.tsx, StageScreen.tsx, GoalTaskList.tsx | goalWorkspace.ts, goalRoutes.ts, projectMaterials.ts, localMaterialFiles.ts | goal-workspace.test.ts, project-materials.test.ts, goals-ui.mjs |
 | Задачи, создание и окно задачи | TodayTasks.tsx, TaskWindow.tsx, TaskCreationForm.tsx | taskEditor.ts, taskDetails.ts, taskSettings.ts, taskRoutes.ts | unified-task-editor.test.ts, task-details.test.ts, task-window-ui.mjs |
+| [Быстрый ввод и умные списки](SMART-TASKS.md) | QuickTaskForm.tsx, SmartFilters.tsx, GoalTaskList.tsx | quickTask.ts, smartTasks.ts | smart-tasks.test.ts, smart-tasks-ui.mjs |
 | Перенос задач | TaskReorderList.tsx, useFlipAnimation.ts | goalWorkspace.ts | goals-ui.mjs |
 | Календарь | TasksCalendar.tsx, TaskCalendar.tsx | tasksCalendar.ts | tasks-calendar.test.ts, tasks-calendar-ui.mjs |
 | Мой план, неделя, обзор | PlanningWorkspace.tsx, WeekPlanBoard.tsx, WeeklyReviewWizard.tsx | planning.ts, weekPlan.ts, weeklyReview.ts | week-plan.test.ts, weekly-review.test.ts, weekly-review-ui.mjs |

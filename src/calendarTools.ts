@@ -9,8 +9,10 @@ export const emptySearch = {
 };
 export type CalendarSearch = typeof emptySearch;
 export function isSavedSearch(value: unknown): value is CalendarSearch {
-  return !!value && typeof value==='object' && Object.entries(emptySearch).every(([key,v])=>{
-    const current = value[key as keyof CalendarSearch];
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const fields = value as Record<string,unknown>;
+  return Object.keys(fields).length === Object.keys(emptySearch).length && Object.entries(emptySearch).every(([key,v])=>{
+    const current = fields[key];
     return typeof current===typeof v && (typeof current!=='string' || current.length<=256);
   });
 }

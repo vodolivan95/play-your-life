@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { type Quest, type Goal } from '../src/game.ts';
-import { agendaDefaults, agendaGroups, availability, backlog, emptySearch, findEvents, isAgendaSettings, priority } from '../src/calendarTools.ts';
+import { agendaDefaults, agendaGroups, availability, backlog, emptySearch, findEvents, isAgendaSettings, isSavedSearch, priority } from '../src/calendarTools.ts';
 import { calendarItems, tickTickCalendarItems } from '../src/tasksCalendar.ts';
 
 const today = '2026-12-20';
@@ -82,4 +82,11 @@ test('планирование исключает архив, отказы и в
   assert.deepEqual(backlog(list,today,true,'').map(q=>q.id),['долг']);
   assert.ok(isAgendaSettings(agendaDefaults));
   for (const patch of [{start:'25:00'},{end:'07:00'},{sort:'other'},{gap:'0'},{compact:1}]) assert.ok(!isAgendaSettings({...agendaDefaults,...patch}));
+});
+
+test('календарь не загружает повреждённые или посторонние параметры поиска',()=>{
+  assert.equal(isSavedSearch({...emptySearch,query:'Звонок'}),true);
+  for (const bad of [null, [], {}, {...emptySearch,query:2}, {...emptySearch,query:'я'.repeat(257)}, {...emptySearch,other:true}]) {
+    assert.equal(isSavedSearch(bad),false);
+  }
 });

@@ -17,7 +17,7 @@ Codex читает правила корневого AGENTS.md автомати�
 | Календарь | TasksCalendar.tsx, CalendarViews.tsx и .css, CalendarTools.tsx и .css, TaskCalendar.tsx, MobileNav.tsx | tasksCalendar.ts, calendarTools.ts | calendar-tools.test.ts, tasks-calendar.test.ts, tasks-calendar-ui.mjs, calendar-android-ui.mjs |
 | Мой план, неделя, обзор | PlanningWorkspace.tsx, WeekPlanBoard.tsx, WeeklyReviewWizard.tsx | planning.ts, weekPlan.ts, weeklyReview.ts | week-plan.test.ts, weekly-review.test.ts, weekly-review-ui.mjs |
 | Фокус и таймер | FocusSection.tsx, FocusBar.tsx, FocusStats.tsx | focusCore.ts, focusSessions.ts, taskTimer.ts | focus-sessions.test.ts, task-timer.test.ts, focus-ui.mjs |
-| TickTick, входящие, привычки | TickTickConnection.tsx, TickTickInbox.tsx, TickTickHabits.tsx | ticktick.ts, useTickTick.ts, ticktickInbox.ts, ticktickHabitsSync.ts | ticktick.test.ts, ticktick-worker.test.ts, ticktick-flow-ui.mjs |
+| TickTick, входящие, привычки | TickTickConnection.tsx, TickTickInbox.tsx, TickTickHabits.tsx | ticktick.ts, useTickTick.ts, ticktickGuard.ts, ticktickInbox.ts, ticktickHabitsSync.ts | ticktick.test.ts, ticktick-guard.test.ts, ticktick-worker.test.ts, ticktick-flow-ui.mjs |
 | Дзен-мани, импорт операций | FinancePage.tsx, ZenMoneyConnection.tsx | zenMoneyFinance.ts, integrations/zenmoney/worker.ts | zenmoney.test.ts, zenmoney-worker.test.ts, zenmoney-ui.mjs |
 | База знаний (меню и вкладки сфер), заметки | KnowledgeBase.tsx, SphereNotes.tsx, RichEditor.tsx, useStoredDoc.ts | knowledgeBase.ts, sphereNotes.ts, richText.ts | knowledge-base.test.ts, smoke-ui.mjs |
 | Сферы, навыки, награды | SpheresOverview.tsx, SphereHub.tsx, SkillTree.tsx | sphereProgress.ts, skillTree.ts, questEconomy.ts, game.ts | game.test.ts, skill-tree.test.ts, spheres-ui.mjs |

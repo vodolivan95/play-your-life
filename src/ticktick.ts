@@ -237,6 +237,34 @@ export function remoteFingerprint(remote: RemoteTask) {
     done: false,
   });
 }
+// Последнее учтённое действие хранится в конце снимка связи, отдельно от полей
+// TickTick. Порядок истории (новые события в начале) не зависит от часов устройств.
+function syncActions(state: GameState) {
+  const actions = new Map<string, GameState['events']>();
+  for (const event of state.events) {
+    if (!event.sourceId || event.kind !== 'planning') continue;
+    if (!event.id.startsWith('reopen-') && (!event.planningChange || event.planningChange.type === 'time')) continue;
+    const history = actions.get(event.sourceId) ?? [];
+    history.push(event);
+    actions.set(event.sourceId, history);
+  }
+  return actions;
+}
+
+function readCheckpoint(value: string): { fields: string; action?: string } {
+  try {
+    const data = JSON.parse(value);
+    if (Array.isArray(data) && typeof data[10] === 'string')
+      return { fields: JSON.stringify(data.slice(0, 10)), action: data[10] };
+  } catch { /* Старая связь без истории. */ }
+  return { fields: value };
+}
+
+function checkpoint(value: string, action?: string) {
+  const { fields } = readCheckpoint(value);
+  return action && fields.endsWith(']') ? fields.slice(0, -1) + ',' + JSON.stringify(action) + ']' : fields;
+}
+
 const syncFields = ['name', 'notes', 'startsAt', 'dueAt', 'priority'] as const;
 type SyncField = (typeof syncFields)[number];
 function fingerprintFields(value: string): Partial<Record<SyncField, unknown>> | undefined {
@@ -318,6 +346,7 @@ export type HeldRemovals = {
   inGame: { id: string; name: string }[];
 };
 export type TickTickResult = {
+  protectedCount?: number;
   connection: TickTickConnection;
   changes: {
     id: string;
@@ -356,6 +385,8 @@ type Pending = {
 };
 /** Общие сведения одного обмена: удаления откладываются до проверки на массовость. */
 type Plan = {
+  actions: ReturnType<typeof syncActions>;
+  protectedCount: number;
   deletions: Pending[];
   orphans: Pending[];
   /** Где найдена каждая задача TickTick среди сопоставленных списков (перенос между списками — не удаление). */
@@ -475,13 +506,29 @@ async function syncTickTickProject(
         return;
       }
     }
-    if (!remote.id)
-      throw new Error('TickTick вернул задачу без идентификатора.');
-    const locallyReopened = !local.done && link.done === true;
-    const remoteWasCompleted = remote.status === 2;
+    if (remote?.id !== link.remoteId || remote.projectId !== connection.projectId)
+      throw new Error('Не удалось подтвердить связь с задачей TickTick.');
+    const actions = plan.actions.get(localId) ?? [];
+    const baseline = readCheckpoint(link.remote);
+    const index = baseline.action ? actions.findIndex(event => event.id === baseline.action) : actions.length;
+    // Если контрольного события нет в этой копии, её история устарела или разошлась.
+    const pending = index > 0 ? actions.slice(0, index) : [];
+    const requestedReopen = !local.done && link.done === true;
+    const successor = requestedReopen && tasks.some(task =>
+      task.id !== link.remoteId && task.status !== 2 && task.repeatFlag && task.content?.includes(`[PYL:${localId}]`));
+    const locallyReopened = requestedReopen && !successor && local.rewardLocked === true &&
+      pending.some(event => !event.planningChange && event.id.startsWith('reopen-'));
     const snapshot = localFingerprint(local, state);
     const localChanged = snapshot !== link.local;
-    const remoteChanged = remoteFingerprint(remote) !== link.remote;
+    // Перед записью проверяем саму задачу: список мог устареть за время обмена.
+    if (remoteTasks.has(link.remoteId) && remote.status !== 2 && (localChanged || local.done) &&
+        !(local.done && link.done && remote.repeatFlag)) {
+      remote = await request<RemoteTask>(path);
+      if (remote?.id !== link.remoteId || remote.projectId !== connection.projectId)
+        throw new Error('Не удалось подтвердить связь с задачей TickTick.');
+    }
+    const remoteWasCompleted = remote.status === 2;
+    const remoteChanged = remoteFingerprint(remote) !== baseline.fields;
     const localValues = fingerprintFields(snapshot);
     const baseLocal = fingerprintFields(link.local);
     const currentRemote = fingerprintFields(remoteFingerprint(remote));
@@ -493,7 +540,7 @@ async function syncTickTickProject(
       (!!baseRemote && (currentRemote?.startsAt !== baseRemote.startsAt || currentRemote?.dueAt !== baseRemote.dueAt)) ||
       (local.done && link.done === true)
     );
-    if (nextOccurrence && (local.done || locallyReopened)) {
+    if (nextOccurrence && (local.done || requestedReopen)) {
       if (repeatChanged) result.changes.push({ id: localId, snapshot, previousRemote: link.remote, remote: { ...remote, status: 0 } });
       if (locallyReopened) result.warnings.push(`${local.name}: TickTick уже перешёл к другому повторению. История не отправлена в новый экземпляр.`);
       result.connection.links[localId] = { ...link, done: true };
@@ -505,19 +552,41 @@ async function syncTickTickProject(
     const scheduleDiffers = localSchedule.startsAt !== remoteValues.startsAt || localSchedule.dueAt !== remoteValues.dueAt;
     const merged = { ...local };
     const conflicts: string[] = [];
+    const localMoved = !!baseLocal && (localValues?.startsAt !== baseLocal.startsAt || localValues?.dueAt !== baseLocal.dueAt);
+    const remoteMoved = !baseRemote || currentRemote?.startsAt !== baseRemote.startsAt || currentRemote?.dueAt !== baseRemote.dueAt;
+    // Начало и конец — один интервал. При двух переносах или отсутствии нового
+    // действия берём оба значения TickTick, в том числе при отправке другой правки.
+    // У старых связей ещё нет ID события. Проверяем, что перенос действительно
+    // начался с подтверждённой даты. Учитываем несколько последовательных правок.
+    const startOnly = localValues?.dueAt === baseLocal?.dueAt;
+    const previousDate = startOnly ? baseLocal?.startsAt : baseLocal?.dueAt ?? baseLocal?.startsAt;
+    const sendSchedule = localMoved && !remoteMoved && pending.some(({ planningChange: change }) =>
+      change && change.type !== 'time' && (baseline.action || change.from === (previousDate ?? undefined)));
+    const protectSchedule = scheduleDiffers && !sendSchedule;
+    const protectDone = remoteWasCompleted && !locallyReopened;
+    if (local.done && !remoteWasCompleted && protectSchedule) {
+      plan.protectedCount++;
+      result.warnings.push(local.name + ' перенесена в TickTick. Выполнение со старой даты не отправлено.');
+      return;
+    }
+    if (protectSchedule) Object.assign(merged, { startsAt: remoteValues.startsAt, dueAt: remoteValues.dueAt });
+    if ((protectSchedule && localChanged) || (protectDone && (requestedReopen || localChanged)))
+      plan.protectedCount++;
     if (localValues && baseLocal && currentRemote && baseRemote) {
       for (const field of syncFields) {
+        if (field === 'startsAt' || field === 'dueAt') continue;
         const changedHere = localValues[field] !== baseLocal[field];
         const changedThere = currentRemote[field] !== baseRemote[field];
-        if (!changedHere && (changedThere || (scheduleDiffers && (field === 'startsAt' || field === 'dueAt'))))
-          Object.assign(merged, { [field]: remoteValues[field] });
+        if (!changedHere && changedThere) Object.assign(merged, { [field]: remoteValues[field] });
         else if (changedThere && changedHere && localValues[field] !== currentRemote[field])
           conflicts.push(field);
       }
     } else if (localChanged && remoteChanged) {
-      // With no comparable baseline, keep the established whole-task local-wins rule.
-      conflicts.push(...syncFields);
+      conflicts.push('name', 'notes', 'priority');
     }
+    // Не отправляем старую дату даже в составе полного POST с изменённым названием.
+    const withoutMove = { ...local, startsAt: baseLocal?.startsAt as string | undefined, dueAt: baseLocal?.dueAt as string | undefined };
+    const shouldUpdate = localChanged && (!protectSchedule || localFingerprint(withoutMove, state) !== link.local);
     // Игра знает только три уровня приоритета, и у TickTick «Нет» (0) и «Средний» (3) читаются
     // в игре одинаково как 'normal' — localFingerprint() не может их различить. Если приоритет в
     // игре в этот обмен не менялся, при отправке другой правки (имя, срок, заметка) берём точное
@@ -549,7 +618,7 @@ async function syncTickTickProject(
       }
       remote = { ...remote, status: 2 };
     }
-    if (!local.done && localChanged && !reopenedInTickTick) {
+    if (!local.done && shouldUpdate && !reopenedInTickTick && !protectDone) {
       if (conflicts.length)
         result.warnings.push(`${local.name}: конфликт полей (${conflicts.join(', ')}); для них сохранён вариант PLAY YOUR LIFE, остальные изменения объединены.`);
       remote = await request<RemoteTask>(
@@ -559,10 +628,12 @@ async function syncTickTickProject(
       );
       if (!remote.id)
         throw new Error('Изменение задачи не подтверждено TickTick.');
-      if (remoteWasCompleted && remote.status !== 2 && !remoteValues.tickTickRepeatFlag) {
-        await request(`${path}/complete`, 'POST');
-        remote = { ...remote, status: 2 };
-      }
+    }
+    const confirmedRemote = remoteFingerprint(remote);
+    if (protectDone && localChanged && !local.done) {
+      // Правки текста сохраняем локально. POST в закрытую задачу способен вернуть её в активные.
+      remote = { ...remote, title: merged.name, content: merged.notes, priority: keepRemotePriority(remotePayload(merged, state, connection), remote).priority };
+      if (conflicts.length) result.warnings.push(local.name + ' уже выполнена в TickTick. Правки остались в игре.');
     }
     // Completion wins; reopening an already rewarded action never creates new XP.
     const wasCompleted = !locallyReopened && (
@@ -570,7 +641,7 @@ async function syncTickTickProject(
       remote.status === 2 ||
       remoteWasCompleted
     );
-    if (repeatChanged || remoteChanged || wasCompleted || (!localChanged && scheduleDiffers))
+    if (repeatChanged || remoteChanged || wasCompleted || protectSchedule)
       result.changes.push({
         id: localId,
         snapshot,
@@ -580,7 +651,7 @@ async function syncTickTickProject(
     result.connection.links[localId] = {
       remoteId: remote.id,
       local: snapshot,
-      remote: remoteFingerprint(remote),
+      remote: checkpoint(confirmedRemote, index < 0 ? baseline.action : actions[0]?.id),
       done: local.done || wasCompleted,
       goalId: local.goalId,
       projectId: connection.projectId,
@@ -630,7 +701,7 @@ async function syncTickTickProject(
       result.connection.links[local.id] = {
         remoteId: remote.id,
         local: localFingerprint(local, state),
-        remote: remoteFingerprint(remote),
+        remote: checkpoint(remoteFingerprint(remote), plan.actions.get(local.id)?.[0]?.id),
         goalId: local.goalId,
         projectId: connection.projectId,
       };
@@ -710,6 +781,7 @@ export async function syncTickTick(
     if (project) projects.add(project);
   }
   const plan: Plan = {
+    actions: syncActions(state), protectedCount: 0,
     deletions: [],
     orphans: [],
     elsewhere: new Map(),
@@ -870,6 +942,7 @@ export async function syncTickTick(
     result.connection.dismissed.push(item.link.remoteId);
     delete result.connection.links[item.localId];
   }
+  result.protectedCount = plan.protectedCount;
   if (held.inTickTick.length || held.inGame.length) result.held = held;
   if (plan.stopped) {
     result.stopped = errorText(plan.stopped, 'Обмен прерван.');
@@ -958,10 +1031,11 @@ export function applyTickTickResult(state: GameState, result: TickTickResult) {
   });
   if (quests.some((task, index) => task !== next.quests[index]))
     next = { ...next, quests };
+  const actions = syncActions(next);
   for (const [id, link] of Object.entries(connection.links)) {
     const task = next.quests.find((q) => q.id === id);
     if (task && applied.has(id) && !rejected.has(id))
-      connection.links[id] = { ...link, local: localFingerprint(task, next) };
+      connection.links[id] = { ...link, local: localFingerprint(task, next), remote: checkpoint(link.remote, actions.get(id)?.[0]?.id ?? readCheckpoint(link.remote).action) };
   }
   for (const [id, remote] of rejected)
     if (connection.links[id])

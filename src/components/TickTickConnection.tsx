@@ -67,6 +67,10 @@ export default function TickTickConnection({ demo }: { demo: boolean }) {
         Последняя успешная синхронизация · {syncHistoryDate(c.lastSync)}<br />
         Последняя попытка · {syncHistoryDate(manager.lastAttempt)}
       </p>}
+      {c && !!manager.log?.length && <details>
+        <summary>Журнал обмена на устройстве</summary>
+        {manager.log.map((line, i) => <p className="score-note" key={i}>{line}</p>)}
+      </details>}
       {manager.lastSyncError && <p className="ticktick-unsaved" role="alert">Последняя попытка завершилась частично или с ошибкой. Повторите синхронизацию.</p>}
       {c && <button className="text-button" disabled={manager.offline || manager.busy} onClick={() => {
         if (window.confirm('Отключить TickTick для этого подключения? Задачи и прогресс сохранятся.')) void action(manager.disconnect);

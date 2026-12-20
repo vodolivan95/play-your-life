@@ -463,8 +463,10 @@ function repeatStepDays(rrule: string | undefined): { min: number; max: number }
   return undefined;
 }
 export function recordTaskSchedule(state: GameState, old: Quest | undefined, task: Quest, reason?: string, id?: string, reasonCode?: PostponeReasonCode): GameState {
-  const from = old?.dueAt ?? old?.startsAt;
-  const to = task.dueAt ?? task.startsAt;
+  // У интервала может сдвинуться только начало. Сохраняем действие и для этого случая.
+  const startOnly = old?.tickTickSharedAt && old.dueAt === task.dueAt && old.startsAt !== task.startsAt;
+  const from = startOnly ? old?.startsAt : old?.dueAt ?? old?.startsAt;
+  const to = startOnly ? task.startsAt : task.dueAt ?? task.startsAt;
   if (!old || from === to) return state;
   const fromDay = from ? planningDay(from) : undefined;
   const toDay = to ? planningDay(to) : undefined;

@@ -70,7 +70,7 @@ try {
   assert.equal(await calendar.getByRole("button", { name: "Месяц", exact: true }).getAttribute("aria-pressed"), "true");
   const targetDay = await page.evaluate(() => JSON.parse(localStorage.getItem("play-your-life-v1")).quests.find((q) => q.id === "cal0").dueAt);
   const cell = calendar.locator(`.tcal-cell[data-day="${targetDay}"]`);
-  for (const name of ["День", "Неделя", "2 недели", "Месяц"]) {
+  for (const name of ["Список", "Год", "3 дня", "День", "Неделя", "2 недели", "Месяц"]) {
     await calendar.getByRole("button", { name, exact: true }).click();
     assert.equal(await calendar.getByRole("button", { name, exact: true }).getAttribute("aria-pressed"), "true");
   }

@@ -1,3 +1,4 @@
+import { inAndroidApp } from "../androidBridge";
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { removeQuest, reopenQuest, restoreRemovedQuest } from "../game";
@@ -176,26 +177,8 @@ export default function QuestBoard({
       notify('Задача удалена', { label: 'Отменить', run: () => onChange(current => restoreRemovedQuest(current, q)) });
     }
   }
-  return (
-    <div className="pyl-quest-board">
-      <header className="pyl-tasks-head">
-        <nav className="pyl-quest-modes" aria-label="Раздел">
-          {[
-            { label: 'Списки задач', items: modes.slice(0, 3) },
-            { label: 'Представление', items: modes.slice(3) },
-          ].map(group => (
-            <div key={group.label} role="group" aria-label={group.label} className="pyl-quest-mode-group">
-              {group.items.map(([id, label]) => (
-                <button key={id} type="button" aria-pressed={mode === id} onClick={() => onMode(id)}>
-                  {label}
-                  {id === "today" && todayCount ? <b className="pyl-tasks-badge">{todayCount}</b> : null}
-                  {id === "inbox" && manager?.incoming.length ? <b className="pyl-tasks-badge">{manager.incoming.length}</b> : null}
-                </button>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <div className="pyl-tasks-actions">
+  const actions = (
+    <div className="pyl-tasks-actions">
           {mode !== "plan" && <button className="primary-button" onClick={() => onCreate()}>＋ Новая задача</button>}
           <button type="button" className="text-button app-quick-task" onClick={onQuickTask}>Быстрая задача</button>
           {mode !== "plan" && connected && manager && (
@@ -211,10 +194,32 @@ export default function QuestBoard({
             </button>
           )}
         </div>
-      </header>
+  );
+  const standalone = inAndroidApp && mode === "calendar";
+  return (
+    <div className="pyl-quest-board">
+      {!standalone && <header className="pyl-tasks-head">
+        <nav className="pyl-quest-modes" aria-label="Раздел">
+          {[
+            { label: 'Списки задач', items: modes.slice(0, 3) },
+            { label: 'Представление', items: modes.slice(3).filter(([id]) => !inAndroidApp || id !== "calendar") },
+          ].map(group => (
+            <div key={group.label} role="group" aria-label={group.label} className="pyl-quest-mode-group">
+              {group.items.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={mode === id} onClick={() => onMode(id)}>
+                  {label}
+                  {id === "today" && todayCount ? <b className="pyl-tasks-badge">{todayCount}</b> : null}
+                  {id === "inbox" && manager?.incoming.length ? <b className="pyl-tasks-badge">{manager.incoming.length}</b> : null}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        {actions}
+      </header>}
       {mode === "plan" ? planContent : <>
       {(mode === "list" || mode === "inbox") && <TasksSummary quests={quests} today={today} />}
-      <div className={`pyl-tasks-layout${mode === "workspace" ? " is-planning" : ""}`}>
+      <div className={`pyl-tasks-layout${standalone ? " cal-standalone" : mode === "workspace" ? " is-planning" : ""}`}>
       <div className="pyl-tasks-main">
       {mode === "workspace" && <Suspense fallback={<p>Загрузка плана…</p>}><PlanningWorkspace state={state} ownerId={ownerId} today={today} onChange={onChange} onOpen={setOpenTask} notify={notify} /></Suspense>}
       {mode === "today" && (
@@ -261,6 +266,12 @@ export default function QuestBoard({
       {mode === "calendar" && connected && !cachedCalendar && manager?.inboxError && <p role="status">Календарь не обновился. {manager.inboxError}</p>}
       {mode === "calendar" && (
         <><TasksCalendar
+          standalone={standalone}
+          actions={standalone ? actions : undefined}
+          goals={state.goals}
+          onAdd={day => onCreate({ dueAt: day })}
+          onComplete={q => (q.targetValue ?? 1) > 1 ? startProgress(q) : finish(q, 1)}
+          pendingTaskIds={pendingTaskIds}
           quests={calendar.local}
           today={today}
           ownerId={ownerId}
@@ -294,7 +305,7 @@ export default function QuestBoard({
         </details></>
       )}
       </div>
-      {mode !== "workspace" && <TasksAside state={state} quests={quests} today={today} />}
+      {mode !== "workspace" && !standalone && <TasksAside state={state} quests={quests} today={today} />}
       </div>
       </>}
       {form && (

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { GameState } from '../game';
+import { inAndroidApp } from '../androidBridge';
 import { mobileQuickSections, navigation } from '../navigation';
 import { menuIconSrc } from '../menuIcons';
 import type { MenuIconId } from '../menuIcons';
@@ -27,7 +28,9 @@ export default function MobileNav({ page, state, todayTaskCount, onNavigate, own
   onMode: (mode: LifeMode) => void;
 }) {
   const mode = lifeModeOf(page);
-  const sections = moreIds.filter(id => mode === 'our' ? id !== 'city' : !mobileQuickSections.some(quick => quick === id));
+  const quickSections = inAndroidApp ? ['home', 'calendar', 'tasks', 'goals', 'budget'] as const : mobileQuickSections;
+  const sections: MenuIconId[] = moreIds.filter(id => mode === 'our' ? id !== 'city' : !quickSections.some(quick => quick === id));
+  if (inAndroidApp && mode === 'my') sections.unshift('quests');
   const [pinned, setPinned] = useDeviceSetting<string[]>(`pyl-more-pins:${ownerId}:${mode}`, [], isPinnedList);
   const [visited, setVisited] = useDeviceSetting<string[]>(`pyl-more-recent:${ownerId}:${mode}`, [], isPinnedList);
   const more: MenuIconId[] = [...sections, ...(owner ? ['psychology' as const] : []), 'profile'];
@@ -111,13 +114,13 @@ export default function MobileNav({ page, state, todayTaskCount, onNavigate, own
             <span className="pyl-tab-icon"><img className="pyl-tab-art" src={menuIconSrc(ourMenuIcon[item.id])} alt="" width={28} height={28} /></span>
             {item.short}
           </button>
-        )) : mobileQuickSections.map(id => {
-          const label = navigation.find(item => item.id === id)?.label;
+        )) : quickSections.map(id => {
+          const label = id === 'calendar' ? 'Календарь' : navigation.find(item => item.id === id)?.label;
           const badge = id === 'tasks' ? todayTaskCount : 0;
           return (
             <button key={id} type="button" className="pyl-tab" aria-current={!open && page === id ? 'page' : undefined} aria-label={badge > 0 ? `${label}, на сегодня запланировано ${badge}` : undefined} onClick={() => go(id)}>
               <span className="pyl-tab-icon">
-                <img className="pyl-tab-art" src={menuIconSrc(id)} alt="" width={28} height={28} />
+                <img className="pyl-tab-art" src={menuIconSrc(id === 'calendar' ? 'plan' : id)} alt="" width={28} height={28} />
                 {badge > 0 && <span className="pyl-tab-badge" aria-hidden="true">{badge}</span>}
               </span>
               <span>{label}</span>

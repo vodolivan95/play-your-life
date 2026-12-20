@@ -4,15 +4,16 @@ import type { RemoteTask, TickTickConnection } from './ticktick.ts';
 import { remoteFields } from './ticktick.ts';
 import type { IncomingTask } from './ticktickInbox.ts';
 
-/** Виды календаря задач: день, неделя, две недели, месяц. */
-export type CalendarView = 'day' | 'week' | 'twoWeeks' | 'month';
-
-export const calendarViews: { id: CalendarView; label: string }[] = [
-  { id: 'day', label: 'День' },
-  { id: 'week', label: 'Неделя' },
-  { id: 'twoWeeks', label: '2 недели' },
+export const calendarViews = [
+  { id: 'list', label: 'Список' },
+  { id: 'year', label: 'Год' },
   { id: 'month', label: 'Месяц' },
-];
+  { id: 'week', label: 'Неделя' },
+  { id: 'threeDays', label: '3 дня' },
+  { id: 'day', label: 'День' },
+  { id: 'twoWeeks', label: '2 недели' },
+] as const;
+export type CalendarView = typeof calendarViews[number]['id'];
 
 export type CalendarItem = {
   quest: Quest;
@@ -50,6 +51,13 @@ export function mondayOf(key: string): string {
 /** Дни, которые показывает вид. Месяц — полные недели (5 или 6 строк). */
 export function calendarDays(view: CalendarView, anchor: string): string[] {
   if (view === 'day') return [anchor];
+  if (view === 'threeDays') return [anchor, addDays(anchor, 1), addDays(anchor, 2)];
+  if (view === 'year') {
+    const first = anchor.slice(0, 4) + '-01-01';
+    const year = parseDay(first).getFullYear();
+    const count = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000;
+    return Array.from({ length: count }, (_, i) => addDays(first, i));
+  }
   if (view === 'week') {
     const start = mondayOf(anchor);
     return Array.from({ length: 7 }, (_, i) => addDays(start, i));
@@ -67,14 +75,19 @@ export function calendarDays(view: CalendarView, anchor: string): string[] {
   return Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i));
 }
 
-/** Сдвиг по стрелкам: день, неделя, две недели или месяц. */
+/** Стрелки перемещают календарь на один видимый период. */
 export function shiftAnchor(view: CalendarView, anchor: string, direction: 1 | -1): string {
-  if (view === 'month') {
+  if (view === 'year') {
+    const date = parseDay(anchor);
+    date.setFullYear(date.getFullYear() + direction, date.getMonth(), 1);
+    return dateKey(date);
+  }
+  if (view === 'month' || view === 'list') {
     const date = parseDay(anchor.slice(0, 8) + '01');
     date.setMonth(date.getMonth() + direction);
     return dateKey(date);
   }
-  const step = view === 'day' ? 1 : view === 'week' ? 7 : 14;
+  const step = view === 'day' ? 1 : view === 'threeDays' ? 3 : view === 'week' ? 7 : 14;
   return addDays(anchor, direction * step);
 }
 
@@ -246,7 +259,30 @@ export function calendarSegmentsForDay(items: CalendarItem[], day: string): Cale
     });
 }
 
-/** Tasks scheduled on one exact calendar day, in the same order as the calendar. */
+/** Пересекающиеся блоки делят ширину колонки до первого свободного промежутка. */
+export function timedColumnsForDay(items: CalendarItem[], day: string, minimumMinutes = 0) {
+  type Block = {item: CalendarItem; lane: number; lanes: number};
+  const blocks: Block[] = [];
+  let groupStart = 0;
+  let ends: number[] = [];
+  function finishGroup() {
+    for (let i = groupStart; i < blocks.length; i++) blocks[i].lanes = ends.length;
+    groupStart = blocks.length;
+    ends = [];
+  }
+  for (const item of calendarSegmentsForDay(items, day)) {
+    if (!item.start || !item.end) continue;
+    const start = minutesOf(item.start);
+    if (ends.every(end => end <= start)) finishGroup();
+    const available = ends.findIndex(end => end <= start);
+    const lane = available < 0 ? ends.length : available;
+    ends[lane] = Math.max(minutesOf(item.end), start + minimumMinutes);
+    blocks.push({item, lane, lanes: 1});
+  }
+  finishGroup();
+  return blocks;
+}
+
 /** Все открытые задачи (0.89.14): счётчик «Мои задачи» в меню — без выполненных, «не буду делать» и архива. */
 export function openTaskCount(quests: Quest[]) {
   return quests.filter((q) => !q.done && !q.wontDo && !q.planning?.archivedAt).length;

@@ -1,0 +1,109 @@
+/* Общие виды календаря. Отступы под системные панели задаёт оболочка приложения. */
+.pyl-tasks-layout.cal-standalone { grid-template-columns:minmax(0,1fr) }
+.app-page-calendar .page-heading { display:none }
+.app-page-tasks .pyl-quest-mode-group:has(> :nth-child(2):last-child) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.tcal { gap:12px; grid-template-columns:minmax(0,1fr) }
+.cal-top,.cal-menu,.cal-add-row { display:flex; align-items:center }
+.tcal .cal-top button,.tcal .cal-dates button,.tcal .cal-mini button,.tcal .cal-board-day,.tcal .cal-row button { color:inherit; border:0; background:none; padding:0; min-width:0 }
+.tcal .cal-top .cal-icon { font-size:26px; display:grid; place-items:center; width:42px; min-height:48px; color:var(--t-soft) }
+.tcal .cal-top .cal-menu .cal-icon { color:var(--t-gold) }
+.tcal .cal-top .cal-title { text-align:left; font-size:clamp(20px,5vw,25px); font-weight:700; letter-spacing:-.03em; line-height:1.15; padding:0 6px }
+.cal-title small { font-size:14px; color:var(--t-soft); font-weight:500; display:block; margin-top:4px }
+.cal-menu { margin-left:auto; position:relative }
+.cal-popover { position:absolute; z-index:18; top:100%; right:0; padding:6px; border-radius:20px; border:1px solid var(--t-line); background:#fff; color:var(--t-text); box-shadow:0 8px 26px #00132f30; width:min(240px,80vw); max-height:calc(100dvh - var(--pyl-tabbar-clearance,0px) - 96px - env(safe-area-inset-top)); overflow:auto; overscroll-behavior:contain }
+:root[data-theme='dark'] .cal-popover { background:linear-gradient(145deg,#213454,#09192e); border-color:#fbd36b70 }
+.tcal .cal-top .cal-popover button { display:flex; align-items:center; gap:14px; width:100%; text-align:left; min-height:46px; padding:6px 12px; border-radius:14px; font-size:16px; font-weight:500 }
+.tcal .cal-popover button b { margin-left:auto }
+.tcal .cal-popover .pyl-tasks-actions { display:grid; gap:2px; grid-template-columns:1fr }
+.tcal .cal-popover button[aria-pressed=true],.tcal .cal-popover button:hover { color:var(--t-gold); background:#ffc34f22 }
+.tcal .cal-top button:active,.tcal .cal-task:active,.tcal .cal-dates button:active,.tcal .cal-add:active { transform:scale(.96) }
+.cal-jump { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.cal-jump input { min-width:0; max-width:100% }
+.cal-shortcuts { flex-wrap:wrap; justify-content:center }
+.tcal .cal-shortcuts button { padding:0 10px; min-height:40px }
+.cal-dates,.cal-mini,.cal-year>button>span { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); align-items:center; text-align:center }
+.cal-dates small { font-weight:600; color:var(--t-muted); padding:4px 0 8px }
+.tcal .cal-dates button { min-height:44px; display:grid; justify-items:center; align-content:center; font-weight:600; font-size:17px }
+.cal-dates button span,.cal-year button span span { display:grid; place-items:center; border-radius:100% }
+.cal-dates button span { width:34px; height:34px }
+.cal-dates button[aria-current] span,.cal-mini button[aria-current] { color:var(--t-gold); box-shadow:inset 0 0 0 1px currentColor }
+.cal-dates button[aria-pressed=true] span,.cal-year span[aria-current],.tcal .tcal-cell.is-today .tcal-num,.tcal .tcal-timed-head .is-today b { background:linear-gradient(#ffeb98,#ffb32f); box-shadow:inset 0 1px #fffa; color:#141525 }
+.cal-dates i { height:6px; display:flex; gap:3px; align-items:center }
+.cal-dates i b { height:5px; width:5px; border-radius:50% }
+.cal-muted { opacity:.45 }
+.cal-agenda,.cal-year button,.cal-board > * { background:var(--t-card); border:1px solid var(--t-line); border-radius:18px; min-width:0 }
+.tcal .cal-agenda { padding:14px 14px 6px; box-shadow:inset 0 1px 0 #b8daff56 }
+:root[data-theme='dark'] .cal-agenda { background:radial-gradient(ellipse at 60% 0%,#12457280,transparent 58%),linear-gradient(130deg,#142c50,#091b36 58%,#103059); border-color:#83bff760 }
+.tcal .cal-agenda h3 { font-size:19px; line-height:1.2; margin:0 0 8px; color:var(--t-text); font-weight:700 }
+.tcal .cal-agenda p { padding:12px 0; color:var(--t-muted) }
+.cal-row { display:grid; grid-template-columns:40px minmax(0,1fr); align-items:center; margin-left:-6px }
+.cal-row+.cal-row { border-top:1px solid var(--t-line) }
+.cal-check,.cal-status { display:grid; place-items:center; min-height:48px }
+.cal-check span { width:20px; height:20px; color:var(--tone); border:2px solid currentColor; border-radius:6px; line-height:16px; font-size:14px }
+.cal-check:disabled { opacity:.7; cursor:default }
+.tcal .cal-row .cal-task { display:grid; grid-template-columns:clamp(31px,9vw,40px) minmax(0,1fr) auto; gap:clamp(6px,2.4vw,14px); align-items:center; min-height:56px; padding:7px 0; text-align:left; line-height:1.25 }
+.cal-art { width:100%; aspect-ratio:1; background:url('../assets/calendar-spheres.webp') no-repeat; background-size:300% 400% }
+.cal-task strong,.cal-task small { display:block; overflow-wrap:anywhere }
+.cal-task strong { font-weight:650; font-size:16px }
+.cal-task small { margin-top:2px; font-size:13px; color:var(--t-soft) }
+.cal-task time { font-size:14px; white-space:nowrap; color:var(--t-text) }
+.is-finished .cal-task strong,.cal-board-task.is-finished span { opacity:.65; text-decoration:line-through }
+.cal-add-row { justify-content:flex-end; gap:14px }
+.tcal .cal-add { padding:0; display:grid; place-items:center; width:48px; height:48px; font-size:32px; font-weight:500; color:#081933; border-radius:100%; border:1px solid #ffdc7f; background:linear-gradient(150deg,#fff1a7,#ffb528 78%); box-shadow:0 3px 12px #ecaa221c,inset 0 1px #fffa }
+.cal-summary summary { min-height:44px; padding:10px 0; color:var(--t-soft); cursor:pointer }
+.cal-year { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr)); gap:10px }
+.tcal .cal-year button { display:grid; gap:8px; align-content:start; text-align:left; color:inherit; padding:10px; font-size:12px }
+.cal-year strong { color:var(--t-gold); text-transform:capitalize; font-size:14px }
+.cal-year small,.cal-mini small { color:var(--t-muted) }
+.cal-year button span span { line-height:1.85 }
+.cal-year .has-events { font-weight:bold; text-decoration:underline; text-decoration-color:var(--t-accent); text-underline-offset:2px }
+.cal-board { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+.cal-board > * { padding:6px; border-radius:14px; min-height:112px }
+.cal-board .cal-current { border-color:var(--t-gold) }
+.cal-board .cal-board-day { font-size:15px; font-weight:600; color:var(--t-soft); min-height:34px; text-align:left; width:100%; padding:0 5px }
+.cal-board-day b { color:var(--t-text); margin-left:3px }
+.cal-current .cal-board-day b { color:var(--t-gold) }
+.tcal .cal-board-task { width:100%; display:flex; align-items:center; gap:4px; background:color-mix(in srgb,var(--tone) 21%,transparent); border:0; border-left:3px solid var(--tone); color:inherit; border-radius:5px; padding:5px; font-size:13px; min-height:32px; text-align:left; margin-bottom:3px }
+.cal-board-task span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.cal-board-task time { font-size:11px; margin-left:auto; color:var(--t-soft) }
+.tcal .cal-mini button { font-size:12px; min-height:24px; border-radius:4px }
+.cal-mini small { font-size:11px; padding:3px 0 }
+.tcal .cal-mini button[aria-pressed=true] { background:#ffbe3938; color:var(--t-gold) }
+.tcal .cal-now { position:absolute; left:0; right:0; z-index:3; border-top:1px solid #ff5965; pointer-events:none }
+.cal-now:before { content:''; position:absolute; left:0; top:-4px; background:#ff5965; width:7px; height:7px; border-radius:100% }
+.tcal .tcal-hours { max-height:clamp(230px,52dvh,640px) }
+.tcal .tcal-col { min-width:0 }
+.tcal .tcal-event { container-type:inline-size }
+.cal-clock { white-space:nowrap; line-height:1.15 }
+@container (max-width:76px) {
+  .cal-clock span { display:none }
+}
+.cal-mode-day .tcal-timed-head { display:none }
+.tcal .tcal-allday .tcal-chip { max-width:100% }
+@media(max-width:760px) {
+  .app-shell.app-page-calendar .main-wrap > .topbar { display:none }
+  .app-page-calendar .pyl-tasks-main { gap:8px }
+  .tcal .tcal-nav .cal-icon { width:36px }
+  .tcal .cal-top .cal-title { padding:0 3px }
+  .cal-year { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+  .tcal .cal-year button { padding:6px; font-size:11px }
+  .tcal .tcal-cell { min-height:92px; gap:2px; padding:3px 1px; border-right:0 }
+  .tcal .tcal-grid .tcal-chip { padding:1px 2px; min-height:20px; font-size:10px; border-radius:4px; border-left-width:2px; box-shadow:none; text-overflow:clip }
+  .tcal-grid .cal-chip-info { display:none }
+  .tcal .tcal-grid .tcal-more { padding:1px; font-size:10px }
+  .tcal .tcal-grid .tcal-num { padding:0; width:30px; min-width:0; height:30px; align-self:center }
+  .tcal .tcal-weekdays div { padding:7px 0 }
+  .tcal .tcal-allday small { padding:5px 2px; font-size:10px }
+  .tcal .tcal-event { padding:5px 2px; border-radius:6px; left:1px; right:1px }
+  .tcal .tcal-event b { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:none }
+  .tcal .tcal-event span { font-size:10px }
+}
+@media(max-width:360px) {
+  .tcal .cal-agenda { padding:10px 8px 4px }
+  .cal-row { grid-template-columns:33px minmax(0,1fr) }
+  .cal-task strong { font-size:14px }
+  .cal-task time,.cal-task small { font-size:12px }
+  .cal-dates button span { width:30px; height:30px }
+  .tcal .cal-top .cal-title { font-size:18px }
+  .tcal .tcal-nav .cal-icon { width:31px }
+}

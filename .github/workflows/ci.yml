@@ -97,6 +97,8 @@ jobs:
         run: node tests/smart-tasks-ui.mjs
       - run: npm run test:planner-ui
       - run: npm run test:tasks-calendar
+      - name: Verify standalone Android calendar and task navigation
+        run: node tests/calendar-android-ui.mjs
       - run: npm run test:goals-ui
       - name: Verify project task grips in locked stages on desktop and phone
         run: npm run test:project-grips-ui
@@ -117,6 +119,7 @@ jobs:
           path: |
             work/task-window/
             work/smart-tasks/
+            work/calendar-views/
             work/planner/
             work/quests-*.png
             work/logo-*.png

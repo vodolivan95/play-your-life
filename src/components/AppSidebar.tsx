@@ -1,4 +1,5 @@
 import type { GameState } from '../game';
+import { inAndroidApp } from '../androidBridge';
 import { visibleNavigation } from '../navigation';
 import { menuIconSrc } from '../menuIcons';
 import { useMenuTheme } from '../menuTheme';
@@ -42,6 +43,9 @@ export default function AppSidebar({ page, questCount, onNavigate, owner = false
         </nav>
       ) : (
       <nav className="pyl-menu-nav" aria-label="Разделы">
+        {inAndroidApp && <button type="button" className={isActive('calendar') ? 'pyl-nav-item active' : 'pyl-nav-item'} aria-current={isActive('calendar') ? 'page' : undefined} onClick={() => onNavigate('calendar')}>
+          <img className="pyl-nav-icon" src={menuIconSrc('plan')} alt="" width={32} height={32} /><span>Календарь</span>
+        </button>}
         {visibleNavigation(owner).map((item) => (
           <button
             key={item.id}

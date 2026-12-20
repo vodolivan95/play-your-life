@@ -5,6 +5,7 @@ import {
   calendarDays,
   calendarItem,
   calendarSegmentsForDay,
+  timedColumnsForDay,
   daySummary,
   itemsForDay,
   mondayOf,
@@ -205,4 +206,22 @@ test('календарь: сводка дня, ближайшая задача �
   assert.equal(load.length, 7);
   assert.equal(load[6].count, 2);
   assert.equal(weekLoad(items, '2026-10-20')[1].count, 1);
+});
+
+test('календарь: список, високосный год и три дня через границу года', () => {
+  const leap = calendarDays('year', '2028-02-29');
+  assert.equal(leap.length, 366);
+  assert.equal(leap.at(-1), '2028-12-31');
+  assert.equal(shiftAnchor('year', '2028-02-29', 1), '2029-02-01');
+  assert.deepEqual(calendarDays('list', '2026-12-20'), calendarDays('month', '2026-12-20'));
+  assert.deepEqual(calendarDays('threeDays', '2026-12-31'), ['2026-12-31','2027-01-01','2027-01-02']);
+  assert.equal(shiftAnchor('threeDays', '2027-01-03', -1), '2026-12-31');
+});
+
+test('календарь: пересечения занимают соседние колонки, затем ширина восстанавливается', () => {
+  const day = '2026-12-20';
+  const items = [['09:00','10:00'],['09:30','11:30'],['10:00','11:00'],['11:30','12:00']]
+    .map(([start,end],i) => ({day,start,end,quest:quest({id:String(i)})}));
+  const blocks = timedColumnsForDay([...items.reverse(), {day,quest:quest({})}], day);
+  assert.deepEqual(blocks.map(b => [b.lane,b.lanes]), [[0,2],[1,2],[0,2],[0,1]]);
 });

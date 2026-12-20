@@ -133,7 +133,7 @@ function Progress({
 type ScrollTarget = { page: string; top: number };
 const taskViews: readonly TaskView[] = ['workspace', 'today', 'inbox', 'list', 'calendar', 'plan'];
 const isTaskView = (value: unknown): value is TaskView => typeof value === 'string' && taskViews.some(view => view === value);
-const isResumePage = (page: string) => isOurPage(page) || navigation.some(item => item.id === page && !item.ownerOnly);
+const isResumePage = (page: string) => (inAndroidApp && page === 'calendar') || isOurPage(page) || navigation.some(item => item.id === page && !item.ownerOnly);
 const isScrollPositions = (value: unknown): value is Record<string, number> =>
   !!value && typeof value === 'object' && !Array.isArray(value) &&
   Object.entries(value).every(([section, top]) => isResumePage(section) && Number.isFinite(top) && top >= 0);
@@ -415,7 +415,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         return;
       }
       const taskDialog = document.querySelector('.twin[role="dialog"]');
-      if (taskDialog || document.querySelector('.pyl-more')) {
+      if (taskDialog || document.querySelector('.pyl-more, .cal-popover')) {
         event.preventDefault();
         (taskDialog ?? window).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         return;
@@ -556,7 +556,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             ref={mainRef}
             className={`screen-${page} ${sphere ? 'screen-sphere-detail' : ''}`}
           >
-            {page !== 'tasks' && <div className="app-quick-task-bar"><button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button></div>}
+            {page !== 'tasks' && page !== 'calendar' && <div className="app-quick-task-bar"><button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button></div>}
             <div className="page-heading">
               <div>
                 <div className="eyebrow">ТВОЯ ЖИЗНЬ. ТВОИ ПРАВИЛА.</div>
@@ -569,7 +569,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   ) : page === 'home' ? (
                     `Привет, ${state.profile.name}`
                   ) : (
-                    navigation.find((n) => n.id === page)?.label ?? (page === 'monthly' ? 'Итоги месяца' : undefined)
+                    page === 'calendar' ? 'Календарь' : navigation.find((n) => n.id === page)?.label ?? (page === 'monthly' ? 'Итоги месяца' : undefined)
                   )}
                   <span className="heading-dot">.</span>
                 </h1>
@@ -979,8 +979,9 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             {state.focusSession && (
               <Suspense fallback={null}><FocusBar state={state} onChange={setState} onOpen={setSphereTaskId} /></Suspense>
             )}
-            {page === 'tasks' && <QuestBoard
-              mode={taskView}
+            {(page === 'tasks' || (inAndroidApp && page === 'calendar')) && <QuestBoard
+              key={page}
+              mode={page === 'calendar' ? 'calendar' : inAndroidApp && taskView === 'calendar' ? 'list' : taskView}
               pendingTaskIds={pendingTaskIds}
               onQuickTask={openQuickTask}
               onMode={setTaskView}

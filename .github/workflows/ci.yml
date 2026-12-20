@@ -100,6 +100,8 @@ jobs:
       - name: Verify standalone Android calendar and task navigation
         run: node tests/calendar-android-ui.mjs
       - run: npm run test:goals-ui
+      - run: npm run test:stage-summary
+      - run: VITE_ANDROID_APP=true npm run test:stage-summary
       - name: Verify project task grips in locked stages on desktop and phone
         run: npm run test:project-grips-ui
       - run: npm run test:theme-ui
@@ -124,6 +126,7 @@ jobs:
             work/quests-*.png
             work/logo-*.png
             work/goal-redesign/*.png
+            work/stage-summary/*.png
             work/ticktick/*.png
             work/theme/*.png
             work/spheres/*.png

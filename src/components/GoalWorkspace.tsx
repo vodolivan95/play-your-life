@@ -1,5 +1,6 @@
 import { dependencyBlockMessage } from '../taskDependencies';
-import { lazy, Suspense, useState, useRef, useEffect } from 'react';
+import { lazy, Suspense, useContext, useState, useRef, useEffect } from 'react';
+import { StagePromptContext } from './useStagePrompts';
 import type { Dispatch, SetStateAction, ReactNode } from 'react';
 import {
   completeQuest,
@@ -36,7 +37,6 @@ import {
   reorderStageTask,
   reorderTaskList,
   duplicateStage,
-  finishStage,
   deleteGoal,
   planEvent,
   addGoalCheckpoint,
@@ -707,6 +707,7 @@ function WeeklyProgressCard({ state, goal, now }: { state: GameState; goal: Goal
 
 export default function GoalWorkspace(p: Props) {
   const { state, goal, stageId } = p;
+  const showSummary = useContext(StagePromptContext);
   const stage = goal.stages?.find((s) => s.id === stageId);
   const stages = goal.stages ?? [];
   const tasks = state.quests.filter((q) => q.goalId === goal.id);
@@ -1312,10 +1313,10 @@ export default function GoalWorkspace(p: Props) {
             : 'Ⅱ Приостановить этап'}
         </button>
         <button
-          disabled={group?.complete}
-          onClick={() => mutate((s) => finishStage(s, goal.id, stage.id))}
+          disabled={!group?.complete && stage.completionMode !== 'manual'}
+          onClick={() => showSummary({ goalId: goal.id, stageId: stage.id })}
         >
-          ✓ Завершить этап
+          {group?.complete ? 'Итоги этапа' : '✓ Завершить этап'}
         </button>
         <button
           className="gw-danger"
@@ -1680,6 +1681,7 @@ export default function GoalWorkspace(p: Props) {
             tasks={group.tasks}
             progress={group.progress}
             complete={group.complete}
+            onSummary={() => showSummary({ goalId: goal.id, stageId: stage.id })}
             xp={xp}
             coins={coins}
             statusLabel={stageLabels[stageState(state, goal, stage, new Date(now))]}

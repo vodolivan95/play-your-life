@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { StagePromptContext } from './useStagePrompts';
+import { reportId } from '../stagePrompts';
+import { stageMetrics, stageAccess } from '../goalWorkspace';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { GameState, Goal } from '../game';
 import { MAX_MATERIAL_FILE_BYTES, updateProjectMaterial } from '../projectMaterials';
 import type { ProjectMaterial } from '../projectMaterials';
 import { materialFile } from '../localMaterialFiles';
+import { androidSaveMaterial, inAndroidApp } from '../androidBridge';
 import Icon from './Icon';
 
 type Props = { state: GameState; goal: Goal; ownerId: string; onChange: Dispatch<SetStateAction<GameState>>; notify: (message: string) => void; onLegacyNotes: () => void };
@@ -16,6 +20,16 @@ export function ProjectFavorites({ goal, onOpen, onLegacyNotes }: { goal: Goal; 
   </section>;
 }
 export default function ProjectMaterials({ state, goal, ownerId, onChange, notify, onLegacyNotes }: Props) {
+  const showSummary = useContext(StagePromptContext);
+  function openNote(m: ProjectMaterial) {
+    const stage = goal.stages?.find(s => reportId(s) === m.id);
+    if (!stage) return onLegacyNotes();
+    if (stageAccess(state, goal, stage) || !stageMetrics(state, goal, stage).complete) {
+      notify('Редактировать итоги можно после завершения этапа.');
+      return;
+    }
+    showSummary({goalId: goal.id, stageId: stage.id});
+  }
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const mounted = useRef(0);
@@ -45,6 +59,12 @@ export default function ProjectMaterials({ state, goal, ownerId, onChange, notif
     try {
       const blob = await materialFile(ownerId, goal.id, m.id, 'get');
       if (!blob) { notify('Этого файла нет на устройстве. Откройте проект в браузере, где файл был добавлен.'); return; }
+      if (inAndroidApp) {
+        setBusy(true);
+        try { await androidSaveMaterial(m.title, blob); }
+        finally { setBusy(false); }
+        return;
+      }
       const url = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
       const a = document.createElement('a'); a.href = url; a.download = m.title; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -61,6 +81,6 @@ export default function ProjectMaterials({ state, goal, ownerId, onChange, notif
     <input ref={fileInput} type="file" hidden aria-label="Прикрепить файл проекта" onChange={e => void upload(e.target.files?.[0])} /></div></div>
     <p>Файлы до 20 МБ доступны только в этом браузере: они не входят в облачную синхронизацию и резервную копию игры. OneDrive пока не подключён.</p>
     <article className="pw-material"><Icon name="document" /><button className="pw-material-copy" onClick={onLegacyNotes}><strong>Заметки проекта</strong><span>{goal.notes || 'Добавьте общие заметки по проекту'}</span></button><button className="pw-star" aria-label="Избранное: Заметки проекта" aria-pressed={!!goal.notesStarred} onClick={() => apply(s => ({ ...s, goals: s.goals.map(g => g.id === goal.id ? { ...g, notesStarred: !g.notesStarred } : g) }))}>★</button></article>
-    {(goal.materials ?? []).map(m => <article className="pw-material" key={m.id} data-material={m.id}><Icon name={m.kind === 'note' ? 'document' : 'attachment'} /><button className="pw-material-copy" onClick={() => m.kind === 'file' ? void download(m) : onLegacyNotes()}><strong>{m.title}</strong><span>{m.kind === 'note' ? m.text || 'Пустая заметка' : `${Math.ceil((m.size ?? 0) / 1024)} КБ · На устройстве · Скачать`}</span></button><button className="pw-star" aria-label={`Избранное: ${m.title}`} aria-pressed={m.starred} onClick={() => toggle(m)}>★</button><button className="ss-link" aria-label={`Удалить материал: ${m.title}`} onClick={() => void remove(m)}>×</button></article>)}
+    {(goal.materials ?? []).map(m => <article className="pw-material" key={m.id} data-material={m.id}><Icon name={m.kind === 'note' ? 'document' : 'attachment'} /><button className="pw-material-copy" disabled={busy} onClick={() => m.kind === 'file' ? void download(m) : openNote(m)}><strong>{m.title}</strong><span>{m.kind === 'note' ? m.text || 'Пустая заметка' : `${Math.ceil((m.size ?? 0) / 1024)} КБ · На устройстве · Скачать`}</span></button><button className="pw-star" aria-label={`Избранное: ${m.title}`} aria-pressed={m.starred} onClick={() => toggle(m)}>★</button><button className="ss-link" aria-label={`Удалить материал: ${m.title}`} onClick={() => void remove(m)}>×</button></article>)}
   </section>;
 }

@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.WindowInsets;
 import android.view.ViewGroup;
+import android.webkit.ValueCallback;
 import android.webkit.MimeTypeMap;
 import android.webkit.WebMessage;
 import android.webkit.WebMessagePort;
@@ -24,6 +25,7 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Collections;
 import java.nio.charset.StandardCharsets;
@@ -37,6 +39,14 @@ public final class MainActivity extends Activity {
     private static final int WINDOW_BACKGROUND = Color.rgb(7, 13, 32);
     private static final int EXPORT_DOCUMENT = 1;
     private static final int NOTIFICATION_PERMISSION = 2;
+    private static final int PICK_MATERIAL = 3;
+    private static final int SAVE_MATERIAL = 4;
+    private ValueCallback<Uri[]> pendingFile;
+    private ByteArrayOutputStream material;
+    private String materialName;
+    private String materialToken;
+    private int materialSize;
+    private boolean choosingDestination;
     private WebView web;
     private WebMessagePort nativePort;
     private Bundle pendingShare;
@@ -52,9 +62,27 @@ public final class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                                        FileChooserParams params) {
+                String url = view.getUrl();
+                if (url == null || !isApp(Uri.parse(url)) || pendingFile != null) return false;
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                String[] types = params.getAcceptTypes();
+                if (types.length == 1 && types[0].contains("/")) picker.setType(types[0]);
+                pendingFile = callback;
+                try { startActivityForResult(picker, PICK_MATERIAL); }
+                catch (ActivityNotFoundException | SecurityException error) {
+                    finishPicker(null);
+                    Toast.makeText(MainActivity.this, "Не удалось открыть выбор файла", Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                finishPicker(null);
                 closeChannel();
             }
 
@@ -162,7 +190,36 @@ public final class MainActivity extends Activity {
         deliverShare();
     }
 
+    private void finishPicker(Intent result) {
+        ValueCallback<Uri[]> callback = pendingFile;
+        pendingFile = null;
+        if (callback == null) return;
+        String url = web.getUrl();
+        if (result == null || url == null || !isApp(Uri.parse(url))) {
+            callback.onReceiveValue(null);
+            return;
+        }
+        var clip = result.getClipData();
+        int count = clip == null ? 1 : clip.getItemCount();
+        if (count < 1 || count > 50) {
+            Toast.makeText(this, "Можно выбрать до 50 файлов", Toast.LENGTH_SHORT).show();
+            callback.onReceiveValue(null);
+            return;
+        }
+        Uri[] files = new Uri[count];
+        for (int i = 0; i < count; i++) {
+            Uri uri = clip == null ? result.getData() : clip.getItemAt(i).getUri();
+            if (uri == null || !"content".equals(uri.getScheme())) {
+                callback.onReceiveValue(null);
+                return;
+            }
+            files[i] = uri;
+        }
+        callback.onReceiveValue(files);
+    }
+
     private void closeChannel() {
+        material = null;
         if (nativePort != null) { nativePort.close(); nativePort = null; }
     }
 
@@ -224,9 +281,65 @@ public final class MainActivity extends Activity {
                 case "alarm-resolve" -> new TaskScheduler(this).resolve(message.getString("token"), message.getInt("minutes"));
                 case "alarm-settings" -> alarmSettings(message.getString("page"));
                 case "export" -> createDocument(message);
+                case "material-start", "material-part" -> receiveMaterial(message);
                 default -> { }
             }
         } catch (JSONException ignored) { /* Malformed messages require no action. */ }
+    }
+
+    // Порции до 192 КиБ, чтобы не передавать файл целиком одним сообщением WebView.
+    private void receiveMaterial(JSONObject message) throws JSONException {
+        if (choosingDestination || nativePort == null) return;
+        String token = message.getString("token");
+        if (!token.matches("[a-f0-9-]{36}")) return;
+        if ("material-start".equals(message.getString("type"))) {
+            int size = message.getInt("size");
+            if (size < 0 || size > 20 * 1024 * 1024) return;
+            materialSize = size;
+            material = new ByteArrayOutputStream(size);
+            materialName = clip(message.getString("name"), 200);
+            materialToken = token;
+        } else {
+            if (material == null || !token.equals(materialToken) || material.size() != message.getInt("offset")) return;
+            String part = message.getString("data");
+            if (part.isEmpty() || part.length() > 262144) return;
+            try {
+                byte[] chunk = android.util.Base64.decode(part, android.util.Base64.DEFAULT);
+                if (chunk.length == 0 || material.size() + chunk.length > materialSize) return;
+                material.write(chunk, 0, chunk.length);
+            } catch (IllegalArgumentException error) { material = null; return; }
+        }
+        if (material.size() < materialSize) {
+            nativePort.postMessage(new WebMessage(new JSONObject().put("type", "material-next")
+                .put("token", token).put("offset", material.size()).toString()));
+            return;
+        }
+        Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, materialName);
+        choosingDestination = true;
+        try { startActivityForResult(picker, SAVE_MATERIAL); }
+        catch (ActivityNotFoundException | SecurityException error) {
+            material = null;
+            choosingDestination = false;
+            Toast.makeText(this, "Не удалось открыть выбор папки", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void saveMaterial(Uri destination) {
+        choosingDestination = false;
+        var bytes = material;
+        material = null;
+        if (bytes == null || destination == null || !"content".equals(destination.getScheme())) return;
+        new Thread(() -> {
+            try (var stream = getContentResolver().openOutputStream(destination)) {
+                if (stream == null) throw new IOException("Output unavailable");
+                bytes.writeTo(stream);
+            } catch (IOException | SecurityException error) {
+                runOnUiThread(() -> Toast.makeText(this, "Не удалось сохранить файл", Toast.LENGTH_SHORT).show());
+                return;
+            }
+            runOnUiThread(() -> Toast.makeText(this, "Файл сохранён", Toast.LENGTH_SHORT).show());
+        }, "material-export").start();
     }
 
     private void createDocument(JSONObject message) {
@@ -250,6 +363,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == PICK_MATERIAL) { finishPicker(result == RESULT_OK ? data : null); return; }
+        if (code == SAVE_MATERIAL) { saveMaterial(result == RESULT_OK && data != null ? data.getData() : null); return; }
         if (code != EXPORT_DOCUMENT) return;
         String text = pendingExport;
         pendingExport = null;
@@ -360,6 +475,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        finishPicker(null);
         closeChannel();
         if (web.getParent() instanceof ViewGroup parent) parent.removeView(web);
         web.destroy();

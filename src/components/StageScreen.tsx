@@ -51,6 +51,7 @@ type Props = {
   onReorderTask: (sourceId: string, targetId: string, placement: 'before' | 'after' | 'end') => void;
   onAddTask: () => void;
   onEditStage: () => void;
+  onSummary: () => void;
   onDetail: (kind: StageDetailKind) => void;
   onNotify: (message: string) => void;
   slots: {
@@ -460,6 +461,11 @@ export default function StageScreen(p: Props) {
               {done} из {tasks.length} {plural(tasks.length, 'задачи', 'задач', 'задач')}
             </li>
           </ul>
+          {(p.complete || stage.completionMode === 'manual') && (
+            <button type="button" className="ss-secondary" onClick={p.onSummary}>
+              <I n="trophy" /> {p.complete ? 'Итоги этапа' : 'Завершить этап'}
+            </button>
+          )}
         </div>
         <div className="ss-hero-ring">
           {p.stageRing}
@@ -909,7 +915,7 @@ export default function StageScreen(p: Props) {
                 {p.complete
                   ? 'Этап завершён. Награды за задачи уже учтены.'
                   : stage.completionMode === 'manual'
-                    ? 'Этап завершается вручную — кнопка «Завершить этап» на вкладке «Настройки».'
+                    ? 'Проверьте результат и нажмите «Завершить этап».'
                     : 'Этап завершится сам, когда будут выполнены все обязательные задачи.'}
               </p>
               {!stage.completionCondition && (

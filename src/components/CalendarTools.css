@@ -1,0 +1,53 @@
+.tcal .cal-top .ct-toggle { margin-left:auto; color:var(--t-gold) }
+.tcal .cal-menu { margin-left:0 }
+.tcal .ct-toggle[aria-expanded=true] { background:#ffc34f25; border-radius:14px }
+.ct-panel,.ct-filter { padding:14px; display:grid; min-width:0; gap:12px; grid-template-columns:minmax(0,1fr); background:var(--t-card); border:1px solid var(--t-line); border-radius:18px }
+.ct-filter,.ct-split,.ct-chips,.ct-progress { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.ct-filter,.ct-split { justify-content:space-between }
+.ct-filter { padding:2px 6px; background:#ffbe3814 }
+.tcal :is(.ct-panel,.ct-filter) button { background:transparent; color:var(--t-gold); border:1px solid var(--t-line); border-radius:12px; font-size:14px; font-weight:600; padding:6px 10px; min-height:42px; min-width:0; overflow-wrap:anywhere; white-space:normal; line-height:1.3 }
+.ct-panel button:active { transform:scale(.97) }
+.ct-panel button:disabled { opacity:.5 }
+.tcal .ct-panel button:is([aria-pressed=true],.ct-primary) { color:var(--t-gold); background:#ffbe3824; border-color:currentColor }
+.ct-panel .ct-tabs { display:flex; gap:4px }
+.tcal .ct-tabs button { flex:1; padding:6px 3px; color:var(--t-soft) }
+.tcal .ct-panel :is(input:not([type=checkbox]),select) { display:block; min-width:0; width:100%; margin-top:4px; max-width:100%; color:var(--t-text); font-size:16px; border:1px solid var(--t-line); background:var(--t-card); border-radius:12px; min-height:44px; padding:6px 8px; box-sizing:border-box }
+.ct-panel :is(summary,.ct-check) { display:flex; gap:10px; align-items:center; min-height:38px; font-size:14px; cursor:pointer }
+.ct-panel summary { color:var(--t-gold); font-weight:600 }
+.ct-panel summary:before { content:'›'; font-size:20px }
+.ct-panel details[open] summary:before { transform:rotate(90deg) }
+.ct-panel input[type=checkbox] { width:20px; height:20px; margin:0; accent-color:var(--t-accent) }
+.ct-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,45%),1fr)); gap:10px; align-items:center }
+.ct-grid strong { display:block; color:var(--t-text); font-size:16px; margin-top:8px }
+.ct-grid label,.ct-grid span,.ct-panel small { font-size:13px; font-weight:500; color:var(--t-soft); min-width:0; display:block; overflow-wrap:anywhere }
+.ct-panel small { margin-top:4px }
+.ct-panel textarea { width:100%; min-width:0; color:inherit; margin-bottom:8px; border-radius:12px; padding:10px; background:var(--t-card); border:1px solid var(--t-line); box-sizing:border-box }
+.ct-grid+.ct-chips { margin:0 }
+.ct-panel .ct-chips { margin:10px 0 }
+.ct-rows > div { display:grid; align-items:center; grid-template-columns:minmax(0,1fr) minmax(88px,35%); gap:6px; border-top:1px solid var(--t-line); padding:6px 0 }
+.ct-rows > div > span { display:grid; gap:4px }
+.tcal .ct-rows > div > button:first-child { text-align:left; color:var(--t-text); border:none; padding-left:0; font-size:15px }
+.tcal .ct-filter button { border:0 }
+.ct-progress { font-size:12px; color:var(--t-soft); margin:0 0 6px; gap:10px }
+.ct-progress progress { flex:auto; width:56px; height:7px; accent-color:var(--t-gold) }
+.cal-agenda h4 { margin:12px 0 2px; color:var(--t-gold); font-size:13px; overflow-wrap:anywhere }
+.tcal .ct-compact .cal-task { min-height:44px; grid-template-columns:minmax(0,1fr) auto; padding:3px 0 }
+.ct-compact .cal-art { display:none }
+.ct-compact .cal-task strong { font-size:14px }
+.ct-note { display:-webkit-box!important; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+@media(max-width:410px) {
+  .tcal .cal-top .cal-title { font-size:17px; padding:0 1px }
+  .tcal .cal-top .cal-icon { width:clamp(29px,9vw,36px); flex-shrink:1 }
+  .tcal .cal-top .cal-icon svg { width:21px }
+  .ct-panel { padding:10px }
+  .tcal .ct-tabs button { font-size:13px }
+  .ct-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+
+.tcal .tcal-event.ct-short { flex-direction:row; align-items:center; gap:4px; padding:2px 3px }
+.tcal .tcal-event.ct-short b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.ct-short .cal-clock { order:-1; flex-shrink:0 }
+.ct-short .cal-clock span { display:none }
+@container (max-width:54px) {
+  .ct-short .cal-clock { display:none }
+}

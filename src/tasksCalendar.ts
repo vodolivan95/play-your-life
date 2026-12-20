@@ -225,6 +225,7 @@ export function tickTickCalendarItems(incoming: IncomingTask[]): CalendarItem[] 
       dueAt: fields.dueAt,
       notes: fields.notes,
       priority: fields.priority,
+      tickTickRepeatFlag: fields.tickTickRepeatFlag,
     };
     const item = calendarItem(quest, remote.timeZone ?? undefined);
     return item ? [{ ...item, source: 'ticktick' as const, remoteId: remote.id }] : [];

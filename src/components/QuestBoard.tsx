@@ -3,7 +3,8 @@ import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { removeQuest, reopenQuest, restoreRemovedQuest } from "../game";
 import type { GameState, Quest } from "../game";
-import { parseDay, questsForCalendarDay, reconcileCalendar } from "../tasksCalendar";
+import { focusByTask } from "../focusCore";
+import { calendarItem, parseDay, questsForCalendarDay, reconcileCalendar } from "../tasksCalendar";
 import {
   duplicateQuest,
   progressQuest,
@@ -265,7 +266,28 @@ export default function QuestBoard({
       {mode === "calendar" && cachedCalendar && <p role="status">Офлайн · последние загруженные записи TickTick.</p>}
       {mode === "calendar" && connected && !cachedCalendar && manager?.inboxError && <p role="status">Календарь не обновился. {manager.inboxError}</p>}
       {mode === "calendar" && (
-        <><TasksCalendar
+        <><TasksCalendar key={ownerId}
+          labels={state.taskLabels}
+          focusTotals={focusByTask(state)}
+          onSchedule={(q,day,start,end) => {
+            const previous = calendarItem(q)?.day;
+            const patch = previous ? {shiftDays:(Date.parse(day)-Date.parse(previous))/86400000}
+              : start && end ? {startsAt: day+'T'+start, dueAt:day+'T'+end} : {dueAt:day};
+            const assign = (s: GameState) => {
+              const task = s.quests.find(item=>item.id===q.id);
+              if (!task || (task.ownerId && task.ownerId!==ownerId) || task.done || task.wontDo || task.planning?.archivedAt ||
+                task.dueAt!==q.dueAt || task.startsAt!==q.startsAt) throw new Error('Задача уже изменилась. Проверьте расписание.');
+              return updateTaskSettings(s,q.id,patch);
+            };
+            try {
+              assign(state);
+              onChange(s=>{
+                try { return assign(s); }
+                catch { return s; }
+              });
+              notify('«'+q.name+'» · '+parseDay(day).toLocaleDateString('ru-RU')+(start?' · '+start:''));
+            } catch (e) { notify((e as Error).message); }
+          }}
           standalone={standalone}
           actions={standalone ? actions : undefined}
           goals={state.goals}

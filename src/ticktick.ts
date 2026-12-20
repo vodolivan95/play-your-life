@@ -166,7 +166,7 @@ export async function bridgeRequest<T>(
   const text = await response.text();
   return (text ? JSON.parse(text) : null) as T;
 }
-/** Ровно полночь (с учётом смещения или без него) — это не конкретное время, а просто календарный день; то же правило использует hasTime() в tasksCalendar.ts для локальных дат. */
+/** Для входящих дат TickTick сохраняем прежнее соглашение о полуночи. Локальные задачи с явным временем календарь обрабатывает отдельно. */
 const midnightAt = /T00:00(:00)?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/;
 function iso(value?: string | null) {
   if (!value) return undefined;

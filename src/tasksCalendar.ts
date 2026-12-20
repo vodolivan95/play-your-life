@@ -91,9 +91,9 @@ export function shiftAnchor(view: CalendarView, anchor: string, direction: 1 | -
   return addDays(anchor, direction * step);
 }
 
+// У локальных задач календарная дата хранится без T. Полночь — допустимое время.
 function hasTime(value?: string) {
-  if (!value || !/T\d{2}:\d{2}/.test(value)) return false;
-  return !/T00:00(:00)?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/.test(value);
+  return !!value && /T\d{2}:\d{2}/.test(value);
 }
 
 function zonedParts(value: string, timeZone?: string) {

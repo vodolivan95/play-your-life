@@ -196,7 +196,9 @@ final class TaskScheduler {
                 active.put(new JSONObject().put("key", row.getString("key")).put("token", row.getString("token"))
                     .put("command", row.opt("command")));
             }
-            store.edit().putString("rows", rows.toString()).apply();
+            // Android can notify us about exact alarm access before the first launch.
+            if (!owner.isEmpty() || store.contains("rows"))
+                store.edit().putString("rows", rows.toString()).apply();
             arm(next);
             if (foreground != null) foreground.sendAlarms(new JSONObject().put("type", "alarms")
                 .put("owner", owner).put("active", active).toString());

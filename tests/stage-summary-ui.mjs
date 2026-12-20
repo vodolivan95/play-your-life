@@ -74,6 +74,7 @@ try {
           ...(i===1?{achievementTitle:'Дизайнер',startsAt:new Date(Date.now()-4*86400000).toISOString(),dueAt:new Date(Date.now()+2*86400000).toISOString()}: {})});
       }
       const [,b,c]=s.goals.at(-1).stages;
+      if (width===412) b.id='pi-'+'a'.repeat(60);
       for(let i=0;i<14;i++) s=saveTask(s,{name:'Задача '+i,goalId:id,stageId:i<8?b.id:c.id,difficulty:'Simple',sphere:'english',estimateMinutes:30});
       const tasks=s.quests.filter(q=>q.stageId===b.id);
       for (let i=0;i<7;i++) {

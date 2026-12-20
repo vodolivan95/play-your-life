@@ -5,7 +5,7 @@ import { completeQuest, reopenQuest, removeQuest } from '../src/game.ts';
 import { saveGoal, saveStage, saveTask } from '../src/planning.ts';
 import { startFocus, finishFocus } from '../src/focusSessions.ts';
 import { newlyFinishedStages, resolveStage } from '../src/stagePrompts.ts';
-import { readReport, saveStageReport, stageSummary } from '../src/stageSummary.ts';
+import { belongsToStage, readReport, saveStageReport, stageFileId, stageSummary } from '../src/stageSummary.ts';
 import { validateState } from '../src/stateValidation.ts';
 
 function fixture(mode: 'manual' | 'tasks' = 'tasks') {
@@ -89,4 +89,13 @@ test('Показатели этапа учитывают календарные 
   assert.equal(stageSummary(done,goal,stage).timing,'На 1 день позже срока');
   stage.dueAt = stage.completedAt;
   assert.equal(stageSummary(done,goal,stage).timing,'Точно в срок');
+});
+
+test('вложения длинных и похожих ID этапов не смешиваются, старые файлы доступны', () => {
+  const longest = 'pi-' + 'a'.repeat(60);
+  assert.equal(stageFileId(longest).length,100);
+  for (const id of [stageFileId('pi-a-b'), 'stage-pi-a-b-' + crypto.randomUUID()]) {
+    assert.equal(belongsToStage(id,'pi-a-b'),true);
+    assert.equal(belongsToStage(id,'pi-a'),false);
+  }
 });

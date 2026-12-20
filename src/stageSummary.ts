@@ -53,6 +53,18 @@ export function stageSummary(state: GameState, goal: Goal, stage: GoalStage, now
   };
 }
 
+// 7 символов обрамления, до 63 для импортированного этапа и 30 для уникальной части.
+// Старые вложения тестовой версии используют UUID с дефисами.
+export function stageFileId(stageId: string) {
+  return 'stage-' + stageId + '-' + crypto.randomUUID().replaceAll('-', '').slice(0, 30);
+}
+
+export function belongsToStage(fileId: string, stageId: string) {
+  const prefix = 'stage-' + stageId + '-';
+  return fileId.startsWith(prefix) &&
+    /^(?:[a-f0-9]{30}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.test(fileId.slice(prefix.length));
+}
+
 export type StageReport = { rating: number; cost: string; notes: string };
 
 // Обычная заметка проекта. Доступна в материалах, переносится с облаком и резервной копией.

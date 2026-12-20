@@ -4,7 +4,7 @@ import type { GameState, Goal, GoalStage } from '../game';
 import { formatFocus } from '../focusCore';
 import { resolveStage } from '../stagePrompts';
 import type { StageTarget } from '../stagePrompts';
-import { readReport, saveStageReport, stageSummary } from '../stageSummary';
+import { belongsToStage, readReport, saveStageReport, stageFileId, stageSummary } from '../stageSummary';
 import { MAX_MATERIAL_FILE_BYTES, updateProjectMaterial } from '../projectMaterials';
 import type { ProjectMaterial } from '../projectMaterials';
 import { materialFile } from '../localMaterialFiles';
@@ -41,8 +41,7 @@ function Summary({ state, goal, stage, target, ownerId, onChange, close, go, not
   const active = useRef(false);
   const data = stageSummary(state, goal, stage);
   const { next, tasks, stages } = data;
-  const filePrefix = 'stage-' + stage.id + '-';
-  const attachments = goal.materials?.filter(m => m.kind === 'file' && m.id.startsWith(filePrefix)) ?? [];
+  const attachments = goal.materials?.filter(m => m.kind === 'file' && belongsToStage(m.id, stage.id)) ?? [];
   const latest = useRef(state);
   useLayoutEffect(() => { latest.current = state; }, [state]);
   const viewing = data.complete && !target.automatic;
@@ -67,7 +66,7 @@ function Summary({ state, goal, stage, target, ownerId, onChange, close, go, not
   async function submit(visitNext = false) {
     if (busy) return;
     const additions: ProjectMaterial[] = files.map(file => ({
-      id: filePrefix + crypto.randomUUID(), kind: 'file', title: file.name.slice(0, 200),
+      id: stageFileId(stage.id), kind: 'file', title: file.name.slice(0, 200),
       size: file.size, mime: file.type.slice(0, 150), starred: false, updatedAt: new Date().toISOString(),
     }));
     function apply(current: GameState) {

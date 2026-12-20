@@ -1936,3 +1936,14 @@
 .twin-reminders .pyl-alarm-settings summary { cursor:pointer; padding:12px 0; }
 .twin-reminders .pyl-alarm-settings p { margin:8px 0; line-height:1.45; }
 .twin-reminders .pyl-alarm-settings button { min-height:44px; margin:4px 6px 4px 0; white-space:normal; }
+.twin .twin-calendar-grid button[data-inside=true] { background:#57abef25; border-radius:4px }
+.twin .twin-calendar-grid button[aria-current=date] { outline:2px solid currentColor; outline-offset:-4px; font-weight:700 }
+.twin .daily-return { min-height:44px; margin:4px 8px 4px 0 }
+.daily-custom { flex:1 0 100%; min-width:0 }
+.daily-custom summary { min-height:44px; padding:12px 0; cursor:pointer }
+.daily-custom > div,.daily-length,.daily-signals { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.twin .daily-custom :is(input,select) { width:auto; min-width:0; flex:1 1 74px; min-height:44px }
+.twin :is(.daily-length,.twin-reminders) button { min-height:44px; padding:8px 10px }
+.daily-length { margin-top:12px }
+.daily-length small { flex-basis:100% }
+.daily-signals span { display:inline-block; padding:5px 8px; border-radius:10px; background:#729ee320 }

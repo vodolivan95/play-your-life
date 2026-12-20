@@ -9,6 +9,7 @@ const fields = [['startsAt', 'Начало'], ['dueAt', 'Окончание'], [
 export default function TaskCalendar({ task, disabled, onDate }: {
   task: Quest; disabled: boolean; onDate: (field: typeof fields[number][0], value: string) => void;
 }) {
+  const today = dateKey();
   const [month, setMonth] = useState(() => (day(task.startsAt || task.dueAt || task.deadlineAt) || dateKey()).slice(0, 7));
   const [field, setField] = useState<typeof fields[number][0]>('startsAt');
   const [year, m] = month.split('-').map(Number);
@@ -29,6 +30,8 @@ export default function TaskCalendar({ task, disabled, onDate }: {
         const value = `${month}-${String(i + 1).padStart(2, '0')}`;
         const selected = fields.filter(([key]) => day(task[key]) === value);
         return <button type="button" key={value} disabled={disabled}
+          aria-current={value === today ? 'date' : undefined}
+          data-inside={day(task.startsAt) !== '' && day(task.startsAt) < value && value < day(task.dueAt)}
           data-start={day(task.startsAt) === value} data-end={day(task.dueAt) === value}
           data-deadline={day(task.deadlineAt) === value}
           aria-label={`${value}${selected.length ? ` · ${selected.map(([, label]) => label).join(', ')}` : ''}`}
@@ -43,6 +46,7 @@ export default function TaskCalendar({ task, disabled, onDate }: {
       {fields.map(([key, label]) => <button type="button" key={key} disabled={disabled}
         data-deadline={key === 'deadlineAt'} aria-pressed={field === key} onClick={() => { setField(key); if (task[key]) setMonth(day(task[key]).slice(0, 7)); }}>{label}</button>)}
     </div>
+    <button className="daily-return" type="button" onClick={() => setMonth(today.slice(0,7))}>Текущий месяц</button>
     <small>Выбери тип даты, затем день.</small>
   </section>;
 }

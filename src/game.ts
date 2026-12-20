@@ -747,7 +747,7 @@ export function completeQuest(state: GameState, id: string): GameState {
     }
   }
   if (quest.repeat && !quest.tickTickRepeatFlag && !questRepeatAncestors(state.quests, quest).some(task => task.tickTickRepeatFlag)) {
-    const day = nextRepeatDay(quest.dueAt?.slice(0, 10) ?? today, quest.repeat, today);
+    const { day, startsAt, dueAt } = repeatDates(quest, quest.repeat, today);
     const repeatId = `pyl-repeat-${hash53(quest.id).toString(36)}-${day}`;
     if (next.quests.some(task => task.id === repeatId)) return next;
     const copy = Object.fromEntries(Object.entries({
@@ -761,8 +761,8 @@ export function completeQuest(state: GameState, id: string): GameState {
       rewardClaimedAt: undefined,
       rewardLocked: false,
       tickTickSharedAt: undefined,
-      startsAt: undefined,
-      dueAt: day,
+      startsAt,
+      dueAt,
       // Дедлайн относился к прошлому повтору — для нового переносить не нужно.
       deadlineAt: undefined,
       planning: quest.planning ? { important: !!quest.planning.important, urgent: !!quest.planning.urgent } : undefined,
@@ -794,6 +794,30 @@ export function reopenQuest(state: GameState, id: string): GameState {
   };
   return quest.goalId ? syncGoalTasks(next, quest.goalId) : next;
 }
+// Repeat timed tasks by their local start day, including overnight intervals.
+function repeatDates(quest: Quest, repeat: NonNullable<Quest['repeat']>, today: string) {
+  const anchor = quest.startsAt?.includes('T') ? quest.startsAt : quest.dueAt;
+  if (!anchor?.includes('T') || !Number.isFinite(Date.parse(anchor))) {
+    const day = nextRepeatDay(quest.dueAt?.slice(0, 10) ?? today, repeat, today);
+    return { day, dueAt: day, startsAt: undefined };
+  }
+  const clock = new Date(anchor);
+  const localDay = dateKey(clock);
+  const cutoff = new Date();
+  // Completing yesterday's shift this morning must not skip tonight's shift.
+  if (cutoff.toTimeString().slice(0, 8) < clock.toTimeString().slice(0, 8)) cutoff.setDate(cutoff.getDate() - 1);
+  const day = nextRepeatDay(localDay, repeat, dateKey(cutoff));
+  const delta = (Date.parse(day) - Date.parse(localDay)) / 86400000;
+  const move = (value?: string) => {
+    if (!value) return undefined;
+    const date = new Date(value.length === 10 ? value + 'T12:00' : value);
+    date.setDate(date.getDate() + delta);
+    if (value.length === 10) return dateKey(date);
+    return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? date.toISOString() : dateKey(date) + value.slice(10);
+  };
+  return { day, startsAt: move(quest.startsAt), dueAt: move(quest.dueAt) };
+}
+
 export function nextRepeatDay(base: string, repeat: NonNullable<Quest['repeat']>, today: string): string {
   const date = new Date(`${base}T12:00:00`);
   let guard = 0;

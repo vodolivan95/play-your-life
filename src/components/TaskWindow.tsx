@@ -1,6 +1,8 @@
 import { TASK_LABEL_LIMIT, TASK_LABEL_NAME_LIMIT, validTaskLabels } from '../taskLabels';
 import AlarmSettings from './AlarmSettings';
 import { reminderPlan } from '../taskReminders';
+import TaskSignals from './TaskSignals';
+import { targetDay, withDuration } from '../dailyTools';
 import TaskCalendar from './TaskCalendar';
 import TaskPeople from './TaskPeople';
 import GameArt from './GameArt';
@@ -1168,8 +1170,8 @@ function TaskWindowContent({
                   Сроки и повтор
                 </h3>
                 {!locked && <div className="quick-task-actions">
-                  {([['Сегодня', today], ['Завтра', addDays(today, 1)], ['На выходных', addDays(today, (6 - weekdayOf(today) + 7) % 7)]] as const).map(([label, day]) => (
-                    <button key={label} type="button" className="secondary-button" onClick={() => patch({ startsAt: null, dueAt: day })}>{label}</button>
+                  {([['Сегодня', today], ['Завтра', addDays(today, 1)], ['Через неделю', addDays(today, 7)], ['На выходных', addDays(today, (6 - weekdayOf(today) + 7) % 7)]] as const).map(([label, day]) => (
+                    <button key={label} type="button" className="secondary-button" onClick={() => { const move = targetDay(task, day); if (move) patch(move); }}>{label}</button>
                   ))}
                   <button type="button" className="text-button" onClick={() => patch({ startsAt: null, dueAt: null })}>Без даты</button>
                 </div>}
@@ -1276,21 +1278,32 @@ function TaskWindowContent({
                     </select>
                   </label>
                 </div>
+                {!locked && alarmBase?.includes('T') && <div className="daily-length">
+                  <small>Длительность от времени начала</small>
+                  {[15, 30, 45, 60, 90].map(minutes => <button key={minutes} type="button" onClick={() => patch(current => withDuration(current, minutes))}>{minutes} мин</button>)}
+                  {task.estimateMinutes && <button type="button" onClick={() => patch(current => withDuration(current, task.estimateMinutes!))}>По оценке · {task.estimateMinutes} мин</button>}
+                </div>}
                 <TaskCalendar task={task} disabled={locked} onDate={(field, value) => patch({ [field]: value })} />
                 <fieldset className="twin-reminders"><legend>Напоминания</legend>
-                  {[0, 15, 60, 1440].map(minutes => <button type="button" key={minutes} disabled={locked}
+                  {[...new Set([0, 15, 60, 1440, ...offsets])].map(minutes => <button type="button" key={minutes} disabled={locked || (offsets.length >= 5 && !offsets.includes(minutes))}
                     aria-pressed={offsets.includes(minutes)}
                     onClick={() => patch(current => {
                       const selected = reminderPlan(current).offsets;
                       const reminders = selected.includes(minutes) ? selected.filter(n => n !== minutes) : [...selected, minutes];
                       return { details: { ...current.details, reminders } };
                     })}>
-                    {minutes === 0 ? (atDueTime ? 'В момент окончания' : 'В момент начала') : minutes === 15 ? 'За 15 минут' : minutes === 60 ? 'За 1 час' : 'За 1 день'}</button>)}
+                    {minutes === 0 ? (atDueTime ? 'В момент окончания' : 'В момент начала') : minutes === 15 ? 'За 15 минут' : minutes === 60 ? 'За 1 час' : minutes === 1440 ? 'За 1 день' : 'За ' + minutes + ' мин'}</button>)}
                   <small aria-live="polite">{!alarmBase ? 'Укажи начало или срок задачи, чтобы получить напоминание.'
                     : !offsets.length ? 'Сигнал выключен. Выбери, когда напомнить.'
                     : !alarmBase.includes('T') ? 'Для даты без времени отсчёт идёт от 09:00.'
                     : details.reminders === undefined ? 'Сигнал в ' + localValue(alarmBase).slice(11) + ' включён автоматически. Нажми выбранную кнопку, чтобы отключить.'
                     : atDueTime ? 'Отсчёт от времени окончания.' : 'Отсчёт от времени начала.'} Настройки TickTick не меняются.</small>
+                  <TaskSignals task={task} disabled={locked} change={reminders => patch(current => {
+                    const next = { ...current.details };
+                    if (reminders === undefined) delete next.reminders;
+                    else next.reminders = reminders;
+                    return { details: next };
+                  })} />
                   <AlarmSettings active={!!alarmBase && !!offsets.length && !locked} />
                 </fieldset>
                 {task.tickTickRepeatFlag && (

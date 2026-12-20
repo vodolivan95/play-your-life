@@ -1,0 +1,16 @@
+.quick-task-form { display:grid; gap:10px; min-width:0; overscroll-behavior:contain; overflow-wrap:anywhere; }
+.quick-task-form > * { min-width:0 }
+.quick-task-form > label { display:grid; gap:6px; font-size:14px }
+.quick-task-form textarea { width:100%; min-width:0; padding:10px 12px; font:inherit; font-size:16px; line-height:1.4; resize:vertical; border:1px solid #879cc466; background:#8296ac0d; color:inherit; border-radius:12px }
+.quick-task-form textarea:focus { outline:2px solid #629fec; outline-offset:1px }
+.quick-heading,.quick-picks,.quick-preview > div { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.quick-heading { justify-content:space-between; font-size:19px }
+.quick-heading button { width:44px; font-size:24px }
+.quick-task-form button,.quick-help summary { min-height:44px }
+.quick-picks button,.quick-preview span { color:inherit; border:1px solid #879cc44f; background:#879cc414; border-radius:14px; padding:6px 10px; font:inherit; font-size:13px }
+.quick-picks button:disabled { opacity:.65 }
+.quick-preview { display:grid; gap:9px; border-radius:16px; padding:12px; background:#2580ff0c; border:1px solid #2580ff42 }
+:root[data-theme=dark] .quick-preview { background:#ffc34f0d; border-color:#ffc34f55; color:#ffda8b }
+.quick-help { font-size:14px; line-height:1.45 }
+.quick-help summary { cursor:pointer; padding-block:12px }
+.quick-task-form .quick-task-actions { display:grid; grid-template-columns:1fr 1fr; margin-top:0 }

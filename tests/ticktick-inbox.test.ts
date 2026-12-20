@@ -731,5 +731,6 @@ test('formatIncomingDate: во входящих показывает час за
   // Настоящее время — показывается рядом с днём, в местном часе среды выполнения.
   const moment = new Date('2026-10-28T19:30:00+0300');
   const hh = String(moment.getHours()).padStart(2, '0'), mm = String(moment.getMinutes()).padStart(2, '0');
-  assert.equal(formatIncomingDate('2026-10-28T19:30:00+0300'), `28 октября, ${hh}:${mm}`);
+  // Во Владивостоке этот момент приходится уже на следующий день.
+  assert.equal(formatIncomingDate('2026-10-28T19:30:00+0300'), `${moment.getDate()} октября, ${hh}:${mm}`);
 });

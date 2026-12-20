@@ -1269,3 +1269,17 @@ test('отмена прошлого повтора не создаёт втор�
   assert.equal(api.tasks.get('next')!.status, 0);
   assert.deepEqual(api.calls.filter(c => c.method !== 'GET'), []);
 });
+
+test('после обновления старая история переносов не разрешает откатить дату из связи предыдущей версии', async () => {
+  const { api, id, first, exchange, remote } = await linkedDevices();
+  const old = saveTask(first.state, { ...first.state.quests[0], dueAt: '2026-12-18' });
+  const earlier = await exchange(old);
+  remote().dueDate = '2026-12-22';
+  const moved = await exchange(earlier.state, earlier.connection);
+  const legacy = moved.connection;
+  legacy.links[id].remote = remoteFingerprint(remote());
+  api.calls.length = 0;
+  const repaired = await exchange(earlier.state, legacy);
+  assert.equal(repaired.state.quests[0].dueAt, '2026-12-22');
+  assert.deepEqual(api.calls.filter(c => c.method !== 'GET'), []);
+});

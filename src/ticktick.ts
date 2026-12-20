@@ -240,13 +240,13 @@ export function remoteFingerprint(remote: RemoteTask) {
 // Последнее учтённое действие хранится в конце снимка связи, отдельно от полей
 // TickTick. Порядок истории (новые события в начале) не зависит от часов устройств.
 function syncActions(state: GameState) {
-  const actions = new Map<string, string[]>();
+  const actions = new Map<string, GameState['events']>();
   for (const event of state.events) {
     if (!event.sourceId || event.kind !== 'planning') continue;
     if (!event.id.startsWith('reopen-') && (!event.planningChange || event.planningChange.type === 'time')) continue;
-    const ids = actions.get(event.sourceId) ?? [];
-    ids.push(event.id);
-    actions.set(event.sourceId, ids);
+    const history = actions.get(event.sourceId) ?? [];
+    history.push(event);
+    actions.set(event.sourceId, history);
   }
   return actions;
 }
@@ -510,14 +510,14 @@ async function syncTickTickProject(
       throw new Error('Не удалось подтвердить связь с задачей TickTick.');
     const actions = plan.actions.get(localId) ?? [];
     const baseline = readCheckpoint(link.remote);
-    const index = baseline.action ? actions.indexOf(baseline.action) : actions.length;
+    const index = baseline.action ? actions.findIndex(event => event.id === baseline.action) : actions.length;
     // Если контрольного события нет в этой копии, её история устарела или разошлась.
     const pending = index > 0 ? actions.slice(0, index) : [];
     const requestedReopen = !local.done && link.done === true;
     const successor = requestedReopen && tasks.some(task =>
       task.id !== link.remoteId && task.status !== 2 && task.repeatFlag && task.content?.includes(`[PYL:${localId}]`));
     const locallyReopened = requestedReopen && !successor && local.rewardLocked === true &&
-      pending.some(id => id.startsWith('reopen-'));
+      pending.some(event => !event.planningChange && event.id.startsWith('reopen-'));
     const snapshot = localFingerprint(local, state);
     const localChanged = snapshot !== link.local;
     // Перед записью проверяем саму задачу: список мог устареть за время обмена.
@@ -556,7 +556,12 @@ async function syncTickTickProject(
     const remoteMoved = !baseRemote || currentRemote?.startsAt !== baseRemote.startsAt || currentRemote?.dueAt !== baseRemote.dueAt;
     // Начало и конец — один интервал. При двух переносах или отсутствии нового
     // действия берём оба значения TickTick, в том числе при отправке другой правки.
-    const sendSchedule = localMoved && !remoteMoved && pending.some(id => !id.startsWith('reopen-'));
+    // У старых связей ещё нет ID события. Проверяем, что перенос действительно
+    // начался с подтверждённой даты. Учитываем несколько последовательных правок.
+    const startOnly = localValues?.dueAt === baseLocal?.dueAt;
+    const previousDate = startOnly ? baseLocal?.startsAt : baseLocal?.dueAt ?? baseLocal?.startsAt;
+    const sendSchedule = localMoved && !remoteMoved && pending.some(({ planningChange: change }) =>
+      change && change.type !== 'time' && (baseline.action || change.from === (previousDate ?? undefined)));
     const protectSchedule = scheduleDiffers && !sendSchedule;
     const protectDone = remoteWasCompleted && !locallyReopened;
     if (local.done && !remoteWasCompleted && protectSchedule) {
@@ -646,7 +651,7 @@ async function syncTickTickProject(
     result.connection.links[localId] = {
       remoteId: remote.id,
       local: snapshot,
-      remote: checkpoint(confirmedRemote, index < 0 ? baseline.action : actions[0]),
+      remote: checkpoint(confirmedRemote, index < 0 ? baseline.action : actions[0]?.id),
       done: local.done || wasCompleted,
       goalId: local.goalId,
       projectId: connection.projectId,
@@ -696,7 +701,7 @@ async function syncTickTickProject(
       result.connection.links[local.id] = {
         remoteId: remote.id,
         local: localFingerprint(local, state),
-        remote: checkpoint(remoteFingerprint(remote), plan.actions.get(local.id)?.[0]),
+        remote: checkpoint(remoteFingerprint(remote), plan.actions.get(local.id)?.[0]?.id),
         goalId: local.goalId,
         projectId: connection.projectId,
       };
@@ -1030,7 +1035,7 @@ export function applyTickTickResult(state: GameState, result: TickTickResult) {
   for (const [id, link] of Object.entries(connection.links)) {
     const task = next.quests.find((q) => q.id === id);
     if (task && applied.has(id) && !rejected.has(id))
-      connection.links[id] = { ...link, local: localFingerprint(task, next), remote: checkpoint(link.remote, actions.get(id)?.[0] ?? readCheckpoint(link.remote).action) };
+      connection.links[id] = { ...link, local: localFingerprint(task, next), remote: checkpoint(link.remote, actions.get(id)?.[0]?.id ?? readCheckpoint(link.remote).action) };
   }
   for (const [id, remote] of rejected)
     if (connection.links[id])

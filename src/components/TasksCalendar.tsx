@@ -130,7 +130,7 @@ export default function TasksCalendar({
   }, []);
   const hoursRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (hoursRef.current) hoursRef.current.scrollTop = hourHeight * 7;
+    if (hoursRef.current) hoursRef.current.scrollTop = hourHeight * 7 - 10;
   }, [view, board]);
   const [focus, setFocus] = useState('');
   const [chooseMonth, setChooseMonth] = useState(false);
@@ -389,6 +389,7 @@ export default function TasksCalendar({
                         <button
                           key={item.quest.id}
                           type="button"
+                          aria-label={`${item.quest.name}, ${start} – ${end}`}
                           className={`tcal-event${item.quest.done ? ' is-done' : ''}${selectedId === item.quest.id ? ' is-selected' : ''}${draggedId === item.quest.id ? ' is-dragging' : ''}${live ? ' is-resizing' : ''}${resizable ? ' is-resizable' : ''}`}
                           style={{ '--c': colorOf(item.quest), top, height,
                             left: `calc(${100 * lane / lanes}% + 2px)`,
@@ -412,7 +413,7 @@ export default function TasksCalendar({
                             </span>
                           )}
                           <b>{item.source === 'ticktick' ? '⟳ ' : ''}{item.quest.name}</b>
-                          <span>{start} – {end}</span>
+                          <span className="cal-clock">{start}<span> – {end}</span></span>
                           {resizable && (
                             <span
                               className="tcal-handle tcal-handle-end"

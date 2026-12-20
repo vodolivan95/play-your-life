@@ -73,6 +73,11 @@
 .cal-now:before { content:''; position:absolute; left:0; top:-4px; background:#ff5965; width:7px; height:7px; border-radius:100% }
 .tcal .tcal-hours { max-height:clamp(230px,52dvh,640px) }
 .tcal .tcal-col { min-width:0 }
+.tcal .tcal-event { container-type:inline-size }
+.cal-clock { white-space:nowrap; line-height:1.15 }
+@container (max-width:76px) {
+  .cal-clock span { display:none }
+}
 .cal-mode-day .tcal-timed-head { display:none }
 .tcal .tcal-allday .tcal-chip { max-width:100% }
 @media(max-width:760px) {

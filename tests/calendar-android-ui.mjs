@@ -77,6 +77,7 @@ try {
     const boxes = await calendar.locator('.tcal-col').nth(1).locator('.tcal-event').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect()));
     assert.equal(boxes.length,2);
     assert.ok(boxes[0].right <= boxes[1].left && boxes[0].bottom > boxes[1].top);
+    assert.ok(await calendar.locator('.cal-clock').evaluateAll(nodes=>nodes.every(node=>node.getBoundingClientRect().bottom<=node.parentNode.getBoundingClientRect().bottom)));
     await snap('three');
     await choose('2 недели');
     assert.equal(await calendar.locator('.tcal-cell').count(),14);

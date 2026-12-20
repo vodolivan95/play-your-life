@@ -132,7 +132,9 @@ export default function TasksCalendar({
   useEffect(() => {
     if (hoursRef.current) hoursRef.current.scrollTop = hourHeight * 7 - 10;
   }, [view, board]);
-  const [focus, setFocus] = useState('');
+  const [expanded, setExpanded] = useState({ day: '', today });
+  const focus = expanded.today === today ? expanded.day : '';
+  const setFocus = (day: string) => setExpanded({ day, today });
   const [chooseMonth, setChooseMonth] = useState(false);
   const agendaRef = useRef<HTMLElement>(null);
   const [selectedId, setSelectedId] = useState('');

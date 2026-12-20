@@ -61,6 +61,10 @@ test('календарь: задача без срока не попадает �
 
 test('календарь: время берётся из срока и начала с временем', () => {
   const local = (h: number, m: number) => new Date(2026, 9, 20, h, m).toISOString();
+  for (const [startsAt,dueAt] of [['2026-10-20T00:00','2026-10-20T00:30'],[local(0,0),local(0,30)]]) {
+    const midnight = calendarItem(quest({startsAt,dueAt}));
+    assert.deepEqual([midnight?.start,midnight?.end], ['00:00','00:30']);
+  }
   const due = calendarItem(quest({ dueAt: local(15, 0) }));
   assert.equal(due?.start, '15:00');
   assert.equal(due?.end, '16:00');

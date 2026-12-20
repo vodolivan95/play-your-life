@@ -68,6 +68,22 @@ try {
   const calendar = page.locator(".tcal");
   await calendar.waitFor();
   assert.equal(await calendar.getByRole("button", { name: "Месяц", exact: true }).getAttribute("aria-pressed"), "true");
+  const search = calendar.getByRole('button',{name:'Поиск и план дня'});
+  const panel = calendar.locator('.ct-panel');
+  await search.click();
+  await panel.getByLabel('Поиск по календарю').fill('"Календарная задача" -7');
+  assert.equal(await panel.locator('.ct-rows>div').count(),6);
+  await panel.getByText('Сохранить фильтр',{exact:true}).click();
+  await panel.getByText('Сбросить фильтры',{exact:true}).click();
+  await panel.getByText('Мой фильтр',{exact:true}).click();
+  assert.equal(await panel.locator('.ct-rows>div').count(),6);
+  await panel.getByText('Удалить мой фильтр').click();
+  await panel.getByText('Сбросить фильтры',{exact:true}).click();
+  await panel.getByText('План дня',{exact:true}).click();
+  await panel.locator('summary').filter({hasText:'План текстом'}).click();
+  assert.match(await panel.getByLabel('Задачи дня текстом').inputValue(),/Задача TickTick с временем/);
+  await page.keyboard.press('Escape');
+  await panel.waitFor({state:'detached'});
   const targetDay = await page.evaluate(() => JSON.parse(localStorage.getItem("play-your-life-v1")).quests.find((q) => q.id === "cal0").dueAt);
   const cell = calendar.locator(`.tcal-cell[data-day="${targetDay}"]`);
   for (const name of ["Список", "Год", "3 дня", "День", "Неделя", "2 недели", "Месяц"]) {

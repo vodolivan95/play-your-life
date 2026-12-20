@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { spheres } from '../game';
-import type { Goal, Quest } from '../game';
+import type { Quest } from '../game';
+import { activeTask, agendaGroups, priority, priorityColor, priorityNames, type AgendaContext, type AgendaSettings } from '../calendarTools';
+import { formatFocus } from '../focusCore';
+import { deadlineText } from '../smartTasks';
 import { calendarDays, calendarSegmentsForDay, calendarViews, parseDay } from '../tasksCalendar';
 import type { CalendarItem, CalendarView } from '../tasksCalendar';
 
@@ -105,30 +108,48 @@ export function DateStrip({anchor,today,items,select,weekOnly}: Dates & {weekOnl
   </div>;
 }
 
-export function Agenda({day,today,items,goals,open,complete,pending}: {
-  day: string; today: string; items: CalendarItem[]; goals: Goal[]; open: (item: CalendarItem) => void;
-  complete?: (q: Quest) => void; pending?: ReadonlySet<string>;
+export function Agenda({day,today,items,context,settings,totals,open,complete}: {
+  day: string; today: string; items: CalendarItem[]; context: AgendaContext; settings: AgendaSettings; totals?: Map<string,number>; open: (item: CalendarItem) => void;
+  complete?: (q: Quest) => void;
 }) {
   const list = calendarSegmentsForDay(items,day);
-  return <section className="cal-agenda" aria-label={'Задачи за '+dayName(day)}>
+  const {goals,labels,pending} = context;
+  const counted = list.filter(i=>!i.quest.wontDo);
+  const finished = counted.filter(i=>i.quest.done).length;
+  const estimate = list.reduce((sum,i)=>sum+(activeTask(i.quest) ? i.quest.estimateMinutes || 0 : 0),0);
+  return <section className={'cal-agenda'+(settings.compact?' ct-compact':'')} aria-label={'Задачи за '+dayName(day)}>
     <h3>{day === today && 'Сегодня, '}{dayName(day)}</h3>
     {!list.length && <p>На этот день задач нет.</p>}
-    {list.map(item=>{
+    {!!counted.length && <div className="ct-progress">
+      <progress aria-label="Выполнено за выбранный день" value={finished} max={counted.length}/>
+      <span>{finished} из {counted.length}</span>{estimate>0 && <span>План · {formatFocus(estimate*60)}</span>}
+    </div>}
+    {agendaGroups(list,settings,context).map(([group,rows])=><div key={group}>
+      {group && <h4>{group} · {rows.length}</h4>}
+      {rows.map(item=>{
       const q = item.quest;
       const remote = item.source === 'ticktick';
-      const caption = [goals.find(g=>g.id===q.goalId)?.name || sphere(q)?.name,
+      const goal = goals.find(g=>g.id===q.goalId);
+      const label = labels.find(l=>l.id===q.labelId);
+      const seconds = totals?.get(q.id);
+      const caption = [goal?.name || sphere(q)?.name,goal?.stages?.find(s=>s.id===q.stageId)?.name,label && '#'+label.name,
+        q.subtasks?.length && '✓ '+q.subtasks.filter(t=>t.done).length+'/'+q.subtasks.length,
+        seconds && 'Фокус '+formatFocus(seconds),q.estimateMinutes && 'Оценка '+formatFocus(q.estimateMinutes*60),
+        deadlineText(q,today),q.wontDo && 'Не буду делать',
         remote && 'TickTick', item.spanPart && (item.spanPart === 'start' ? 'Начало' : item.spanPart === 'end' ? 'Окончание' : 'Продолжение'),
         pending?.has(q.id) && 'Ждёт отправки'].filter(Boolean).join(' · ');
-      return <div key={q.id} className={'cal-row'+(q.done || q.wontDo?' is-finished':'')} style={{'--tone':sphere(q)?.color} as CSSProperties}>
+      return <div key={q.id} className={'cal-row'+(q.done || q.wontDo?' is-finished':'')} style={{'--tone':settings.priorityColors?priorityColor(q):sphere(q)?.color} as CSSProperties}>
         {remote || !complete || q.wontDo ? <span className="cal-status">{remote?'⟳':'–'}</span> :
           <button type="button" className="cal-check" aria-label={(q.done?'Выполнено · ':'Выполнить · ')+q.name} disabled={q.done} onClick={()=>complete(q)}>
             <span>{q.done ? '✓' : ''}</span>
           </button>}
         <button type="button" className="cal-task" onClick={()=>open(item)}>
-          <Art task={q}/><span><strong>{q.name}</strong><small>{caption}</small></span><time>{time(item) || 'Весь день'}</time>
+          <Art task={q}/><span><strong>{settings.priorityColors && <i style={{color:priorityColor(q)}} aria-label={priorityNames[priority(q)]}>⚑ </i>}
+            {q.pinned && '★ '}{(q.repeat||q.tickTickRepeatFlag) && '↻ '}{q.name}</strong><small>{caption}</small>
+            {settings.notes && q.notes && <small className="ct-note">{q.notes}</small>}</span><time>{time(item) || 'Весь день'}</time>
         </button>
       </div>;
-    })}
+    })}</div>)}
   </section>;
 }
 

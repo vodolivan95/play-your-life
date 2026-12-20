@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, DragEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { spheres } from '../game';
-import type { Goal, Quest } from '../game';
+import CalendarTools, { type Schedule } from './CalendarTools';
+import { agendaDefaults, emptySearch, findEvents, isAgendaSettings } from '../calendarTools';
+import type { Goal, Quest, TaskLabel } from '../game';
 import {
   calendarDays,
   calendarItems,
@@ -24,6 +26,7 @@ import { useDeviceSetting } from './useDeviceSetting';
 import { Agenda, DateStrip, ViewMenu, WeekCards, YearGrid } from './CalendarViews';
 import './TasksCalendar.css';
 import './CalendarViews.css';
+import './CalendarTools.css';
 
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -87,7 +90,7 @@ export default function TasksCalendar({
   quests,
   today,
   ownerId = 'local',
-  standalone = false, actions, goals = [], onAdd, onComplete, pendingTaskIds,
+  standalone = false, actions, goals = [], labels = [], focusTotals, onSchedule, onAdd, onComplete, pendingTaskIds,
   onCreate,
   onOpen,
   incoming = [],
@@ -101,6 +104,9 @@ export default function TasksCalendar({
   standalone?: boolean;
   actions?: ReactNode;
   goals?: Goal[];
+  labels?: TaskLabel[];
+  focusTotals?: Map<string,number>;
+  onSchedule?: Schedule;
   onAdd?: (day: string) => void;
   onComplete?: (task: Quest) => void;
   pendingTaskIds?: ReadonlySet<string>;
@@ -143,7 +149,34 @@ export default function TasksCalendar({
   const [overDay, setOverDay] = useState('');
   const [resize, setResize] = useState<{ id: string; day: string; edge: 'start' | 'end'; colTop: number; start: string; end: string } | null>(null);
   const suppressClick = useRef(false);
-  const items = useMemo(() => [...calendarItems(quests), ...tickTickCalendarItems(incoming)], [quests, incoming]);
+  const all = useMemo(() => [...calendarItems(quests), ...tickTickCalendarItems(incoming)], [quests, incoming]);
+  const context = { goals, labels, pending:pendingTaskIds };
+  const [tools, setTools] = useState(false);
+  const [search, setSearch] = useState(emptySearch);
+  const [settings, save] = useDeviceSetting('pyl-agenda-v1:'+ownerId,agendaDefaults,isAgendaSettings);
+  const filtered = Object.values(search).some(Boolean);
+  const items = filtered ? findEvents(all,search,context,today,now) : all;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeTools = () => {
+    setTools(false);
+    trigger.current?.focus({preventScroll:true});
+    trigger.current?.closest('.cal-top')?.scrollIntoView({block:'nearest'});
+  };
+  useEffect(()=>{
+    if (!tools) return;
+    const dismiss = (e:Event)=>{
+      if ((e instanceof KeyboardEvent && e.key!=='Escape') || document.querySelector('.twin,.cal-popover,.pyl-more,[aria-modal=true]')) return;
+      e.preventDefault();
+      if (e.type==='pyl-android-back') e.stopImmediatePropagation();
+      closeTools();
+    };
+    window.addEventListener('keydown',dismiss);
+    window.addEventListener('pyl-android-back',dismiss,true);
+    return ()=>{
+      window.removeEventListener('keydown',dismiss);
+      window.removeEventListener('pyl-android-back',dismiss,true);
+    };
+  },[tools]);
   const openItem = (item: CalendarItem) => {
     if (item.source !== 'ticktick') onOpen(item.quest);
     else if (item.remoteId) onOpenIncoming?.(item.remoteId);
@@ -244,6 +277,7 @@ export default function TasksCalendar({
   const showDate = (day: string) => { setAnchor(day); setFocus(''); };
   const changeView = (next: CalendarView) => {
     if (focus) setAnchor(focus);
+    setTools(false);
     setView(next);
     setFocus('');
   };
@@ -266,6 +300,11 @@ export default function TasksCalendar({
           <small>{view === 'year' ? 'Год' : anchorDate.getFullYear()} ﹀</small>
         </button>
         <button type="button" className="cal-icon" aria-label="Вперёд" onClick={()=>move(1)}>›</button>
+        <button ref={trigger} type="button" className="cal-icon ct-toggle" aria-label="Поиск и план дня" aria-expanded={tools} onClick={()=>setTools(!tools)}>
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+          </svg>
+        </button>
         <ViewMenu view={view} change={changeView} actions={actions} standalone={standalone} goToday={goToday} board={board} toggle={()=>setCards(!cards)}/>
       </div>
       {chooseMonth && <label className="cal-jump">Месяц и год <input type="month" value={anchor.slice(0,7)} onChange={event => {
@@ -277,9 +316,14 @@ export default function TasksCalendar({
         {calendarViews.map(item=><button type="button" key={item.id} aria-pressed={view===item.id} onClick={()=>changeView(item.id)}>{item.label}</button>)}
         <button type="button" onClick={goToday}>Сегодня</button>
       </div>}
+      {filtered && <div className="ct-filter"><button type="button" onClick={()=>setTools(true)}>Фильтр · {items.length} из {all.length}</button>
+        <button type="button" onClick={()=>setSearch(emptySearch)}>Сбросить ×</button></div>}
+      {tools && <CalendarTools ownerId={ownerId} select={showDate} day={focus||anchor} today={today} now={now} context={context} quests={quests} all={all} results={items}
+        query={search} change={setSearch} settings={settings} save={save} close={closeTools} schedule={onSchedule} create={onCreate}
+        open={pickItem} edit={onOpen} pick={day=>{showDate(day);setView('list');closeTools();}}/>}
       {view === 'list' && <>
         <DateStrip anchor={anchor} today={today} items={items} select={showDate}/>
-        <Agenda day={anchor} today={today} items={items} goals={goals} open={pickItem} complete={onComplete} pending={pendingTaskIds}/>
+        <Agenda day={anchor} today={today} items={items} context={context} settings={settings} totals={focusTotals} open={pickItem} complete={onComplete}/>
       </>}
       {view === 'day' && <DateStrip weekOnly anchor={anchor} today={today} items={items} select={showDate}/>}
       {view === 'year' && <YearGrid anchor={anchor} today={today} items={items} select={day=>{showDate(day);setView('month');}}/>}

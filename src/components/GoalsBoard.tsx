@@ -31,6 +31,7 @@ import {
   goalDaysLeft,
   goalNextStep,
   isPersistentGoal,
+  matchesGoalTab,
   goalSortNames,
   goalsSummary,
   isGoalDone,
@@ -104,6 +105,7 @@ export default function GoalsBoard({
   const currentMonthlyFocus = monthlyFocus.filter(
     (g) => !isPersistentGoal(g),
   );
+  const featuredGoals = currentMonthlyFocus.filter((g) => !isGoalDone(g));
   const monthlyFocusLimitReached = monthlyFocus.length >= MAX_MONTHLY_FOCUS;
   const monthlyFocusLimitMessage = `В этом месяце уже выбрано ${MAX_MONTHLY_FOCUS} из ${MAX_MONTHLY_FOCUS} главных проектов. Сначала уберите один из них.`;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -162,20 +164,10 @@ export default function GoalsBoard({
     state,
     state.goals.filter(
       (g) =>
-        // Главные проекты месяца уже показаны отдельным блоком выше списка,
-        // поэтому здесь не дублируются — независимо от текущей вкладки.
-        !monthlyFocusIds.has(g.id) &&
         (sphereFilter === 'all' || g.sphere === sphereFilter) &&
-        (goalFilter === 'persistent'
-          ? isPersistentGoal(g)
-          : !isPersistentGoal(g) &&
-            (goalFilter === 'all'
-              ? true
-              : goalFilter === 'paused'
-                ? g.paused && !isGoalDone(g)
-                : goalFilter === 'done'
-                  ? isGoalDone(g)
-                  : !isGoalDone(g) && !g.paused)),
+        matchesGoalTab(g, goalFilter) &&
+        // Завершённые избранные проекты возвращаются из верхнего блока в список.
+        (goalFilter === 'done' || !monthlyFocusIds.has(g.id)),
     ),
     sort,
   );
@@ -554,7 +546,7 @@ export default function GoalsBoard({
           </div>
         </>
       )}
-      {!goal && state.goals.length > 0 && (
+      {!goal && goalFilter !== 'done' && state.goals.length > 0 && (
         <div className="gl-featured">
           <div className="gl-featured-head">
             <div>
@@ -563,8 +555,8 @@ export default function GoalsBoard({
             </div>
             <button type="button" className="secondary-button" onClick={() => setFocusPicker(true)}>Выбрать проекты</button>
           </div>
-          {currentMonthlyFocus.length > 0 && <div className="gl-featured-grid">
-            {currentMonthlyFocus.map((g) => renderGoalCard(g))}
+          {featuredGoals.length > 0 && <div className="gl-featured-grid">
+            {featuredGoals.map((g) => renderGoalCard(g))}
           </div>}
         </div>
       )}

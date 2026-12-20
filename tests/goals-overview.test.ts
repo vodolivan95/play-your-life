@@ -10,6 +10,7 @@ import {
   goalUpcomingTasks,
   goalsSummary,
   isPersistentGoal,
+  matchesGoalTab,
   pluralDays,
   shortDate,
   sortGoals,
@@ -34,6 +35,20 @@ test('постоянные проекты распознаются по усто
   assert.equal(isPersistentGoal({ ...base, name: 'Новый бюджет', persistent: true }), true);
   assert.equal(isPersistentGoal({ ...base, name: 'Мои подписки', persistent: false }), false);
   assert.equal(isPersistentGoal({ ...base, name: 'Изучение английского' }), false);
+});
+
+test('завершённые проекты видны только в «Завершённых», при возврате в работу снова попадают в свою вкладку', () => {
+  const tabs = ['all', 'active', 'paused', 'persistent', 'done'];
+  const project = { ...fixture().goals[0], target: 100, rewarded: true };
+  for (const paused of [false, true]) {
+    for (const persistent of [false, true]) {
+      const visible = (current: number) => tabs.filter(tab =>
+        matchesGoalTab({ ...project, current, paused, persistent }, tab));
+      assert.deepEqual(visible(100), ['done']);
+      assert.deepEqual(visible(101), ['done']);
+      assert.deepEqual(visible(99), persistent ? ['persistent'] : ['all', paused ? 'paused' : 'active']);
+    }
+  }
 });
 
 function fixture() {

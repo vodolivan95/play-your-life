@@ -474,6 +474,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
       state={snapshot.state!}
       userId={user.uid}
       userEmail={user.email}
+      syncAccount={engine}
       accountToken={() => user.getIdToken()}
       accountStatus={syncStatus}
       pendingTaskIds={new Set(pendingRecords.filter(record => record.collection === 'quests' && record.action !== 'удаление').map(record => record.id))}

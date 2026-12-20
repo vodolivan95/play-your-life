@@ -68,6 +68,7 @@ import Onboarding, { ProfileEditor } from './components/Onboarding';
 import { GoalForm } from './components/PlanningForms';
 import { saveGoal } from './planning';
 import useTickTick from './useTickTick';
+import type { SyncAccount } from './ticktickGuard';
 import TickTickConnection from './components/TickTickConnection';
 import TickTickInboxDialog from './components/TickTickInboxDialog';
 import { TickTickContext, TickTickHabitsContext } from './tickTickContext';
@@ -153,8 +154,8 @@ function SectionArrival({ page, targetRef, mainRef }: {
   return null;
 }
 
-export default function App({ state: suppliedState, onChange, userId, userEmail, accountTools, accountStatus, accountToken, pendingTaskIds }: {
-  state?: GameState; onChange?: Dispatch<SetStateAction<GameState>>; userId?: string; userEmail?: string | null; accountTools?: ReactNode; accountStatus?: string; pendingTaskIds?: ReadonlySet<string>; accountToken?: () => Promise<string>;
+export default function App({ state: suppliedState, onChange, userId, userEmail, accountTools, accountStatus, accountToken, syncAccount, pendingTaskIds }: {
+  syncAccount?: SyncAccount; state?: GameState; onChange?: Dispatch<SetStateAction<GameState>>; userId?: string; userEmail?: string | null; accountTools?: ReactNode; accountStatus?: string; pendingTaskIds?: ReadonlySet<string>; accountToken?: () => Promise<string>;
 } = {}) {
   const [localState, setLocalState] = useState(() => suppliedState ?? loadState());
   const state = suppliedState ?? localState;
@@ -162,7 +163,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const scrollKey = `pyl-navigation-scroll:${ownerId}`;
   const [weatherPlace, setWeatherPlace] = useDeviceSetting<WeatherPlace | false>(`pyl-weather:${userId ?? 'local'}`, initialWeatherPlace, isWeatherPlace);
   const setState = onChange ?? setLocalState;
-  const tickTick = useTickTick(state, setState, userId, accountToken);
+  const tickTick = useTickTick(state, setState, userId, accountToken, syncAccount);
   // Разделы владельца (сейчас «Психология») видны только в его аккаунте.
   const [owner, setOwner] = useState(false);
   useEffect(() => {

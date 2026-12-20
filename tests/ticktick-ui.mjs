@@ -159,6 +159,8 @@ try {
     await panel(nextPage).getByText('Доступ к TickTick подтверждён.',{exact:false}).waitFor();
     assert.equal(await panel(nextPage).getByLabel('Список TickTick: Спорт').inputValue(),'fitness');
     assert.ok(account(uid).settings.links['task-'+uid]);
+    await nextCtx.setOffline(true);
+    await panel(nextPage).getByText('Нет сети.',{exact:false}).waitFor();
     // A stale device cannot overwrite settings saved elsewhere.
     await panel(page).getByLabel('Список TickTick: Финансы').selectOption('budget');
     account(uid).settings={...account(uid).settings,revision:account(uid).settings.revision+1};
@@ -179,6 +181,18 @@ try {
     await page.waitForFunction(uid => JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid)).xp === 20, uid);
     await panel(page).getByText('Связанные задачи проектов синхронизированы.',{exact:true}).waitFor();
     assert.equal((await stateOf(page,uid)).xp,20); assert.equal((await stateOf(page,uid)).quests[0].done,true);
+    // На втором устройстве остался старый открытый экземпляр. После возврата сети
+    // оно должно получить отметку и не отправить обратную запись в TickTick.
+    assert.equal((await stateOf(nextPage,uid)).quests[0].done, false);
+    assert.ok(account(uid).settings.links['task-'+uid].done);
+    const beforeResume = calls.length;
+    await nextCtx.setOffline(false);
+    await nextPage.waitForFunction(uid => JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid)).quests[0].done, uid);
+    await panel(nextPage).getByText('Журнал обмена на устройстве').click();
+    await panel(nextPage).getByText(/Защищено задач — 1/).first().waitFor();
+    assert.equal(account(uid).tasks.get('remote-task-'+uid).status, 2);
+    assert.deepEqual(calls.slice(beforeResume).filter(c => c.method === 'POST' && c.path.startsWith('/api/task/')), []);
+    await nextCtx.setOffline(true);
     // Успешный повтор возвращает статус к «последняя успешная синхронизация» (без следа ошибки).
     await panel(page).getByText('Последняя успешная синхронизация',{exact:false}).waitFor();
     assert.equal(await panel(page).getByText('Последняя попытка обмена завершилась ошибкой',{exact:false}).count(),0);

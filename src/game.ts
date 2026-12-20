@@ -792,6 +792,14 @@ export function reopenQuest(state: GameState, id: string): GameState {
       return reopened;
     }),
   };
+  // Только явная отмена даёт синхронизации право открыть связанную задачу.
+  if (quest.tickTickSharedAt) {
+    next.events = [{
+      id: 'reopen-' + crypto.randomUUID(), kind: 'planning', sourceId: id,
+      title: 'Отменено выполнение: ' + quest.name, date: new Date().toISOString(),
+      sphere: quest.sphere, xp: 0,
+    }, ...next.events];
+  }
   return quest.goalId ? syncGoalTasks(next, quest.goalId) : next;
 }
 // Repeat timed tasks by their local start day, including overnight intervals.

@@ -1135,3 +1135,137 @@ test('явная правка приоритета в игре по-прежне
   await syncTickTick(state, connection, api.request);
   assert.equal(api.tasks.get(rid)!.priority, 5);
 });
+
+async function linkedDevices() {
+  const { state, connection } = setup();
+  const id = state.quests[0].id;
+  state.quests[0].dueAt = '2026-12-17';
+  const api = upstream();
+  const first = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  const remoteId = first.connection.links[id].remoteId;
+  async function exchange(local: typeof state, links = first.connection) {
+    return applyTickTickResult(local, await syncTickTick(local, links, api.request));
+  }
+  return { api, id, first, exchange, remote: () => api.tasks.get(remoteId)! };
+}
+
+test('устаревший телефон после офлайна не открывает выполненную на сайте задачу', async () => {
+  const { api, id, first, exchange, remote } = await linkedDevices();
+  const old = structuredClone(first.state);
+  const closed = await exchange(completeQuest(first.state, id));
+  api.calls.length = 0;
+  const repaired = await exchange(old, closed.connection);
+  const again = await exchange(repaired.state, repaired.connection);
+  assert.equal(remote().status, 2);
+  assert.equal(again.state.quests[0].done, true);
+  assert.equal(again.state.xp, closed.state.xp);
+  assert.deepEqual(api.calls.filter(c => c.method !== 'GET'), []);
+});
+
+test('устаревшая отмена не открывает повторно закрытую задачу', async () => {
+  const { api, id, first, exchange, remote } = await linkedDevices();
+  const done = await exchange(completeQuest(first.state, id));
+  const undone = structuredClone(reopenQuest(done.state, id));
+  const reopened = await exchange(undone, done.connection);
+  assert.equal(remote().status, 0);
+  const closed = await exchange(completeQuest(reopened.state, id), reopened.connection);
+  api.calls.length = 0;
+  const repaired = await exchange(undone, closed.connection);
+  assert.equal(remote().status, 2);
+  assert.equal(repaired.state.quests[0].done, true);
+  assert.equal(repaired.state.xp, done.state.xp);
+  assert.deepEqual(api.calls.filter(c => c.method !== 'GET'), []);
+});
+
+for (const side of ['сайте', 'TickTick']) test('старая копия не отменяет перенос на ' + side, async () => {
+  const { api, first, exchange, remote } = await linkedDevices();
+  const old = structuredClone(first.state);
+  if (side === 'TickTick') remote().dueDate = '2026-12-22';
+  const moved = await exchange(side === 'TickTick' ? first.state :
+    saveTask(first.state, { ...first.state.quests[0], dueAt: '2026-12-22' }));
+  assert.equal(remoteFields(remote()).dueAt, '2026-12-22');
+  api.calls.length = 0;
+  const repaired = await exchange(old, moved.connection);
+  const again = await exchange(repaired.state, repaired.connection);
+  assert.equal(remoteFields(remote()).dueAt, '2026-12-22');
+  assert.equal(again.state.quests[0].dueAt, '2026-12-22');
+  assert.deepEqual(api.calls.filter(c => c.method !== 'GET'), []);
+  const back = saveTask(again.state, { ...again.state.quests[0], dueAt: '2026-12-17' });
+  await exchange(back, again.connection);
+  assert.equal(remoteFields(remote()).dueAt, '2026-12-17', 'явный перенос назад работает');
+});
+
+test('при конфликте интервал TickTick сохраняется целиком, независимая правка названия отправляется', async () => {
+  const { first, exchange, remote } = await linkedDevices();
+  const edited = saveTask(first.state, { ...first.state.quests[0], name: 'План',
+    startsAt: '2026-12-18T10:00:00.000Z', dueAt: '2026-12-18T11:00:00.000Z' });
+  remote().startDate = '2026-12-21T15:00:00.000Z';
+  remote().dueDate = '2026-12-21T17:00:00.000Z';
+  const result = await exchange(edited);
+  assert.equal(remote().title, 'План');
+  assert.equal(remoteFields(remote()).startsAt, '2026-12-21T15:00:00.000Z');
+  assert.equal(result.state.quests[0].dueAt, '2026-12-21T17:00:00.000Z');
+});
+
+test('задачу закрыли после загрузки списка — проверка перед записью блокирует POST', async () => {
+  const { api, first, remote } = await linkedDevices();
+  const state = saveTask(first.state, { ...first.state.quests[0], name: 'Правка с телефона' });
+  api.calls.length = 0;
+  const result = await syncTickTick(state, first.connection, async <T>(path: string, method?: string, data?: unknown) => {
+    const response = await api.request<T>(path, method, data);
+    if (path.endsWith('/data')) remote().status = 2;
+    return response;
+  });
+  assert.equal(applyTickTickResult(state, result).state.quests[0].done, true);
+  assert.equal(result.protectedCount, 1);
+  assert.deepEqual(api.calls.filter(c => c.method !== 'GET'), []);
+});
+
+test('серия с новым сроком не возвращается на старую дату после офлайна', async () => {
+  const { api, first, exchange, remote } = await linkedDevices();
+  remote().repeatFlag = 'RRULE:FREQ=DAILY';
+  const synced = await exchange(first.state);
+  remote().dueDate = '2026-12-18';
+  const moved = await exchange(synced.state, synced.connection);
+  api.calls.length = 0;
+  const stale = await exchange(synced.state, moved.connection);
+  assert.equal(stale.state.quests[0].dueAt, '2026-12-18');
+  assert.equal(remote().dueDate, '2026-12-18');
+  assert.deepEqual(api.calls.filter(c => c.method !== 'GET'), []);
+});
+
+test('отдельный перенос начала и снятие дат переживают перезапуск', async () => {
+  const { first, exchange, remote } = await linkedDevices();
+  const interval = saveTask(first.state, { ...first.state.quests[0], startsAt: '2026-12-15' });
+  const result = await exchange(structuredClone(interval));
+  assert.equal(remoteFields(remote()).startsAt, '2026-12-15');
+  const moved = saveTask(result.state, { ...result.state.quests[0], startsAt: '2026-12-16' });
+  const next = await exchange(structuredClone(moved), result.connection);
+  assert.equal(remoteFields(remote()).startsAt, '2026-12-16');
+  const cleared = saveTask(next.state, { ...next.state.quests[0], startsAt: undefined, dueAt: undefined });
+  await exchange(cleared, next.connection);
+  assert.equal(remoteFields(remote()).startsAt, undefined);
+  assert.equal(remoteFields(remote()).dueAt, undefined);
+});
+
+test('выполнение со старой даты не закрывает перенесённую задачу', async () => {
+  const { api, first, exchange, remote, id } = await linkedDevices();
+  remote().dueDate = '2026-12-24';
+  api.calls.length = 0;
+  const result = await exchange(completeQuest(first.state, id));
+  assert.equal(remote().status, 0);
+  assert.match(result.warnings.join(' '), /старой даты/);
+  assert.deepEqual(api.calls.filter(c => c.method !== 'GET'), []);
+});
+
+test('отмена прошлого повтора не создаёт вторую активную задачу рядом с новым ID серии', async () => {
+  const { api, first, exchange, remote, id } = await linkedDevices();
+  remote().status = 2;
+  const closed = await exchange(first.state);
+  api.tasks.set('next', { ...remote(), id: 'next', status: 0, repeatFlag: 'RRULE:FREQ=DAILY', dueDate: '2026-12-18' });
+  api.calls.length = 0;
+  await exchange(reopenQuest(closed.state, id), closed.connection);
+  assert.equal(remote().status, 2);
+  assert.equal(api.tasks.get('next')!.status, 0);
+  assert.deepEqual(api.calls.filter(c => c.method !== 'GET'), []);
+});

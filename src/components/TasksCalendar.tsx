@@ -436,7 +436,7 @@ export default function TasksCalendar({
                           key={item.quest.id}
                           type="button"
                           aria-label={`${item.quest.name}, ${start} – ${end}`}
-                          className={`tcal-event${item.quest.done ? ' is-done' : ''}${selectedId === item.quest.id ? ' is-selected' : ''}${draggedId === item.quest.id ? ' is-dragging' : ''}${live ? ' is-resizing' : ''}${resizable ? ' is-resizable' : ''}`}
+                          className={`tcal-event${height<42 ? ' ct-short' : ''}${item.quest.done ? ' is-done' : ''}${selectedId === item.quest.id ? ' is-selected' : ''}${draggedId === item.quest.id ? ' is-dragging' : ''}${live ? ' is-resizing' : ''}${resizable ? ' is-resizable' : ''}`}
                           style={{ '--c': colorOf(item.quest), top, height,
                             left: `calc(${100 * lane / lanes}% + 2px)`,
                             right: `calc(${100 * (lanes - lane - 1) / lanes}% + 2px)`,

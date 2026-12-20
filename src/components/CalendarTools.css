@@ -43,3 +43,11 @@
   .tcal .ct-tabs button { font-size:13px }
   .ct-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
+
+.tcal .tcal-event.ct-short { flex-direction:row; align-items:center; gap:4px; padding:2px 3px }
+.tcal .tcal-event.ct-short b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.ct-short .cal-clock { order:-1; flex-shrink:0 }
+.ct-short .cal-clock span { display:none }
+@container (max-width:54px) {
+  .ct-short .cal-clock { display:none }
+}

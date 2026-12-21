@@ -9,14 +9,6 @@ type WorkerMessage =
 
 type ActiveField = {
   element: Spellcheckable;
-  color: string;
-  colorPriority: string;
-  caretColor: string;
-  caretPriority: string;
-  textColor: string;
-  placeholderColor: string;
-  fillColor: string;
-  fillPriority: string;
   issues: Issue[];
   value: string;
   checkRequest: number;
@@ -61,19 +53,20 @@ function closePopup(): void {
   state.pendingSuggestion = undefined;
 }
 
-function restoreField(field: ActiveField): void {
-  field.element.style.setProperty('color', field.color, field.colorPriority);
-  field.element.style.setProperty('caret-color', field.caretColor, field.caretPriority);
-  field.element.style.setProperty('-webkit-text-fill-color', field.fillColor, field.fillPriority);
-  field.element.removeAttribute('data-spellcheck-active');
-  if (field.element.isConnected) field.element.setAttribute('spellcheck', state.failed ? 'true' : 'false');
+// Текст и каретку всегда рисует само поле. Слой нужен только для подчёркиваний.
+let positionFrame = 0;
+function hideMarks() {
+  if (positionFrame) cancelAnimationFrame(positionFrame);
+  positionFrame = 0;
+  if (state.overlay && !state.overlay.hidden) state.overlay.hidden = true;
 }
 
 function leaveField(): void {
   const field = state.active;
-  if (field) restoreField(field);
+  if (field) state.composing.delete(field.element);
   state.active = undefined;
-  if (state.overlay) state.overlay.hidden = true;
+  window.clearTimeout(state.debounce);
+  hideMarks();
   closePopup();
 }
 
@@ -109,8 +102,6 @@ function copyFieldStyle(field: ActiveField): void {
   style.overflowWrap = element instanceof HTMLTextAreaElement ? 'break-word' : 'normal';
   style.wordBreak = css.wordBreak;
   style.overflow = 'hidden';
-  style.color = field.textColor;
-  style.setProperty('--spellcheck-placeholder-color', field.placeholderColor || field.textColor);
   overlay.dataset.kind = element instanceof HTMLTextAreaElement ? 'multiline' : 'singleline';
   const content = overlay.firstElementChild as HTMLDivElement;
   content.style.transform = `translate(${-element.scrollLeft}px, ${-element.scrollTop}px)`;
@@ -123,13 +114,6 @@ function renderOverlay(field: ActiveField): void {
   copyFieldStyle(field);
   const content = overlay.firstElementChild as HTMLDivElement;
   content.replaceChildren();
-  if (!field.value && field.element.placeholder) {
-    const placeholder = document.createElement('span');
-    placeholder.className = 'spellcheck-placeholder';
-    placeholder.textContent = field.element.placeholder;
-    content.append(placeholder);
-    return;
-  }
   let cursor = 0;
   for (const issue of field.issues) {
     if (issue.start < cursor || issue.end > field.value.length) continue;
@@ -144,19 +128,25 @@ function renderOverlay(field: ActiveField): void {
   content.append(document.createTextNode(field.value.slice(cursor)));
 }
 
-function scheduleCheck(field: ActiveField): void {
-  if (state.debounce) window.clearTimeout(state.debounce);
+function invalidate(field: ActiveField) {
+  window.clearTimeout(state.debounce);
   field.checkRequest = ++state.nextRequest;
-  field.value = field.element.value;
   field.issues = [];
-  renderOverlay(field);
+  closePopup();
+  hideMarks();
+}
+
+function scheduleCheck(field: ActiveField): void {
+  invalidate(field);
+  if (state.failed || state.composing.has(field.element)) return;
   state.debounce = window.setTimeout(() => {
     if (state.active !== field || !field.element.isConnected) return;
+    field.value = field.element.value;
+    if (field.value.length < 2) return;
+    const worker = ensureWorker();
     if (!state.ready) return;
-    const requestId = ++state.nextRequest;
-    field.checkRequest = requestId;
-    ensureWorker().postMessage({ type: 'check', requestId, text: field.value });
-  }, 180);
+    worker.postMessage({ type: 'check', requestId: field.checkRequest, text: field.value });
+  }, 300);
 }
 
 function showPopup(field: ActiveField, issue: Issue, x: number, y: number): void {
@@ -198,7 +188,7 @@ function issueAtCaret(field: ActiveField): Issue | undefined {
   return field.issues.find(issue => (start === end && start >= issue.start && start <= issue.end) || (start < issue.end && end > issue.start));
 }
 
-function onPointerUp(event: PointerEvent): void {
+function onPointerUp(event: MouseEvent): void {
   const target = event.target;
   if (!isSpellcheckable(target) || target !== state.active?.element) return;
   window.setTimeout(() => {
@@ -213,15 +203,16 @@ function onPointerUp(event: PointerEvent): void {
 function replaceWord(suggestion: string): void {
   const pending = state.pendingSuggestion;
   if (!pending || !pending.field.element.isConnected) return;
+  if (pending.field.value !== pending.field.element.value) {
+    closePopup();
+    return;
+  }
   const { field, issue } = pending;
   const element = field.element;
   element.focus();
   element.setRangeText(suggestion, issue.start, issue.end, 'end');
   element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: suggestion }));
   closePopup();
-  window.setTimeout(() => {
-    if (state.active === field) scheduleCheck(field);
-  }, 0);
 }
 
 function makeSuggestionButton(text: string): HTMLButtonElement {
@@ -240,33 +231,19 @@ function onWorkerMessage(event: MessageEvent<WorkerMessage>): void {
     state.ready = true;
     const field = state.active;
     if (field) scheduleCheck(field);
-    if (state.pendingSuggestion && state.popup) {
-      const { field: target, issue } = state.pendingSuggestion;
-      const choices = state.popup.querySelector<HTMLDivElement>('.spellcheck-popover-choices');
-      if (choices) requestSuggestions(target, issue, choices);
-    }
     return;
   }
   if (message.type === 'error') {
     state.failed = true;
     document.querySelectorAll<Spellcheckable>(FIELD_SELECTOR).forEach(element => element.setAttribute('spellcheck', 'true'));
-    const field = state.active;
-    if (field) {
-      restoreField(field);
-      field.element.setAttribute('spellcheck', 'true');
-      if (state.overlay) state.overlay.hidden = true;
-    }
-    if (state.popup) {
-      const choices = state.popup.querySelector<HTMLDivElement>('.spellcheck-popover-choices');
-      if (choices) choices.textContent = 'Не удалось загрузить словари. Проверьте подключение к интернету.';
-    }
+    leaveField();
     return;
   }
   if (message.type === 'checked') {
     const field = state.active;
     if (!field || field.checkRequest !== message.requestId || field.value !== field.element.value) return;
     field.issues = message.issues;
-    renderOverlay(field);
+    if (field.issues.length) renderOverlay(field);
     return;
   }
   if (message.type === 'suggestions') {
@@ -292,29 +269,14 @@ function activate(element: Spellcheckable): void {
     element.setAttribute('spellcheck', 'true');
     return;
   }
-  const css = getComputedStyle(element);
   const field: ActiveField = {
     element,
-    color: element.style.getPropertyValue('color'),
-    colorPriority: element.style.getPropertyPriority('color'),
-    caretColor: element.style.getPropertyValue('caret-color'),
-    caretPriority: element.style.getPropertyPriority('caret-color'),
-    textColor: css.color,
-    placeholderColor: getComputedStyle(element, '::placeholder').color,
-    fillColor: element.style.getPropertyValue('-webkit-text-fill-color'),
-    fillPriority: element.style.getPropertyPriority('-webkit-text-fill-color'),
     issues: [],
     value: element.value,
     checkRequest: 0,
   };
   state.active = field;
   element.setAttribute('spellcheck', 'false');
-  element.setAttribute('data-spellcheck-active', 'true');
-  element.style.setProperty('color', 'transparent', 'important');
-  element.style.setProperty('-webkit-text-fill-color', 'transparent', 'important');
-  element.style.setProperty('caret-color', css.caretColor || css.color, 'important');
-  ensureOverlay();
-  ensureWorker();
   scheduleCheck(field);
 }
 
@@ -344,8 +306,11 @@ function onFocusOut(event: FocusEvent): void {
 
 function onClick(event: MouseEvent): void {
   if (event.target === state.popup || state.popup?.contains(event.target as Node)) return;
-  if (event.target === state.active?.element) onPointerUp({ target: event.target, clientX: event.clientX, clientY: event.clientY } as PointerEvent);
-  else if (!(event.target instanceof HTMLButtonElement && event.target.classList.contains('spellcheck-suggestion'))) closePopup();
+  if (event.target === state.active?.element) {
+    if (event.detail === 0) onPointerUp(event);
+    return;
+  }
+  if (!(event.target instanceof HTMLButtonElement && event.target.classList.contains('spellcheck-suggestion'))) closePopup();
 }
 
 function onContextMenu(event: MouseEvent): void {
@@ -370,7 +335,6 @@ function onKeyDown(event: KeyboardEvent): void {
 function onInput(event: Event): void {
   const target = event.target;
   if (isSpellcheckable(target) && target === state.active?.element && !state.composing.has(target)) {
-    closePopup();
     scheduleCheck(state.active);
   }
 }
@@ -378,8 +342,7 @@ function onInput(event: Event): void {
 function onCompositionStart(event: CompositionEvent): void {
   if (!isSpellcheckable(event.target)) return;
   state.composing.add(event.target);
-  if (state.debounce) window.clearTimeout(state.debounce);
-  state.debounce = undefined;
+  if (state.active?.element === event.target) invalidate(state.active);
 }
 
 function onCompositionEnd(event: CompositionEvent): void {
@@ -391,9 +354,13 @@ function onCompositionEnd(event: CompositionEvent): void {
 
 function onScroll(): void {
   const field = state.active;
-  if (!field) return;
-  if (document.activeElement === field.element) renderOverlay(field);
-  else leaveField();
+  if (!field?.issues.length || positionFrame) return;
+  positionFrame = requestAnimationFrame(() => {
+    positionFrame = 0;
+    if (state.active !== field || !field.element.isConnected) return;
+    if (field.value !== field.element.value) scheduleCheck(field);
+    else copyFieldStyle(field);
+  });
 }
 
 export function enableNativeSpellcheck(): void {
@@ -403,6 +370,7 @@ export function enableNativeSpellcheck(): void {
       if (record.type === 'attributes' && record.target instanceof Element) register(record.target);
       const activeElement = state.active?.element;
       if (activeElement && record.removedNodes.length > 0 && [...record.removedNodes].some(node => node === activeElement || node instanceof Element && node.contains(activeElement))) leaveField();
+      if (record.target === state.overlay?.firstElementChild) continue;
       for (const node of record.addedNodes) {
         if (!(node instanceof Element)) continue;
         register(node);

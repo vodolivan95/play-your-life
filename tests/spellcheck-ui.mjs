@@ -20,6 +20,13 @@ async function replaceWord(page, field, word, expected, diagnostics) {
     console.error('Spellcheck diagnostics:', await page.evaluate(() => ({ url: location.href, body: document.body.innerText, fields: Array.from(document.querySelectorAll('input,textarea')).map(el => ({ tag: el.tagName, type: el.type, spellcheck: el.getAttribute('spellcheck'), active: el === document.activeElement, color: getComputedStyle(el).color, value: el.value })), overlay: Boolean(document.querySelector('.spellcheck-mirror')), popup: document.querySelector('.spellcheck-popover')?.textContent, workerError: document.documentElement.dataset.spellcheckError })), 'field events:', diagnostics.fieldEvents, 'page/worker errors:', diagnostics.errors, 'worker and dictionary requests:', diagnostics.responses);
     throw error;
   }
+  const style = await field.evaluate(el => {
+    const css = getComputedStyle(el);
+    return [css.cursor, css.color, css.caretColor, css.webkitTextFillColor];
+  });
+  assert.equal(style[0], 'text');
+  assert.equal(style[1], style[2]);
+  assert.ok(style.slice(1).every(color => color !== 'rgba(0, 0, 0, 0)'));
   const underline = page.locator('.spellcheck-error-word').filter({ hasText: word }).first();
   const underlineStyle = await underline.evaluate(node => ({ style: getComputedStyle(node).textDecorationStyle, color: getComputedStyle(node).textDecorationColor }));
   assert.equal(underlineStyle.style, 'wavy', 'Ошибочное слово должно подчёркиваться волнистой линией');
@@ -80,6 +87,39 @@ try {
     });
     await replaceWord(page, page.getByLabel('Название задачи'), 'projct', 'project', { errors, responses, fieldEvents, view: mobile ? 'mobile' : 'desktop' });
     await replaceWord(page, page.getByLabel('Комментарий'), 'превет', 'привет', { errors, responses });
+    const comment = page.getByLabel('Комментарий');
+    await comment.focus();
+    const measurements = await comment.evaluate(el => {
+      const original = el.getBoundingClientRect.bind(el);
+      let reads = 0;
+      el.getBoundingClientRect = () => { reads++; return original(); };
+      for (let i=0; i<80; i++) {
+        el.setRangeText('а', el.value.length, el.value.length, 'end');
+        el.dispatchEvent(new InputEvent('input', { bubbles:true, data:'а' }));
+      }
+      delete el.getBoundingClientRect;
+      return reads;
+    });
+    assert.equal(measurements, 0, 'Нет синхронных измерений орфографии на каждый символ');
+    assert.equal(await comment.inputValue(), 'привет' + 'а'.repeat(80));
+    await comment.dispatchEvent('compositionstart');
+    await comment.fill('превет');
+    await page.waitForTimeout(450);
+    assert.equal(await page.locator('.spellcheck-mirror:visible').count(), 0);
+    await comment.dispatchEvent('compositionend');
+    await page.locator('.spellcheck-mirror:visible .spellcheck-error-word').filter({ hasText: 'превет' }).waitFor();
+    await page.evaluate(() => {
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.style.cssText = 'background:#071021;color:white';
+      document.body.append(search);
+      search.focus();
+    });
+    await page.keyboard.insertText('проект');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.insertText('с');
+    assert.equal(await page.locator('input[type=search]').inputValue(), 'проекст');
+    assert.equal(await page.locator('input[type=search]').evaluate(el => getComputedStyle(el).caretColor), 'rgb(255, 255, 255)');
     assert.deepEqual(errors, [], `Ошибки браузера на ${mobile ? 'телефоне' : 'desktop'}`);
     await context.close();
   }

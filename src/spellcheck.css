@@ -1,3 +1,17 @@
+input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="url"], [type="tel"], [type="password"], [type="number"]):enabled,
+textarea:enabled,
+[contenteditable]:not([contenteditable="false"]) {
+  cursor: text;
+  caret-color: currentColor;
+}
+
+.spellcheck-mirror,
+.spellcheck-mirror * {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+}
+
 .spellcheck-mirror {
   position: fixed;
   z-index: 2147483000;
@@ -25,11 +39,6 @@
   text-decoration-color: #dc2626;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 2px;
-}
-
-.spellcheck-placeholder {
-  color: var(--spellcheck-placeholder-color);
-  opacity: .62;
 }
 
 .spellcheck-popover {

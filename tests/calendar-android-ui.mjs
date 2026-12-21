@@ -59,6 +59,9 @@ try {
     const grid=sheet.locator('.pyl-more-grid');
     const more=button(nav,'Ещё');
     const bounds=await nav.boundingBox();
+    const lens=nav.locator(".pyl-tab-lens");
+    assert.equal(await nav.locator(".pyl-crystal-icon img").count(),5);
+    assert.equal(await lens.evaluate(el=>getComputedStyle(el).transitionDuration),"0.35s");
     assert.ok(bounds.height>=56 && bounds.height<=64,JSON.stringify(bounds));
     assert.ok(await nav.locator('.pyl-tab').evaluateAll(tabs=>tabs.every(t=>t.offsetTop===tabs[0].offsetTop && t.offsetHeight>=44 && t.scrollWidth<=t.clientWidth+1)));
     assert.equal(await nav.locator('.pyl-tab-badge').innerText(),'3');
@@ -67,6 +70,8 @@ try {
     await button(grid,'Финансы').waitFor();
     assert.equal(await button(grid,'Психология').count(),0);
     await snap('more');
+    assert.equal(await lens.evaluate(el=>el.style.transform),"translateX(400%)");
+    assert.ok(await grid.locator(".pyl-crystal-icon img").evaluateAll(async images=>{ await Promise.all(images.map(img=>img.decode())); return images.length>=12; }));
     const heading=await sheet.locator('.pyl-more-heading').boundingBox();
     await page.mouse.move(width/2,heading.y+12);
     await page.mouse.down();

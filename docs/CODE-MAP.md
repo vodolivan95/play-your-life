@@ -16,7 +16,7 @@ Codex читает правила корневого AGENTS.md автомати�
 | Перенос задач | TaskReorderList.tsx, useFlipAnimation.ts | goalWorkspace.ts | goals-ui.mjs |
 | Календарь | TasksCalendar.tsx, CalendarViews.tsx и .css, CalendarTools.tsx и .css, TaskCalendar.tsx, MobileNav.tsx | tasksCalendar.ts, calendarTools.ts | calendar-tools.test.ts, tasks-calendar.test.ts, tasks-calendar-ui.mjs, calendar-android-ui.mjs |
 | Мой план, неделя, обзор | PlanningWorkspace.tsx, WeekPlanBoard.tsx, WeeklyReviewWizard.tsx | planning.ts, weekPlan.ts, weeklyReview.ts | week-plan.test.ts, weekly-review.test.ts, weekly-review-ui.mjs |
-| Нижняя панель и «Ещё» | MobileNav.tsx, AppMenu.css, AndroidNav.css, AndroidNavIcon.tsx | navigation.ts, androidBridge.ts, useDeviceSetting.ts | calendar-android-ui.mjs, logo-ui.mjs |
+| Нижняя панель и «Ещё» | MobileNav.tsx, AppMenu.css, AndroidNav.css, AndroidNavIcon.tsx, ../assets/android-nav/ | navigation.ts, androidBridge.ts, useDeviceSetting.ts | calendar-android-ui.mjs, logo-ui.mjs |
 | Фокус и таймер | FocusPage.tsx, FocusSection.tsx, FocusBar.tsx, FocusStats.tsx | focusCore.ts, focusSessions.ts, taskTimer.ts | focus-sessions.test.ts, task-timer.test.ts, focus-ui.mjs |
 | TickTick, входящие, привычки | TickTickConnection.tsx, TickTickInbox.tsx, TickTickHabits.tsx | ticktick.ts, useTickTick.ts, ticktickInbox.ts, ticktickHabitsSync.ts | ticktick.test.ts, ticktick-worker.test.ts, ticktick-flow-ui.mjs |
 | Дзен-мани, импорт операций | FinancePage.tsx, ZenMoneyConnection.tsx | zenMoneyFinance.ts, integrations/zenmoney/worker.ts | zenmoney.test.ts, zenmoney-worker.test.ts, zenmoney-ui.mjs |

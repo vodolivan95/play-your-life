@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<defs>
+<linearGradient id="coral" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#fff0b0"/>
+<stop offset="0.32" stop-color="#ffb04d"/>
+<stop offset="0.72" stop-color="#ff5e3b"/>
+<stop offset="1" stop-color="#f91d61"/>
+</linearGradient>
+<linearGradient id="ice" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ffffff"/>
+<stop offset="0.32" stop-color="#f3fcff"/>
+<stop offset="0.72" stop-color="#d9eeff"/>
+<stop offset="1" stop-color="#95c6fa"/>
+</linearGradient>
+<linearGradient id="blue" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ccfbff"/>
+<stop offset="0.32" stop-color="#6be5ff"/>
+<stop offset="0.72" stop-color="#268bff"/>
+<stop offset="1" stop-color="#3549ed"/>
+</linearGradient>
+<linearGradient id="edge" x2=".24" y2="1">
+<stop stop-color="#fff" stop-opacity=".9"/>
+<stop offset=".55" stop-color="#f8ffff" stop-opacity=".18"/>
+<stop offset="1" stop-color="#dff1ff" stop-opacity=".51"/>
+</linearGradient>
+<radialGradient id="shine" cx=".28" cy=".12" r=".88">
+<stop stop-color="#fff" stop-opacity=".33"/>
+<stop offset=".48" stop-color="#fff" stop-opacity="0"/>
+<stop offset=".82" stop-color="#1b035d" stop-opacity=".09"/>
+<stop offset="1" stop-color="#fff" stop-opacity=".19"/>
+</radialGradient>
+</defs>
+<rect x="42" y="11" width="8" height="18" rx="3" fill="url(#coral)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M11 28 32 10 53 28V51Q53 56 48 56H16Q11 56 11 51Z" fill="url(#ice)" opacity="1"  stroke="url(#edge)" stroke-width=".92"/>
+<path d="M4 27 28 7Q32 4 36 7L60 27Q63 30 60 33Q57 36 54 34L32 16 10 34Q7 36 4 33Q1 30 4 27Z" fill="url(#coral)" opacity="1"  stroke="url(#edge)" stroke-width=".92"/>
+<rect x="24" y="34" width="16" height="23" rx="5" fill="url(#blue)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="35" cy="45" r="1.7" fill="#ffec92" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+</svg>

@@ -51,7 +51,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
   const [visited, setVisited] = useDeviceSetting<string[]>(`pyl-more-recent:${ownerId}:${mode}`, [], isPinnedList);
   const more: AndroidSection[] = compact ? android.slice(4) : [...sections, ...(owner ? ['psychology' as const] : []), 'profile'];
   const ordered = [...more].sort((a, b) => Number(pinned.includes(b)) - Number(pinned.includes(a)));
-  const [theme] = useMenuTheme();
+  const [theme, setTheme] = useMenuTheme();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState<AndroidSection | null>(null);
@@ -112,6 +112,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
     onNavigate(id);
   };
   const recent = visited.filter((id): id is AndroidSection => more.some(section => section === id));
+  const currentTab = quickSections.findIndex(id => id === page);
   const day = Number(today.slice(-2));
   const badgeFor = (id: AndroidSection) => id === 'tasks' && todayTaskCount > 0 &&
     <span className="pyl-tab-badge" aria-hidden="true">{todayTaskCount}</span>;
@@ -125,10 +126,16 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
           <span>{labelOf(id)}</span>
         </button>
       ))}
-      <div className="pyl-more-theme">
+      {compact ? (
+        <button type="button" className="pyl-more-item" aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
+          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+          <span className="pyl-mini-icon"><AndroidNavIcon id="theme" day={day} /></span>
+          <span>Тема</span>
+        </button>
+      ) : <div className="pyl-more-theme">
         <ThemeSwitch compact />
         <span>Тема</span>
-      </div>
+      </div>}
     </div>
   );
   return (
@@ -173,6 +180,8 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
         </section>
       )}
       <nav ref={navRef} data-compact={compact || undefined} className={`pyl-tabbar ${mode === 'our' ? 'pyl-tabbar-our' : 'pyl-tabbar-quick'}`} data-theme={theme} aria-label={mode === 'our' ? 'Разделы' : 'Быстрый доступ'}>
+        {compact && <span className="pyl-tab-lens" aria-hidden="true"
+          style={{ transform: `translateX(${(open || currentTab < 0 ? 4 : currentTab) * 100}%)` }} />}
         {mode === 'our' ? ourNavigation.map((item) => (
           <button key={item.id} type="button" className="pyl-tab pyl-our-tab" aria-current={!open && page === item.id ? 'page' : undefined} onClick={() => { close(); onNavigate(item.id); }}>
             <span className="pyl-tab-icon"><img className="pyl-tab-art" src={menuIconSrc(ourMenuIcon[item.id])} alt="" width={28} height={28} /></span>

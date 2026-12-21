@@ -9,7 +9,7 @@ Codex читает правила корневого AGENTS.md автомати�
 | Раздел / задача | Компоненты | Логика | Проверки |
 | --- | --- | --- | --- |
 | Главная, следующая вершина | HomeDashboard.tsx, HomeBanner.tsx, HomeYearSummary.tsx | nextPeak.ts, monthlyFocus.ts, yearReport.ts | home-ui.mjs, next-peak.test.ts |
-| Проекты, этапы, материалы | GoalsBoard.tsx, GoalWorkspace.tsx, StageScreen.tsx, GoalTaskList.tsx | goalWorkspace.ts, goalRoutes.ts, projectMaterials.ts, localMaterialFiles.ts | goal-workspace.test.ts, project-materials.test.ts, goals-ui.mjs |
+| Проекты, этапы, материалы | GoalsBoard.tsx, GoalWorkspace.tsx, StageScreen.tsx, GoalTaskList.tsx, StageCompletion.tsx, useStagePrompts.ts | stageSummary.ts, stagePrompts.ts, androidBridge.ts, MainActivity.java, goalWorkspace.ts, goalRoutes.ts, projectMaterials.ts, localMaterialFiles.ts | goal-workspace.test.ts, project-materials.test.ts, goals-ui.mjs, stage-summary.test.ts, stage-summary-ui.mjs |
 | Задачи, создание и окно задачи | TodayTasks.tsx, TaskWindow.tsx, TaskCreationForm.tsx | taskEditor.ts, taskDetails.ts, taskSettings.ts, taskRoutes.ts | unified-task-editor.test.ts, task-details.test.ts, task-window-ui.mjs |
 | [Быстрый ввод и умные списки](SMART-TASKS.md) | QuickTaskForm.tsx, SmartFilters.tsx, GoalTaskList.tsx | quickTask.ts, smartTasks.ts | smart-tasks.test.ts, smart-tasks-ui.mjs |
 | [План дня и групповые действия](DAILY-TOOLS.md) | DayGuide.tsx, TaskBatch.tsx, TaskSignals.tsx | dailyTools.ts, taskBatch.ts | daily-tools.test.ts, smart-tasks-ui.mjs |

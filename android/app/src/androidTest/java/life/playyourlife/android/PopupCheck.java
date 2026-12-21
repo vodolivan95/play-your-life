@@ -109,6 +109,10 @@ public final class PopupCheck extends Instrumentation {
                 || android.os.Build.FINGERPRINT.contains("generic"), "Use a fresh emulator");
             var prefs = c.getSharedPreferences("task-alarms", Context.MODE_PRIVATE);
             check(prefs.getAll().isEmpty() || OWNER.equals(prefs.getString("owner", "")), "Use an empty installation");
+            if (prefs.getAll().isEmpty()) {
+                main(() -> { new TaskScheduler(c).refresh(); return null; });
+                check(prefs.getAll().isEmpty(), "refresh before first launch must keep alarm storage empty");
+            }
             var notifications = c.getSystemService(NotificationManager.class);
             check(ReminderReceiver.permitted(c), "notifications disabled");
             check(Settings.canDrawOverlays(c) == overlay, "overlay permission");

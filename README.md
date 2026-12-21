@@ -118,6 +118,7 @@ SPORT — первый настоящий 3D Room Engine на Three.js, React Th
 
 | `npm test` | Существующие проверки игровой логики и интеграций |
 
+| `npm run test:stage-summary` | [Итоги этапа](docs/GOAL-WORKSPACE.md) на телефоне и компьютере |
 | `npm run test:goals-ui` | Проверка цели и этапов на компьютере, планшете и телефоне |
 
 | `npm run build` | Создание сборки в папке dist |

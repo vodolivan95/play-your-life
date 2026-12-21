@@ -40,6 +40,8 @@ Claude и Codex работают с одним проектом. Единств�
 - Не добавлять в репозиторий `.env`, токены и пароли, `node_modules`, `dist`, временные файлы, архивы и копии проекта.
 - Получить актуальную версию: `git fetch origin main && git checkout main && git pull --ff-only origin main`.
 
+Согласованное окно итогов этапа для сайта и Android описано в [документации проектов](docs/GOAL-WORKSPACE.md) и [задаче №390](https://github.com/vodolivan95/play-your-life/issues/390).
+
 ## Действующие ограничения
 
 [Календарь на сайте и в приложении Android](docs/CALENDAR.md) · [50 улучшений календаря](docs/CALENDAR-TOOLS.md) · [Расположение разделов](docs/MENU.md)

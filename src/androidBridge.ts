@@ -32,6 +32,40 @@ if (android) window.addEventListener('message', event => {
   if (schedule) port.postMessage(schedule);
 });
 
+// Передаём следующий фрагмент только по запросу приложения.
+export function androidSaveMaterial(name: string, file: Blob): Promise<void> {
+  const bridge = port;
+  if (!bridge) return Promise.reject(new Error('Приложение ещё загружается. Попробуйте снова.'));
+  const token = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => finish(new Error('Не удалось передать файл в Android.')), 60000);
+    function finish(error?: Error) {
+      clearTimeout(timeout);
+      bridge!.removeEventListener('message', receive);
+      if (error) reject(error);
+      else resolve();
+    }
+    function receive(event: MessageEvent) {
+      let data;
+      try { data = JSON.parse(event.data); } catch { return; }
+      if (data?.type !== 'material-next' || data.token !== token ||
+          !Number.isInteger(data.offset) || data.offset < 0 || data.offset >= file.size) return;
+      const offset = data.offset;
+      const part = file.slice(offset, offset + 192 * 1024);
+      const reader = new FileReader();
+      reader.onerror = () => finish(new Error('Не удалось прочитать файл.'));
+      reader.onload = () => {
+        bridge!.postMessage(JSON.stringify({type:'material-part', token, offset, data:String(reader.result).split(',')[1]}));
+        if (offset + part.size === file.size) finish();
+      };
+      reader.readAsDataURL(part);
+    }
+    bridge.addEventListener('message', receive);
+    bridge.postMessage(JSON.stringify({type:'material-start', token, name, size:file.size}));
+    if (!file.size) finish();
+  });
+}
+
 export const inAndroidApp = android;
 export const androidNotificationPermission = () => permission;
 

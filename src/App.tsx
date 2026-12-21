@@ -1126,12 +1126,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             <SectionArrival page={page} targetRef={scrollTarget} mainRef={mainRef} />
             </Suspense>
             </ErrorBoundary>
-          <footer className="footer">
+          {(!inAndroidApp || page === 'home') && <footer className="footer">
               <img className="footer-logo" src={footerEmblem} width={28} height={28} alt="" aria-hidden="true" draggable={false} />
               <b className="footer-name">PLAY YOUR LIFE 2.0</b>
               <span className="footer-sep">✦</span><span className="footer-tagline">Маленькие шаги делают большую жизнь.</span>
               <span className="footer-sep">✦</span><span className="footer-meta">Версия {changeJournal[0].version} <span>·</span> Последнее обновление {journalDate(changeJournal[0].at)}</span>
-            </footer>
+            </footer>}
           </main>
         </div>
         <MobileNav today={today} owner={owner} ownerId={userId ?? 'local'} page={page} state={state} todayTaskCount={todayTaskCount} onNavigate={id => navigate(id, true)} onMode={switchMode} />

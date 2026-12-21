@@ -14,7 +14,7 @@ Codex читает правила корневого AGENTS.md автомати�
 | [Быстрый ввод и умные списки](SMART-TASKS.md) | QuickTaskForm.tsx, SmartFilters.tsx, GoalTaskList.tsx | quickTask.ts, smartTasks.ts | smart-tasks.test.ts, smart-tasks-ui.mjs |
 | [План дня и групповые действия](DAILY-TOOLS.md) | DayGuide.tsx, TaskBatch.tsx, TaskSignals.tsx | dailyTools.ts, taskBatch.ts | daily-tools.test.ts, smart-tasks-ui.mjs |
 | Перенос задач | TaskReorderList.tsx, useFlipAnimation.ts | goalWorkspace.ts | goals-ui.mjs |
-| Календарь | TasksCalendar.tsx, CalendarViews.tsx и .css, CalendarTools.tsx и .css, TaskCalendar.tsx, MobileNav.tsx | tasksCalendar.ts, calendarTools.ts | calendar-tools.test.ts, tasks-calendar.test.ts, tasks-calendar-ui.mjs, calendar-android-ui.mjs |
+| Календарь | TasksCalendar.tsx, CalendarViews.tsx и .css, AndroidMonth.css, CalendarTools.tsx и .css, TaskCalendar.tsx, MobileNav.tsx | tasksCalendar.ts, calendarTools.ts | calendar-tools.test.ts, tasks-calendar.test.ts, tasks-calendar-ui.mjs, calendar-android-ui.mjs |
 | Мой план, неделя, обзор | PlanningWorkspace.tsx, WeekPlanBoard.tsx, WeeklyReviewWizard.tsx | planning.ts, weekPlan.ts, weeklyReview.ts | week-plan.test.ts, weekly-review.test.ts, weekly-review-ui.mjs |
 | Нижняя панель и «Ещё» | MobileNav.tsx, AppMenu.css, AndroidNav.css, AndroidNavIcon.tsx, ../assets/android-nav/ | navigation.ts, androidBridge.ts, useDeviceSetting.ts | calendar-android-ui.mjs, logo-ui.mjs |
 | Фокус и таймер | FocusPage.tsx, FocusSection.tsx, FocusBar.tsx, FocusStats.tsx | focusCore.ts, focusSessions.ts, taskTimer.ts | focus-sessions.test.ts, task-timer.test.ts, focus-ui.mjs |

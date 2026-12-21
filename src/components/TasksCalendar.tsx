@@ -28,6 +28,15 @@ import './TasksCalendar.css';
 import './CalendarViews.css';
 import './CalendarTools.css';
 
+if (import.meta.env.VITE_ANDROID_APP === 'true') void import('./AndroidMonth.css');
+
+// В ISO 8601 год недели определяется её четвергом. В сетке первая колонка — понедельник.
+function weekOfMonday(day: string) {
+  const thursday = Date.parse(day) + 3 * 86400000;
+  const start = Date.UTC(new Date(thursday).getUTCFullYear(), 0, 1);
+  return Math.floor((thursday - start) / 604800000) + 1;
+}
+
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const monthGenitive = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -120,7 +129,11 @@ export default function TasksCalendar({
   /** Протяжка начала/конца задачи за стрелочку на краю блока: новые «ЧЧ:ММ» начала и конца в тот же день. */
   onResize?: (quest: Quest, day: string, start: string, end: string) => void;
 }) {
-  const [view, setView] = useDeviceSetting<CalendarView>(`pyl-calendar-view:${ownerId}`, standalone ? 'list' : 'month', isCalendarView);
+  const [view, setView] = useDeviceSetting<CalendarView>(`pyl-calendar-view:${ownerId}`, 'month', isCalendarView);
+  const mobileMonth = standalone && view === 'month';
+  const swipe = useRef<number | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [capacity, setCapacity] = useState(3);
   const [cards, setCards] = useDeviceSetting<boolean>('pyl-calendar-cards:'+ownerId, standalone, (v): v is boolean => typeof v === 'boolean');
   const board = view === 'week' && cards;
   const [selection, setSelection] = useDeviceSetting<{day: string; saved: string}>('pyl-calendar-day:'+ownerId, {day:today,saved:today},
@@ -262,7 +275,18 @@ export default function TasksCalendar({
     if (focus !== day && window.matchMedia('(pointer: coarse)').matches)
       requestAnimationFrame(() => agendaRef.current?.scrollIntoView({ block: 'center' }));
   }
-  const limit = view === 'month' ? 3 : 7;
+  const rows = days.length / 7;
+  useEffect(() => {
+    const node = gridRef.current;
+    if (!mobileMonth || !node) return;
+    const observer = new ResizeObserver(([entry]) => {
+      // Высота числа и шаг строки задачи совпадают с AndroidMonth.css.
+      setCapacity(Math.max(1, Math.min(6, Math.floor((entry.contentRect.height / rows - 42) / 18))));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [mobileMonth, rows]);
+  const limit = mobileMonth ? capacity : view === 'month' ? 3 : 7;
   const ringLength = 2 * Math.PI * 42;
   const until = upcoming ? minutesUntil(upcoming, now) : undefined;
   const upcomingWhen = upcoming
@@ -291,21 +315,32 @@ export default function TasksCalendar({
     return date.getDate() === 1 ? `${date.getDate()} ${monthGenitive[date.getMonth()].slice(0, 3)}` : String(date.getDate());
   };
 
+  const monthActions = mobileMonth ? <>
+    <button type="button" onClick={() => setTools(!tools)}>Поиск и план дня</button>
+    <button type="button" onClick={() => move(-1)}>Предыдущий месяц</button>
+    <button type="button" onClick={() => move(1)}>Следующий месяц</button>
+    <button type="button" onClick={event => {
+      const stats = event.currentTarget.closest('.pyl-tasks-main')?.querySelector<HTMLDetailsElement>('.pyl-calendar-summary');
+      if (stats) { stats.open = true; stats.scrollIntoView({block:'center'}); }
+    }}>Статистика</button>
+    {actions}
+  </> : actions;
+
   return (
     <section className={`tcal cal-mode-${view}`} aria-label="Календарь задач">
       <div className="cal-top tcal-nav">
-        <button type="button" className="cal-icon" aria-label="Назад" onClick={()=>move(-1)}>‹</button>
+        {!mobileMonth && <button type="button" className="cal-icon" aria-label="Назад" onClick={()=>move(-1)}>‹</button>}
         <button type="button" className="cal-title" aria-expanded={chooseMonth} onClick={()=>setChooseMonth(!chooseMonth)}>
-          {view === 'year' ? anchorDate.getFullYear() : monthNames[anchorDate.getMonth()]}
-          <small>{view === 'year' ? 'Год' : anchorDate.getFullYear()} ﹀</small>
+          {mobileMonth ? monthGenitive[anchorDate.getMonth()] : view === 'year' ? anchorDate.getFullYear() : monthNames[anchorDate.getMonth()]}
+          {!mobileMonth && <small>{view === 'year' ? 'Год' : anchorDate.getFullYear()} ﹀</small>}
         </button>
-        <button type="button" className="cal-icon" aria-label="Вперёд" onClick={()=>move(1)}>›</button>
-        <button ref={trigger} type="button" className="cal-icon ct-toggle" aria-label="Поиск и план дня" aria-expanded={tools} onClick={()=>setTools(!tools)}>
+        {!mobileMonth && <button type="button" className="cal-icon" aria-label="Вперёд" onClick={()=>move(1)}>›</button>}
+        <button hidden={mobileMonth} ref={trigger} type="button" className="cal-icon ct-toggle" aria-label="Поиск и план дня" aria-expanded={tools} onClick={()=>setTools(!tools)}>
           <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
           </svg>
         </button>
-        <ViewMenu view={view} change={changeView} actions={actions} standalone={standalone} goToday={goToday} board={board} toggle={()=>setCards(!cards)}/>
+        <ViewMenu view={view} change={changeView} actions={monthActions} standalone={standalone} goToday={goToday} board={board} toggle={()=>setCards(!cards)}/>
       </div>
       {chooseMonth && <label className="cal-jump">Месяц и год <input type="month" value={anchor.slice(0,7)} onChange={event => {
         if (!/^\d{4}-\d{2}$/.test(event.currentTarget.value)) return;
@@ -332,13 +367,21 @@ export default function TasksCalendar({
         {grid ? (
           <>
             <div className="tcal-weekdays">{weekdays.map((w) => (<div key={w}>{w}</div>))}</div>
-            <div className="tcal-grid">
+            <div className="tcal-grid" ref={gridRef} style={mobileMonth ? {gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`} : undefined}
+              onTouchStart={event => { swipe.current = mobileMonth && event.touches.length === 1 ? event.touches[0].clientX : null; }}
+              onTouchCancel={() => { swipe.current = null; }}
+              onTouchEnd={event => {
+                if (swipe.current === null) return;
+                const dx = event.changedTouches[0].clientX - swipe.current;
+                swipe.current = null;
+                if (Math.abs(dx) > 55) move(dx < 0 ? 1 : -1);
+              }}>
               {days.map((day) => {
                 const list = calendarSegmentsForDay(items, day);
                 const focused = focus === day;
                 const date = parseDay(day);
                 const other = view === 'month' && date.getMonth() !== anchorDate.getMonth();
-                const shown = focused ? list : list.slice(0, limit);
+                const shown = focused && !mobileMonth ? list : list.slice(0, limit);
                 return (
                   <div
                     key={day}
@@ -355,14 +398,17 @@ export default function TasksCalendar({
                       aria-label={`${focused ? 'Свернуть' : 'Развернуть'} день ${longDate(day)}`}
                       onClick={() => showDay(day)}
                     >
-                      {dayNumber(day)}
+                      {mobileMonth ? date.getDate() : dayNumber(day)}
+                      {mobileMonth && date.getDay() === 1 && <small>W{weekOfMonday(day)}</small>}
                     </button>
-                    <div className={`tcal-list${focused ? ' is-scroll' : ''}${view === 'twoWeeks' ? ' is-tall' : ''}`}>
+                    <div className={`tcal-list${focused && !mobileMonth ? ' is-scroll' : ''}${view === 'twoWeeks' ? ' is-tall' : ''}`}>
                       {shown.map((item) => (
                         <Chip key={item.quest.id} item={item} selected={selectedId === item.quest.id} onPick={() => pickItem(item)} onDragStart={startDrag(item)} onDragEnd={endDrag} dragging={draggedId === item.quest.id} />
                       ))}
+                      {mobileMonth && list.length > limit && <button type="button" className="tcal-more"
+                        aria-label={`Ещё ${list.length - limit} · ${longDate(day)}`} onClick={() => showDay(day)}>+{list.length - limit}</button>}
                     </div>
-                    {!focused && list.length > limit && <button type="button" className="tcal-more" onClick={() => showDay(day)}>ещё {list.length - limit}</button>}
+                    {!mobileMonth && !focused && list.length > limit && <button type="button" className="tcal-more" onClick={() => showDay(day)}>ещё {list.length - limit}</button>}
                   </div>
                 );
               })}
@@ -482,7 +528,7 @@ export default function TasksCalendar({
         )}
       </div>}
       {onAdd && <div className="cal-add-row">
-        {standalone && anchor !== today && <button type="button" className="text-button" onClick={goToday}>Сегодня</button>}
+        {standalone && !mobileMonth && anchor !== today && <button type="button" className="text-button" onClick={goToday}>Сегодня</button>}
         <button type="button" className="cal-add" aria-label={'Новая задача на '+longDate(focus || anchor)} onClick={()=>onAdd(focus || anchor)}>+</button>
       </div>}
       <details className="cal-summary">
@@ -539,7 +585,7 @@ export default function TasksCalendar({
       </details>
 
       </details>
-      {selected && view !== 'list' && !board && view !== 'year' ? (
+      {selected && !mobileMonth && view !== 'list' && !board && view !== 'year' ? (
         <div className="tcal-detail" style={{ '--c': colorOf(selected.quest) } as CSSProperties}>
           <span className="tcal-detail-bar" />
           <div>

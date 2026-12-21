@@ -280,6 +280,8 @@ test('восстановление по PYL-маркеру не привязыв
   const candidateSets = [
     [{ ...originalTask, title: 'Шаг в понедельник' }],
     [{ ...originalTask, content: 'Другие заметки\n\n— PLAY YOUR LIFE —\n[PYL:local-1]' }],
+    [{ ...originalTask, dueDate: '2026-12-27T19:00:00+0300' }],
+    [originalTask, { ...originalTask, content: 'Заметки\n\n— PLAY YOUR LIFE —\n\\[PYL:local-1\\]', id: 'escaped' }],
     [originalTask, { ...originalTask, id: 'remote-2' }],
   ];
   for (const candidates of candidateSets) {

@@ -186,7 +186,7 @@ function iso(value?: string | null) {
 function notes(content?: string) {
   return (content ?? '')
     .split('\n\n— PLAY YOUR LIFE —')[0]
-    .replace(/\n?\[PYL:[\w-]+\]/g, '')
+    .replace(/\n?\\?\[PYL:[\w-]+\\?\]/g, '')
     .trim();
 }
 export function localFingerprint(task: Quest, state?: GameState) {
@@ -324,6 +324,8 @@ export type TickTickResult = {
     snapshot: string;
     remote: RemoteTask;
     previousRemote?: string;
+    acknowledgedReopen?: string;
+    preserveLocalFields?: boolean;
   }[];
   /** Локальные задачи, удалённые в TickTick. */
   removed: string[];
@@ -475,12 +477,16 @@ async function syncTickTickProject(
         return;
       }
     }
-    if (!remote.id)
-      throw new Error('TickTick вернул задачу без идентификатора.');
-    const locallyReopened = !local.done && link.done === true;
-    const remoteWasCompleted = remote.status === 2;
     const snapshot = localFingerprint(local, state);
     const localChanged = snapshot !== link.local;
+    // The list may predate a completion or move. Refresh only before a possible edit.
+    if (!local.done && localChanged && remoteTasks.has(link.remoteId) && remote.status !== 2)
+      remote = await request<RemoteTask>(path);
+    if (!remote.id || remote.id !== link.remoteId)
+      throw new Error('TickTick не подтвердил идентификатор связанной задачи.');
+    // A restored open snapshot alone is not an undo command.
+    const locallyReopened = !local.done && link.done === true && !!local.tickTickReopenAt;
+    const remoteWasCompleted = remote.status === 2;
     const remoteChanged = remoteFingerprint(remote) !== link.remote;
     const localValues = fingerprintFields(snapshot);
     const baseLocal = fingerprintFields(link.local);
@@ -493,10 +499,14 @@ async function syncTickTickProject(
       (!!baseRemote && (currentRemote?.startsAt !== baseRemote.startsAt || currentRemote?.dueAt !== baseRemote.dueAt)) ||
       (local.done && link.done === true)
     );
-    if (nextOccurrence && (local.done || locallyReopened)) {
+    if (nextOccurrence && (local.done || link.done)) {
       if (repeatChanged) result.changes.push({ id: localId, snapshot, previousRemote: link.remote, remote: { ...remote, status: 0 } });
       if (locallyReopened) result.warnings.push(`${local.name}: TickTick уже перешёл к другому повторению. История не отправлена в новый экземпляр.`);
       result.connection.links[localId] = { ...link, done: true };
+      return;
+    }
+    if (link.done && !local.done && !locallyReopened && !remoteWasCompleted) {
+      result.warnings.push(local.name + ': связь отмечена завершённой, но обе задачи открыты. Проверь выполнение вручную.');
       return;
     }
     // Старые связи могли запомнить разные даты игры и TickTick как уже сверенные.
@@ -505,8 +515,25 @@ async function syncTickTickProject(
     const scheduleDiffers = localSchedule.startsAt !== remoteValues.startsAt || localSchedule.dueAt !== remoteValues.dueAt;
     const merged = { ...local };
     const conflicts: string[] = [];
+    let needsWrite = localChanged;
     if (localValues && baseLocal && currentRemote && baseRemote) {
+      // Treat the interval as one value. A stale local edit must not roll back a remote move.
+      const movedThere = currentRemote.startsAt !== baseRemote.startsAt || currentRemote.dueAt !== baseRemote.dueAt;
+      if (movedThere && localChanged) {
+        // Only send edits outside the interval when TickTick has already moved it.
+        needsWrite = localFingerprint({
+          ...local,
+          startsAt: typeof baseLocal.startsAt === 'string' ? baseLocal.startsAt : undefined,
+          dueAt: typeof baseLocal.dueAt === 'string' ? baseLocal.dueAt : undefined,
+        }, state) !== link.local;
+      }
+      if (movedThere && scheduleDiffers && (localValues.startsAt !== baseLocal.startsAt || localValues.dueAt !== baseLocal.dueAt))
+        result.warnings.push(local.name + ': срок изменён в обоих приложениях. Сохранено расписание TickTick.');
       for (const field of syncFields) {
+        if (movedThere && (field === 'startsAt' || field === 'dueAt')) {
+          merged[field] = remoteValues[field];
+          continue;
+        }
         const changedHere = localValues[field] !== baseLocal[field];
         const changedThere = currentRemote[field] !== baseRemote[field];
         if (!changedHere && (changedThere || (scheduleDiffers && (field === 'startsAt' || field === 'dueAt'))))
@@ -549,7 +576,11 @@ async function syncTickTickProject(
       }
       remote = { ...remote, status: 2 };
     }
-    if (!local.done && localChanged && !reopenedInTickTick) {
+    // Even a normal task update can reactivate a closed item in TickTick.
+    const preserveLocalFields = remoteWasCompleted && !locallyReopened && localChanged && !local.done;
+    if (preserveLocalFields)
+      result.warnings.push(local.name + ': задача уже завершена в TickTick. Локальные правки сохранены только в игре.');
+    if (!local.done && needsWrite && !reopenedInTickTick && !remoteWasCompleted) {
       if (conflicts.length)
         result.warnings.push(`${local.name}: конфликт полей (${conflicts.join(', ')}); для них сохранён вариант PLAY YOUR LIFE, остальные изменения объединены.`);
       remote = await request<RemoteTask>(
@@ -559,10 +590,6 @@ async function syncTickTickProject(
       );
       if (!remote.id)
         throw new Error('Изменение задачи не подтверждено TickTick.');
-      if (remoteWasCompleted && remote.status !== 2 && !remoteValues.tickTickRepeatFlag) {
-        await request(`${path}/complete`, 'POST');
-        remote = { ...remote, status: 2 };
-      }
     }
     // Completion wins; reopening an already rewarded action never creates new XP.
     const wasCompleted = !locallyReopened && (
@@ -570,11 +597,13 @@ async function syncTickTickProject(
       remote.status === 2 ||
       remoteWasCompleted
     );
-    if (repeatChanged || remoteChanged || wasCompleted || (!localChanged && scheduleDiffers))
+    if (repeatChanged || remoteChanged || wasCompleted || local.tickTickReopenAt || (!localChanged && scheduleDiffers))
       result.changes.push({
         id: localId,
         snapshot,
         previousRemote: link.remote,
+        acknowledgedReopen: local.tickTickReopenAt,
+        preserveLocalFields,
         remote: { ...remote, status: wasCompleted ? 2 : remote.status },
       });
     result.connection.links[localId] = {
@@ -881,9 +910,10 @@ export async function syncTickTick(
   return result;
 }
 export function removeTickTickTaskLink(task: Quest): Quest {
-  if (!task.tickTickSharedAt && !task.tickTickRepeatFlag) return task;
+  if (!task.tickTickSharedAt && !task.tickTickRepeatFlag && !task.tickTickReopenAt) return task;
   const unlinked = { ...task };
   delete unlinked.tickTickSharedAt;
+  delete unlinked.tickTickReopenAt;
   delete unlinked.tickTickRepeatFlag;
   return unlinked;
 }
@@ -898,6 +928,12 @@ export function applyTickTickResult(state: GameState, result: TickTickResult) {
   for (const change of result.changes) {
     let local = next.quests.find((q) => q.id === change.id);
     if (!local || !canSyncTask(next, local)) continue;
+    if (change.acknowledgedReopen && local.tickTickReopenAt === change.acknowledgedReopen) {
+      const updated = { ...local };
+      delete updated.tickTickReopenAt;
+      next = { ...next, quests: next.quests.map(task => task.id === updated.id ? updated : task) };
+      local = updated;
+    }
     const unchangedSinceRead = localFingerprint(local, next) === change.snapshot;
     const received = remoteFields(change.remote);
     const nativeRepeat = received.tickTickRepeatFlag;
@@ -916,7 +952,7 @@ export function applyTickTickResult(state: GameState, result: TickTickResult) {
       next = { ...next, quests: next.quests.map(task => task.id === updated.id ? updated : task) };
       local = updated;
     }
-    if (!local.done && unchangedSinceRead) {
+    if (!local.done && unchangedSinceRead && !change.preserveLocalFields) {
       try {
         next = saveTask(
           next,

@@ -2,7 +2,9 @@ import { menuIconSrc, type MenuIconId } from '../menuIcons';
 
 export type AndroidSection = MenuIconId | 'calendar' | 'focus';
 
-const images = import.meta.glob<string>('../assets/android-nav/*.svg', { eager: true, import: 'default' });
+const images: Record<string, string> = import.meta.env.VITE_ANDROID_APP === 'true'
+  ? import.meta.glob<string>('../assets/android-nav/*.svg', { eager: true, import: 'default' })
+  : {};
 
 export default function AndroidNavIcon({ id, day }: { id: AndroidSection | 'theme'; day: number }) {
   const src = images[`../assets/android-nav/${id}.svg`] ?? menuIconSrc(id as MenuIconId);

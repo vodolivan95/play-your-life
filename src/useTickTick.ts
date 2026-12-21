@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useDeviceSetting } from './components/useDeviceSetting';
-import { isSyncHistory } from './syncHistory';
+import { appendSyncOperation, isSyncHistory } from './syncHistory';
 import type { GameState } from './game';
 import type { HeldRemovals, RemoteTask, SyncOptions } from './ticktick';
 import { applyTickTickResult, bridgeRequest, connectionStorageKey, describeHeldRemovals, isNotFound, newConnection, hasTickTickTargets, matchSphereLists, removeTickTickTaskLink, summarizeHeldRemovals, syncTickTick } from './ticktick';
@@ -57,6 +57,13 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
   });
   const [status, setStatus] = useState('');
   const [syncHistory, setHistory] = useDeviceSetting(`${storageKey}:history`, {}, isSyncHistory);
+  const syncHistoryRef = useRef(syncHistory);
+  useEffect(() => { syncHistoryRef.current = syncHistory; }, [syncHistory]);
+  const recordSyncOperation = (patch: Partial<typeof syncHistory>, operation: Parameters<typeof appendSyncOperation>[1]) => {
+    const next = appendSyncOperation({ ...syncHistoryRef.current, ...patch }, operation);
+    syncHistoryRef.current = next;
+    setHistory(next);
+  };
   // Отдельный флаг (не выводится из текста status): завершилась ли последняя попытка обмена
   // ошибкой — нужен, чтобы явно показать «нужно переподключение/повтор», а не полагаться на
   // разбор текста сообщения (ТЗ «0.76.0», раздел 6: «не объявлять задачи актуальными, если
@@ -156,7 +163,12 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     if (!navigator.onLine) { setStatus(offlineStatus); return; }
     working.current = true; setBusy(true);
     lastSyncAttemptAt.current = Date.now();
-    setHistory({ attemptAt: new Date(lastSyncAttemptAt.current).toISOString() });
+    const operationId = crypto.randomUUID();
+    const attemptAt = new Date(lastSyncAttemptAt.current).toISOString();
+    recordSyncOperation(
+      { attemptAt, lastError: undefined },
+      { id: operationId, at: attemptAt, status: 'started', direction: 'push-pull' },
+    );
     let held: HeldRemovals | undefined;
     try {
       let c = current.connection;
@@ -182,10 +194,28 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       const lines = [...(held && automatic ? [summarizeHeldRemovals(held)] : []), ...applied.warnings];
       setStatus(lines.length ? lines.join('\n') : 'Связанные задачи проектов синхронизированы.');
       setLastSyncError(Boolean(result.stopped || applied.warnings.length));
+      const completedAt = new Date().toISOString();
+      recordSyncOperation(
+        { successAt: completedAt, lastError: result.stopped ? String(result.stopped) : undefined },
+        {
+          id: operationId,
+          at: completedAt,
+          status: result.stopped ? 'blocked' : 'success',
+          direction: 'push-pull',
+          warnings: applied.warnings.length,
+          ...(result.stopped ? { error: String(result.stopped) } : {}),
+        },
+      );
     } catch (error) {
       if (error instanceof Error && error.message.endsWith('(401)')) setConnected(false);
       setStatus(error instanceof Error ? error.message : 'Не удалось синхронизировать.');
       setLastSyncError(true);
+      const message = error instanceof Error ? error.message : 'Не удалось синхронизировать.';
+      const failedAt = new Date().toISOString();
+      recordSyncOperation(
+        { lastError: message },
+        { id: operationId, at: failedAt, status: 'failed', direction: 'push-pull', error: message },
+      );
     } finally { working.current = false; setBusy(false); }
     // Массовое удаление без явного согласия не выполняется: при ручном обмене спрашиваем, при автоматическом только сообщаем.
     if (held && !automatic) await sync(taskIds, false, window.confirm(describeHeldRemovals(held)) ? 'confirm' : 'keep');

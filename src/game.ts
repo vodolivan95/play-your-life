@@ -167,6 +167,8 @@ export type Quest = {
   priority?: 'low' | 'normal' | 'high';
   labelId?: string;
   tickTickSharedAt?: string;
+  /** Однократная отмена выполнения для связанной задачи. */
+  tickTickReopenAt?: string;
   tickTickSync?: false;
   /** RRULE активного повторения из TickTick (поле repeatFlag Open API v1), только для чтения. Не отправляется обратно. Используется, чтобы не считать переносом автоматическое наступление следующего повторения той же связанной задачи. */
   tickTickRepeatFlag?: string;
@@ -695,7 +697,7 @@ export function completeQuest(state: GameState, id: string): GameState {
     let next: GameState = {
       ...state,
       quests: state.quests.map((q) => q.id === id
-        ? { ...q, done: true, currentValue: q.targetValue ?? 1, completedAt: new Date().toISOString(), rewardLocked: true }
+        ? { ...q, done: true, currentValue: q.targetValue ?? 1, completedAt: new Date().toISOString(), rewardLocked: true, tickTickReopenAt: undefined }
         : q),
     };
     if (quest.goalId) next = syncGoalTasks(next, quest.goalId, true);
@@ -784,6 +786,7 @@ export function reopenQuest(state: GameState, id: string): GameState {
         ...q,
         done: false,
         currentValue: 0,
+        ...(q.tickTickSharedAt ? { tickTickReopenAt: new Date().toISOString() } : {}),
         rewardClaimed: true,
         rewardClaimedAt: q.rewardClaimedAt ?? q.completedAt ?? new Date().toISOString(),
         rewardLocked: true,

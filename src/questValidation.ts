@@ -79,6 +79,7 @@ export function validQuestExtension(q: Record<string, unknown>) {
         ))) &&
     (q.rewardClaimed === undefined || bool(q.rewardClaimed)) &&
     (q.rewardLocked === undefined || bool(q.rewardLocked)) &&
+    (q.tickTickReopenAt === undefined || date(q.tickTickReopenAt)) &&
     (q.rewardClaimedAt === undefined || date(q.rewardClaimedAt)) &&
     (!q.rewardClaimed || date(q.rewardClaimedAt)) &&
     (q.sourceType !== "USER_CREATED" ||

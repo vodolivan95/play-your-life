@@ -82,7 +82,7 @@ const COMPLETED_HISTORY_RESPONSE_LIMIT = 200;
 const COMPLETED_HISTORY_CACHE_TTL_MS = 30000;
 function userTaskText(value: unknown) {
   return typeof value === 'string'
-    ? value.split('\n\n— PLAY YOUR LIFE —')[0].replace(/\n?\[PYL:[\w-]+\]/g, '').trim()
+    ? value.split('\n\n— PLAY YOUR LIFE —')[0].replace(/\n?\\?\[PYL:[\w-]+\\?\]/g, '').trim()
     : '';
 }
 function sameTaskIntent(task: { title?: unknown; content?: unknown }, data: Record<string, unknown>) {
@@ -469,18 +469,24 @@ export class TickTickAccount {
       const list = await this.api(`/project/${project}/data`);
       if (!list.ok) throw new BridgeError('Список TickTick не найден.', 404);
       const projectData = (await list.json()) as {
-        tasks?: { id: string; title?: string; content?: string }[];
+        tasks?: { id: string; title?: string; content?: string; startDate?: string; dueDate?: string }[];
       };
       const marked = projectData.tasks?.filter((task) =>
-        task.content?.includes(marker),
+        task.content?.replace(/\\([[\]])/g, '$1').includes(marker),
       ) ?? [];
       if (marked.length) {
-        const matches = marked.filter((task) => sameTaskIntent(task, data));
+        // Copies inherit the marker and text. Never adopt a different occurrence.
+        const sameDate = (a: unknown, b: unknown) =>
+          (a ?? null) === (b ?? null) ||
+          (typeof a === 'string' && typeof b === 'string' && Date.parse(a) === Date.parse(b));
+        const matches = marked.filter((task) => sameTaskIntent(task, data) &&
+          sameDate(task.startDate ?? task.dueDate, data.startDate ?? data.dueDate) &&
+          sameDate(task.dueDate, data.dueDate));
         if (matches.length !== 1)
           throw new BridgeError(
             matches.length
               ? 'В TickTick найдено несколько задач с этой меткой и одинаковым текстом. Связь не восстановлена автоматически; проверь список вручную.'
-              : 'В TickTick найдена задача с этой меткой, но её название или заметки изменены. Связь не восстановлена автоматически; проверь входящие и список вручную.',
+              : 'В TickTick найдена задача с этой меткой, но название, заметки или даты отличаются. Связь не восстановлена автоматически; проверь входящие и список вручную.',
             409,
           );
         const recovered = matches[0];
@@ -496,7 +502,7 @@ export class TickTickAccount {
       await this.storage.put(key, { pending: true, at: Date.now() });
       const { localId: ignored, ...task } = data;
       void ignored;
-      task.content = `${String(data.content).replace(/\n?\[PYL:[\w-]+\]/g, '')}\n${marker}`;
+      task.content = `${String(data.content).replace(/\n?\\?\[PYL:[\w-]+\\?\]/g, '')}\n${marker}`;
       let created: Response;
       try {
         created = await this.api('/task', 'POST', task);

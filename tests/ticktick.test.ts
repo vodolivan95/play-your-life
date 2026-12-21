@@ -390,6 +390,7 @@ test('отмена выполнения в игре переоткрывает �
   assert.equal(api.tasks.get(remoteId)!.status, 0);
   assert.equal(applied.state.quests.find((q) => q.id === id)!.done, false);
   assert.equal(applied.connection.links[id].done, false);
+  assert.equal(applied.state.quests[0].tickTickReopenAt, undefined);
   assert.deepEqual({ xp: applied.state.xp, coins: applied.state.coins, completed: applied.state.completed }, earned);
   assert.ok(api.calls.some((call) => call.path === `/api/task/${remoteId}` && (call.body as { status?: number }).status === 0));
 });
@@ -424,6 +425,7 @@ test('одновременная правка сохраняет локальн�
     await syncTickTick(state, connection, api.request),
   );
   assert.equal(applied.state.quests[0].name, 'Локальная правка');
+  assert.equal(api.calls.some(c => c.path === '/api/task/' + rid), false);
   assert.equal(applied.state.quests[0].done, true);
   assert.equal(applied.state.xp, state.xp + 20);
   assert.equal(applied.warnings.length, 1);
@@ -1134,4 +1136,55 @@ test('явная правка приоритета в игре по-прежне
   state = saveTask(state, { ...state.quests[0], priority: 'high' });
   await syncTickTick(state, connection, api.request);
   assert.equal(api.tasks.get(rid)!.priority, 5);
+});
+
+test('старая открытая копия игры не отменяет подтверждённое выполнение', async () => {
+  const { state, connection } = setup();
+  const api = upstream();
+  const first = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  const id = first.state.quests[0].id;
+  const rid = first.connection.links[id].remoteId;
+  const done = completeQuest(first.state, id);
+  const closed = await syncTickTick(done, first.connection, api.request);
+  api.calls.length = 0;
+  const restored = applyTickTickResult(first.state, await syncTickTick(first.state, closed.connection, api.request));
+  assert.equal(restored.state.quests[0].done, true);
+  assert.equal(api.tasks.get(rid)!.status, 2);
+  assert.ok(api.calls.every(call => call.method === 'GET'));
+});
+
+test('при конфликте переносов обе границы интервала остаются из TickTick', async () => {
+  const { state, connection } = setup();
+  const api = upstream();
+  const first = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  const task = first.state.quests[0];
+  const rid = first.connection.links[task.id].remoteId;
+  const edited = saveTask(first.state, { ...task, dueAt: '2026-12-17T18:00:00.000Z' });
+  const startsAt = '2026-12-27T16:00:00.000Z';
+  const dueAt = '2026-12-27T18:00:00.000Z';
+  Object.assign(api.tasks.get(rid)!, { startDate: startsAt, dueDate: dueAt });
+  const result = applyTickTickResult(edited, await syncTickTick(edited, first.connection, api.request));
+  assert.equal(result.state.quests[0].startsAt, startsAt);
+  assert.equal(result.state.quests[0].dueAt, dueAt);
+  assert.equal(remoteFields(api.tasks.get(rid)!).dueAt, dueAt);
+  assert.ok(!api.calls.some(call => call.path === '/api/task/' + rid));
+  assert.match(result.warnings.join(' '), /расписание TickTick/);
+});
+
+test('задача закрыта после чтения списка — локальная правка не отправляется', async () => {
+  const { state, connection } = setup();
+  const api = upstream();
+  const first = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  const task = first.state.quests[0];
+  const rid = first.connection.links[task.id].remoteId;
+  const edited = saveTask(first.state, { ...task, name: 'Локальная заметка' });
+  api.calls.length = 0;
+  const request: typeof api.request = async <T>(path: string, method?: string, body?: unknown) => {
+    const response = await api.request<T>(path, method, body);
+    if (path.endsWith('/data')) api.tasks.get(rid)!.status = 2;
+    return response;
+  };
+  const result = applyTickTickResult(edited, await syncTickTick(edited, first.connection, request));
+  assert.equal(result.state.quests[0].done, true);
+  assert.ok(api.calls.every(call => call.method === 'GET'));
 });

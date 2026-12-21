@@ -102,7 +102,10 @@ function copyFieldStyle(field: ActiveField): void {
   style.overflowWrap = element instanceof HTMLTextAreaElement ? 'break-word' : 'normal';
   style.wordBreak = css.wordBreak;
   style.overflow = 'hidden';
-  overlay.dataset.kind = element instanceof HTMLTextAreaElement ? 'multiline' : 'singleline';
+  // В однострочном поле браузер центрирует строку внутри области без отступов.
+  style.display = element instanceof HTMLInputElement ? 'grid' : 'block';
+  style.gridTemplateColumns = 'minmax(0, 1fr)';
+  style.alignItems = 'center';
   const content = overlay.firstElementChild as HTMLDivElement;
   content.style.transform = `translate(${-element.scrollLeft}px, ${-element.scrollTop}px)`;
   overlay.hidden = false;

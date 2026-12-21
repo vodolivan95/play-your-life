@@ -22,7 +22,7 @@ textarea:enabled,
 }
 
 .spellcheck-mirror[hidden] {
-  display: none;
+  display: none !important;
 }
 
 .spellcheck-error-word {

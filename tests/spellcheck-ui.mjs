@@ -11,6 +11,10 @@ let browser;
 async function replaceWord(page, field, word, expected, diagnostics) {
   const fieldId = `spellcheck-test-${expected}`;
   await field.evaluate((element, id) => { element.id = id; }, fieldId);
+  if (diagnostics.view) await field.evaluate(el => {
+    el.style.height = '46px';
+    el.style.padding = '0 16px';
+  });
   await field.focus();
   await field.fill(word);
   assert.equal(await field.inputValue(), word, 'Ввод должен сохраняться в поле до ответа проверки орфографии');
@@ -35,6 +39,11 @@ async function replaceWord(page, field, word, expected, diagnostics) {
   const [fieldBox, overlayBox] = await Promise.all([field.boundingBox(), page.locator('.spellcheck-mirror').boundingBox()]);
   assert.ok(fieldBox && overlayBox, 'Поле и mirror overlay должны быть видимы');
   for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(fieldBox[key] - overlayBox[key]) < 2, `Overlay должен совпадать с полем (${key})`);
+  if (diagnostics.view) {
+    const mark = await underline.boundingBox();
+    assert.ok(mark && Math.abs(mark.y + mark.height / 2 - fieldBox.y - fieldBox.height / 2) <= 2,
+      'Подчёркнутое слово центрировано в высоком однострочном поле');
+  }
   if (diagnostics.view && word === 'projct') await page.screenshot({ path: `work/spellcheck-${diagnostics.view}.png` });
   await field.evaluate((element, value) => {
     const start = element.value.indexOf(value) + Math.max(1, value.length - 1);

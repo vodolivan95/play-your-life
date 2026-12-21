@@ -49,3 +49,29 @@
   .cal-standalone .cal-mode-month .tcal-panel { width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)); justify-self:center }
   .cal-standalone .cal-mode-month .tcal-agenda { margin:10px 14px }
 }
+
+/* Обе части сетки движутся целиком. Проценты translateY относятся к высоте недели. */
+.cal-standalone .cal-mode-month .tcal-grid { position:relative; overflow:clip }
+.cal-standalone .cal-mode-month .tcal-cell { transition:transform 240ms cubic-bezier(.3,0,.2,1), background 160ms }
+.tcal-grid[data-expanded] .tcal-cell { transform:translateY(var(--lift)) }
+.tcal-grid[data-expanded] .tcal-cell[data-below] { transform:translateY(calc(var(--drop) - 36px)) }
+.cal-standalone .cal-mode-month .tcal-grid[data-expanded] .is-focus { background:#009d9124 }
+.cal-standalone .cal-mode-month .tcal-grid[data-expanded] .is-focus .tcal-num { background:var(--month-teal); color:white }
+.cal-standalone .cal-mode-month .tcal-grid[data-expanded] .is-today:not(.is-focus) .tcal-num { background:white; color:#152036 }
+.month-day {
+  position:absolute; inset:var(--week-size) 2.5% 42px; z-index:1;
+  color:#182334; background:rgba(255,255,255,.92); border-radius:16px;
+  opacity:0; pointer-events:none; transition:opacity 85ms;
+}
+[data-expanded] > .month-day { opacity:1; pointer-events:auto; transition:opacity 125ms 190ms }
+.month-day ul { height:100%; overflow:auto; overscroll-behavior:contain; margin:0; padding:4px 10px 24px; list-style:none }
+.month-day li { display:flex; align-items:center; border-bottom:1px solid #14224315 }
+.month-day button { background:none; border:none; color:inherit; min-height:46px; font-size:14px }
+.month-check { flex:none; width:44px; margin-left:-8px; display:grid; place-items:center }
+.month-check span { width:18px; height:18px; border:2px solid var(--c); border-radius:5px; line-height:14px }
+.month-task { min-width:0; flex:1; display:flex; align-items:center; gap:8px; text-align:left }
+.month-task span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.month-task small { flex:none; color:#52637b }
+@media (prefers-reduced-motion:reduce) {
+  .cal-standalone .cal-mode-month :is(.tcal-cell,.month-day) { transition:none }
+}

@@ -272,10 +272,25 @@ export default function TasksCalendar({
   const agenda = focus ? calendarSegmentsForDay(items, focus) : [];
   function showDay(day: string) {
     setFocus(focus === day ? '' : day);
-    if (focus !== day && window.matchMedia('(pointer: coarse)').matches)
+    if (!mobileMonth && focus !== day && window.matchMedia('(pointer: coarse)').matches)
       requestAnimationFrame(() => agendaRef.current?.scrollIntoView({ block: 'center' }));
   }
   const rows = days.length / 7;
+  const openWeek = mobileMonth && focus ? Math.floor(days.indexOf(focus) / 7) : -1;
+  useEffect(() => {
+    if (openWeek < 0 || tools) return;
+    function collapse(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      if (document.querySelector('dialog:modal, .twin[role="dialog"], .pyl-more, .cal-popover')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setExpanded({ day: '', today });
+    }
+    window.addEventListener('keydown', collapse, true);
+    return () => {
+      window.removeEventListener('keydown', collapse, true);
+    };
+  }, [openWeek, today, tools]);
   useEffect(() => {
     const node = gridRef.current;
     if (!mobileMonth || !node) return;
@@ -367,7 +382,13 @@ export default function TasksCalendar({
         {grid ? (
           <>
             <div className="tcal-weekdays">{weekdays.map((w) => (<div key={w}>{w}</div>))}</div>
-            <div className="tcal-grid" ref={gridRef} style={mobileMonth ? {gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`} : undefined}
+            <div className="tcal-grid" ref={gridRef} data-expanded={openWeek >= 0 || undefined}
+              style={mobileMonth ? {
+                gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+                '--week-size': 100 / rows + '%',
+                '--lift': -openWeek * 100 + '%',
+                '--drop': (rows - openWeek - 1) * 100 + '%',
+              } as CSSProperties : undefined}
               onTouchStart={event => { swipe.current = mobileMonth && event.touches.length === 1 ? event.touches[0].clientX : null; }}
               onTouchCancel={() => { swipe.current = null; }}
               onTouchEnd={event => {
@@ -376,7 +397,8 @@ export default function TasksCalendar({
                 swipe.current = null;
                 if (Math.abs(dx) > 55) move(dx < 0 ? 1 : -1);
               }}>
-              {days.map((day) => {
+              {days.map((day, index) => {
+                const week = Math.floor(index / 7);
                 const list = calendarSegmentsForDay(items, day);
                 const focused = focus === day;
                 const date = parseDay(day);
@@ -386,6 +408,8 @@ export default function TasksCalendar({
                   <div
                     key={day}
                     data-day={day}
+                    inert={openWeek >= 0 && (week < openWeek || week > openWeek + 1)}
+                    data-below={openWeek >= 0 && week > openWeek || undefined}
                     className={`tcal-cell${day === today ? ' is-today' : ''}${focused ? ' is-focus' : ''}${other ? ' is-other' : ''}${((date.getDay() + 6) % 7) > 4 ? ' is-weekend' : ''}${overDay === day ? ' is-drop' : ''}`}
                     onDragOver={allowDrop(day)}
                     onDragLeave={() => setOverDay((d) => (d === day ? '' : d))}
@@ -412,8 +436,28 @@ export default function TasksCalendar({
                   </div>
                 );
               })}
+              {mobileMonth && <section className="month-day" inert={openWeek < 0}
+                aria-label={focus ? 'Задачи за ' + longDate(focus) : undefined}
+                onClick={event => { if (event.target === event.currentTarget) setFocus(''); }}>
+                {focus && <ul key={focus} onClick={event => { if (event.target === event.currentTarget) setFocus(''); }}>
+                  {agenda.length ? agenda.map(item => {
+                    const q = item.quest;
+                    return <li key={q.id} style={{'--c':colorOf(q)} as CSSProperties}>
+                      {onComplete && !q.wontDo && item.source !== 'ticktick' &&
+                        <button type="button" className="month-check" disabled={q.done || pendingTaskIds?.has(q.id)}
+                          aria-label={(q.done ? 'Выполнено · ' : 'Выполнить · ') + q.name} onClick={()=>onComplete(q)}>
+                          <span>{q.done ? '✓' : ''}</span>
+                        </button>}
+                      <button type="button" className="month-task" onClick={()=>pickItem(item)}>
+                        <span>{q.done || q.wontDo ? <s>{q.name}</s> : q.name}</span>
+                        <small>{item.start}{item.source === 'ticktick' && ' · TickTick'}</small>
+                      </button>
+                    </li>;
+                  }) : <li><button type="button" className="month-task" onClick={()=>setFocus('')}>На этот день задач нет.</button></li>}
+                </ul>}
+              </section>}
             </div>
-            {focus && <section ref={agendaRef} className="tcal-agenda" aria-label={`Задачи за ${longDate(focus)}`}>
+            {!mobileMonth && focus && <section ref={agendaRef} className="tcal-agenda" aria-label={`Задачи за ${longDate(focus)}`}>
               <header><h3>{longDate(focus)}</h3><button type="button" onClick={() => setFocus('')}>Свернуть список</button></header>
               <p className="tcal-swipe-tip">Проведите пальцем вверх, чтобы прокрутить список.</p>
               {agenda.length ? <ul>{agenda.map(item => <li key={item.quest.id}>

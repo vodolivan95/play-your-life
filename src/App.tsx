@@ -37,6 +37,7 @@ const QuickTaskForm = lazy(() => import('./components/QuickTaskForm'));
 const LifeCity = lazy(() => import('./components/LifeCity'));
 const OurBackground = lazy(() => import('./components/OurBackground'));
 const TaskAlerts = lazy(() => import('./components/TaskAlerts'));
+const FocusPage = lazy(() => import('./components/FocusPage'));
 const FocusBar = lazy(() => import('./components/FocusBar'));
 // Страницы разделов грузятся по требованию: при первом открытии сайта виден
 // только «Главная», остальные разделы не нужны и не должны лежать в главном
@@ -135,7 +136,7 @@ function Progress({
 type ScrollTarget = { page: string; top: number };
 const taskViews: readonly TaskView[] = ['workspace', 'today', 'inbox', 'list', 'calendar', 'plan'];
 const isTaskView = (value: unknown): value is TaskView => typeof value === 'string' && taskViews.some(view => view === value);
-const isResumePage = (page: string) => (inAndroidApp && page === 'calendar') || isOurPage(page) || navigation.some(item => item.id === page && !item.ownerOnly);
+const isResumePage = (page: string) => (inAndroidApp && (page === 'calendar' || page === 'focus')) || isOurPage(page) || navigation.some(item => item.id === page && !item.ownerOnly);
 const isScrollPositions = (value: unknown): value is Record<string, number> =>
   !!value && typeof value === 'object' && !Array.isArray(value) &&
   Object.entries(value).every(([section, top]) => isResumePage(section) && Number.isFinite(top) && top >= 0);
@@ -573,7 +574,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   ) : page === 'home' ? (
                     `Привет, ${state.profile.name}`
                   ) : (
-                    page === 'calendar' ? 'Календарь' : navigation.find((n) => n.id === page)?.label ?? (page === 'monthly' ? 'Итоги месяца' : undefined)
+                    page === 'calendar' ? 'Календарь' : page === 'focus' ? 'Фокус' : navigation.find((n) => n.id === page)?.label ?? (page === 'monthly' ? 'Итоги месяца' : undefined)
                   )}
                   <span className="heading-dot">.</span>
                 </h1>
@@ -980,7 +981,10 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               </div>
             )}
             {page === 'quests' && <HabitsPage state={state} onChange={setState} ownerId={userId ?? 'local'} today={today} notify={notify} initialHabitId={pendingHabit} />}
-            {state.focusSession && (
+            {inAndroidApp && page === 'focus' && (
+              <Suspense fallback={null}><FocusPage state={state} onChange={setState} notify={notify} onCreate={openQuickTask} /></Suspense>
+            )}
+            {state.focusSession && page !== 'focus' && (
               <Suspense fallback={null}><FocusBar state={state} onChange={setState} onOpen={setSphereTaskId} /></Suspense>
             )}
             {(page === 'tasks' || (inAndroidApp && page === 'calendar')) && <QuestBoard
@@ -1130,7 +1134,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             </footer>
           </main>
         </div>
-        <MobileNav owner={owner} ownerId={userId ?? 'local'} page={page} state={state} todayTaskCount={todayTaskCount} onNavigate={id => navigate(id, true)} onMode={switchMode} />
+        <MobileNav today={today} owner={owner} ownerId={userId ?? 'local'} page={page} state={state} todayTaskCount={todayTaskCount} onNavigate={id => navigate(id, true)} onMode={switchMode} />
         {modal === 'quick-task' && <Suspense fallback={null}><QuickTaskForm labels={state.taskLabels} ownerId={userId ?? 'local'} onClose={closeModal}
           onSave={(task, again) => {
             const id = crypto.randomUUID();

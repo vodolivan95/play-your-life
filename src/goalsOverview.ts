@@ -26,6 +26,12 @@ export function isPersistentGoal(goal: Goal) {
   return name.includes('мои подписки') || name.includes('однократные задачи');
 }
 
+export function matchesGoalTab(goal: Goal, tab: string) {
+  if (isGoalDone(goal)) return tab === 'done';
+  if (isPersistentGoal(goal)) return tab === 'persistent';
+  return tab === 'all' || tab === (goal.paused ? 'paused' : 'active');
+}
+
 /** Whole days left until the deadline; negative when it has passed, undefined without one. */
 export function goalDaysLeft(goal: Goal, now = new Date()) {
   if (!goal.dueAt) return undefined;

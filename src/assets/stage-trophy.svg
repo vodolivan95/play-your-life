@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+  <defs>
+    <linearGradient id="gold">
+      <stop stop-color="#995006"/><stop offset=".09" stop-color="#ffb521"/><stop offset=".2" stop-color="#fffdd5"/>
+      <stop offset=".36" stop-color="#ffce46"/><stop offset=".55" stop-color="#f8a716"/><stop offset=".78" stop-color="#b65806"/>
+      <stop offset=".91" stop-color="#ffbb27"/><stop offset="1" stop-color="#fff182"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#fffed5"/><stop offset=".35" stop-color="#ffe56b"/><stop offset=".8" stop-color="#ffb010"/><stop offset="1" stop-color="#b56304"/>
+    </linearGradient>
+    <linearGradient id="leaf" x2=".95" y2=".8"><stop stop-color="#fffbc0"/><stop offset=".4" stop-color="#ffdf53"/><stop offset="1" stop-color="#d97104"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#ffba29" stop-opacity=".28"/><stop offset="1" stop-color="#ffb512" stop-opacity="0"/></radialGradient>
+    <path id="petal" fill="url(#leaf)" d="M0 0Q-14-10 -5-24Q5-16 0 0"/>
+    <path id="spark" fill="url(#rim)" d="M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9"/>
+    <g id="side">
+      <path d="M87 106Q43 95 39 44" fill="none" stroke="#ffcc58" stroke-width="1.5"/>
+      <use href="#petal" transform="translate(40 53) rotate(12)"/>
+      <use href="#petal" transform="translate(43 68) rotate(-23)"/>
+      <use href="#petal" transform="translate(43 68) rotate(39) scale(.85)"/>
+      <use href="#petal" transform="translate(52 83) rotate(-37)"/>
+      <use href="#petal" transform="translate(52 83) rotate(24) scale(.87)"/>
+      <use href="#petal" transform="translate(65 96) rotate(-53)"/>
+      <use href="#petal" transform="translate(65 96) rotate(12) scale(.9)"/>
+      <use href="#petal" transform="translate(81 104) rotate(-70)"/>
+      <use href="#petal" transform="translate(81 104) rotate(-4) scale(.85)"/>
+      <path d="M89 25H66Q65 58 99 64" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M89 23H65Q64 56 99 62" fill="none" stroke="#fff4ae" stroke-width="1.6"/>
+    </g>
+  </defs>
+  <ellipse cx="120" cy="58" rx="117" ry="57" fill="url(#light)"/>
+  <use href="#side"/><use href="#side" transform="translate(240) scale(-1 1)"/>
+  <use href="#spark" transform="translate(45 15) scale(1.1)"/><use href="#spark" transform="translate(12 57) scale(.68)"/>
+  <use href="#spark" transform="translate(181 40) scale(.48)"/><use href="#spark" transform="translate(198 17) scale(.75)"/>
+  <use href="#spark" transform="translate(227 70) scale(1.1)"/><use href="#spark" transform="translate(61 53) scale(.44)"/>
+  <path d="M109 73Q121 91 98 99L99 104H141L142 99Q119 91 131 73" fill="url(#gold)" stroke="#ffdc68"/>
+  <path d="M84 14Q86 78 120 79Q154 78 156 14Z" fill="url(#gold)" stroke="#fff197" stroke-width="1.7"/>
+  <ellipse cx="120" cy="14" rx="37" ry="7" fill="#e39311" stroke="url(#rim)" stroke-width="3"/>
+  <ellipse cx="120" cy="15" rx="34" ry="4" fill="url(#rim)"/>
+  <path d="M120 29L126 42L140 44L130 54L132 68L120 61L108 68L110 54L100 44L114 42Z" fill="url(#rim)" stroke="#fffac2" stroke-width="1.7" stroke-linejoin="round"/>
+  <path d="M96 99Q120 97 144 99L149 110H91Z" fill="url(#gold)" stroke="#ffdd6f" stroke-width="2"/>
+  <rect x="88" y="108" width="64" height="6" rx="3" fill="url(#rim)"/>
+</svg>

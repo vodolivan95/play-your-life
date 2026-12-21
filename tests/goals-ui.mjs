@@ -131,6 +131,12 @@ try {
         stageId: b,
         dueAt: new Date(Date.now() + 86400000).toISOString(),
       });
+      const { toggleMonthlyFocus } = await import('/src/monthlyFocus.ts');
+      for (const name of ['Завершённый проект', 'Завершённый главный проект']) {
+        s = saveGoal(s, { name, sphere: 'sport', target: 100, reward: 100, progressMode: 'manual' });
+        s.goals.at(-1).current = 100;
+      }
+      s = toggleMonthlyFocus(s, s.goals.at(-1).id);
       s = saveGoal(s, {
         name: 'Сохранённые 68 процентов',
         sphere: 'sport',
@@ -156,6 +162,15 @@ try {
     await page
       .getByRole('button', { name: 'Начать без аккаунта' })
       .click();
+    await page.evaluate(() => { location.hash = '#goals'; });
+    const projectTab = name => page.locator('.goal-tabs').getByRole('button', { name, exact: true });
+    const cards = page.locator('.gl-card .goal-title-link');
+    await projectTab('Все').click();
+    assert.deepEqual((await cards.allTextContents()).sort(), ['Достичь уровня B2', 'Сохранённые 68 процентов']);
+    await projectTab('Завершённые').click();
+    assert.deepEqual((await cards.allTextContents()).sort(), ['Завершённый главный проект', 'Завершённый проект']);
+    await projectTab('Активные').click();
+    assert.equal(await cards.filter({ hasText: 'Завершённый' }).count(), 0);
     await page.evaluate((id) => {
       location.hash = `/goals/${id}`;
     }, ids.id);

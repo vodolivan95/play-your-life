@@ -31,6 +31,8 @@ import type { Dispatch, SetStateAction, ReactNode, RefObject } from 'react';
 import Icon from './components/Icon';
 import './components/Overlay.css';
 const compactLandscape = '(max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse)';
+import { StagePromptContext, useStagePrompts } from './components/useStagePrompts';
+const StageCompletion = lazy(() => import('./components/StageCompletion'));
 const QuickTaskForm = lazy(() => import('./components/QuickTaskForm'));
 const LifeCity = lazy(() => import('./components/LifeCity'));
 const OurBackground = lazy(() => import('./components/OurBackground'));
@@ -162,6 +164,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const scrollKey = `pyl-navigation-scroll:${ownerId}`;
   const [weatherPlace, setWeatherPlace] = useDeviceSetting<WeatherPlace | false>(`pyl-weather:${userId ?? 'local'}`, initialWeatherPlace, isWeatherPlace);
   const setState = onChange ?? setLocalState;
+  const stagePrompts = useStagePrompts(state);
   const tickTick = useTickTick(state, setState, userId, accountToken);
   // Разделы владельца (сейчас «Психология») видны только в его аккаунте.
   const [owner, setOwner] = useState(false);
@@ -545,6 +548,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   return (
     <TickTickContext.Provider value={tickTick}>
       <TickTickHabitsContext.Provider value={tickTickHabits}>
+      <StagePromptContext.Provider value={stagePrompts.open}>
       <CityAppearanceContext.Provider value={state.city}>
       <div
         className={`app-shell pyl-shell app-page-${page} ${modal === 'quest' ? 'quest-dialog-open' : ''}`}
@@ -1313,6 +1317,18 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         )}
       </div>
     </CityAppearanceContext.Provider>
+      {stagePrompts.active && <Suspense fallback={null}>
+        <StageCompletion key={JSON.stringify(stagePrompts.active)} target={stagePrompts.active}
+          state={state} ownerId={ownerId} onChange={setState} close={stagePrompts.close} notify={notify}
+          go={(id, stage) => {
+            setSphereTaskId(null); setQuickSphere(null); setPendingTask(null); setInboxSphereId(null);
+            navigate('goals');
+            setFocusedGoalId(id);
+            setGoalLocation({ goalId: id, stageId: stage });
+            location.hash = goalRoute(id, stage);
+          }} />
+      </Suspense>}
+      </StagePromptContext.Provider>
       </TickTickHabitsContext.Provider>
     </TickTickContext.Provider>
   );

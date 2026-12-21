@@ -11,6 +11,7 @@ import {
 import type { RemoteTask } from '../src/ticktick.ts';
 import {
   acceptIncomingTask,
+  importIncomingTasks,
   incomingForToday,
   dismissIncomingTask,
   findIncomingTasks,
@@ -84,6 +85,25 @@ test('привязка входящей задачи сохраняет суще
   assert.equal(accepted.remoteUpdate, null);
   assert.equal(accepted.connection.links[task.id].remoteId, incoming.remote.id);
   assert.throws(() => acceptIncomingTask(accepted.state, accepted.connection, incoming, choice), /уже связаны/);
+});
+
+test('распределение автоимпортированной задачи обновляет ту же Quest', () => {
+  const { state, connection, enId, stageId } = setup();
+  const incoming = { remote: remote('auto-imported'), projectId: 'life', sphere: 'english', sphereAssigned: true };
+  const imported = importIncomingTasks(state, connection, [incoming]);
+  assert.equal(imported.state.quests.length, 1);
+  const importedId = imported.state.quests[0].id;
+  assert.equal(imported.state.quests[0].distributionStatus, 'inbox');
+
+  const accepted = acceptIncomingTask(imported.state, imported.connection, incoming, {
+    sphere: 'english', goalId: enId, stageId,
+  });
+  assert.equal(accepted.state.quests.length, 1);
+  assert.equal(accepted.task.id, importedId);
+  assert.equal(accepted.task.distributionStatus, 'distributed');
+  assert.equal(accepted.task.goalId, enId);
+  assert.equal(accepted.task.stageId, stageId);
+  assert.equal(accepted.connection.links[importedId].remoteId, incoming.remote.id);
 });
 
 // Имитация сервера TickTick: список задач, обновление и выполнение.

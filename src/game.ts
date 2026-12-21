@@ -167,6 +167,16 @@ export type Quest = {
   priority?: 'low' | 'normal' | 'high';
   labelId?: string;
   tickTickSharedAt?: string;
+  /** Единая связь с внешней задачей TickTick; сохраняется при распределении и редактировании. */
+  tickTickTaskId?: string;
+  tickTickListId?: string;
+  /** Входящая задача остаётся в единой модели до подтверждения распределения. */
+  distributionStatus?: 'inbox' | 'distributed';
+  /** false — список TickTick не удалось сопоставить со сферой. */
+  sphereAssigned?: boolean;
+  syncStatus?: 'synced' | 'pending' | 'error';
+  lastSyncedAt?: string;
+  version?: number;
   /** Однократная отмена выполнения для связанной задачи. */
   tickTickReopenAt?: string;
   tickTickSync?: false;

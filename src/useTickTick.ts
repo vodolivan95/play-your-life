@@ -9,7 +9,7 @@ import type { TickTickConnection } from './ticktick';
 import { emptyTickTickSettings, validateTickTickSettings } from './ticktickSettings';
 import type { TickTickSettings } from './ticktickSettings';
 import type { TickTickManager } from './tickTickContext';
-import { acceptIncomingTask, dismissIncomingTask, findIncomingTasks, findTickTickCalendarTasks, mappedProjectIds, mergeCalendarTasksAfterRefresh } from './ticktickInbox';
+import { acceptIncomingTask, dismissIncomingTask, findIncomingTasks, findTickTickCalendarTasks, importIncomingTasks, mappedProjectIds, mergeCalendarTasksAfterRefresh } from './ticktickInbox';
 import type { IncomingChoice, IncomingTask } from './ticktickInbox';
 import type { CalendarLinkSnapshot } from './tasksCalendar';
 import { isTickTickAutoSyncDue, TICKTICK_AUTO_SYNC_INTERVAL_MS } from './ticktickScheduler';
@@ -242,7 +242,22 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
         }
       } else if (calendar) calendarHistoryLoaded = true;
       // Передаём идентичность локальных задач: метка [PYL:id] сама по себе не делает копию новой.
-      const localTasks = new Map(latest.current.state.quests.map(q => [q.id, { name: q.name, notes: q.notes }]));
+      let localTasks = new Map(latest.current.state.quests.map(q => [q.id, { name: q.name, notes: q.notes, distributionStatus: q.distributionStatus }]));
+      const discovered = findIncomingTasks(c, byProject, localTasks, true);
+      // Импорт — это создание единой Quest-записи, а не отдельной копии для входящих/календаря.
+      const imported = importIncomingTasks(latest.current.state, c, discovered, userId ?? 'local');
+      if (imported.imported) {
+        onChange(imported.state);
+        c = imported.connection;
+        setConnection(c);
+        localTasks = new Map(imported.state.quests.map(q => [q.id, { name: q.name, notes: q.notes, distributionStatus: q.distributionStatus }]));
+        if (c.auth === 'firebase') {
+          try {
+            const saved = validateTickTickSettings(await request(c, '/settings', 'PUT', settings(c)));
+            c = { ...c, ...saved }; setConnection(c);
+          } catch { setDirty(true); }
+        }
+      }
       const fresh = findIncomingTasks(c, byProject, localTasks);
       if (calendar) {
         const listed = new Map(Object.values(byProject).flat().map(task => [task.id, task]));

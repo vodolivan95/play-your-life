@@ -10,11 +10,21 @@ export type SyncOperation = {
   error?: string;
 };
 
+export type OutboxOperation = {
+  id: string;
+  path: string;
+  method: 'POST' | 'PUT' | 'DELETE';
+  createdAt: string;
+  attempts: number;
+  lastError?: string;
+};
+
 export type SyncHistory = {
   attemptAt?: string;
   successAt?: string;
   lastError?: string;
   operations?: SyncOperation[];
+  outbox?: OutboxOperation[];
 };
 
 const validOperation = (value: unknown): value is SyncOperation => {
@@ -29,12 +39,24 @@ const validOperation = (value: unknown): value is SyncOperation => {
     && (item.error === undefined || typeof item.error === 'string');
 };
 
+const validOutbox = (value: unknown): value is OutboxOperation => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const item = value as Partial<OutboxOperation>;
+  return typeof item.id === 'string' && /^[\w:.-]{8,200}$/.test(item.id)
+    && typeof item.path === 'string' && item.path.length > 0 && item.path.length <= 500
+    && ['POST', 'PUT', 'DELETE'].includes(item.method ?? '')
+    && typeof item.createdAt === 'string' && Number.isFinite(Date.parse(item.createdAt))
+    && typeof item.attempts === 'number' && Number.isSafeInteger(item.attempts) && item.attempts >= 0
+    && (item.lastError === undefined || typeof item.lastError === 'string');
+};
+
 export const isSyncHistory = (value: unknown): value is SyncHistory => {
   if (!value || typeof value !== 'object') return false;
-  const { attemptAt, successAt, lastError, operations } = value as SyncHistory;
+  const { attemptAt, successAt, lastError, operations, outbox } = value as SyncHistory;
   return [attemptAt, successAt].every(time => time === undefined || typeof time === 'string' && Number.isFinite(Date.parse(time)))
     && (lastError === undefined || typeof lastError === 'string')
-    && (operations === undefined || Array.isArray(operations) && operations.length <= 100 && operations.every(validOperation));
+    && (operations === undefined || Array.isArray(operations) && operations.length <= 100 && operations.every(validOperation))
+    && (outbox === undefined || Array.isArray(outbox) && outbox.length <= 100 && outbox.every(validOutbox));
 };
 
 export const appendSyncOperation = (
@@ -43,6 +65,23 @@ export const appendSyncOperation = (
 ): SyncHistory => ({
   ...history,
   operations: [...(history.operations ?? []), operation].slice(-100),
+});
+
+export const enqueueOutbox = (history: SyncHistory, operation: OutboxOperation): SyncHistory => ({
+  ...history,
+  outbox: [...(history.outbox ?? []).filter(item => item.id !== operation.id), operation].slice(-100),
+});
+
+export const acknowledgeOutbox = (history: SyncHistory, operationId: string): SyncHistory => ({
+  ...history,
+  outbox: (history.outbox ?? []).filter(item => item.id !== operationId),
+});
+
+export const failOutbox = (history: SyncHistory, operationId: string, error: string): SyncHistory => ({
+  ...history,
+  outbox: (history.outbox ?? []).map(item => item.id === operationId
+    ? { ...item, attempts: item.attempts + 1, lastError: error }
+    : item),
 });
 
 export const syncHistoryDate = (time?: string) =>

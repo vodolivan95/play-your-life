@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useDeviceSetting } from './components/useDeviceSetting';
-import { appendSyncOperation, isSyncHistory } from './syncHistory';
+import { acknowledgeOutbox, appendSyncOperation, enqueueOutbox, failOutbox, isSyncHistory } from './syncHistory';
 import type { GameState } from './game';
 import type { HeldRemovals, RemoteTask, SyncOptions } from './ticktick';
 import { applyTickTickResult, bridgeRequest, connectionStorageKey, describeHeldRemovals, isNotFound, newConnection, hasTickTickTargets, matchSphereLists, removeTickTickTaskLink, summarizeHeldRemovals, syncTickTick } from './ticktick';
@@ -59,10 +59,39 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
   const [syncHistory, setHistory] = useDeviceSetting(`${storageKey}:history`, {}, isSyncHistory);
   const syncHistoryRef = useRef(syncHistory);
   useEffect(() => { syncHistoryRef.current = syncHistory; }, [syncHistory]);
-  const recordSyncOperation = (patch: Partial<typeof syncHistory>, operation: Parameters<typeof appendSyncOperation>[1]) => {
-    const next = appendSyncOperation({ ...syncHistoryRef.current, ...patch }, operation);
+  const recordHistory = (next: typeof syncHistory) => {
     syncHistoryRef.current = next;
     setHistory(next);
+  };
+  const recordSyncOperation = (patch: Partial<typeof syncHistory>, operation: Parameters<typeof appendSyncOperation>[1]) => {
+    const next = appendSyncOperation({ ...syncHistoryRef.current, ...patch }, operation);
+    recordHistory(next);
+  };
+  const stableOperationId = async (path: string, method: string, data: unknown) => {
+    const source = `${method}:${path}:${JSON.stringify(data ?? null)}`;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+    return `op-${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+  };
+  const request = async <T,>(c: TickTickConnection, path: string, method = 'GET', data?: unknown, explicitOperationId?: string) => {
+    if (method === 'GET') return bridgeRequest<T>(c, path, method, data, getToken);
+    const operationId = explicitOperationId ?? await stableOperationId(path, method, data);
+    const existing = syncHistoryRef.current.outbox?.find(item => item.id === operationId);
+    recordHistory(enqueueOutbox(syncHistoryRef.current, {
+      id: operationId,
+      path,
+      method: method as 'POST' | 'PUT' | 'DELETE',
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+      attempts: existing?.attempts ?? 0,
+      ...(existing?.lastError ? { lastError: existing.lastError } : {}),
+    }));
+    try {
+      const result = await bridgeRequest<T>(c, path, method, data, getToken, operationId);
+      recordHistory(acknowledgeOutbox(syncHistoryRef.current, operationId));
+      return result;
+    } catch (error) {
+      recordHistory(failOutbox(syncHistoryRef.current, operationId, error instanceof Error ? error.message : 'Ошибка запроса'));
+      throw error;
+    }
   };
   // Отдельный флаг (не выводится из текста status): завершилась ли последняя попытка обмена
   // ошибкой — нужен, чтобы явно показать «нужно переподключение/повтор», а не полагаться на
@@ -98,7 +127,6 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       else localStorage.removeItem(storageKey);
     } catch { queueMicrotask(() => setStatus('Браузер не сохраняет настройки подключения.')); }
   }, [connection, storageKey]);
-  const request = <T,>(c: TickTickConnection, path: string, method = 'GET', data?: unknown) => bridgeRequest<T>(c, path, method, data, getToken);
   async function fetchProjects(c: TickTickConnection) {
     const result = await request<Project[]>(c, '/api/project');
     if (!Array.isArray(result) || result.some(p => typeof p?.id !== 'string' || typeof p.name !== 'string')) throw new Error('Не удалось прочитать списки TickTick.');

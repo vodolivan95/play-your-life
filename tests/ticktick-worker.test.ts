@@ -24,13 +24,14 @@ function fixture() {
   const account = new TickTickAccount({ storage }, env);
   return { entries, storage, env, account };
 }
-const request = (path: string, method = 'GET', payload?: unknown) =>
+const request = (path: string, method = 'GET', payload?: unknown, operationId?: string) =>
   new Request(`https://bridge.example${path}`, {
     method,
     headers: {
       Origin: 'https://app.example',
       Authorization: `Bearer ${'b'.repeat(64)}`,
       'Content-Type': 'application/json',
+      ...(operationId ? { 'X-Operation-Id': operationId } : {}),
     },
     body: payload ? JSON.stringify(payload) : undefined,
   });
@@ -267,6 +268,30 @@ test('сервер останавливает повторное создани�
     200,
   );
   assert.equal(created, 1);
+});
+test('одинаковый operation ID возвращает подтверждённый результат без повторной записи', async (t) => {
+  const f = fixture();
+  await f.storage.put('token', { access_token: 'provider-token', expiresAt: Date.now() + 3600000 });
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  let creates = 0;
+  globalThis.fetch = async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith('/data')) return Response.json({ tasks: [] });
+    if (init?.method === 'POST') {
+      creates++;
+      return Response.json({ id: 'remote-idempotent', title: 'Одна запись' });
+    }
+    throw new Error(`Unexpected request: ${path}`);
+  };
+  const payload = { localId: 'local-idempotent', title: 'Одна запись', content: '', projectId: 'life' };
+  const first = await worker.fetch(request('/create', 'POST', payload, 'op-test-idempotent-1'), f.env);
+  const second = await worker.fetch(request('/create', 'POST', payload, 'op-test-idempotent-1'), f.env);
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.deepEqual(await first.json(), await second.json());
+  assert.equal(creates, 1);
+  assert.equal((await second.headers.get('X-Idempotent-Replay')), '1');
 });
 test('восстановление по PYL-маркеру не привязывает изменённую или неоднозначную копию', async (t) => {
   const originalFetch = globalThis.fetch;

@@ -119,7 +119,7 @@ export class TickTickAccount {
   }
   fetch(request: Request): Promise<Response> {
     const next = this.serial
-      .then(() => this.handle(request))
+      .then(() => this.handleIdempotent(request))
       .catch((error) =>
         json(
           {
@@ -134,6 +134,25 @@ export class TickTickAccount {
       );
     this.serial = next;
     return next;
+  }
+  private async handleIdempotent(request: Request): Promise<Response> {
+    const operationId = request.headers.get('X-Operation-Id');
+    const write = ['POST', 'PUT', 'DELETE'].includes(request.method);
+    if (!write || !operationId) return this.handle(request);
+    if (!/^[\w:.-]{8,200}$/.test(operationId))
+      throw new BridgeError('Некорректный идентификатор операции.', 400, undefined, 'INVALID_OPERATION_ID');
+    const key = `idempotency:${operationId}`;
+    const previous = await this.storage.get<{ status: number; body: string }>(key);
+    if (previous) return new Response(previous.body || null, {
+      status: previous.status,
+      headers: { 'Content-Type': 'application/json', 'X-Idempotent-Replay': '1' },
+    });
+    const response = await this.handle(request);
+    if (response.status >= 200 && response.status < 300) {
+      const body = await response.clone().text();
+      await this.storage.put(key, { status: response.status, body });
+    }
+    return response;
   }
   private async exchange(params: URLSearchParams): Promise<Token> {
     const response = await fetch('https://ticktick.com/oauth/token', {
@@ -680,7 +699,7 @@ export default {
       headers = {
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Operation-Id',
         Vary: 'Origin',
         'Cache-Control': 'no-store',
       };

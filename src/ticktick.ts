@@ -137,6 +137,7 @@ export async function bridgeRequest<T>(
   method = 'GET',
   body?: unknown,
   getToken?: () => Promise<string>,
+  operationId?: string,
 ): Promise<T> {
   const credential = connection.auth === 'firebase'
     ? await (getToken ? getToken() : Promise.reject(new Error('Войдите в аккаунт PLAY YOUR LIFE.')))
@@ -146,6 +147,7 @@ export async function bridgeRequest<T>(
     headers: {
       Authorization: `Bearer ${credential}`,
       'Content-Type': 'application/json',
+      ...(operationId ? { 'X-Operation-Id': operationId } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(20000),

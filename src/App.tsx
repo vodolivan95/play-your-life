@@ -419,7 +419,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         return;
       }
       const taskDialog = document.querySelector('.twin[role="dialog"]');
-      if (taskDialog || document.querySelector('.pyl-more, .cal-popover')) {
+      if (taskDialog || document.querySelector('.pyl-more, .cal-popover, .tcal-grid[data-expanded]')) {
         event.preventDefault();
         (taskDialog ?? window).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         return;

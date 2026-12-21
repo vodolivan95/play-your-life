@@ -571,6 +571,7 @@ export function saveTask(
     ...existing,
     ...input,
     createdAt: existing ? existing.createdAt : new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
     id: existing?.id ?? input.id ?? crypto.randomUUID(),
     name: input.name.trim(),
     sphere: goal?.sphere ?? input.sphere,

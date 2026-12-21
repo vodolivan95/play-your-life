@@ -137,6 +137,8 @@ export type Quest = {
   sourceType?: 'SYSTEM' | 'USER_CREATED';
   ownerId?: string;
   createdAt?: string;
+  /** Локальная версия задачи для разрешения одновременных правок с TickTick. */
+  updatedAt?: string;
   coverImage?: string;
   details?: import('./taskDetails.ts').TaskDetails;
   targetValue?: number;

@@ -430,6 +430,46 @@ test('одновременная правка сохраняет локальн�
   assert.equal(applied.state.xp, state.xp + 20);
   assert.equal(applied.warnings.length, 1);
 });
+test('конфликт поля выбирает более новую локальную версию', async () => {
+  let { state, connection } = setup();
+  state.quests = state.quests.map(task => ({ ...task, updatedAt: '2026-12-22T12:00:00.000Z' }));
+  const api = upstream();
+  let linked = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  state = saveTask(linked.state, { ...linked.state.quests[0], name: 'Новее в игре' });
+  connection = linked.connection;
+  const remoteId = connection.links[state.quests[0].id].remoteId;
+  api.tasks.get(remoteId)!.title = 'Старее в TickTick';
+  api.tasks.get(remoteId)!.modifiedTime = '2026-12-21T11:00:00.000Z';
+  await syncTickTick(state, connection, api.request);
+  assert.equal(api.tasks.get(remoteId)!.title, 'Новее в игре');
+});
+test('конфликт поля выбирает более новую удалённую версию', async () => {
+  let { state, connection } = setup();
+  state.quests = state.quests.map(task => ({ ...task, updatedAt: '2026-12-22T10:00:00.000Z' }));
+  const api = upstream();
+  let linked = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  state = saveTask(linked.state, { ...linked.state.quests[0], name: 'Старее в игре' });
+  state.quests[0].updatedAt = '2026-12-22T10:00:00.000Z';
+  connection = linked.connection;
+  const remoteId = connection.links[state.quests[0].id].remoteId;
+  api.tasks.get(remoteId)!.title = 'Новее в TickTick';
+  api.tasks.get(remoteId)!.modifiedTime = '2026-12-22T12:00:00.000Z';
+  linked = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  assert.equal(linked.state.quests[0].name, 'Новее в TickTick');
+  assert.match(linked.warnings.join(' '), /автоматически в пользу TickTick/);
+});
+test('без доказуемого порядка конфликт сохраняет local-wins и предупреждение', async () => {
+  let { state, connection } = setup();
+  const api = upstream();
+  let linked = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  state = saveTask(linked.state, { ...linked.state.quests[0], name: 'Локальная версия' });
+  connection = linked.connection;
+  const remoteId = connection.links[state.quests[0].id].remoteId;
+  api.tasks.get(remoteId)!.title = 'Удалённая версия';
+  linked = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  assert.equal(linked.state.quests[0].name, 'Локальная версия');
+  assert.match(linked.warnings.join(' '), /конфликт полей/);
+});
 test('одиночная задача без цели создаётся в TickTick, а системные задачи не передаются', async () => {
   const { state, connection } = setup();
   const base = state.quests[0];

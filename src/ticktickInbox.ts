@@ -429,6 +429,8 @@ export function acceptIncomingTask(
             remote: remoteFingerprint(incoming.remote),
             goalId: goal?.id,
             projectId: incoming.projectId,
+            localModifiedAt: task.updatedAt,
+            remoteModifiedAt: incoming.remote.modifiedTime,
           },
         },
       },
@@ -445,6 +447,7 @@ export function acceptIncomingTask(
     return { state: next, task, remoteUpdate: null, connection: { ...connection, links: { ...connection.links, [task.id]: {
       remoteId: incoming.remote.id, projectId: incoming.projectId, goalId: task.goalId,
       local: localFingerprint(task, next), remote: remoteFingerprint(incoming.remote),
+      localModifiedAt: task.updatedAt, remoteModifiedAt: incoming.remote.modifiedTime,
     } } } };
   }
   if (choice.editor?.repeat && incoming.remote.repeatFlag) throw new Error('Повтор уже настроен в TickTick. Второй повтор создаст дубликаты.');
@@ -507,6 +510,8 @@ export function acceptIncomingTask(
           remote: remoteFingerprint(incoming.remote),
           goalId: goal.id,
           projectId: incoming.projectId,
+          localModifiedAt: task.updatedAt,
+          remoteModifiedAt: incoming.remote.modifiedTime,
         },
       },
     },
@@ -549,7 +554,7 @@ function acceptSingleTask(
       ...connection,
       links: {
         ...connection.links,
-        [task.id]: { remoteId: incoming.remote.id, local: localFingerprint(task, next), remote: remoteFingerprint(incoming.remote), projectId: incoming.projectId },
+        [task.id]: { remoteId: incoming.remote.id, local: localFingerprint(task, next), remote: remoteFingerprint(incoming.remote), projectId: incoming.projectId, localModifiedAt: task.updatedAt, remoteModifiedAt: incoming.remote.modifiedTime },
       },
     },
   };
@@ -584,6 +589,7 @@ export function importIncomingTasks(
       nextConnection.links[id] = {
         remoteId: item.remote.id, projectId: item.projectId,
         local: localFingerprint(saved, nextState), remote: remoteFingerprint(item.remote),
+        localModifiedAt: saved.updatedAt, remoteModifiedAt: item.remote.modifiedTime,
       };
       imported++;
     } catch { /* Некорректная отдельная запись не должна останавливать импорт остальных. */ }

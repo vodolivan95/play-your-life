@@ -15,6 +15,8 @@ export type RemoteTask = {
   timeZone?: string | null;
   priority?: number;
   status?: number;
+  modifiedTime?: string;
+  etag?: string;
   /** RRULE активного повторения TickTick, та же задача меняет dueDate при наступлении следующего повтора (Open API v1 не выдаёт отдельный экземпляр). */
   repeatFlag?: string | null;
 };
@@ -238,6 +240,17 @@ export function remoteFingerprint(remote: RemoteTask) {
     difficulty: 'Medium',
     done: false,
   });
+}
+function validModifiedAt(value?: string) {
+  return value && Number.isFinite(Date.parse(value)) ? value : undefined;
+}
+function versionWinner(localModifiedAt?: string, remoteModifiedAt?: string): 'local' | 'remote' | undefined {
+  const local = validModifiedAt(localModifiedAt);
+  const remote = validModifiedAt(remoteModifiedAt);
+  if (!local || !remote) return undefined;
+  const delta = Date.parse(local) - Date.parse(remote);
+  if (Math.abs(delta) < 1000) return undefined;
+  return delta > 0 ? 'local' : 'remote';
 }
 const syncFields = ['name', 'notes', 'startsAt', 'dueAt', 'priority'] as const;
 type SyncField = (typeof syncFields)[number];
@@ -495,6 +508,7 @@ async function syncTickTickProject(
     const currentRemote = fingerprintFields(remoteFingerprint(remote));
     const baseRemote = fingerprintFields(link.remote);
     const remoteValues = remoteFields(remote);
+    const remoteModifiedAt = validModifiedAt(remote.modifiedTime) ?? link.remoteModifiedAt;
     const repeatChanged = local.tickTickRepeatFlag !== remoteValues.tickTickRepeatFlag;
     if (remoteValues.tickTickRepeatFlag) plan.nativeSeries.add(localId);
     const nextOccurrence = !!remoteValues.tickTickRepeatFlag && remote.status !== 2 && (
@@ -540,8 +554,15 @@ async function syncTickTickProject(
         const changedThere = currentRemote[field] !== baseRemote[field];
         if (!changedHere && (changedThere || (scheduleDiffers && (field === 'startsAt' || field === 'dueAt'))))
           Object.assign(merged, { [field]: remoteValues[field] });
-        else if (changedThere && changedHere && localValues[field] !== currentRemote[field])
-          conflicts.push(field);
+        else if (changedThere && changedHere && localValues[field] !== currentRemote[field]) {
+          const winner = versionWinner(local.updatedAt ?? link.localModifiedAt, remoteModifiedAt);
+          if (winner === 'remote') {
+            Object.assign(merged, { [field]: remoteValues[field] });
+            result.warnings.push(`${local.name}: конфликт поля «${field}» разрешён автоматически в пользу TickTick.`);
+          } else if (winner === 'local') {
+            result.warnings.push(`${local.name}: конфликт поля «${field}» разрешён автоматически в пользу PLAY YOUR LIFE.`);
+          } else conflicts.push(field);
+        }
       }
     } else if (localChanged && remoteChanged) {
       // With no comparable baseline, keep the established whole-task local-wins rule.
@@ -615,6 +636,8 @@ async function syncTickTickProject(
       done: local.done || wasCompleted,
       goalId: local.goalId,
       projectId: connection.projectId,
+      localModifiedAt: validModifiedAt(local.updatedAt) ?? link.localModifiedAt,
+      remoteModifiedAt: validModifiedAt(remote.modifiedTime) ?? remoteModifiedAt,
     };
   };
   for (const [localId, link] of Object.entries(connection.links)) {
@@ -664,6 +687,8 @@ async function syncTickTickProject(
         remote: remoteFingerprint(remote),
         goalId: local.goalId,
         projectId: connection.projectId,
+        localModifiedAt: validModifiedAt(local.updatedAt),
+        remoteModifiedAt: validModifiedAt(remote.modifiedTime),
       };
       const localDates = remoteFields({ ...remote, startDate: local.startsAt, dueDate: local.dueAt });
       const returnedDates = remoteFields(remote);

@@ -1,0 +1,115 @@
+/* Только личная панель Android. Размер отступа используют и плавающие кнопки экранов. */
+@media (max-width: 760px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .app-shell.pyl-shell:has(.pyl-tabbar[data-compact]) {
+    --pyl-tabbar-height: max(56px, 3.5rem);
+    --pyl-tabbar-inset: calc(8px + env(safe-area-inset-bottom));
+  }
+  .pyl-tabbar[data-compact], .pyl-more[data-compact] {
+    left: env(safe-area-inset-left); right: env(safe-area-inset-right);
+    max-width: none; border: 0; border-top: 1px solid var(--m-line);
+    background: linear-gradient(160deg, #192f4b, #10213a);
+    box-shadow: 0 -6px 24px #020e211f;
+    --m-accent-soft: #ffda87;
+    --m-muted: #a8bbd4;
+  }
+  :is(.pyl-tabbar, .pyl-more)[data-compact][data-theme='light'] {
+    background: #f7faff; --m-accent-soft: #095fc4; --m-muted: #465d7d;
+  }
+  .pyl-tabbar[data-compact] {
+    left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right));
+    max-width: 480px; border: 0; border-radius: 999px;
+    grid-template: minmax(0, 1fr) / repeat(5, minmax(0, 1fr));
+    gap: 0; padding: 3px 4px; --m-accent-soft: #ffe19c;
+    background: radial-gradient(ellipse at 22% 0%, #fff3, transparent 60%),
+      linear-gradient(116deg, #2869a8b8, #142954cf 48%, #784171b5 76%, #152852cc), #08173170;
+    backdrop-filter: blur(16px) saturate(155%);
+    box-shadow: inset 0 1.4px 1.5px #ffffffbc, inset 0 -1px 2px #deeeff99,
+      inset 0 0 9px #dcf4ff47, 0 5px 16px #02092255;
+  }
+  .pyl-tabbar[data-compact]::before, .pyl-tab-lens::before, .pyl-mini-icon::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    padding: 1px; background: linear-gradient(137deg,#ffffffed,#d1ebff7a 20%,#b1daff30 41%,#c9e6ff10 58%,#f2fcffcc 86%,#d0ecff32);
+    -webkit-mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
+    mask-composite: exclude;
+  }
+  .pyl-tab-lens {
+    position: absolute; inset: 3px auto 3px 4px; width: calc((100% - 8px) / 5);
+    border-radius: inherit; pointer-events: none;
+    background: radial-gradient(ellipse at 24% 3%,#ffffff36,transparent 58%),linear-gradient(152deg,#e7f2ff40,#cbdcff19 54%,#ffffff32);
+    box-shadow: inset 0 1px 2px #ffffff80,inset 0 -1px 2px #ddedff61,0 2px 6px #03173b4d;
+  }
+  .pyl-tabbar[data-compact][data-theme='light'] {
+    background: linear-gradient(120deg,#c6e7ffeb,#f2f7ffdf,#f5dff9ed);
+    box-shadow: inset 0 1px 3px white, 0 4px 18px #21396640;
+  }
+  .pyl-tabbar[data-compact][data-theme='light'] .pyl-tab-lens { background: #ffffffac; }
+  .pyl-tabbar[data-compact] .pyl-tab {
+    position: relative; gap: 3px; padding: 0; border: 0; border-radius: 999px;
+    background: none; color: #f1f6ff; box-shadow: none; text-shadow: 0 1px 4px #040d2999;
+    font-size: clamp(10px, 2.9vw, 11.5px); letter-spacing: -.32px; font-weight: 550;
+  }
+  .pyl-tabbar[data-compact][data-theme='light'] .pyl-tab { color: #263d60; text-shadow: none; }
+  .pyl-tabbar[data-compact] .pyl-tab-icon { width: 25px; height: 25px; }
+  .pyl-crystal-icon { position: relative; display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px #09233940); }
+  [data-compact] .pyl-crystal-icon img { display: block; width: 100%; height: 100%; }
+  .pyl-crystal-icon > span {
+    position: absolute; inset: 22% 0 0; display: grid; place-items: center;
+    font: 800 11px/1 Arial,sans-serif; color: #162857; text-shadow: none;
+  }
+  [data-compact] .pyl-mini-icon .pyl-crystal-icon { width: 76%; height: 76%; }
+  [data-compact] .pyl-mini-icon .pyl-crystal-icon > span { font-size: 16px; }
+  :is(.pyl-tabbar,.pyl-more)[data-compact] .pyl-tab-badge {
+    top: -3px; right: -8px; height: 15px; min-width: 15px; background: #ff5959; color: white;
+    padding: 0 3px; font-size: 10px; border: 0; text-shadow: none; box-shadow: 0 1px 2px #131c4950;
+  }
+  .pyl-tabbar[data-compact] .pyl-tab:is([aria-current='page'], [aria-expanded='true']) {
+    background: none; color: var(--m-accent-soft); font-weight: 700; box-shadow: none;
+  }
+  .pyl-more[data-compact] {
+    bottom: var(--pyl-tabbar-clearance); max-height: min(74dvh, calc(100dvh - var(--pyl-tabbar-clearance) - env(safe-area-inset-top) - 16px));
+    padding: 0 12px 16px; border-radius: 26px 26px 0 0; overscroll-behavior: contain;
+    gap: 10px; scroll-padding-top: 92px;
+  }
+  .pyl-more[data-compact] > * { flex: none; }
+  .pyl-more[data-compact] .pyl-more-heading {
+    display: grid; grid-template-columns: 1fr auto auto; top: 0; padding: 12px 0 4px 8px;
+    background: #192f4b; margin: 0 -12px -8px; padding-inline: 20px 8px; touch-action: none;
+  }
+  .pyl-more[data-compact][data-theme='light'] .pyl-more-heading { background: #f7faff; }
+  .pyl-more[data-compact] .pyl-more-heading::before {
+    content: ''; position: absolute; top: 9px; left: calc(50% - 18px); width: 36px;
+    height: 4px; border-radius: 5px; background: var(--m-muted); opacity: .55;
+  }
+  .pyl-more[data-compact] h2 { font-size: 21px; }
+  .pyl-more[data-compact] .pyl-more-heading small { grid-area: 2 / 1 / 3 / -1; color: var(--m-nav); }
+  .pyl-more[data-compact] .pyl-more-close { background: none; border: 0; color: var(--m-muted); }
+  .pyl-more[data-compact] .pyl-edit-tabs {
+    color: var(--m-accent-soft); font: inherit; font-size: 14px; font-weight: 650;
+    background: none; border: 0; min-height: 44px; padding: 0 6px;
+  }
+  .pyl-more[data-compact] .pyl-more-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .pyl-more[data-compact] :is(.pyl-more-item, .pyl-more-theme) {
+    background: none; border: 0; padding: 7px 0; border-radius: 14px;
+    font-size: 12px; font-weight: 600; min-width: 0;
+  }
+  .pyl-more[data-compact] .pyl-more-item[aria-current] { background: var(--m-pill); box-shadow: none; }
+  .pyl-more[data-compact] .pyl-mini-icon {
+    position: relative; display: grid; place-items: center;
+    width: 50px; height: 50px; border-radius: 29%;
+    background: radial-gradient(ellipse at 24% 3%,#ffffff36,transparent 58%),linear-gradient(152deg,#e7f2ff24,#cbdcff0b 54%,#ffffff22);
+    box-shadow: inset 0 1px 2px #ffffffad, inset 0 -2px 4px #b4e7ff66,0 4px 10px #03082338;
+  }
+  :is(.pyl-more, .pyl-tabbar)[data-compact] :is(.pyl-more-item, .pyl-tab)[aria-pressed='true'] {
+    background: var(--m-pill); box-shadow: inset 0 0 0 2px var(--m-accent-soft);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pyl-tab-lens { transition: transform .35s cubic-bezier(.22,.96,.29,1.08); }
+    .pyl-more[data-compact] { animation: pyl-sheet-in .24s cubic-bezier(.22,.75,.22,1); }
+  }
+  @media (orientation: landscape) {
+    .pyl-more[data-compact] .pyl-more-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  }
+}
+@keyframes pyl-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }

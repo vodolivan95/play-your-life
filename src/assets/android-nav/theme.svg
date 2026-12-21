@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<defs>
+<linearGradient id="gold" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ffffdb"/>
+<stop offset="0.32" stop-color="#ffe98d"/>
+<stop offset="0.72" stop-color="#ffc137"/>
+<stop offset="1" stop-color="#fc891d"/>
+</linearGradient>
+<linearGradient id="violet" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#e3e7ff"/>
+<stop offset="0.32" stop-color="#b8c2ff"/>
+<stop offset="0.72" stop-color="#8685ff"/>
+<stop offset="1" stop-color="#5b47ed"/>
+</linearGradient>
+<linearGradient id="edge" x2=".24" y2="1">
+<stop stop-color="#fff" stop-opacity=".9"/>
+<stop offset=".55" stop-color="#f8ffff" stop-opacity=".18"/>
+<stop offset="1" stop-color="#dff1ff" stop-opacity=".51"/>
+</linearGradient>
+<radialGradient id="shine" cx=".28" cy=".12" r=".88">
+<stop stop-color="#fff" stop-opacity=".33"/>
+<stop offset=".48" stop-color="#fff" stop-opacity="0"/>
+<stop offset=".82" stop-color="#1b035d" stop-opacity=".09"/>
+<stop offset="1" stop-color="#fff" stop-opacity=".19"/>
+</radialGradient>
+</defs>
+<circle cx="30" cy="31" r="18" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<g transform="rotate(0 30 31)">
+<rect x="28" y="2" width="4" height="7" rx="2" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+</g>
+<g transform="rotate(45 30 31)">
+<rect x="28" y="2" width="4" height="7" rx="2" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+</g>
+<g transform="rotate(90 30 31)">
+<rect x="28" y="2" width="4" height="7" rx="2" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+</g>
+<g transform="rotate(135 30 31)">
+<rect x="28" y="2" width="4" height="7" rx="2" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+</g>
+<g transform="rotate(180 30 31)">
+<rect x="28" y="2" width="4" height="7" rx="2" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+</g>
+<g transform="rotate(225 30 31)">
+<rect x="28" y="2" width="4" height="7" rx="2" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+</g>
+<g transform="rotate(270 30 31)">
+<rect x="28" y="2" width="4" height="7" rx="2" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+</g>
+<g transform="rotate(315 30 31)">
+<rect x="28" y="2" width="4" height="7" rx="2" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+</g>
+<path d="M42 14Q27 40 58 44Q44 60 29 44Q19 25 42 14Z" fill="url(#violet)" opacity="1"  stroke="url(#edge)" stroke-width=".92"/>
+<path d="M0-11Q1-1 10 0Q1 1 0 11Q-1 1-10 0Q-1-1 0-11Z" fill="#fff8cb" opacity="1" transform="translate(48 30) scale(0.8)" stroke="url(#edge)" stroke-width=".92"/>
+</svg>

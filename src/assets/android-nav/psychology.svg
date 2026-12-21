@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<defs>
+<linearGradient id="pink" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ffe3ff"/>
+<stop offset="0.32" stop-color="#ff9ee2"/>
+<stop offset="0.72" stop-color="#ff60af"/>
+<stop offset="1" stop-color="#c02fbd"/>
+</linearGradient>
+<linearGradient id="edge" x2=".24" y2="1">
+<stop stop-color="#fff" stop-opacity=".9"/>
+<stop offset=".55" stop-color="#f8ffff" stop-opacity=".18"/>
+<stop offset="1" stop-color="#dff1ff" stop-opacity=".51"/>
+</linearGradient>
+<radialGradient id="shine" cx=".28" cy=".12" r=".88">
+<stop stop-color="#fff" stop-opacity=".33"/>
+<stop offset=".48" stop-color="#fff" stop-opacity="0"/>
+<stop offset=".82" stop-color="#1b035d" stop-opacity=".09"/>
+<stop offset="1" stop-color="#fff" stop-opacity=".19"/>
+</radialGradient>
+</defs>
+<path d="M30.6 13C30.6 3 17 2 15.9 12C9.2 12.5 6.4 18.3 7.9 24.3C1.4 27.8 1.8 38.2 7.5 41.7C6 48.8 11 54.3 17 53.8C20.8 62.7 30.6 59.4 30.6 51.8Z" fill="url(#pink)" opacity="1"  stroke="url(#edge)" stroke-width=".92"/>
+<path d="M30.6 13C30.6 3 17 2 15.9 12C9.2 12.5 6.4 18.3 7.9 24.3C1.4 27.8 1.8 38.2 7.5 41.7C6 48.8 11 54.3 17 53.8C20.8 62.7 30.6 59.4 30.6 51.8Z" fill="url(#shine)" opacity="0.6"  stroke="url(#edge)" stroke-width=".92"/>
+<g transform="translate(0 1.7)">
+<path d="M16 12Q15.7 18 21 19.2 M8.1 24.4Q14 21.3 17 27 M30.3 25.3C23.8 24 24.8 35 17 34.2 M7.5 41.8Q10 38.3 13 39 M30.3 44Q25.3 44 24.3 39 M17 54C15 49 18 45 21.1 45.1" fill="none" stroke="#ffe5f7" stroke-width="2.4" opacity="0.74"/>
+</g>
+<path d="M16 12Q15.7 18 21 19.2 M8.1 24.4Q14 21.3 17 27 M30.3 25.3C23.8 24 24.8 35 17 34.2 M7.5 41.8Q10 38.3 13 39 M30.3 44Q25.3 44 24.3 39 M17 54C15 49 18 45 21.1 45.1" fill="none" stroke="#b82f89" stroke-width="3.3" opacity="0.55"/>
+<path d="M19 11Q21 6.7 25 8.6M10.8 19.7Q11.4 17.3 13.6 16.7M6.9 32Q7.4 29.5 9.5 28.7" fill="none" stroke="#ffffffaa" stroke-width="2" opacity="1"/>
+<g transform="translate(64 0) scale(-1 1)">
+<path d="M30.6 13C30.6 3 17 2 15.9 12C9.2 12.5 6.4 18.3 7.9 24.3C1.4 27.8 1.8 38.2 7.5 41.7C6 48.8 11 54.3 17 53.8C20.8 62.7 30.6 59.4 30.6 51.8Z" fill="url(#pink)" opacity="1"  stroke="url(#edge)" stroke-width=".92"/>
+<path d="M30.6 13C30.6 3 17 2 15.9 12C9.2 12.5 6.4 18.3 7.9 24.3C1.4 27.8 1.8 38.2 7.5 41.7C6 48.8 11 54.3 17 53.8C20.8 62.7 30.6 59.4 30.6 51.8Z" fill="url(#shine)" opacity="0.6"  stroke="url(#edge)" stroke-width=".92"/>
+<g transform="translate(0 1.7)">
+<path d="M16 12Q15.7 18 21 19.2 M8.1 24.4Q14 21.3 17 27 M30.3 25.3C23.8 24 24.8 35 17 34.2 M7.5 41.8Q10 38.3 13 39 M30.3 44Q25.3 44 24.3 39 M17 54C15 49 18 45 21.1 45.1" fill="none" stroke="#ffe5f7" stroke-width="2.4" opacity="0.74"/>
+</g>
+<path d="M16 12Q15.7 18 21 19.2 M8.1 24.4Q14 21.3 17 27 M30.3 25.3C23.8 24 24.8 35 17 34.2 M7.5 41.8Q10 38.3 13 39 M30.3 44Q25.3 44 24.3 39 M17 54C15 49 18 45 21.1 45.1" fill="none" stroke="#b82f89" stroke-width="3.3" opacity="0.55"/>
+<path d="M19 11Q21 6.7 25 8.6M10.8 19.7Q11.4 17.3 13.6 16.7M6.9 32Q7.4 29.5 9.5 28.7" fill="none" stroke="#ffffffaa" stroke-width="2" opacity="1"/>
+</g>
+</svg>

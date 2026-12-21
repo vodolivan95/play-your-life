@@ -41,3 +41,10 @@
 body:has(.twin-overlay) .focus-bar{display:none}
 @media(max-width:600px){.focus-manual-fields{grid-template-columns:1fr 1fr}.focus-manual-fields>label:nth-child(3){grid-column:1/-1}.twin .focus-manual-dialog{padding:18px}.focus-manual-footer{flex-wrap:wrap}.twin .focus .focus-idle{text-align:center}.twin .focus .focus-manual-button{flex-basis:100%}.twin .focus .focus-live .twin-inline{display:flex;flex-wrap:wrap}.focus-history li{grid-template-columns:1fr auto}.focus-history li>b{grid-column:2;grid-row:1}.focus-history li>span:nth-child(2){grid-column:1}.focus-plan-fact{font-size:12px}.focus-plan-fact strong{font-size:16px}}
 .twin .focus .focus-top[hidden]{display:none}
+
+/* Вкладка Android использует те же элементы таймера, что и карточка задачи. */
+.screen-focus .twin.pyl-focus-page {
+  width: 100%; max-height: none; overflow: visible; padding: 12px; gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pyl-focus-page select { width: 100%; min-width: 0; }

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<defs>
+<linearGradient id="jade" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#e4ffeb"/>
+<stop offset="0.32" stop-color="#7dffd3"/>
+<stop offset="0.72" stop-color="#0cd794"/>
+<stop offset="1" stop-color="#00817f"/>
+</linearGradient>
+<linearGradient id="leaf" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#f9ffc1"/>
+<stop offset="0.32" stop-color="#c4ff7a"/>
+<stop offset="0.72" stop-color="#59df78"/>
+<stop offset="1" stop-color="#0a9c7d"/>
+</linearGradient>
+<linearGradient id="aqua" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#efffff"/>
+<stop offset="0.32" stop-color="#8cfbff"/>
+<stop offset="0.72" stop-color="#1ce3de"/>
+<stop offset="1" stop-color="#0782d2"/>
+</linearGradient>
+<linearGradient id="gold" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ffffdb"/>
+<stop offset="0.32" stop-color="#ffe98d"/>
+<stop offset="0.72" stop-color="#ffc137"/>
+<stop offset="1" stop-color="#fc891d"/>
+</linearGradient>
+<linearGradient id="edge" x2=".24" y2="1">
+<stop stop-color="#fff" stop-opacity=".9"/>
+<stop offset=".55" stop-color="#f8ffff" stop-opacity=".18"/>
+<stop offset="1" stop-color="#dff1ff" stop-opacity=".51"/>
+</linearGradient>
+<radialGradient id="shine" cx=".28" cy=".12" r=".88">
+<stop stop-color="#fff" stop-opacity=".33"/>
+<stop offset=".48" stop-color="#fff" stop-opacity="0"/>
+<stop offset=".82" stop-color="#1b035d" stop-opacity=".09"/>
+<stop offset="1" stop-color="#fff" stop-opacity=".19"/>
+</radialGradient>
+</defs>
+<path d="M18 57Q27 54 27.3 46C26 40 17 42 10 36L12 32Q22 37 28 37C27 31 19 30 16 19L20 18Q22 25 29 27L30 14H34L35 27Q42 25 44 18L48 19C45 30 37 31 36 37Q42 37 52 32L54 36C47 42 38 40 36.7 46Q37 54 46 57Q49 60 45 60H19Q15 60 18 57Z" fill="url(#jade)" opacity="1"  stroke="url(#edge)" stroke-width=".92"/>
+<path d="M31.8 19V41Q32 51 27 55" fill="none" stroke="#ffffffaa" stroke-width="1.7" opacity="1"/>
+<circle cx="16" cy="18.5" r="7.3" fill="url(#leaf)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="16" cy="18.5" r="7.3" fill="url(#shine)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M11.547 15.58q1.3139999999999998 -2.263 4.015000000000001 -2.5549999999999997" fill="none" stroke="#ffffffba" stroke-width="1.022" opacity="1"/>
+<circle cx="48" cy="18.5" r="7.3" fill="url(#leaf)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="48" cy="18.5" r="7.3" fill="url(#shine)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M43.547 15.58q1.3139999999999998 -2.263 4.015000000000001 -2.5549999999999997" fill="none" stroke="#ffffffba" stroke-width="1.022" opacity="1"/>
+<circle cx="9.8" cy="34.3" r="7.4" fill="url(#aqua)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="9.8" cy="34.3" r="7.4" fill="url(#shine)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M5.2860000000000005 31.339999999999996q1.332 -2.294 4.07 -2.59" fill="none" stroke="#ffffffba" stroke-width="1.0360000000000003" opacity="1"/>
+<circle cx="54.2" cy="34.3" r="7.4" fill="url(#aqua)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="54.2" cy="34.3" r="7.4" fill="url(#shine)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M49.686 31.339999999999996q1.332 -2.294 4.07 -2.59" fill="none" stroke="#ffffffba" stroke-width="1.0360000000000003" opacity="1"/>
+<path d="M0-12 3.6-4 12-3 5.7 3 7 11 0 7.3-7 11-5.7 3-12-3-3.6-4Z" fill="url(#gold)" opacity="1" transform="translate(32 11) scale(0.87)" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M26 9 30 8 32 4.2" fill="none" stroke="#ffffffaa" stroke-width="1.35" opacity="1"/>
+<circle cx="32" cy="40" r="5.1" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="32" cy="40" r="5.1" fill="url(#shine)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M28.889 37.96q0.9179999999999999 -1.581 2.805 -1.7849999999999997" fill="none" stroke="#ffffffba" stroke-width="1" opacity="1"/>
+</svg>

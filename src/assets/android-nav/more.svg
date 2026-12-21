@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<defs>
+<linearGradient id="aqua" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#efffff"/>
+<stop offset="0.32" stop-color="#8cfbff"/>
+<stop offset="0.72" stop-color="#1ce3de"/>
+<stop offset="1" stop-color="#0782d2"/>
+</linearGradient>
+<linearGradient id="lilac" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#f7eaff"/>
+<stop offset="0.32" stop-color="#dcafff"/>
+<stop offset="0.72" stop-color="#ac74ff"/>
+<stop offset="1" stop-color="#7241ec"/>
+</linearGradient>
+<linearGradient id="pink" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ffe3ff"/>
+<stop offset="0.32" stop-color="#ff9ee2"/>
+<stop offset="0.72" stop-color="#ff60af"/>
+<stop offset="1" stop-color="#c02fbd"/>
+</linearGradient>
+<linearGradient id="edge" x2=".24" y2="1">
+<stop stop-color="#fff" stop-opacity=".9"/>
+<stop offset=".55" stop-color="#f8ffff" stop-opacity=".18"/>
+<stop offset="1" stop-color="#dff1ff" stop-opacity=".51"/>
+</linearGradient>
+<radialGradient id="shine" cx=".28" cy=".12" r=".88">
+<stop stop-color="#fff" stop-opacity=".33"/>
+<stop offset=".48" stop-color="#fff" stop-opacity="0"/>
+<stop offset=".82" stop-color="#1b035d" stop-opacity=".09"/>
+<stop offset="1" stop-color="#fff" stop-opacity=".19"/>
+</radialGradient>
+</defs>
+<circle cx="10" cy="32" r="8.35" fill="url(#aqua)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="10" cy="32" r="8.35" fill="url(#shine)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M4.9065 28.66q1.503 -2.5885 4.5925 -2.9225" fill="none" stroke="#ffffffba" stroke-width="1.169" opacity="1"/>
+<circle cx="32" cy="32" r="8.35" fill="url(#lilac)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="32" cy="32" r="8.35" fill="url(#shine)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M26.9065 28.66q1.503 -2.5885 4.5925 -2.9225" fill="none" stroke="#ffffffba" stroke-width="1.169" opacity="1"/>
+<circle cx="54" cy="32" r="8.35" fill="url(#pink)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="54" cy="32" r="8.35" fill="url(#shine)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M48.9065 28.66q1.503 -2.5885 4.5925 -2.9225" fill="none" stroke="#ffffffba" stroke-width="1.169" opacity="1"/>
+</svg>

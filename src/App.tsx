@@ -547,6 +547,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     return () => query.removeEventListener('change', update);
   }, []);
   const weatherBelowGreeting = page === 'home' && shortLandscape;
+  const [focusCreated, setFocusCreated] = useState('');
+  const [focusRest, setFocusRest] = useState(false);
   const openQuickTask = () => setModal('quick-task');
   return (
     <TickTickContext.Provider value={tickTick}>
@@ -983,8 +985,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               </div>
             )}
             {page === 'quests' && <HabitsPage state={state} onChange={setState} ownerId={userId ?? 'local'} today={today} notify={notify} initialHabitId={pendingHabit} />}
-            {page === 'focus' && (
-              <Suspense fallback={null}><FocusPage state={state} onChange={setState} notify={notify} onCreate={openQuickTask} ownerId={ownerId} /></Suspense>
+            {(page === 'focus' || state.focusSession || focusRest) && (
+              <Suspense fallback={page === 'focus' ? <p role="status">Загрузка таймера…</p> : null}><FocusPage key={ownerId} visible={page === 'focus'} onRest={setFocusRest} created={focusCreated} state={state} onChange={setState} notify={notify} onCreate={openQuickTask} ownerId={ownerId} /></Suspense>
             )}
             {state.focusSession && page !== 'focus' && (
               <Suspense fallback={null}><FocusBar state={state} onChange={setState} onOpen={setSphereTaskId} /></Suspense>
@@ -1141,6 +1143,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
           onSave={(task, again) => {
             const id = crypto.randomUUID();
             setState(current => saveCustomQuest(current, { ...task, sphere: selected ?? 'tasks', difficulty: 'Simple' }, userId ?? 'local', id));
+            if (page === 'focus') setFocusCreated(id);
             if (!again) setModal(null);
             notify(task.dueAt ? 'Задача добавлена в календарь' : 'Задача добавлена без даты', { label: 'Открыть задачу', run: () => setSphereTaskId(id) });
           }}
@@ -1301,7 +1304,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             ) : null}
           </div>
         </dialog>
-        {modal === 'quest' && <QuestWizard state={state} initial={{ sphere: questSphere, ...questTemplate }} draftKey={questTemplate ? undefined : `pyl-task-draft:${userId ?? 'local'}`} taskLabels={state.taskLabels ?? []} onClose={closeModal} onQuest={(q, labels) => { setState(current => saveCustomQuest({ ...current, taskLabels: labels ?? current.taskLabels }, q, userId ?? 'local')); if (quickDraft.current?.task === questTemplate) quickDraft.current.clear(); notify('Новая задача готова. Вперёд!'); }} onHabit={h => setState(saveHabit(state, h, userId ?? 'local'))} />}
+        {modal === 'quest' && <QuestWizard state={state} initial={{ sphere: questSphere, ...questTemplate }} draftKey={questTemplate ? undefined : `pyl-task-draft:${userId ?? 'local'}`} taskLabels={state.taskLabels ?? []} onClose={closeModal} onQuest={(q, labels) => { const id = crypto.randomUUID(); if (page === 'focus') setFocusCreated(id); setState(current => saveCustomQuest({ ...current, taskLabels: labels ?? current.taskLabels }, q, userId ?? 'local', id)); if (quickDraft.current?.task === questTemplate) quickDraft.current.clear(); notify('Новая задача готова. Вперёд!'); }} onHabit={h => setState(saveHabit(state, h, userId ?? 'local'))} />}
         {quickSphere && (
           <SphereQuickView
             state={state}

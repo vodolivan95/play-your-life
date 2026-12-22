@@ -18,20 +18,24 @@ try {
   assert.ok(ready);
   await mkdir('work/focus-page', { recursive: true });
   browser = await chromium.launch({ executablePath: process.env.LIFEGAME_CHROMIUM_PATH || undefined, args: ['--no-sandbox','--disable-dev-shm-usage'] });
-  for (const width of [1440,390]) {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, timezoneId: 'Europe/Moscow' });
+  for (const width of [390,1440,1280,768,430,360,320]) {
+    const context = await browser.newContext({ viewport: { width, height: width===320 ? 568 : width===1280 ? 800 : 900 }, timezoneId: 'Europe/Moscow' });
     await context.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
     let game = newAccountGame('Проверка');
     game.profile.onboardingComplete = true;
     game = saveCustomQuest(game,{name:'Тестовая задача фокуса',sphere:'growth',difficulty:'Micro'},'local');
     await context.addInitScript(s => { if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1',s); },JSON.stringify(game));
     const page = await context.newPage();
+    if (width===390) await page.clock.install();
     await page.goto(url+'#focus');
     const guest = page.getByRole('button',{name:'Начать без аккаунта'});
     const focus = page.locator('.glass-focus');
     await guest.or(focus).first().waitFor();
     if (await guest.isVisible()) await guest.click();
     await focus.waitFor();
+    assert.ok(await focus.evaluate(el=>el.scrollWidth <= el.clientWidth+1),'Горизонтальный выход за экран');
+    await page.screenshot({path:'work/focus-page/'+width+'.png',fullPage:true});
+    if (![390,1440].includes(width)) { await context.close(); continue; }
     await focus.getByRole('button',{name:'Добавить интервал'}).click();
     await page.getByLabel('Часы',{exact:true}).fill('0');
     await page.getByLabel('Минуты',{exact:true}).fill('35');
@@ -47,7 +51,38 @@ try {
     assert.equal(await focus.getByRole('timer').textContent(),'00:00');
     await focus.getByRole('button',{name:'Помодоро',exact:true}).click();
     assert.ok(await focus.evaluate(el=>el.scrollWidth <= el.clientWidth+1),'Горизонтальный выход за экран');
-    await page.screenshot({path:'work/focus-page/'+width+'.png',fullPage:true});
+    if (width===390) {
+      const click = name => focus.getByRole('button',{name,exact:true}).click();
+      await click('Задача');
+      await page.getByPlaceholder('Созвон завтра в 10:30').fill('Отчёт по проекту');
+      await page.locator('.quick-task-actions button[type=submit]').click();
+      await focus.locator('option:checked').filter({hasText:'Отчёт по проекту'}).waitFor({state:'attached'});
+      await click('Найти задачу');
+      await focus.getByLabel('Поиск задачи').fill('Тестовая');
+      assert.equal(await focus.locator('#gf-task-select option').count(),1);
+      await click('Найти задачу');
+      await click('Настройки фокуса');
+      await focus.getByLabel('Автопереход на отдых и работу').check();
+      await focus.getByLabel('Короткий перерыв, мин').fill('1');
+      await focus.getByLabel('Интервал 1, мин').fill('1');
+      await click('Сохранить');
+      await click('1 мин');
+      await click('Начать фокус');
+      await page.clock.fastForward(62000);
+      await focus.getByText('Время перерыва').waitFor();
+      await click('Пауза');
+      await page.reload();
+      await guest.or(focus).first().waitFor();
+      if (await guest.isVisible()) await guest.click();
+      await click('Продолжить');
+      await page.clock.fastForward(62000);
+      await focus.getByText('2 из 4').waitFor();
+      await focus.getByRole('button',{name:'Пауза',exact:true}).waitFor();
+      assert.equal(await focus.locator('tbody tr').count(),1);
+      await focus.getByText('Фильтры истории').click();
+      await focus.getByLabel('Фильтр истории').selectOption('interrupted');
+      assert.equal(await focus.locator('tbody tr').count(),0);
+    }
     await context.close();
   }
 } finally { await browser?.close(); server.kill(); }

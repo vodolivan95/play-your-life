@@ -100,7 +100,7 @@ try {
     await page.locator('footer.footer').waitFor();
     await button(nav,'Фокус').tap();
     const focus=page.locator('.pyl-focus-page');
-    await focus.getByRole('combobox').selectOption('test-1');
+    await focus.getByRole('combobox', { name: 'Задача для фокуса', exact: true }).selectOption('test-1');
     await snap('focus');
     await button(focus,'Начать фокус').tap();
     await button(focus,'Пауза').tap();
@@ -108,7 +108,7 @@ try {
     await page.locator('.screen-goals').waitFor();
     await button(nav,'Фокус').tap();
     await button(focus,'Продолжить').waitFor();
-    assert.equal(await focus.getByRole('combobox').inputValue(),'test-1');
+    assert.equal(await focus.getByRole('combobox', { name: 'Задача для фокуса', exact: true }).inputValue(),'test-1');
     await snap('focus-paused');
     page.once('dialog',dialog=>dialog.accept());
     await button(focus,'Отменить без учёта').tap();

@@ -33,6 +33,18 @@ try {
   await page.getByRole('button', { name: /Задача для проверки без сети/ }).first().waitFor();
   await nav.getByRole('button', { name: 'Привычки', exact: true }).tap();
   await page.locator('.hb-page').waitFor();
+  await page.goto(origin + '/#focus');
+  await page.reload();
+  const focus = page.locator('.glass-focus');
+  const task = focus.getByRole('combobox', { name: 'Задача для фокуса', exact: true });
+  await task.selectOption({ label: 'Задача для проверки без сети' });
+  const taskId = await task.inputValue();
+  await focus.getByRole('button', { name: 'Начать фокус' }).tap();
+  await focus.getByRole('button', { name: 'Пауза', exact: true }).tap();
+  await focus.getByRole('button', { name: 'Продолжить' }).waitFor();
+  await page.reload();
+  await focus.getByRole('button', { name: 'Продолжить' }).waitFor();
+  assert.equal(await task.inputValue(), taskId);
   console.log('Веб-сборка запускается офлайн, локальная задача и ленивые разделы доступны.');
 } finally {
   await browser?.close();

@@ -212,6 +212,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     if (readTaskRoute()) return 'tasks';
     if (readGoalRoute() || location.hash === '#goals') return 'goals';
     if (location.hash === '#city') return 'city';
+    if (location.hash === '#focus') return 'focus';
     if (location.hash.startsWith('#ticktick=') || location.hash === '#profile') return 'profile';
     const saved = lastPageOf(storedMode(ownerId), ownerId);
     return isResumePage(saved) ? saved : 'home';
@@ -249,7 +250,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       if (taskId) { setPendingTask(taskId); setFocusedGoalId(null); setGoalLocation(null); setPage('tasks'); return; }
       const route = readGoalRoute(); setGoalLocation(route);
       if (route || location.hash === '#goals') { setPage('goals'); setFocusedGoalId(route?.goalId ?? null); }
-      else { setFocusedGoalId(null); setPage(location.hash === '#city' ? 'city' : location.hash.startsWith('#ticktick=') || location.hash === '#profile' ? 'profile' : 'home'); }
+      else { setFocusedGoalId(null); setPage(location.hash === '#city' ? 'city' : location.hash === '#focus' ? 'focus' : location.hash.startsWith('#ticktick=') || location.hash === '#profile' ? 'profile' : 'home'); }
     };
     window.addEventListener('hashchange', changed); window.addEventListener('popstate', changed);
     return () => { window.removeEventListener('hashchange', changed); window.removeEventListener('popstate', changed); };
@@ -397,9 +398,10 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     if (id !== page) scrollTarget.current = { page: id, top: restoreScroll ? sectionScroll.current.get(id) ?? 0 : 0 };
     else window.scrollTo({ top: 0, behavior: 'instant' });
     if (isOurPage(id)) { if (location.hash !== ourRoute(id)) window.history.pushState(null, '', location.pathname + location.search + ourRoute(id)); }
+    else if (id === 'focus') { if (location.hash !== '#focus') window.history.pushState(null, '', location.pathname + location.search + '#focus'); }
     else if (location.hash.startsWith('#our/')) window.history.pushState(null, '', location.pathname + location.search + (id === 'profile' ? '#profile' : id === 'city' ? '#city' : ''));
     else if (id === 'profile') window.history.pushState(null, '', location.pathname + location.search + '#profile');
-    else if (readGoalRoute() || readTaskRoute() || location.hash === '#goals' || location.hash === '#profile' || location.hash.startsWith('#ticktick=')) window.history.pushState(null, '', location.pathname + location.search + (id === 'city' ? '#city' : ''));
+    else if (readGoalRoute() || readTaskRoute() || location.hash === '#goals' || location.hash === '#profile' || location.hash === '#focus' || location.hash.startsWith('#ticktick=')) window.history.pushState(null, '', location.pathname + location.search + (id === 'city' ? '#city' : ''));
     setGoalLocation(null);
     setPage(id);
     setPendingHabit(undefined);
@@ -545,6 +547,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     return () => query.removeEventListener('change', update);
   }, []);
   const weatherBelowGreeting = page === 'home' && shortLandscape;
+  const [focusCreated, setFocusCreated] = useState('');
+  const [focusRest, setFocusRest] = useState(false);
   const openQuickTask = () => setModal('quick-task');
   return (
     <TickTickContext.Provider value={tickTick}>
@@ -561,7 +565,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             ref={mainRef}
             className={`screen-${page} ${sphere ? 'screen-sphere-detail' : ''}`}
           >
-            {page !== 'tasks' && page !== 'calendar' && <div className="app-quick-task-bar"><button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button></div>}
+            {page !== 'tasks' && page !== 'calendar' && page !== 'focus' && <div className="app-quick-task-bar"><button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button></div>}
             <div className="page-heading">
               <div>
                 <div className="eyebrow">ТВОЯ ЖИЗНЬ. ТВОИ ПРАВИЛА.</div>
@@ -981,8 +985,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               </div>
             )}
             {page === 'quests' && <HabitsPage state={state} onChange={setState} ownerId={userId ?? 'local'} today={today} notify={notify} initialHabitId={pendingHabit} />}
-            {inAndroidApp && page === 'focus' && (
-              <Suspense fallback={null}><FocusPage state={state} onChange={setState} notify={notify} onCreate={openQuickTask} /></Suspense>
+            {(page === 'focus' || state.focusSession || focusRest) && (
+              <Suspense fallback={page === 'focus' ? <p role="status">Загрузка таймера…</p> : null}><FocusPage key={ownerId} visible={page === 'focus'} onRest={setFocusRest} created={focusCreated} state={state} onChange={setState} notify={notify} onCreate={openQuickTask} ownerId={ownerId} /></Suspense>
             )}
             {state.focusSession && page !== 'focus' && (
               <Suspense fallback={null}><FocusBar state={state} onChange={setState} onOpen={setSphereTaskId} /></Suspense>
@@ -1139,6 +1143,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
           onSave={(task, again) => {
             const id = crypto.randomUUID();
             setState(current => saveCustomQuest(current, { ...task, sphere: selected ?? 'tasks', difficulty: 'Simple' }, userId ?? 'local', id));
+            if (page === 'focus') setFocusCreated(id);
             if (!again) setModal(null);
             notify(task.dueAt ? 'Задача добавлена в календарь' : 'Задача добавлена без даты', { label: 'Открыть задачу', run: () => setSphereTaskId(id) });
           }}
@@ -1299,7 +1304,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             ) : null}
           </div>
         </dialog>
-        {modal === 'quest' && <QuestWizard state={state} initial={{ sphere: questSphere, ...questTemplate }} draftKey={questTemplate ? undefined : `pyl-task-draft:${userId ?? 'local'}`} taskLabels={state.taskLabels ?? []} onClose={closeModal} onQuest={(q, labels) => { setState(current => saveCustomQuest({ ...current, taskLabels: labels ?? current.taskLabels }, q, userId ?? 'local')); if (quickDraft.current?.task === questTemplate) quickDraft.current.clear(); notify('Новая задача готова. Вперёд!'); }} onHabit={h => setState(saveHabit(state, h, userId ?? 'local'))} />}
+        {modal === 'quest' && <QuestWizard state={state} initial={{ sphere: questSphere, ...questTemplate }} draftKey={questTemplate ? undefined : `pyl-task-draft:${userId ?? 'local'}`} taskLabels={state.taskLabels ?? []} onClose={closeModal} onQuest={(q, labels) => { const id = crypto.randomUUID(); if (page === 'focus') setFocusCreated(id); setState(current => saveCustomQuest({ ...current, taskLabels: labels ?? current.taskLabels }, q, userId ?? 'local', id)); if (quickDraft.current?.task === questTemplate) quickDraft.current.clear(); notify('Новая задача готова. Вперёд!'); }} onHabit={h => setState(saveHabit(state, h, userId ?? 'local'))} />}
         {quickSphere && (
           <SphereQuickView
             state={state}

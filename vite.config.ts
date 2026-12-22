@@ -27,7 +27,10 @@ export default defineConfig({
     // а скачиваются параллельно с кодом приложения.
     rollupOptions: {
       output: {
+        onlyExplicitManualChunks: true,
         manualChunks(id) {
+          // Общая отложенная загрузка таймера и отчётов без дублирования обвязки.
+          if (/\/src\/(focusSessions|components\/(Focus(Page|History|Section|Bar|Month|Stats)|useFocusSignals))\.(tsx?|css)$/.test(id)) return 'focus';
           if (!id.includes('node_modules')) return undefined;
           if (/node_modules\/(@firebase|firebase|idb|re2js)\//.test(id)) return 'vendor-firebase';
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';

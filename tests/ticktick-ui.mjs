@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
+import { TICKTICK_AUTO_SYNC_INTERVAL_MS } from '../src/ticktickScheduler.ts';
 import { emptyTickTickSettings } from '../src/ticktickSettings.ts';
 
 // Isolated App harness. No Firebase or TickTick account, password or real task is used.
@@ -49,6 +50,7 @@ const pageErrors=[];
 const harness = uid => `${home}${dir}/harness.html?uid=${uid}`;
 async function context(width) {
   const ctx = await browser.newContext({ viewport: { width, height: 950 }, isMobile: width < 600, hasTouch: width < 600 });
+  const foreign = {id:'foreign',projectId:'english',title:'Посторонняя задача',status:0};
   await ctx.route(bridge + '/**', async route => {
     const r = route.request();
     const uid = r.headers().authorization?.replace('Bearer fixture-login-', '');
@@ -71,7 +73,13 @@ async function context(width) {
       else { a.settings={...data,revision:data.revision+1}; result=a.settings; }
     }
     else if(path === '/api/project') result = [{id:'english',name:'Мой английский'},{id:'fitness',name:'Тренировки'},{id:'budget',name:'Личный бюджет'},{id:'notes',name:'Заметки',kind:'NOTE'}];
-    else if(path.endsWith('/data')) result = {tasks:[...a.tasks.values()].filter(t=>t.projectId===path.split('/')[3] && t.status!==2).concat([{id:'foreign',projectId:'english',title:'Посторонняя задача',status:0}])};
+    else if(path.endsWith('/data')) {
+      // Одна входящая задача принадлежит только английскому списку.
+      const projectId = path.split('/')[3];
+      const tasks = [...a.tasks.values()].filter(t => t.projectId === projectId && t.status !== 2);
+      if (projectId === foreign.projectId) tasks.push(foreign);
+      result = {tasks};
+    }
     else if(path === '/create') {
       const id='remote-'+data.localId;
       if(!a.tasks.has(id)) { a.creates++; a.tasks.set(id,{...data,id,status:0}); }
@@ -80,7 +88,7 @@ async function context(width) {
     else if(path === '/disconnect') { a.connected=false; a.settings=emptyTickTickSettings(a.settings.revision+1); result={connected:false}; }
     else if(path.includes('/task/')) {
       const id=path.split('/').at(path.endsWith('/complete')?-2:-1);
-      const task=a.tasks.get(id);
+      const task = id === foreign.id && path.split('/')[3] === foreign.projectId && method === 'GET' ? foreign : a.tasks.get(id);
       if(!task) { status=404; result={error:'Не найдено'}; }
       else if(path.endsWith('/complete')) {task.status=2; result=null;}
       else if(method==='POST') {result={...task,...data};a.tasks.set(id,result);}
@@ -152,13 +160,21 @@ try {
     assert.ok(account(uid).settings.links['task-'+uid],'повторный обмен восстанавливает связь без новой задачи');
     // Изменение задачи в TickTick подхватывается фоновым обменом без ручного клика.
     account(uid).tasks.get('remote-task-'+uid).title='Изменено в TickTick';
-    await page.clock.runFor(16000);
-    await page.waitForFunction(uid => JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid)).quests[0].name === 'Изменено в TickTick', uid);
+    await page.clock.fastForward(TICKTICK_AUTO_SYNC_INTERVAL_MS + 30000);
+    await page.waitForFunction(uid => JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid)).quests.find(q=>q.id==='task-'+uid)?.name === 'Изменено в TickTick', uid);
+    await page.evaluate(() => window.dispatchEvent(new Event('pyl-app-resume')));
+    // В стенде нет Firebase. Передаём второму устройству ту же игру после
+    // автоимпорта, иначе оно сочтёт связанную входящую задачу удалённой.
+    await page.waitForFunction(uid => JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid)).quests.some(q=>q.tickTickTaskId==='foreign'),uid);
+    const snapshot = await stateOf(page,uid);
+    assert.equal(snapshot.quests.filter(q=>q.tickTickTaskId==='foreign').length,1);
     const nextCtx=await context(width); const nextPage=await nextCtx.newPage();
+    await nextPage.addInitScript(({uid,snapshot}) => localStorage.setItem('ticktick-fixture-game:'+uid,JSON.stringify(snapshot)),{uid,snapshot});
     await nextPage.goto(harness(uid)+'#profile');
     await panel(nextPage).getByText('Доступ к TickTick подтверждён.',{exact:false}).waitFor();
     assert.equal(await panel(nextPage).getByLabel('Список TickTick: Спорт').inputValue(),'fitness');
     assert.ok(account(uid).settings.links['task-'+uid]);
+    await nextCtx.close();
     // A stale device cannot overwrite settings saved elsewhere.
     await panel(page).getByLabel('Список TickTick: Финансы').selectOption('budget');
     account(uid).settings={...account(uid).settings,revision:account(uid).settings.revision+1};
@@ -178,7 +194,7 @@ try {
     await ctx.setOffline(false);
     await page.waitForFunction(uid => JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid)).xp === 20, uid);
     await panel(page).getByText('Связанные задачи проектов синхронизированы.',{exact:true}).waitFor();
-    assert.equal((await stateOf(page,uid)).xp,20); assert.equal((await stateOf(page,uid)).quests[0].done,true);
+    assert.equal((await stateOf(page,uid)).xp,20); assert.equal((await stateOf(page,uid)).quests.find(q=>q.id==='task-'+uid).done,true);
     // Успешный повтор возвращает статус к «последняя успешная синхронизация» (без следа ошибки).
     await panel(page).getByText('Последняя успешная синхронизация',{exact:false}).waitFor();
     assert.equal(await panel(page).getByText('Последняя попытка обмена завершилась ошибкой',{exact:false}).count(),0);
@@ -214,7 +230,7 @@ try {
     assert.equal(await page.getByRole('button',{name:'Восстановить из файла'}).isDisabled(),false);
     assert.deepEqual(await stateOf(page,uid),disconnectedState); assert.equal(account(uid).tasks.size,1);
     assert.deepEqual(errors,[]);
-    await ctx.close(); await nextCtx.close(); await strangerCtx.close();
+    await ctx.close(); await strangerCtx.close();
   }
   const guestCtx=await context(390); const guest=await guestCtx.newPage(); const before=calls.length;
   await guest.goto(harness('guest')+'#profile');

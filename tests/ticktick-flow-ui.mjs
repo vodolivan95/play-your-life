@@ -75,7 +75,7 @@ async function context(width) {
       else { a.settings={...data,revision:data.revision+1}; result=a.settings; }
     }
     else if(path === '/api/project') result = a.projects ?? [{id:'english',name:'Мой английский'},{id:'fitness',name:'Тренировки'},{id:'budget',name:'Личный бюджет'},{id:'notes',name:'Заметки',kind:'NOTE'}];
-    else if(path.endsWith('/data')) result = {tasks:[...a.tasks.values()].filter(t=>t.projectId===path.split('/')[3] && t.status!==2).concat([{id:'foreign',projectId:'english',title:'Посторонняя задача',status:0}])};
+    else if(path.endsWith('/data')) result = {tasks:[...a.tasks.values()].filter(t=>t.projectId===path.split('/')[3] && t.status!==2)};
     else if(path === '/create') {
       const id='remote-'+data.localId;
       if(!a.tasks.has(id)) { a.creates++; a.tasks.set(id,{...data,id,status:0,title:data.title}); }
@@ -119,6 +119,7 @@ try {
   await panel(page).getByText('Настройки сохранены в вашем аккаунте.',{exact:false}).waitFor();
   const a = account(uid);
   const today = new Date().toISOString().slice(0,10);
+  a.tasks.set('foreign',{id:'foreign',projectId:'english',title:'Посторонняя задача',status:0});
   a.tasks.set('r1',{id:'r1',projectId:'english',title:'Купить билеты',status:0,dueDate:today+'T09:00:00+0000'});
   a.tasks.set('r2',{id:'r2',projectId:'english',title:'Записаться к врачу',status:0});
   a.tasks.set('r3',{id:'r3',projectId:'english',title:'Подготовить отпуск на 2029 год',status:0,dueDate:'2029-06-01T09:00:00+0000'});
@@ -158,27 +159,35 @@ try {
   await page.keyboard.press('Escape');
   await recurringDetails.waitFor({state:'detached'});
 
+  // Автоимпорт создаёт одну запись до распределения. Календарь открывает её обычную карточку.
+  const beforeOpen = await stateOf(page,uid);
+  assert.deepEqual(beforeOpen.quests.map(q=>q.tickTickTaskId).sort(),['foreign','r1','r2','r3']);
+  const ticket = beforeOpen.quests.find(q=>q.tickTickTaskId==='r1');
+  assert.equal(ticket.distributionStatus,'inbox');
   await remoteCalendarItem.click();
-  const incomingEditor = page.getByRole('dialog',{name:'Принять в игру',exact:true});
-  await incomingEditor.getByRole('button',{name:'Принять в игру',exact:true}).waitFor();
-  page.once('dialog', dialog => dialog.accept());
-  await incomingEditor.getByRole('button',{name:'Отмена',exact:true}).click();
+  const incomingEditor = page.getByRole('dialog',{name:'Купить билеты',exact:true});
+  await incomingEditor.getByRole('button',{name:'Закрыть',exact:true}).click();
   await incomingEditor.waitFor({state:'detached'});
   await remoteCalendarItem.waitFor();
-  assert.equal((await stateOf(page,uid)).quests.length,0,'клик и отмена не импортируют задачу');
-  // 1. Одиночная задача без цели принимается прямо из календаря.
-  await remoteCalendarItem.click();
-  await incomingEditor.getByLabel('Проект',{exact:true}).selectOption('');
-  await incomingEditor.getByRole('button',{name:'Принять в игру',exact:true}).click();
-  await incomingEditor.waitFor({state:'detached'});
+  assert.deepEqual((await stateOf(page,uid)).quests,beforeOpen.quests,'закрытие карточки не меняет задачи');
+  // 1. Распределение без проекта использует тот же локальный идентификатор.
   await page.getByRole('button',{name:/^Входящие/}).first().click();
   const row = t => inbox.locator('li',{hasText:t});
+  const tickets = row('Купить билеты');
+  await tickets.getByRole('button',{name:'Разобрать'}).click();
+  await tickets.getByLabel('Проект',{exact:true}).selectOption('');
+  await tickets.getByRole('button',{name:'Принять в игру',exact:true}).click();
+  await tickets.waitFor({state:'detached'});
+  const assigned = (await stateOf(page,uid)).quests.filter(q=>q.tickTickTaskId==='r1');
+  assert.equal(assigned.length,1);
+  assert.equal(assigned[0].id,ticket.id);
+  assert.equal(assigned[0].distributionStatus,'distributed');
   // 2. Задача в новую цель и новый этап.
   await row('Записаться к врачу').getByRole('button',{name:'Разобрать'}).click();
   await row('Записаться к врачу').getByLabel('Проект', {exact:true}).selectOption('goal-1');
   await row('Записаться к врачу').getByLabel('Этап', {exact:true}).selectOption('stage-1');
   await row('Записаться к врачу').getByRole('button',{name:'Принять в игру'}).click();
-  await page.waitForFunction(uid=>JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid)).quests.length===2,uid);
+  await page.waitForFunction(uid=>JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid)).quests.filter(q=>q.distributionStatus==='distributed').length===2,uid);
   await page.getByRole('button',{name:'Календарь',exact:true}).click();
   assert.equal(await page.locator('.tcal-chip').filter({hasText:'Купить билеты'}).count(),1,'после принятия задача остаётся в календаре ровно один раз');
   let st = await stateOf(page,uid);
@@ -190,7 +199,8 @@ try {
   await page.getByRole('button',{name:/^Входящие/}).first().click();
   st = await stateOf(page,uid);
   assert.deepEqual(names(st.goals),['Бросить курить','Вылечить зубы'],'цели на месте после перезагрузки');
-  assert.equal(st.quests.length,2);
+  assert.equal(st.quests.length,4);
+  assert.equal(st.quests.filter(q=>q.distributionStatus==='distributed').length,2);
   const valid = await page.evaluate(async uid=>{ const m = await import('/play-your-life/src/stateValidation.ts'); try { m.validateState(JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid))); return true; } catch { return false; } },uid);
   assert.equal(valid,true,'сохранение проходит validateState');
   // 4. Перенос срока в TickTick отражается в игре.
@@ -216,10 +226,11 @@ try {
   a.tasks.delete('r2');
   const remoteDeleted = [...a.tasks.keys()];
   await page.getByRole('button',{name:'Обновить',exact:true}).first().click();
-  await page.waitForFunction(uid=>JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid)).quests.length===1,uid,{timeout:15000});
+  await page.waitForFunction(uid=>JSON.parse(localStorage.getItem('ticktick-fixture-game:'+uid)).quests.every(q=>q.tickTickTaskId!=='r2'),uid,{timeout:15000});
   st = await stateOf(page,uid);
   assert.deepEqual(names(st.goals),['Бросить курить','Вылечить зубы'],'удаление в TickTick не удаляет цели');
   assert.ok(remoteDeleted.includes('r1'));
+  assert.deepEqual(st.quests.map(q=>q.tickTickTaskId).sort(),['foreign','r1','r3']);
   // 6. Просроченная задача остаётся в календаре на своей дате, но не попадает в список «Сегодня».
   const overdueDay = new Date(Date.now() - 2 * 86400000).toISOString().slice(0,10);
   a.tasks.get('r1').dueDate = overdueDay + 'T09:00:00+0000';
@@ -356,6 +367,11 @@ try {
     id: 'phone-remote', projectId: 'english', title: 'Задача TickTick на телефоне',
     status: 0, dueDate: phoneDay + 'T00:00:00+0000',
   });
+  // Серия без метки игры остаётся внешней календарной записью и при автоимпорте.
+  phoneAccount.tasks.set('phone-series', {
+    id:'phone-series', projectId:'english', title:'Серия до отключения сети',
+    repeatFlag:'RRULE:FREQ=DAILY', status:0, dueDate:phoneDay+'T10:00:00+0000',
+  });
   phoneAccount.settings.links['phone-local'] = { remoteId:'phone-linked', projectId:'english', local:'[]', remote:'[]' };
   phoneAccount.tasks.set('phone-linked', { id:'phone-linked', projectId:'english', title:'Игровая задача на телефоне', status:0, dueDate:phoneDay + 'T00:00:00+0000' });
   const phoneCtx = await context(390);
@@ -374,13 +390,13 @@ try {
   await phoneTask.waitFor({ state: 'detached' });
 
   await phoneCalendar.getByRole('button', { name: /Задача TickTick на телефоне/ }).tap();
-  const phoneEditor = phone.getByRole('dialog', { name: 'Принять в игру', exact: true });
-  await phoneEditor.getByRole('button', { name: 'Принять в игру', exact: true }).waitFor();
-  phone.once('dialog', dialog => dialog.accept());
-  await phoneEditor.getByRole('button', { name: 'Отмена', exact: true }).tap();
+  const phoneEditor = phone.getByRole('dialog', { name: 'Задача TickTick на телефоне', exact: true });
+  await phoneEditor.getByRole('button', { name: 'Закрыть', exact: true }).tap();
   await phoneEditor.waitFor({ state: 'detached' });
   assert.equal(await phoneCalendar.getByRole('button', { name: 'Месяц', exact: true }).getAttribute('aria-pressed'), 'true');
-  assert.equal((await stateOf(phone, phoneUid)).quests.length, 1, 'касание и отмена не импортируют задачу TickTick');
+  const phoneState = await stateOf(phone, phoneUid);
+  assert.equal(phoneState.quests.length,2);
+  assert.equal(phoneState.quests.filter(q=>q.tickTickTaskId==='phone-remote' && q.distributionStatus==='inbox').length,1);
   // Обмен игровыми задачами выключен. Чтение календаря всё равно отражает перенос и удаление.
   const alternate = phoneDay.slice(0, 8) + (phoneDay.endsWith('10') ? '11' : '10');
   phoneAccount.tasks.get('phone-linked').dueDate = alternate + 'T09:00:00+0000';
@@ -392,17 +408,22 @@ try {
   await phone.evaluate(() => window.dispatchEvent(new Event('focus')));
   await linkedChip(alternate).waitFor({ state:'detached' });
   assert.equal(await linkedChip(phoneDay).count(), 0);
-  assert.equal((await stateOf(phone, phoneUid)).quests.length, 1);
+  assert.deepEqual((await stateOf(phone, phoneUid)).quests,phoneState.quests);
 
   // После возвращения сети обновляются календарь и названия списков даже без автоотправки.
+  const externalSeries = phoneCalendar.getByRole('button', { name: /Серия до отключения сети/ });
+  await externalSeries.waitFor();
   await phoneCtx.setOffline(true);
   await phone.getByText('Офлайн · последние загруженные записи TickTick.').waitFor();
   assert.equal(await phoneCalendar.getByRole('button', { name: /Задача TickTick на телефоне/ }).count(), 1);
   phoneAccount.projects = [{ id: 'english', name: 'Переименованный список' }];
-  phoneAccount.tasks.get('phone-remote').title = 'Обновлено после возвращения сети';
+  assert.equal(await externalSeries.count(),1);
+  phoneAccount.tasks.get('phone-series').title = 'Обновлено после возвращения сети';
   const beforeReconnect = calls.length;
   await phoneCtx.setOffline(false);
   await phoneCalendar.getByRole('button', { name: /Обновлено после возвращения сети/ }).waitFor();
+  assert.equal(await externalSeries.count(),0);
+  assert.deepEqual((await stateOf(phone, phoneUid)).quests,phoneState.quests);
   await phone.waitForFunction(uid => JSON.parse(localStorage.getItem('play-your-life-ticktick-v1:' + uid + ':projects') ?? '[]').some(p => p.name === 'Переименованный список'), phoneUid);
   assert.equal(calls.slice(beforeReconnect).some(call => call.uid === phoneUid && call.method !== 'GET'), false);
   await phoneCtx.close();

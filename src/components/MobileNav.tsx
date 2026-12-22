@@ -17,7 +17,7 @@ import './AppMenu.css';
 
 if (import.meta.env.VITE_ANDROID_APP === 'true') void import('./AndroidNav.css');
 
-const moreIds: readonly MenuIconId[] = ['tasks', 'spheres', 'budget', 'city', 'tree', 'achievements', 'future', 'shop', 'statistics', 'knowledge', 'notes'];
+const moreIds: readonly MenuIconId[] = ['tasks', 'focus', 'spheres', 'budget', 'city', 'tree', 'achievements', 'future', 'shop', 'statistics', 'knowledge', 'notes'];
 
 const firstSections: AndroidSection[] = ['tasks', 'calendar', 'goals', 'focus', 'home', 'budget', 'quests'];
 const shortLabels: Partial<Record<AndroidSection, string>> = {

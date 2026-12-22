@@ -117,8 +117,8 @@ try {
       assert.equal(await page.locator('.sidebar .play-wordmark').count(), 1);
       assert.equal(await page.locator('.sidebar .pyl-player').count(), 0); // 0.87.1: карточка игрока — в верхнем баннере
       const buttons = page.locator('.sidebar .pyl-menu-nav .pyl-nav-item');
-      assert.equal(await buttons.count(), 15); // 0.87.0: + «База знаний»; 0.89.9: + «Заметки»; 0.91.0: + «Моё будущее»
-      for (const [index, id] of ['home','spheres','goals','tasks','quests','budget','tree','achievements','future','shop','city','statistics','knowledge','notes','profile'].entries()) {
+      assert.equal(await buttons.count(), 16); // 0.87.0: + «База знаний»; 0.89.9: + «Заметки»; 0.91.0: + «Моё будущее»
+      for (const [index, id] of ['home','spheres','goals','tasks','focus','quests','budget','tree','achievements','future','shop','city','statistics','knowledge','notes','profile'].entries()) {
         const button = buttons.nth(index);
         const box = await button.boundingBox();
         assert.ok(box.y >= 0 && box.y + box.height <= height && box.height >= 24, `${id} must fit the sidebar`);
@@ -177,8 +177,8 @@ try {
       await more.click();
       const sheet = await page.locator('.pyl-more').boundingBox();
       assert.ok(sheet && sheet.y >= safeArea.top && sheet.y + sheet.height <= cells[0].top, 'Шторка открывается между системной строкой и нижним меню');
-      assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 10);
-      for (const [name, id] of [['Сферы жизни', 'spheres'], ['Ключевые итоги', 'statistics'], ['База знаний', 'knowledge'], ['Город', 'city']]) {
+      assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 11);
+      for (const [name, id] of [['Фокус', 'focus'], ['Сферы жизни', 'spheres'], ['Ключевые итоги', 'statistics'], ['База знаний', 'knowledge'], ['Город', 'city']]) {
         await page.locator('.pyl-more').getByRole('button', { name, exact:true }).click();
         await page.locator(`main.screen-${id}`).waitFor();
         assert.equal(await page.locator('.pyl-more').count(), 0);

@@ -4,7 +4,7 @@
  * поэтому идентификаторы градиентов разных иконок не пересекаются.
  */
 export type MenuIconId =
-  | 'home' | 'spheres' | 'tasks' | 'quests' | 'goals' | 'plan' | 'monthly'
+  | 'home' | 'spheres' | 'tasks' | 'focus' | 'quests' | 'goals' | 'plan' | 'monthly'
   | 'tree' | 'achievements' | 'future' | 'shop' | 'city' | 'statistics' | 'profile' | 'budget' | 'knowledge' | 'notes' | 'psychology'
   | 'ourChat' | 'ourCalendar' | 'ourPlaces' | 'ourMeetings' | 'more';
 import { habitsIconSvg, tasksIconSvg } from './menuIconsNew';
@@ -20,6 +20,9 @@ const Rr = (x: number, y: number, w: number, h: number, r: number, f: string): s
 const Ci = (cx: number, cy: number, r: number, f: string): string => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${f})"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#sh)"/><circle cx="${cx}" cy="${cy}" r="${r - .5}" fill="none" stroke="url(#rim)" stroke-width="1.1"/>`;
 const SVGS: Record<MenuIconId, string> = {
   tasks: '',
+  focus: LG('blue', [[0, '#B1EAFF'], [.55, '#4EADEB'], [1, '#1D619F']]) +
+    Rr(26, 5, 12, 9, 3, 'blue') + Rr(47, 13, 9, 7, 2, 'blue') +
+    Ci(32, 35, 23, 'blue') + '<circle cx="32" cy="35" r="17" fill="#204666"/><path d="M32 22v13l7 5" stroke="#FFD789" stroke-width="3" stroke-linecap="round" fill="none"/><circle cx="32" cy="35" r="2" fill="#fff"/><path d="M32 19v3M32 48v3M16 35h3M45 35h3" stroke="#C1E8FF" stroke-width="2"/>',
   more:
     LG('light', [[0, '#f4f3ff'], [.55, '#d7d9ff'], [1, '#a3a6e5']]) + LG('violet', [[0, '#b9afff'], [.55, '#8a7ae8'], [1, '#584ab3']]) +
     Rr(8, 8, 21, 21, 5, 'light') + Rr(35, 8, 21, 21, 5, 'light') +

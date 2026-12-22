@@ -434,7 +434,7 @@ test('конфликт поля выбирает более новую лока�
   let { state, connection } = setup();
   state.quests = state.quests.map(task => ({ ...task, updatedAt: '2026-12-22T12:00:00.000Z' }));
   const api = upstream();
-  let linked = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
+  const linked = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
   state = saveTask(linked.state, { ...linked.state.quests[0], name: 'Новее в игре' });
   connection = linked.connection;
   const remoteId = connection.links[state.quests[0].id].remoteId;

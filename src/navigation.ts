@@ -7,6 +7,7 @@ export const navigation: { id: MenuIconId; label: string; icon: string; ownerOnl
   { id: 'spheres', label: 'Сферы жизни', icon: 'spheres' },
   { id: 'goals', label: 'Проекты', icon: 'goals' },
   { id: 'tasks', label: 'Мои задачи', icon: 'tasks' },
+  { id: 'focus', label: 'Фокус', icon: 'timer' },
   { id: 'quests', label: 'Привычки', icon: 'quests' },
   { id: 'budget', label: 'Финансы', icon: 'budget' },
   { id: 'tree', label: 'Дерево навыков', icon: 'tree' },

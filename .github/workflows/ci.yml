@@ -191,6 +191,7 @@ jobs:
           path: |
             work/task-alerts/
             work/focus/
+            work/focus-page/
             work/smoke/
             work/key-results/
             work/month-report/

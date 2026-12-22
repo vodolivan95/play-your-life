@@ -212,6 +212,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     if (readTaskRoute()) return 'tasks';
     if (readGoalRoute() || location.hash === '#goals') return 'goals';
     if (location.hash === '#city') return 'city';
+    if (location.hash === '#focus') return 'focus';
     if (location.hash.startsWith('#ticktick=') || location.hash === '#profile') return 'profile';
     const saved = lastPageOf(storedMode(ownerId), ownerId);
     return isResumePage(saved) ? saved : 'home';
@@ -249,7 +250,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       if (taskId) { setPendingTask(taskId); setFocusedGoalId(null); setGoalLocation(null); setPage('tasks'); return; }
       const route = readGoalRoute(); setGoalLocation(route);
       if (route || location.hash === '#goals') { setPage('goals'); setFocusedGoalId(route?.goalId ?? null); }
-      else { setFocusedGoalId(null); setPage(location.hash === '#city' ? 'city' : location.hash.startsWith('#ticktick=') || location.hash === '#profile' ? 'profile' : 'home'); }
+      else { setFocusedGoalId(null); setPage(location.hash === '#city' ? 'city' : location.hash === '#focus' ? 'focus' : location.hash.startsWith('#ticktick=') || location.hash === '#profile' ? 'profile' : 'home'); }
     };
     window.addEventListener('hashchange', changed); window.addEventListener('popstate', changed);
     return () => { window.removeEventListener('hashchange', changed); window.removeEventListener('popstate', changed); };
@@ -397,9 +398,10 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     if (id !== page) scrollTarget.current = { page: id, top: restoreScroll ? sectionScroll.current.get(id) ?? 0 : 0 };
     else window.scrollTo({ top: 0, behavior: 'instant' });
     if (isOurPage(id)) { if (location.hash !== ourRoute(id)) window.history.pushState(null, '', location.pathname + location.search + ourRoute(id)); }
+    else if (id === 'focus') { if (location.hash !== '#focus') window.history.pushState(null, '', location.pathname + location.search + '#focus'); }
     else if (location.hash.startsWith('#our/')) window.history.pushState(null, '', location.pathname + location.search + (id === 'profile' ? '#profile' : id === 'city' ? '#city' : ''));
     else if (id === 'profile') window.history.pushState(null, '', location.pathname + location.search + '#profile');
-    else if (readGoalRoute() || readTaskRoute() || location.hash === '#goals' || location.hash === '#profile' || location.hash.startsWith('#ticktick=')) window.history.pushState(null, '', location.pathname + location.search + (id === 'city' ? '#city' : ''));
+    else if (readGoalRoute() || readTaskRoute() || location.hash === '#goals' || location.hash === '#profile' || location.hash === '#focus' || location.hash.startsWith('#ticktick=')) window.history.pushState(null, '', location.pathname + location.search + (id === 'city' ? '#city' : ''));
     setGoalLocation(null);
     setPage(id);
     setPendingHabit(undefined);
@@ -561,7 +563,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             ref={mainRef}
             className={`screen-${page} ${sphere ? 'screen-sphere-detail' : ''}`}
           >
-            {page !== 'tasks' && page !== 'calendar' && <div className="app-quick-task-bar"><button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button></div>}
+            {page !== 'tasks' && page !== 'calendar' && page !== 'focus' && <div className="app-quick-task-bar"><button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button></div>}
             <div className="page-heading">
               <div>
                 <div className="eyebrow">ТВОЯ ЖИЗНЬ. ТВОИ ПРАВИЛА.</div>
@@ -981,8 +983,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               </div>
             )}
             {page === 'quests' && <HabitsPage state={state} onChange={setState} ownerId={userId ?? 'local'} today={today} notify={notify} initialHabitId={pendingHabit} />}
-            {inAndroidApp && page === 'focus' && (
-              <Suspense fallback={null}><FocusPage state={state} onChange={setState} notify={notify} onCreate={openQuickTask} /></Suspense>
+            {page === 'focus' && (
+              <Suspense fallback={null}><FocusPage state={state} onChange={setState} notify={notify} onCreate={openQuickTask} ownerId={ownerId} /></Suspense>
             )}
             {state.focusSession && page !== 'focus' && (
               <Suspense fallback={null}><FocusBar state={state} onChange={setState} onOpen={setSphereTaskId} /></Suspense>

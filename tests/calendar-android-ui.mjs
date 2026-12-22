@@ -103,7 +103,6 @@ try {
     await focus.getByRole('combobox').selectOption('test-1');
     await snap('focus');
     await button(focus,'Начать фокус').tap();
-    await button(focus,'Начать фокус').tap();
     await button(focus,'Пауза').tap();
     await button(nav,'Проекты').tap();
     await page.locator('.screen-goals').waitFor();

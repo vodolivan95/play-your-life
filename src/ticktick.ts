@@ -131,6 +131,11 @@ export function shouldAutoLinkTask(
 function taskProject(connection: TickTickConnection, task: Quest) {
   return connection.sphereLists?.[task.sphere];
 }
+/** История может требовать несколько страниц MCP; быстрые операции не ждут её серверную очередь. */
+export function bridgeRequestTimeoutMs(path: string) {
+  const route = path.split('?')[0];
+  return route === '/calendar/completed' ? 120000 : route === '/settings' ? 60000 : 20000;
+}
 export async function bridgeRequest<T>(
   connection: TickTickConnection,
   path: string,
@@ -150,7 +155,7 @@ export async function bridgeRequest<T>(
       ...(operationId ? { 'X-Operation-Id': operationId } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(bridgeRequestTimeoutMs(path)),
   });
   if (!response.ok) {
     let message = 'Сервер TickTick недоступен.';

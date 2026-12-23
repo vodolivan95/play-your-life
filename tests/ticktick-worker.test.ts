@@ -396,3 +396,75 @@ test('повтор запроса завершает только подтвер
   assert.deepEqual(responses.map(response => response.status), [204, 204]);
   assert.equal(completionCalls, 1);
 });
+
+test('восстановление истории ограничено выбранной датой, не блокирует настройки, одинаковые запросы объединяются', { timeout: 5000 }, async (t) => {
+  const f = fixture();
+  f.env.TICKTICK_MCP_URL = 'https://mcp.example/';
+  await f.storage.put('token', { access_token: 'provider-token', expiresAt: Date.now() + 3600000 });
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  let release!: () => void;
+  let entered!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  let calls = 0;
+  let requestedStart = '';
+  globalThis.fetch = async (_input, init) => {
+    const payload = JSON.parse(String(init?.body));
+    if (payload.method === 'initialize') return Response.json({ jsonrpc: '2.0', id: 1, result: {} });
+    if (payload.method === 'notifications/initialized') return new Response(null, { status: 202 });
+    calls++;
+    requestedStart = payload.params.arguments.search.startDate;
+    entered();
+    await gate;
+    return Response.json({ jsonrpc: '2.0', id: 2, result: { structuredContent: { result: [{ id: 'done', projectId: 'life', title: 'История', status: 2 }] } } });
+  };
+  const path = '/calendar/completed?projectIds=life&timeZone=Europe%2FMoscow&startDate=2026-09-30T21%3A00%3A00Z&fresh=1';
+  const first = worker.fetch(request(path), f.env);
+  await started;
+  const second = worker.fetch(request(path), f.env);
+  try {
+    const current = await worker.fetch(request('/settings'), f.env);
+    const settings = await current.json() as { revision: number };
+    const saved = await worker.fetch(request('/settings', 'PUT', {
+      ...settings, sphereLists: { health: 'life' }, auto: true, deleteRemote: false, links: {}, dismissed: [],
+    }), f.env);
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json() as { revision: number }).revision, settings.revision + 1);
+    assert.equal(requestedStart, '2026-09-30T21:00:00.000Z');
+  } finally { release(); }
+  assert.equal((await first).status, 200);
+  assert.equal((await second).status, 200);
+  assert.equal(calls, 1, 'долгий запрос истории общий для двух устройств');
+  const invalid = await worker.fetch(request('/calendar/completed?projectIds=life&startDate=invalid'), f.env);
+  assert.equal(invalid.status, 400);
+});
+
+test('выход из TickTick во время чтения архива не возвращает историю прежнего аккаунта', { timeout: 5000 }, async (t) => {
+  const f = fixture();
+  f.env.TICKTICK_MCP_URL = 'https://mcp.example/';
+  await f.storage.put('token', { access_token: 'provider-token', expiresAt: Date.now() + 3600000 });
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  let release!: () => void;
+  let entered!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  globalThis.fetch = async (_input, init) => {
+    const payload = JSON.parse(String(init?.body));
+    if (payload.method === 'initialize') return Response.json({ jsonrpc: '2.0', id: 1, result: {} });
+    if (payload.method === 'notifications/initialized') return new Response(null, { status: 202 });
+    entered(); await gate;
+    return Response.json({ jsonrpc: '2.0', id: 2, result: { structuredContent: { result: [{ id: 'private', projectId: 'life', title: 'Старая игра', status: 2 }] } } });
+  };
+  const history = worker.fetch(request('/calendar/completed?projectIds=life'), f.env);
+  await started;
+  try {
+    const disconnected = await worker.fetch(request('/disconnect', 'POST'), f.env);
+    assert.equal(disconnected.status, 200);
+  } finally { release(); }
+  const rejected = await history;
+  assert.equal(rejected.status, 409);
+  assert.equal(f.entries.has('completedCalendarHistory'), false);
+  assert.equal(f.entries.has('completedCalendarRecoveryHistory'), false);
+});

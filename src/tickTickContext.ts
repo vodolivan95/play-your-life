@@ -17,7 +17,7 @@ export type TickTickManager = {
   projects: { id: string; name: string }[];
   configure: (url: string) => Promise<void>;
   update: (patch: Partial<TickTickConnection>) => void;
-  refresh: () => Promise<void>;
+  refresh: (discardPending?: boolean) => Promise<void>;
   sync: (taskIds?: readonly string[]) => Promise<void>;
   disconnect: () => Promise<void>;
   save: () => Promise<void>;

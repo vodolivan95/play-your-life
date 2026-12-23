@@ -28,6 +28,12 @@ try {
     game.goals.push({id:'goal1',name:'Английский для путешествий',sphere:'growth',current:0,target:100,created:'2026-01-01',reward:0,rewarded:false,
       stages:[{id:'stage1',name:'Разговорная практика'}]});
     Object.assign(game.quests[0],{goalId:'goal1',stageId:'stage1',name:width===320 ? 'ДлинноеНазвание'.repeat(7) : 'Подготовить диалог для занятия'});
+    game.goals.push({...game.goals[0],id:'health1',sphere:'health',name:'Здоровый сон',
+      stages:[{id:'one',name:'План'},{id:'two',name:'Режим'}]},
+      {...game.goals[0],id:'health2',sphere:'health',name:'Питание',stages:[]});
+    for (const [id,goalId,stageId] of [['Сон','health1','one'],['Отдых','health1','two'],['Свет','health1'],['Вода','health2'],['Зарядка']]) {
+      game.quests.push({id,name:id,goalId,stageId,sphere:'health',xp:5,difficulty:'Simple',done:false});
+    }
     await context.addInitScript(s => { if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1',s); },JSON.stringify(game));
     const page = await context.newPage();
     if (width===390) {
@@ -59,6 +65,33 @@ try {
       assert.ok(await focus.locator('.gf-history').evaluate(el=>el.getBoundingClientRect().bottom <= document.querySelector('.pyl-tabbar').getBoundingClientRect().top));
       await page.screenshot({path:'work/focus-page/'+(android?'android-':'')+'history.png'});
     }
+    if (width===390 || width===1440) {
+      const field = name=>focus.getByRole('combobox',{name,exact:true});
+      const options = name=>field(name).locator('option').allTextContents();
+      const taskName = 'Задача для фокуса';
+      assert.deepEqual(await options('Проект'),['Английский для путешествий','Без проекта']);
+      await field('Сфера').selectOption('health');
+      assert.deepEqual(await options('Проект'),['Здоровый сон','Питание','Без проекта']);
+      assert.deepEqual(await options('Этап'),['План','Режим','Без этапа']);
+      assert.deepEqual(await options(taskName),['Сон']);
+      await focus.getByRole('button',{name:'Найти задачу'}).click();
+      await focus.getByLabel('Поиск задачи').fill('Отдых');
+      assert.deepEqual(await options(taskName),['Нет совпадений']);
+      assert.ok(await focus.locator('.gf-start').isDisabled());
+      await field('Этап').selectOption('two');
+      assert.equal(await focus.getByLabel('Поиск задачи').count(),0);
+      assert.deepEqual(await options(taskName),['Отдых']);
+      await field('Этап').selectOption('');
+      assert.deepEqual(await options(taskName),['Свет']);
+      await field('Проект').selectOption('health2');
+      assert.deepEqual(await options('Этап'),['Без этапа']);
+      assert.deepEqual(await options(taskName),['Вода']);
+      await field('Проект').selectOption('');
+      assert.deepEqual(await options(taskName),['Зарядка']);
+      await field('Сфера').selectOption('sport');
+      assert.ok(await focus.locator('.gf-start').isDisabled());
+      await field('Сфера').selectOption('growth');
+    }
     if (width===768) {
       await focus.locator('.gf-links button').nth(2).click();
       await page.waitForURL('**/#/goals/goal1/stages/stage1');
@@ -72,6 +105,7 @@ try {
     await focus.getByRole('button',{name:'35 мин'}).waitFor();
     assert.equal(await focus.getByRole('timer').textContent(),'35:00');
     await focus.getByRole('button',{name:'Начать фокус'}).click();
+    assert.equal(await focus.locator('.gf-task select:disabled').count(),4);
     await focus.getByRole('button',{name:'Пауза',exact:true}).click();
     await focus.getByRole('button',{name:'Продолжить',exact:true}).waitFor();
     page.once('dialog',d=>d.accept());
@@ -86,7 +120,8 @@ try {
       await page.getByPlaceholder('Созвон завтра в 10:30').fill('Отчёт по проекту');
       await page.locator('.quick-task-actions button[type=submit]').click();
       await focus.locator('option:checked').filter({hasText:'Отчёт по проекту'}).waitFor({state:'attached'});
-      assert.equal(await focus.locator('.gf-links button').count(),1);
+      const created = await page.evaluate(()=>JSON.parse(localStorage.getItem('play-your-life-v1')).quests.find(q=>q.name==='Отчёт по проекту'));
+      assert.deepEqual([created.sphere,created.goalId,created.stageId],['growth','goal1','stage1']);
       await click('Найти задачу');
       await focus.getByLabel('Поиск задачи').fill('диалог');
       assert.equal(await focus.locator('#gf-task-select option').count(),1);

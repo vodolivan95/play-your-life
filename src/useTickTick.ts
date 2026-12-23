@@ -266,6 +266,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       const byProject: Record<string, RemoteTask[]> = {};
       const availableProjects = new Set(taskProjects.map(p => p.id));
       const projectIds = new Set([...mappedProjectIds(c), ...availableProjects]);
+      if (since !== undefined) projectIds.add('inbox');
       if (calendar) {
         for (const link of Object.values(c.links)) {
           const project = link.projectId || c.projectId;
@@ -279,7 +280,9 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
           if (!Array.isArray(data?.tasks)) throw new Error('TickTick не вернул список задач.');
           byProject[projectId] = data.tasks;
         } catch (error) {
-          if (!isNotFound(error) || availableProjects.has(projectId)) throw error;
+          if (projectId === 'inbox' && !availableProjects.has(projectId)) {
+            setInboxError('TickTick не предоставил отдельную папку Inbox. Проверены остальные списки.');
+          } else if (!isNotFound(error) || availableProjects.has(projectId)) throw error;
           projectIds.delete(projectId);
         }
       }
@@ -305,7 +308,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       // Импорт — это создание единой Quest-записи, а не отдельной копии для входящих/календаря.
       const imported = importIncomingTasks(latest.current.state, c, discovered, userId ?? 'local');
       if (imported.failed) setInboxError(previous => [previous, `Не удалось загрузить задач — ${imported.failed}.`].join(' '));
-      if (since !== undefined) setRecoveryReport(`Добавлено или восстановлено связей — ${imported.imported}.`);
+      if (since !== undefined) setRecoveryReport(`Добавлено или восстановлено связей — ${imported.imported}.${imported.held.size ? ` Возможных дублей пропущено — ${imported.held.size}.` : ''}`);
       if (imported.imported) {
         onChange(imported.state);
         c = imported.connection;
@@ -318,7 +321,8 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
           } catch { setDirty(true); setInboxError('Связи не сохранены на сервере. Сохраните настройки TickTick в профиле.'); }
         }
       }
-      const fresh = incomingDefaults(imported.state, c, taskProjects, byProject);
+      const fresh = incomingDefaults(imported.state, c, taskProjects, byProject)
+        .map(item => imported.held.has(item.remote.id) ? { ...item, possibleDuplicate: true } : item);
       if (calendar) {
         const listed = new Map(Object.values(byProject).flat().map(task => [task.id, task]));
         const confirmed = new Map<string, CalendarLinkSnapshot>();

@@ -43,7 +43,7 @@ function Row({ item, state, onChange, busy, listName, scope, candidates, onAccep
   }
   return <li className="ticktick-inbox-item">
     <div className="ticktick-inbox-title"><strong>{item.remote.title}</strong>
-      {item.possibleDuplicate && <p className="ticktick-possible-duplicate" role="note">Возможный дубль: в этом списке уже есть задача с таким же названием и описанием. Проверь, что это отдельная задача, прежде чем принимать её.</p>}
+      {item.possibleDuplicate && <p className="ticktick-possible-duplicate" role="note">Возможный дубль: похожая задача уже есть в игре или в TickTick. Проверь, что это отдельная задача, прежде чем принимать её.</p>}
       <div className="ticktick-inbox-meta"><span className="ticktick-pill">Список: {listName}</span>
         <span className="ticktick-pill">{item.sphereAssigned === false ? 'Без сферы' : spheres.find(s => s.id === item.sphere)?.name}</span>
         {item.goalId && <span className="ticktick-pill">{state.goals.find(g => g.id === item.goalId)?.name}</span>}

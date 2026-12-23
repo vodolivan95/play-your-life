@@ -445,7 +445,7 @@ export function acceptIncomingTask(
     if (!local || sameRemote || !canLinkIncomingTask(local, connection, incoming)) {
       throw new Error('Эти записи уже связаны или одна из них изменилась. Обнови список.');
     }
-    const task = { ...local, tickTickSharedAt: new Date().toISOString() };
+    const task = { ...local, tickTickTaskId: incoming.remote.id, tickTickListId: incoming.projectId, tickTickSharedAt: new Date().toISOString() };
     const next = { ...state, quests: state.quests.map(item => item.id === task.id ? task : item) };
     return { state: next, task, remoteUpdate: null, connection: { ...connection, links: { ...connection.links, [task.id]: {
       remoteId: incoming.remote.id, projectId: incoming.projectId, goalId: task.goalId,
@@ -578,6 +578,11 @@ export function incomingDefaults(state: GameState, connection: TickTickConnectio
   });
 }
 
+// Сроки различают повторы. Бездатные задачи с одинаковыми именами требуют проверки.
+function duplicateKey(title: string, done: boolean, date?: string | null) {
+  return JSON.stringify([normalized(title).toLocaleLowerCase('ru'), done, date?.slice(0, 10)]);
+}
+
 export function importIncomingTasks(
   state: GameState,
   connection: TickTickConnection,
@@ -588,12 +593,30 @@ export function importIncomingTasks(
   const nextConnection: TickTickConnection = { ...connection, links: { ...connection.links } };
   let imported = 0;
   let failed = 0;
+  const held = new Set<string>();
+  const known = new Set(state.quests.map(task =>
+    duplicateKey(task.name, task.done, task.done ? task.completedAt : task.dueAt ?? task.startsAt)));
+  const candidates = new Map<string, string>();
+  for (const { remote } of incoming) {
+    const done = remote.status === 2;
+    const key = duplicateKey(remote.title, done, done ? remote.completedTime : remote.dueDate ?? remote.startDate);
+    const other = candidates.get(key);
+    if (other && other !== remote.id) held.add(other);
+    if (known.has(key) || (other && other !== remote.id)) held.add(remote.id);
+    candidates.set(key, remote.id);
+  }
   const byRemote = new Map(state.quests.filter(q => q.tickTickTaskId).map(q => [q.tickTickTaskId, q]));
   const links = new Map(Object.entries(connection.links).map(([id, link]) => [link.remoteId, id]));
   for (const item of incoming) {
     const existing = byRemote.get(item.remote.id);
     const linked = links.get(item.remote.id);
+    if (linked || existing) held.delete(item.remote.id);
     if (linked && linked !== existing?.id) continue;
+    if (!existing && held.has(item.remote.id)) continue;
+    if (existing && connection.links[existing.id] && !linked) {
+      held.add(item.remote.id);
+      continue;
+    }
     const pending = existing?.distributionStatus === 'inbox' && !existing.done && !existing.goalId && existing.sphereAssigned === false && item.sphereAssigned;
     if (existing && !pending && linked) continue;
     const before = nextState;
@@ -635,7 +658,7 @@ export function importIncomingTasks(
       failed++;
     }
   }
-  return { state: nextState, connection: nextConnection, imported, failed };
+  return { state: nextState, connection: nextConnection, imported, failed, held };
 }
 
 export function dismissIncomingTask(

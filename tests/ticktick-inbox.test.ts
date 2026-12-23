@@ -799,3 +799,20 @@ test('восстановление с октября сохраняет заве
   assert.equal(Object.keys(repeated.connection.links).length, 2);
   assert.deepEqual(incomingDefaults(result.state, result.connection, [], lists).map(i => i.remote.id), ['repeat', 'bad']);
 });
+
+test('одноимённые задачи на один день требуют разбора до создания копии', () => {
+  const { connection, state } = setup();
+  state.quests = [{ id: 'existing', name: 'Мой урок', sphere: 'english', difficulty: 'Medium', xp: 20, done: false }];
+  const tasks = { life: [
+    remote('first', { title: 'мой  Урок' }),
+    remote('other', { title: 'Другой урок', dueDate: '2026-10-12' }),
+    remote('copy', { title: 'Другой урок', dueDate: '2026-10-12' }),
+    remote('another-day', { title: 'Другой урок', dueDate: '2026-10-13' }),
+  ] };
+  const incoming = incomingDefaults(state, connection, [], tasks);
+  const r = importIncomingTasks(state, connection, incoming);
+  assert.deepEqual([...r.held].sort(), ['copy', 'first', 'other']);
+  assert.equal(r.imported, 1);
+  assert.equal(r.state.quests.length, 2);
+  assert.equal(r.state.quests[1].tickTickTaskId, 'another-day');
+});

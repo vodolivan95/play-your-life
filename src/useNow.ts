@@ -5,9 +5,17 @@ export function useNow(active: boolean): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     if (!active) return;
-    const first = setTimeout(() => setNow(new Date()), 0);
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => { clearTimeout(first); clearInterval(timer); };
+    const refresh = () => setNow(new Date());
+    const first = setTimeout(refresh, 0);
+    const timer = setInterval(refresh, 1000);
+    window.addEventListener('pageshow', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+      window.removeEventListener('pageshow', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [active]);
   return now;
 }

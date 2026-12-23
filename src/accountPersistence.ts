@@ -435,6 +435,8 @@ export class AccountSave {
       const local = recovered ?? cache;
       if (local) {
         this.revision = local.revision;
+        // При повторном офлайн-запуске сохраняем общего предка для следующего слияния.
+        this.base = recovered ? recovered.base ?? null : local.state;
         this.dirty = !!recovered;
         if (!recovered && cache) this.remember(cache.state);
         this.emit({

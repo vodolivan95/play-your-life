@@ -196,6 +196,7 @@ export function startFocus(
     if (state.focusSession.id === id) return state;
     throw new FocusBusyError(state.focusSession.taskId);
   }
+  if (state.events.some(e => e.id === focusEventId(id))) return state;
   checkMinutes(input.minutes);
   const task = state.quests.find((q) => q.id === input.taskId);
   if (!task) throw new Error('Задача не найдена.');

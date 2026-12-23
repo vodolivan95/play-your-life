@@ -20,7 +20,7 @@ export default function FocusBar({ state, onChange, onOpen }: {
   const task = state.quests.find((q) => q.id === session.taskId);
   const act = (action: (s: GameState, at: Date) => GameState) => {
     const at = new Date();
-    onChange((s) => { try { return action(s, at); } catch { return s; } });
+    onChange((s) => { try { return s.focusSession?.id === session.id ? action(s, at) : s; } catch { return s; } });
   };
   return (
     <div className="focus-bar" data-status={snap.status} role="group" aria-label="Текущая сессия фокуса">

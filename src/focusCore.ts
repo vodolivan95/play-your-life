@@ -94,12 +94,12 @@ export type FocusRecord = {
   /** Отрезки работы, мс. Пусто у записей без сессии — они целиком относятся к дню записи. */
   intervals: Interval[];
 };
-const sphereIds = new Set(spheres.map((s) => s.id));
+
 function recordOf(e: Event): FocusRecord | undefined {
   const change = e.planningChange;
   if (change?.type !== 'time' || !e.sourceId) return undefined;
   const base = {
-    id: e.id, taskId: e.sourceId, sphere: sphereIds.has(e.sphere) ? e.sphere : NO_SPHERE,
+    id: e.id, taskId: e.sourceId, sphere: spheres.some(s => s.id === e.sphere) ? e.sphere : NO_SPHERE,
     ...(e.goalId ? { goalId: e.goalId } : {}), ...(e.stageId ? { stageId: e.stageId } : {}),
   };
   const s = change.session;
@@ -124,9 +124,14 @@ export function focusRecords(state: Pick<GameState, 'events'>): FocusRecord[] {
   const cached = recordsCache.get(state.events);
   if (cached) return cached;
   const records: FocusRecord[] = [];
+  const seen = new Set<string>();
   for (const e of state.events) {
+    if (seen.has(e.id)) continue;
     const r = recordOf(e);
-    if (r) records.push(r);
+    if (r) {
+      seen.add(e.id);
+      records.push(r);
+    }
   }
   records.sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt) || a.id.localeCompare(b.id));
   recordsCache.set(state.events, records);
@@ -205,6 +210,10 @@ export function focusSlices(state: Pick<GameState, 'events'>, filter: FocusFilte
   }
   return out;
 }
+export function focusSeconds(state: Pick<GameState, 'events'>, filter: FocusFilter = {}): number {
+  return focusSlices(state, filter).reduce((sum, slice) => sum + slice.seconds, 0);
+}
+
 const taskTotalsCache = new WeakMap<Event[], Map<string, number>>();
 /** Суммарный фокус каждой задачи — один проход по истории на все карточки задач. */
 export function focusByTask(state: Pick<GameState, 'events'>): Map<string, number> {

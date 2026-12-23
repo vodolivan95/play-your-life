@@ -1,3 +1,4 @@
+import { focusSeconds, formatFocus } from '../focusCore';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, Dispatch, SetStateAction } from 'react';
 import { spheres } from '../game';
@@ -437,6 +438,7 @@ export function YearResults({
         <div>
           <p className="kr-eyebrow">ГОДОВЫЕ ИТОГИ · ЛИЧНЫЕ ЗАПИСИ</p>
           <h2 id="prv-year-title">{chosenYear}</h2>
+          <p>Фокус за год · {formatFocus(focusSeconds(state, {from: chosenYear+'-01-01', to: chosenYear+'-12-31'}))}</p>
           <p className="kr-muted">
             {writtenVictories
               ? `Записано личных результатов: ${writtenVictories}.`

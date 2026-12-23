@@ -1,4 +1,5 @@
 import type { Event, GameState, Quest } from './game.ts';
+import { focusByTask, focusSeconds, focusSlices, type FocusFilter } from './focusCore.ts';
 import { validDependencyIds } from './taskDependencies.ts';
 
 export type TaskPlanning = {
@@ -232,14 +233,14 @@ export function ambiguousMoveCount(state: GameState, id: string): number {
   return taskPlanningEvents(state, id).filter((e) => e.planningChange?.type === 'reschedule' && e.planningChange.ambiguousRepeat).length;
 }
 export function actualMinutes(state: GameState, id: string): number {
-  return taskPlanningEvents(state, id).reduce((sum, e) => sum + (e.planningChange?.type === 'time' ? e.planningChange.minutes : 0), 0);
+  return Math.round((focusByTask(state).get(id) ?? 0) / 60);
 }
 export function planningMetrics(state: GameState): Map<string, { moves: number; minutes: number }> {
   const result = new Map<string, { moves: number; minutes: number }>();
   for (const e of state.events) {
     if (!e.sourceId || !e.planningChange) continue;
     const value = result.get(e.sourceId) ?? { moves: 0, minutes: 0 };
-    if (e.planningChange.type === 'time') value.minutes += e.planningChange.minutes;
+    if (e.planningChange.type === 'time') value.minutes = actualMinutes(state, e.sourceId);
     if (e.planningChange.type === 'reschedule' && !e.planningChange.ambiguousRepeat) value.moves++;
     result.set(e.sourceId, value);
   }
@@ -379,14 +380,20 @@ export type TimeAnalytics = {
  * Задача без зафиксированного факта (0 минут) по-прежнему считается «неизвестной» и не входит
  * в расчёт точности — `actual` остаётся falsy (раздел 5.3), в расчёт не подставляется ноль.
  */
-export function timeAnalytics(state: GameState, questIds?: Iterable<string>): TimeAnalytics {
+export function timeAnalytics(state: GameState, questIds?: Iterable<string>, scope?: Pick<FocusFilter, 'goalId' | 'stageId'>): TimeAnalytics {
   const ids = questIds ? new Set(questIds) : undefined;
-  let plannedMinutes = 0, actualMinutesTotal = 0, deviationSum = 0, accuracySum = 0, tasksWithBoth = 0;
+  // После переноса задачи проект сохраняет только работу, записанную в нём.
+  const seconds = scope ? new Map<string, number>() : focusByTask(state);
+  if (scope) for (const {record, seconds: duration} of focusSlices(state, scope)) {
+    seconds.set(record.taskId, (seconds.get(record.taskId) ?? 0) + duration);
+  }
+  let total = scope ? [...seconds.values()].reduce((a,b) => a+b, 0) : 0;
+  let plannedMinutes = 0, deviationSum = 0, accuracySum = 0, tasksWithBoth = 0;
   for (const task of state.quests) {
     if (ids && !ids.has(task.id)) continue;
-    const actual = actualMinutes(state, task.id);
+    const actual = (seconds.get(task.id) ?? 0) / 60;
     if (task.estimateMinutes) plannedMinutes += task.estimateMinutes;
-    actualMinutesTotal += actual;
+    if (!scope) total += seconds.get(task.id) ?? 0;
     if (task.estimateMinutes && actual && task.done) {
       deviationSum += actual - task.estimateMinutes;
       accuracySum += Math.max(0, 1 - Math.abs(actual - task.estimateMinutes) / task.estimateMinutes);
@@ -394,7 +401,7 @@ export function timeAnalytics(state: GameState, questIds?: Iterable<string>): Ti
     }
   }
   return {
-    plannedMinutes, actualMinutes: actualMinutesTotal,
+    plannedMinutes, actualMinutes: Math.round(total / 60),
     averageDeviationMinutes: tasksWithBoth ? deviationSum / tasksWithBoth : undefined,
     planAccuracy: tasksWithBoth ? accuracySum / tasksWithBoth : undefined,
     tasksWithBoth,
@@ -419,11 +426,7 @@ export function monthlyMoves(state: GameState, month: string): { moves: number; 
 }
 /** Фактическое время, учтённое в течение календарного месяца — по дате записи, а не по дате задачи. */
 export function monthlyActualMinutes(state: GameState, month: string): number {
-  let sum = 0;
-  for (const e of state.events) {
-    if (e.planningChange?.type === 'time' && e.date.startsWith(month)) sum += e.planningChange.minutes;
-  }
-  return sum;
+  return Math.round(focusSeconds(state, { from: month + '-01', to: month + '-31' }) / 60);
 }
 /** Операция сохраняется только один раз; дневник использует существующий архив events. */
 export function addPlanningEvent(state: GameState, task: Quest, change: PlanningChange, id: string = crypto.randomUUID(), now = new Date()): GameState {

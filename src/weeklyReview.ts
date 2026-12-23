@@ -1,3 +1,4 @@
+import { focusSeconds } from './focusCore.ts';
 import type { GameState, Goal } from './game.ts';
 import { addDays, mondayOf } from './tasksCalendar.ts';
 import { planningDay, planningMetrics, validDay } from './planningData.ts';
@@ -53,13 +54,13 @@ export function weeklyReviewTotals(state: GameState, weekFrom: string, now = new
       if (plannedDay! < today) overdue++;
     }
   }
-  let moves = 0, actualMinutes = 0;
+  let moves = 0;
+  const actualMinutes = Math.round(focusSeconds(state, {from: weekFrom, to: weekTo}) / 60);
   for (const e of state.events) {
     if (!e.sourceId || !e.planningChange) continue;
     const day = planningDay(e.date);
     if (!inWeek(day)) continue;
     if (e.planningChange.type === 'reschedule' && !e.planningChange.ambiguousRepeat) moves++;
-    if (e.planningChange.type === 'time') actualMinutes += e.planningChange.minutes;
   }
   return { weekStart: weekFrom, weekEnd: weekTo, done, undone, overdue, moves, actualMinutes };
 }

@@ -78,3 +78,162 @@ body:has(.screen-focus) .pyl-menu .pyl-nav-item.active{color:#fff;background:lin
 .app-page-focus:has(.pyl-tabbar[data-compact]) .gf-today h3{margin-bottom:5px}
 }
 .app-shell.pyl-shell .main-wrap>main.screen-focus{background:radial-gradient(ellipse at 42% 26%,#0d2f50,#061930 72%);color:#eff7ff}
+
+.gf-choice {
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  min-width:0;
+  flex:1;
+  padding:6px 0 6px 10px;
+  overflow-wrap:anywhere;
+}
+.gf-choice span { flex:1; min-width:0 }
+.gf-choice select { position:absolute; inset:0; height:100%; opacity:0; cursor:pointer }
+.gf-choice:focus-within { outline:2px solid #90defd; border-radius:10px }
+.gf-links:not(:empty) { display:grid; gap:6px; padding-left:19px; margin-top:10px }
+.gf-links button {
+  position:relative;
+  display:grid;
+  grid-template-columns:38px minmax(0,1fr) 12px;
+  gap:10px;
+  text-align:left;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.24;
+  padding:4px 12px 4px 7px;
+  border-radius:13px;
+  border-color:#81b1cf66;
+  background:linear-gradient(110deg,#13395488,#05192f88 75%,#3978a026);
+}
+.gf-links button::before {
+  content:"";
+  position:absolute;
+  left:-18px;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#b3e8ff;
+  box-shadow:0 0 6px #54bafa;
+}
+.gf-links button:not(:last-child) span::before {
+  content:"";
+  position:absolute;
+  top:50%;
+  left:-15px;
+  height:calc(50% + 5px);
+  border-left:1px solid #7eb7d7;
+}
+.gf-links button:not(:first-child) span::after {
+  content:"";
+  position:absolute;
+  bottom:50%;
+  left:-15px;
+  height:calc(50% + 5px);
+  border-left:1px solid #7eb7d7;
+}
+.gf-links button::after { content:""; width:9px; height:9px; border:solid currentColor; border-width:2px 2px 0 0; transform:rotate(45deg) }
+.gf-links small { display:block; font-size:12px; color:#98defa }
+.gf-links b { display:grid; place-items:center; width:38px; height:38px; border-radius:10px; overflow:hidden; background:#174462; border:1px solid #7abbd680; box-shadow:inset 0 0 9px #80ccfa55 }
+.gf-links :is(img,.game-art) { width:100%; height:100%; object-fit:cover }
+.gf-links button:hover { border-color:#91d6f7; background-color:#204969 }
+.gf-preset-scroll { flex-wrap:wrap; overflow:visible }
+.gf-presets { align-items:flex-start }
+.gf-presets>button { margin-top:2px }
+.gf-history table { table-layout:fixed; overflow-wrap:anywhere }
+.gf-history .gf-done { display:inline-block; max-width:100% }
+.gf-dial { background:radial-gradient(circle,#05172e 25%,#092747 57%,#174167 64%,#5396c5 67%,#143554 73%); box-shadow:0 0 30px #51b2fc41,inset 0 0 18px #76caff77 }
+.gf-dial svg { filter:drop-shadow(0 0 5px #84ddff) drop-shadow(0 0 12px #499af6) }
+.gf-modes button[aria-pressed=true],.gf-presets button[aria-pressed=true],.gf-phases button[aria-pressed=true] {
+  background:linear-gradient(#489cd1,#17578e 58%,#297db1);
+  box-shadow:inset 0 0 11px #8ce2ff,0 0 10px #339cf688;
+}
+@media(min-width:1050px){
+  .glass-focus { grid-template-columns:minmax(351px, .84fr) minmax(0,1.16fr); gap:12px }
+  .gf-timer { gap:16px; padding:20px 16px }
+  .gf-task,.gf-today { padding:12px 16px }
+}
+@media(max-width:760px){
+  .gf-links button { grid-template-columns:32px minmax(0,1fr) 10px; font-size:14px }
+  .gf-links b { width:32px; height:32px }
+  .gf-links small { font-size:11px }
+  .gf-dial { width:min(100%,54vw,270px) }
+  .gf-modes button { gap:4px }
+}
+@media(prefers-reduced-motion:no-preference){
+  .glass-focus button { transition:background-color .2s,border-color .2s,box-shadow .2s }
+}
+@media(max-width:760px) {
+  .gf-choice { font-size:14px; padding-block:4px }
+  .gf-task { padding:9px 11px }
+  .gf-links:not(:empty) { gap:4px; margin-top:7px }
+  .gf-timer,.glass-focus { gap:8px }
+  .gf-dial { width:clamp(174px,100dvh - var(--pyl-tabbar-clearance) - 548px,min(56vw,280px)) }
+  .gf-actions .gf-start { min-height:48px }
+  .gf-actions .gf-reset { width:48px; height:48px }
+}
+
+/* Светлая палитра следует общей теме приложения, в том числе в открытом диалоге. */
+:root[data-theme='light'] {
+  .app-shell.pyl-shell .main-wrap>main.screen-focus {
+    background:radial-gradient(ellipse at 32% 30%,#d9edff,transparent 58%),linear-gradient(145deg,#f8fbff,#ebf3ff);
+    color:#142f53;
+  }
+  .screen-focus .page-heading h1 { color:#142f53!important }
+  .glass-focus,.gf-dialog {
+    color-scheme:light;
+    --gf-border:#bfd6ec;
+    --gf-muted:#405e80;
+    color:#132e52;
+  }
+  .gf-card,.gf-dialog {
+    background:linear-gradient(145deg,#ffffffed,#f4faffdd);
+    box-shadow:inset 0 1px 3px #fff,0 6px 21px #35669c15;
+    border-color:var(--gf-border);
+  }
+  .gf-card h3,.gf-dialog h3,.gf-history summary { color:#15375e }
+  .glass-focus button,.gf-dialog button,.gf-picker,.gf-modes {
+    color:#193f68;
+    background:linear-gradient(#fff,#eaf4ff);
+    border-color:#afcde8;
+    box-shadow:inset 0 1px 2px #fff,0 2px 6px #37649110;
+  }
+  .gf-modes { background:#e2eefb }
+  .glass-focus button:enabled:hover,.gf-dialog button:enabled:hover { border-color:#3188ce }
+  .glass-focus button[aria-pressed=true],.glass-focus .gf-start,.gf-dialog .gf-start {
+    color:white;
+    background:linear-gradient(#197dd2,#095aba);
+    border-color:#166abc;
+    box-shadow:inset 0 1px 4px #a0eaff99,0 4px 12px #1675cd33;
+  }
+  .gf-choice:focus-within { outline-color:#2173c3 }
+  .gf-links b { background:#e0efff; border-color:#9fc4e7 }
+  .gf-links small,.gf-history td:last-child { color:#1461a1 }
+  .gf-links button::before { background:#378ed4 }
+  .gf-dial {
+    background:radial-gradient(circle,#fff 30%,#edf8ff 58%,#b5e3ff 67%,#e0f3ff 73%);
+    box-shadow:0 0 30px #4ba8ff45,inset 0 0 22px #75c4ff55;
+  }
+  .gf-dial svg { filter:drop-shadow(0 0 5px #55bfff) }
+  .gf-dial circle:first-of-type,.gf-dial circle:nth-of-type(2) { stroke:#bbdbf6 }
+  .gf-dial stop:first-child { stop-color:#116ad8 }
+  .gf-dial stop:nth-child(2) { stop-color:#20b4f6 }
+  .gf-dial stop:last-child { stop-color:#1474d8 }
+  .gf-dial:after { background:white; box-shadow:0 0 7px #007bff }
+  .gf-clock small,.gf-phases span,.gf-history p,.gf-history small,.gf-dialog label { color:var(--gf-muted) }
+  .gf-metrics div,.gf-phases span,.gf-history :is(th,td) { border-color:#bfd6ec }
+  .gf-today progress::-webkit-progress-bar { background:#dbeaf8 }
+  .gf-history th { color:#224e7e; background:#e3effb }
+  .gf-history .gf-done { color:#07604d; background:#d8f8ed; border-color:#90d8bf }
+  .gf-history select,.gf-picker option,.gf-task input,.gf-dialog :is(input,textarea) {
+    background:white;
+    color:#132e52;
+    border-color:#afcde8;
+  }
+  .gf-dialog::backdrop { background:#213f6559 }
+  body:has(.screen-focus) .pyl-menu .pyl-nav-item.active { background:linear-gradient(#197dd2,#095aba) }
+}
+@media(max-width:850px) {
+  :root[data-theme='light'] .gf-timer { background:none; box-shadow:none }
+}

@@ -87,7 +87,7 @@ export default function PlanningWorkspace({ state, ownerId, today, onChange, onO
   }).sort(taskOrder === 'manual' ? () => 0 : (a, b) => Number(b.planning?.mainDay === day) - Number(a.planning?.mainDay === day)
     || Number(a.done) - Number(b.done) || (taskDay(a) ?? '9999').localeCompare(taskDay(b) ?? '9999') || a.name.localeCompare(b.name, 'ru'));
   const activeIds = selected.filter((id) => shown.some((q) => q.id === id));
-  const summary = planningSummary(state, shown, metrics);
+  const summary = planningSummary(state, shown);
   const conflicts = planningConflicts(shown);
   const mainCount = own.filter((q) => visiblePlanningTask(q) && !q.done && q.planning?.mainDay === day).length;
   const doingCount = own.filter((q) => visiblePlanningTask(q) && !q.done && q.planning?.workflow === 'doing').length;
@@ -220,7 +220,7 @@ export default function PlanningWorkspace({ state, ownerId, today, onChange, onO
     {doingCount > settings.wipLimit && <p className="pplan-warning" role="status">В работе {doingCount} задач при лимите {settings.wipLimit}. Заверши начатое перед новыми задачами.</p>}
     {days.length > 0 && <div className="pplan-grid" aria-label="Нагрузка по дням">{days.map((d) => {
       const tasks = own.filter((q) => visiblePlanningTask(q) && taskDay(q) === d);
-      const load = planningSummary(state, tasks, metrics); const capacity = availableMinutes(state, d);
+      const load = planningSummary(state, tasks); const capacity = availableMinutes(state, d);
       return <article key={d} className={`pplan-panel${load.remaining > capacity ? ' pplan-warning' : ''}`}><b>{labelDay(d)}</b><p>{tasks.filter((q) => !q.done).length} задач · {fmt(load.remaining)} / {fmt(capacity)}</p>{load.remaining > capacity && <p>План превышает доступное время на {fmt(load.remaining - capacity)}.</p>}</article>;
     })}</div>}
     <form className="pplan-row" onSubmit={(e) => { e.preventDefault(); setTaskDraft({ name: title, sphere: 'tasks', difficulty: 'Simple', dueAt: ['today', 'tomorrow'].includes(scope) ? day : undefined }); }}>

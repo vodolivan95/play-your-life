@@ -26,7 +26,7 @@
  */
 import { canonical } from './stateFingerprint.ts';
 import type { GameState } from './game.ts';
-import { normalizeFocusState } from './focusCore.ts';
+import { focusEventId, normalizeFocusState } from './focusCore.ts';
 
 /** Пути вида 'spheres.*.xp' — '*' совпадает с любым ключом словаря на этом уровне. */
 const ADDITIVE_PATHS = ['xp', 'coins', 'spheres.*.xp'];
@@ -102,7 +102,12 @@ function mergeKeyedArray(
       inLocal = localMap.get(id),
       inRemote = remoteMap.get(id);
     if (inLocal && inRemote) {
-      result.push(mergeValue(inBase, inLocal, inRemote, [...path, id]));
+      // Подтверждённая облаком сессия неделима. Смешивание сегментов двух
+      // завершений нарушило бы соответствие длительности и времени окончания.
+      if (path.length === 1 && path[0] === 'events' && id.startsWith('focus-')
+          && isPlainObject(inRemote.planningChange) && inRemote.planningChange.type === 'time') {
+        result.push(inRemote);
+      } else result.push(mergeValue(inBase, inLocal, inRemote, [...path, id]));
       continue;
     }
     // Отсутствует на одной стороне: это либо добавление (не было в base), либо удаление.
@@ -207,7 +212,13 @@ function mergeValue(base: unknown, local: unknown, remote: unknown, path: string
  */
 export function mergeStates(base: GameState, local: GameState, remote: GameState): GameState {
   const merged = mergeObject(base, local as unknown as Record<string, unknown>, remote as unknown as Record<string, unknown>, []) as unknown as GameState;
-  // Единственное место со знанием схемы: отрезки текущей сессии фокуса после слияния «как множества»
+  // У разных таймеров нельзя объединять отрезки. При одновременном запуске
+  // оставляем уже принятый сервером таймер, если его не завершили локально.
+  const a = local.focusSession, b = remote.focusSession;
+  if (a && b && a.id !== b.id) {
+    merged.focusSession = b.id === base.focusSession?.id || merged.events.some(e => e.id === focusEventId(b.id)) ? a : b;
+  }
+  // Нормализация: отрезки текущей сессии фокуса после слияния «как множества»
   // нужно упорядочить, иначе результат не пройдёт validateState() (см. normalizeFocusState).
   return normalizeFocusState(merged);
 }

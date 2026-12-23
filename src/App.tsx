@@ -986,7 +986,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             )}
             {page === 'quests' && <HabitsPage state={state} onChange={setState} ownerId={userId ?? 'local'} today={today} notify={notify} initialHabitId={pendingHabit} />}
             {(page === 'focus' || state.focusSession || focusRest) && (
-              <Suspense fallback={page === 'focus' ? <p role="status">Загрузка таймера…</p> : null}><FocusPage key={ownerId} visible={page === 'focus'} onRest={setFocusRest} created={focusCreated} state={state} onChange={setState} notify={notify} onCreate={openQuickTask} ownerId={ownerId} /></Suspense>
+              <Suspense fallback={page === 'focus' ? <p role="status">Загрузка таймера…</p> : null}><FocusPage key={ownerId} visible={page === 'focus'} onRest={setFocusRest} created={focusCreated} state={state} onChange={setState} notify={notify} onCreate={openQuickTask} ownerId={ownerId}
+                onSphere={id => { navigate('spheres'); setSelected(id); }}
+                onProject={(goalId, stageId) => {
+                  navigate('goals');
+                  setFocusedGoalId(goalId);
+                  setGoalLocation({goalId, stageId});
+                  location.hash = goalRoute(goalId, stageId);
+                }} /></Suspense>
             )}
             {state.focusSession && page !== 'focus' && (
               <Suspense fallback={null}><FocusBar state={state} onChange={setState} onOpen={setSphereTaskId} /></Suspense>

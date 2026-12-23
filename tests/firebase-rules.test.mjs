@@ -1,3 +1,5 @@
+import { startFocus, pauseFocus, resumeFocus, finishFocus, focusRecords } from '../src/focusSessions.ts';
+import { mergeStates } from '../src/stateMerge.ts';
 import assert from "node:assert/strict";
 import { firebaseSave } from "../src/firebaseSave.ts";
 import { completeQuest, reopenQuest } from "../src/game.ts";
@@ -633,4 +635,29 @@ test('Сайт и Android — два клиента, прямое чтение �
   assert.deepEqual(loaded.state.quests.map(q => q.name).sort(), ['С сайта', 'С телефона']);
   const denied = firebaseSave(env.authenticatedContext('outsider').firestore(), uid, true);
   await assertFails(denied.load(true));
+});
+
+test('Фокус — восстановление паузы на телефоне, конфликт завершений и повторный вход', async () => {
+  const uid = 'focus-sync';
+  const client = (phone = false) => firebaseSave(env.authenticatedContext(uid).firestore(), uid, phone);
+  const site = client(), phone = client(true);
+  const fresh = await site.create(newAccountGame('Фокус'));
+  const state = quickPlanningTask(fresh.state, 'Проверка', uid);
+  const taskId = state.quests[0].id;
+  const at = min => new Date(Date.UTC(2026, 5, 1, 10, min));
+  const started = startFocus(state, {taskId, minutes:25}, at(0), 'shared');
+  const paused = pauseFocus(started, at(3));
+  assert.ok(await site.save(paused, fresh.revision));
+  const base = await phone.load(true);
+  assert.deepEqual(base.state.focusSession, paused.focusSession);
+  const saved = finishFocus(resumeFocus(base.state, at(8)), {}, at(10));
+  assert.ok(await phone.save(saved, base.revision));
+  const offline = finishFocus(paused, {}, at(12));
+  assert.equal(await site.save(offline, base.revision), null);
+  const remote = await site.load();
+  const merged = mergeStates(paused, offline, remote.state);
+  assert.ok(await site.save(merged, remote.revision));
+  const restored = await client().load();
+  assert.equal(restored.state.focusSession, undefined);
+  assert.deepEqual(focusRecords(restored.state).map(r => [r.seconds,r.pausedSeconds]), [[300,300]]);
 });

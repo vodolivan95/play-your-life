@@ -436,6 +436,15 @@ test('восстановление истории ограничено выбр�
   assert.equal((await first).status, 200);
   assert.equal((await second).status, 200);
   assert.equal(calls, 1, 'долгий запрос истории общий для двух устройств');
+  // Запрос второго устройства может пройти авторизацию после записи ответа первого.
+  const burst = await worker.fetch(request(path), f.env);
+  assert.equal(burst.status, 200);
+  assert.equal(calls, 1, 'повторный свежий запрос в коротком всплеске использует тот же результат');
+  const cache = await f.storage.get<{ key: string; fetchedAt: number; fresh: boolean; items: unknown[] }>('completedCalendarRecoveryHistory');
+  assert.ok(cache);
+  await f.storage.put('completedCalendarRecoveryHistory', { ...cache, fetchedAt: Date.now() - 3000 });
+  assert.equal((await worker.fetch(request(path), f.env)).status, 200);
+  assert.equal(calls, 2, 'после короткой паузы свежий запрос действительно обновляет историю');
   const invalid = await worker.fetch(request('/calendar/completed?projectIds=life&startDate=invalid'), f.env);
   assert.equal(invalid.status, 400);
 });

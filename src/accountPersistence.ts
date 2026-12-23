@@ -15,7 +15,7 @@ export type SaveRow = { state: GameState; revision: number };
  */
 export type SaveProgress = (row: SaveRow, committed: boolean) => boolean | void;
 export interface SaveDriver {
-  load(): Promise<SaveRow | null>;
+  load(direct?: boolean): Promise<SaveRow | null>;
   create(state: GameState): Promise<SaveRow>;
   save(
     state: GameState,
@@ -338,20 +338,39 @@ export class AccountSave {
       }
     }
   }
-  async start(create: () => GameState) {
+  /** Без местной копии сначала читаем аккаунт. Пустую игру вручную не создаём. */
+  async synchronize() {
+    if (!this.active || this.current.status === 'conflict') return;
+    if (!this.current.state) {
+      if (this.current.status === 'error') await this.start();
+      return;
+    }
+    const sending = this.dirty || !!this.inFlight;
+    await this.flush();
+    if (sending && this.current.status === 'saved') await this.refresh();
+  }
+
+  async start(create?: () => GameState) {
+    if (!this.active || this.snapshot.state) return;
     const cache = this.readCache();
     this.copies = this.readDrafts();
     const recovered = this.copies[0]?.draft ?? null;
+    if (this.snapshot.status === 'error')
+      this.emit({ status: 'loading', message: 'Проверяем сохранение в облаке…' });
     this.clock = Math.max(this.clock, recovered?.savedAt ?? 0, cache?.savedAt ?? 0);
     this.sent = recovered ? [...recovered.sent] : [];
     this.dirty = false;
     try {
-      let remote = await this.driver.load();
+      let remote = await this.driver.load(!create);
       if (!this.active) return;
-      if (!remote)
-        remote = await this.driver.create(
-          recovered?.state ?? cache?.state ?? create(),
-        );
+      if (!remote) {
+        const initial = recovered?.state ?? cache?.state ?? create?.();
+        if (!initial || (!create && !recovered)) {
+          this.emit({ status: 'error', message: 'В облаке нет игры, доступного черновика на устройстве тоже нет. Ничего не отправлено.' });
+          return;
+        }
+        remote = await this.driver.create(initial);
+      }
       if (!this.active) return;
       if (!recovered) {
         this.adopt(remote);
@@ -392,7 +411,7 @@ export class AccountSave {
             message: 'Объединяем правки с обоих устройств…',
           });
           this.persistDraft();
-          void this.flush();
+          await this.flush();
           return;
         }
         this.cache(remote);
@@ -410,7 +429,7 @@ export class AccountSave {
         message: 'Отправляем сохранённые изменения…',
       });
       this.persistDraft();
-      void this.flush();
+      await this.flush();
     } catch (error) {
       if (!this.active) return;
       const local = recovered ?? cache;
@@ -421,9 +440,9 @@ export class AccountSave {
         this.emit({
           state: local.state,
           status: 'offline',
-          message: saveError(error),
+          message: saveError(error, !!recovered),
         });
-      } else this.emit({ status: 'error', message: saveError(error) });
+      } else this.emit({ status: 'error', message: saveError(error, false) });
     }
   }
   change(state: GameState) {
@@ -465,6 +484,10 @@ export class AccountSave {
         });
         return;
       }
+      if (row.revision < this.revision) {
+        this.emit({ status: 'error', message: 'В облаке более старая версия. Скачайте копию с устройства.' });
+        return;
+      }
       if (row.revision > this.revision) {
         this.adopt(row);
         this.emit({
@@ -474,8 +497,8 @@ export class AccountSave {
         });
       } else this.emit({ status: 'saved', message: SAVED_TEXT });
     } catch (error) {
-      if (this.active)
-        this.emit({ status: 'offline', message: saveError(error) });
+      if (this.active && !this.dirty && !this.inFlight)
+        this.emit({ status: 'offline', message: saveError(error, false) });
     }
   }
   flush(): Promise<void> {
@@ -595,7 +618,7 @@ export class AccountSave {
       } catch (error) {
         if (this.active) {
           this.persistDraft();
-          this.emit({ status: 'offline', message: saveError(error) });
+          this.emit({ status: 'offline', message: saveError(error, this.dirty) });
         }
         return;
       }

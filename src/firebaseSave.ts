@@ -1,19 +1,20 @@
+import { canonical } from './stateFingerprint.ts';
 import {
   deleteDoc,
   doc,
-  getDocFromServer,
+  getDocFromServer as readStream,
   runTransaction,
   serverTimestamp,
   setDoc,
 } from "firebase/firestore";
-import type { Firestore } from "firebase/firestore";
+import type { DocumentReference, Firestore } from "firebase/firestore";
 import { revisionConflictOnDenial } from './revisionConflict.ts';
 import {
   assembleFromCloud,
   cloudWrites,
   historyDocumentId,
   isCloudForm,
-  monthSignature,
+  matchesMonth,
   splitForCloud,
   unusedImages,
 } from "./cloudSplit.ts";
@@ -68,7 +69,22 @@ export function assertDocumentFits(payload: Record<string, unknown>) {
       "Сохранение в аккаунте выросло до предела Firestore (учёт наград за много лет использования). Скачайте резервную копию и сообщите об этом — часть истории нужно будет перенести в архив отдельной доработкой.",
     );
 }
-export function firebaseSave(database: Firestore, userId: string): SaveDriver {
+export function firebaseSave(database: Firestore, userId: string, preferHttps = false): SaveDriver {
+  // При недоступности Listen используем серверное чтение SDK через BatchGet.
+  // Нет чтения из кеша, обхода правил или подмены ошибки пустой игрой.
+  async function getDocFromServer(target: DocumentReference, direct = false) {
+    if (!preferHttps && !direct) {
+      try {
+        return await readStream(target);
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error &&
+          (error.code === 'unavailable' || error.code === 'deadline-exceeded'))) throw error;
+      }
+    }
+    const result = await runTransaction(database, tx => tx.get(target), { maxAttempts: 2 });
+    preferHttps = true;
+    return result;
+  }
   const ref = doc(database, "players", userId);
   const historyRef = (month: string, signature?: string) =>
     doc(
@@ -91,7 +107,7 @@ export function firebaseSave(database: Firestore, userId: string): SaveDriver {
     await Promise.all([
       ...Object.entries(stored.historyIndex ?? {}).map(async ([month, signature]) => {
         const cached = monthCache.get(month);
-        if (cached && monthSignature(cached) === signature) {
+        if (cached && matchesMonth(cached, signature)) {
           history[month] = cached;
           return;
         }
@@ -138,10 +154,10 @@ export function firebaseSave(database: Firestore, userId: string): SaveDriver {
         writes.push(
           (async () => {
             const ref = historyRef(month, signature);
-            const serialized = JSON.stringify(events);
+            const serialized = canonical(events);
             const existing = await getDocFromServer(ref);
             if (existing.exists()) {
-              if (JSON.stringify(existing.data().events) !== serialized)
+              if (canonical(existing.data().events) !== serialized)
                 throw new Error(`Архив за ${month} уже существует с другим содержимым.`);
               monthCache.set(month, events);
               return;
@@ -153,7 +169,7 @@ export function firebaseSave(database: Firestore, userId: string): SaveDriver {
               const raced = await getDocFromServer(ref);
               if (
                 !raced.exists() ||
-                JSON.stringify(raced.data().events) !== serialized
+                canonical(raced.data().events) !== serialized
               )
                 throw error;
             }
@@ -175,8 +191,8 @@ export function firebaseSave(database: Firestore, userId: string): SaveDriver {
     await Promise.all(writes);
   }
   return {
-    async load() {
-      const snapshot = await getDocFromServer(ref);
+    async load(direct = false) {
+      const snapshot = await getDocFromServer(ref, direct);
       return snapshot.exists() ? assemble(decode(snapshot.data())) : null;
     },
     async create(state) {

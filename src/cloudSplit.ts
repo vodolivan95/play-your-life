@@ -7,6 +7,7 @@
  * (`players/{uid}/images/{id}`). В основном документе остаются указатели
  * `historyIndex` и `imageRefs`. При загрузке игра собирается обратно.
  */
+import { canonical } from './stateFingerprint.ts';
 import type { Event, GameState } from './game.ts';
 import { validProjectImage } from './projectImage.ts';
 
@@ -41,8 +42,43 @@ export function fingerprint(text: string) {
 
 /** Подпись месяца: число событий и отпечаток их содержимого. */
 export function monthSignature(events: Event[]) {
+  const sorted = [...events].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  return `${events.length}-${fingerprint(canonical(sorted))}`;
+}
+
+// Ранние версии считали подпись по порядку вставки ключей. Восстанавливаем
+// известный порядок сериализации, сохраняя и все неизвестные поля.
+function ordered(value: object, order: string) {
+  const keys = order.split(' ');
+  return Object.fromEntries(Object.entries(value).sort(([a], [b]) =>
+    (keys.indexOf(a) + 1 || Infinity) - (keys.indexOf(b) + 1 || Infinity)));
+}
+
+function legacyEvent(event: Event) {
+  const planning = event.kind === 'planning';
+  const change = event.planningChange;
+  const order = change || (planning && event.sourceId && !event.goalProgress && !event.goalId)
+    ? 'id sourceId sphere title xp kind date planningChange goalId stageId'
+    : planning
+      ? 'id sphere title xp date kind goalId stageId sourceId goalProgress stageProgress'
+      : 'id sphere xp title date kind sourceId goalId stageId goalProgress stageProgress scoreBefore scoreAfter';
+  if (!change) return ordered(event, order);
+  const fields = ordered(change, 'type from to reason reasonCode direction ambiguousRepeat minutes comment session');
+  if (change.type === 'time' && change.session) {
+    fields.session = ordered(change.session, 'mode plannedSeconds focusedSeconds pausedSeconds startedAt endedAt status segments firstAction result');
+    fields.session.segments = change.session.segments.map(segment => ordered(segment, 'start end'));
+  }
+  return ordered({ ...event, planningChange: fields }, order);
+}
+
+export function matchesMonth(events: Event[], signature: string) {
+  if (monthSignature(events) === signature) return true;
   const sorted = [...events].sort((a, b) => a.id.localeCompare(b.id));
-  return `${events.length}-${fingerprint(JSON.stringify(sorted))}`;
+  const matches = (rows: object[]) =>
+    `${rows.length}-${fingerprint(JSON.stringify(rows))}` === signature;
+  return matches(sorted) || matches(JSON.parse(canonical(sorted))) ||
+    matches(sorted.map(legacyEvent)) ||
+    matches(sorted.map(event => ordered(event, 'id sphere title xp date kind sourceId goalId stageId')));
 }
 
 /** Идентификатор версии архива: параллельная запись не перезаписывает чужое содержимое. */
@@ -131,7 +167,7 @@ export function assembleFromCloud(
   const seen = new Set(events.map((e) => e.id));
   for (const [month, signature] of Object.entries(stored.historyIndex ?? {})) {
     const archived = history[month];
-    if (!archived || monthSignature(archived) !== signature) return missing();
+    if (!archived || !matchesMonth(archived, signature)) return missing();
     for (const event of archived)
       if (!seen.has(event.id)) {
         seen.add(event.id);

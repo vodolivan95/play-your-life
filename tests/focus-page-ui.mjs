@@ -30,7 +30,10 @@ try {
     Object.assign(game.quests[0],{goalId:'goal1',stageId:'stage1',name:width===320 ? 'ДлинноеНазвание'.repeat(7) : 'Подготовить диалог для занятия'});
     await context.addInitScript(s => { if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1',s); },JSON.stringify(game));
     const page = await context.newPage();
-    if (width===390) await page.clock.install();
+    if (width===390) {
+      await page.clock.install();
+      await page.addInitScript(()=>localStorage.setItem('play-your-life-home-theme','light'));
+    }
     await page.goto(url+'#focus');
     const guest = page.getByRole('button',{name:'Начать без аккаунта'});
     const focus = page.locator('.glass-focus');
@@ -42,6 +45,15 @@ try {
     await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.querySelectorAll('.glass-focus img')].map(img=>img.decode().catch(()=>{}))); });
     assert.ok(await focus.evaluate(el=>el.scrollWidth <= el.clientWidth+1));
     await page.screenshot({path:'work/focus-page/'+(android?'android-':'')+width+'.png',fullPage:true});
+    if (width===1440) {
+      assert.equal(await focus.evaluate(el=>getComputedStyle(el).colorScheme),'dark');
+      await page.locator('.dashboard-theme').getByRole('button',{name:'Светлая тема'}).click();
+      await page.screenshot({path:'work/focus-page/light-1440.png',fullPage:true});
+    }
+    if (width===390 || width===1440) {
+      assert.equal(await focus.evaluate(el=>getComputedStyle(el).colorScheme),'light');
+      assert.equal(await focus.locator('.gf-clock').evaluate(el=>getComputedStyle(el).color),'rgb(19, 46, 82)');
+    }
     if (width===390) {
       await focus.locator('.gf-history').scrollIntoViewIfNeeded();
       assert.ok(await focus.locator('.gf-history').evaluate(el=>el.getBoundingClientRect().bottom <= document.querySelector('.pyl-tabbar').getBoundingClientRect().top));
@@ -53,6 +65,7 @@ try {
     }
     if (![390,1440].includes(width)) { await context.close(); continue; }
     await focus.getByRole('button',{name:'Добавить интервал'}).click();
+    assert.equal(await focus.locator('.gf-dialog').evaluate(el=>getComputedStyle(el).colorScheme),'light');
     await page.getByLabel('Часы',{exact:true}).fill('0');
     await page.getByLabel('Минуты',{exact:true}).fill('35');
     await page.getByRole('button',{name:'Добавить в быстрый доступ'}).click();

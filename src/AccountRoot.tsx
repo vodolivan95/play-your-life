@@ -252,6 +252,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
     snapshot: SaveSnapshot;
   } | null>(null);
   const [message, setMessage] = useState(''),
+    [syncing, setSyncing] = useState(false),
     [leaving, setLeaving] = useState(false),
     [backup, setBackup] = useState<GameState | null>(null);
   useEffect(() => {
@@ -273,7 +274,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
     const sync = () => {
       if (document.visibilityState === 'hidden' || !navigator.onLine) return;
       if (engine.current.state) void engine.flush();
-      else if (engine.current.status === 'error') void start();
+      else if (engine.current.status === 'error') void engine.synchronize();
     };
     // Свернули вкладку или закрыли страницу: неотправленное уходит сразу, не ожидая паузы.
     const leave = () => {
@@ -294,8 +295,10 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
       (snap) => {
         if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
         const revision = snap.get('revision');
-        if (typeof revision === 'number' && revision > engine.knownRevision)
-          void engine.flush();
+        if (typeof revision === 'number' && revision > engine.knownRevision) {
+          if (engine.current.state) void engine.flush();
+          else if (engine.current.status === 'error') void engine.synchronize();
+        }
       },
       () => {
         /* Нет сети или доступа: сохранение продолжает работать по таймеру и при возврате на вкладку. */
@@ -346,12 +349,18 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
   const bar = (
     <div className="account-bar">
       <span>{user.email}</span>
+      <span>{import.meta.env.VITE_ANDROID_APP === 'true' ? 'Android' : 'Сайт'} · Синхронизация{unit?.engine.knownRevision ? ` · №${unit.engine.knownRevision}` : ''}</span>
       <span role="status">{unit?.snapshot.message || 'Загружаем игру…'}</span>
       {unit?.snapshot.syncedAt && <span>Последний обмен · {new Date(unit.snapshot.syncedAt).toLocaleString('ru-RU')}</span>}
-      {unit && ((!unit.snapshot.state && unit.snapshot.status === 'error') || unit.engine.pending) && (
-        <button type="button" disabled={leaving || unit.snapshot.status === 'saving'}
-          onClick={() => void unit.engine.sendToCloud()}>
-          {unit.snapshot.status === 'saving' ? 'Отправляем…' : 'Отправить в облако'}
+      {unit?.snapshot.state && unit.snapshot.status !== 'conflict' && (
+        <button type="button" disabled={leaving || syncing || unit.snapshot.status === 'saving'}
+          onClick={() => {
+            setSyncing(true);
+            void unit.engine.synchronize().finally(() => setSyncing(false));
+          }}>
+          {syncing || unit.snapshot.status === 'saving' ? 'Синхронизация…' :
+            unit.engine.pending ? 'Отправить в облако' :
+            import.meta.env.VITE_ANDROID_APP === 'true' ? 'Синхронизировать с сайтом' : 'Синхронизировать с приложением'}
         </button>
       )}
       {unit?.snapshot.state && (
@@ -390,13 +399,10 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
           {unit?.snapshot.status === 'error' && (
             <button
               className="primary-button"
-              onClick={() =>
-                void unit.engine.start(() =>
-                  newAccountGame(user.displayName || 'Игрок'),
-                )
-              }
+              disabled={syncing}
+              onClick={() => void unit.engine.synchronize()}
             >
-              Повторить загрузку
+              Загрузить из облака
             </button>
           )}
         </section>

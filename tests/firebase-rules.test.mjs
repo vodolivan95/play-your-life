@@ -617,3 +617,20 @@ test("конкурентные изменения одного архивног�
     assert.ok((await getDoc(doc(db, "players", "archive-race", "history", archiveId))).exists());
   }
 });
+
+test('Сайт и Android — два клиента, прямое чтение и обратная запись с теми же правилами', async () => {
+  const uid = 'web-phone-sync';
+  const site = firebaseSave(env.authenticatedContext(uid).firestore(), uid);
+  const phone = firebaseSave(env.authenticatedContext(uid).firestore(), uid, true);
+  const fresh = await site.create(newAccountGame('Игрок'));
+  const posted = await site.save(quickPlanningTask(fresh.state, 'С сайта', uid), fresh.revision);
+  const received = await phone.load(true);
+  assert.equal(received.revision, posted.revision);
+  assert.equal(received.state.quests[0].name, 'С сайта');
+  const sent = await phone.save(quickPlanningTask(received.state, 'С телефона', uid), received.revision);
+  const loaded = await site.load();
+  assert.equal(loaded.revision, sent.revision);
+  assert.deepEqual(loaded.state.quests.map(q => q.name).sort(), ['С сайта', 'С телефона']);
+  const denied = firebaseSave(env.authenticatedContext('outsider').firestore(), uid, true);
+  await assertFails(denied.load(true));
+});

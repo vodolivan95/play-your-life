@@ -86,3 +86,35 @@ test('живое обновление не затирает несохранён
   phone.dispose();
   pc.dispose();
 });
+
+test('после ошибки без черновика получаем сайт, отправляем с телефона и читаем обратные правки', async () => {
+  const cloud = sharedCloud();
+  const pc = new AccountSave('u', cloud, new MemoryStorage(), 'site');
+  const phone = new AccountSave('u', {
+    ...cloud,
+    async load(direct) {
+      if (!direct && !phone.current.state) throw Object.assign(Error(), { code: 'unavailable' });
+      return cloud.load();
+    },
+    async create() { throw Error('пустая игра не должна создаваться'); },
+  }, new MemoryStorage(), 'android');
+  await pc.start(factory);
+  pc.change({ ...pc.current.state!, xp: 100 });
+  await pc.synchronize();
+  await phone.start(factory);
+  assert.equal(phone.current.status, 'error');
+  assert.match(phone.current.message, /unavailable/);
+  await phone.synchronize();
+  assert.equal(phone.current.state!.xp, 100);
+  phone.change({ ...phone.current.state!, xp: 130 });
+  await phone.synchronize();
+  await pc.synchronize();
+  assert.equal(pc.current.state!.xp, 130);
+  pc.change({ ...pc.current.state!, xp: 140 });
+  await pc.synchronize();
+  await phone.synchronize();
+  assert.equal(phone.current.state!.xp, 140);
+  assert.equal(phone.knownRevision, pc.knownRevision);
+  phone.dispose();
+  pc.dispose();
+});

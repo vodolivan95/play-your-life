@@ -51,7 +51,7 @@ android {
         }
         create("parallel") {
             initWith(getByName("preview"))
-            applicationIdSuffix = ".parallel"
+            applicationIdSuffix = ".sync"
         }
         getByName("release") {
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("distribution")

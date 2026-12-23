@@ -15,6 +15,9 @@ export function saveError(error: unknown, pending = true): string {
     return error.message;
   if (code.includes('failed-precondition'))
     return 'Облачное хранилище пока недоступно. Проверьте настройку Firestore.';
-  if (!pending) return code === 'unavailable' ? 'Firestore недоступен. Повторите загрузку.' : 'Не удалось прочитать сохранение из облака. Повторите загрузку.';
+  if (!pending) {
+    const reason = /^[a-z-]{2,36}$/.test(code) ? code : 'load-failed';
+    return `Не удалось загрузить игру из Firestore (${reason}). Данные не перезаписаны.`;
+  }
   return 'Не удалось связаться с облаком. Локальные изменения ожидают отправки.';
 }

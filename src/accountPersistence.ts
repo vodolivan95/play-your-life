@@ -15,7 +15,7 @@ export type SaveRow = { state: GameState; revision: number };
  */
 export type SaveProgress = (row: SaveRow, committed: boolean) => boolean | void;
 export interface SaveDriver {
-  load(): Promise<SaveRow | null>;
+  load(direct?: boolean): Promise<SaveRow | null>;
   create(state: GameState): Promise<SaveRow>;
   save(
     state: GameState,
@@ -338,10 +338,16 @@ export class AccountSave {
       }
     }
   }
-  async sendToCloud() {
+  /** Без местной копии сначала читаем аккаунт. Пустую игру вручную не создаём. */
+  async synchronize() {
     if (!this.active || this.current.status === 'conflict') return;
-    if (this.current.state) return this.flush();
-    if (this.current.status === 'error') await this.start();
+    if (!this.current.state) {
+      if (this.current.status === 'error') await this.start();
+      return;
+    }
+    const sending = this.dirty || !!this.inFlight;
+    await this.flush();
+    if (sending && this.current.status === 'saved') await this.refresh();
   }
 
   async start(create?: () => GameState) {
@@ -349,20 +355,20 @@ export class AccountSave {
     const cache = this.readCache();
     this.copies = this.readDrafts();
     const recovered = this.copies[0]?.draft ?? null;
-    if (!create && !recovered) {
-      this.emit({ status: 'error', message: 'Не удалось прочитать черновик этого аккаунта на устройстве. Ничего не отправлено. Повторите загрузку.' });
-      return;
-    }
-    if (this.snapshot.status === 'error') this.emit({ status: 'loading', message: create ? 'Загружаем игру…' : 'Проверяем версию в облаке…' });
+    if (this.snapshot.status === 'error')
+      this.emit({ status: 'loading', message: 'Проверяем сохранение в облаке…' });
     this.clock = Math.max(this.clock, recovered?.savedAt ?? 0, cache?.savedAt ?? 0);
     this.sent = recovered ? [...recovered.sent] : [];
     this.dirty = false;
     try {
-      let remote = await this.driver.load();
+      let remote = await this.driver.load(!create);
       if (!this.active) return;
       if (!remote) {
         const initial = recovered?.state ?? cache?.state ?? create?.();
-        if (!initial) return;
+        if (!initial || (!create && !recovered)) {
+          this.emit({ status: 'error', message: 'В облаке нет игры, доступного черновика на устройстве тоже нет. Ничего не отправлено.' });
+          return;
+        }
         remote = await this.driver.create(initial);
       }
       if (!this.active) return;
@@ -478,6 +484,10 @@ export class AccountSave {
         });
         return;
       }
+      if (row.revision < this.revision) {
+        this.emit({ status: 'error', message: 'В облаке более старая версия. Скачайте копию с устройства.' });
+        return;
+      }
       if (row.revision > this.revision) {
         this.adopt(row);
         this.emit({
@@ -487,8 +497,8 @@ export class AccountSave {
         });
       } else this.emit({ status: 'saved', message: SAVED_TEXT });
     } catch (error) {
-      if (this.active)
-        this.emit({ status: 'offline', message: saveError(error, this.dirty) });
+      if (this.active && !this.dirty && !this.inFlight)
+        this.emit({ status: 'offline', message: saveError(error, false) });
     }
   }
   flush(): Promise<void> {

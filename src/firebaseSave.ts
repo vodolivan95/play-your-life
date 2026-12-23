@@ -2,12 +2,12 @@ import { canonical } from './stateFingerprint.ts';
 import {
   deleteDoc,
   doc,
-  getDocFromServer,
+  getDocFromServer as readStream,
   runTransaction,
   serverTimestamp,
   setDoc,
 } from "firebase/firestore";
-import type { Firestore } from "firebase/firestore";
+import type { DocumentReference, Firestore } from "firebase/firestore";
 import { revisionConflictOnDenial } from './revisionConflict.ts';
 import {
   assembleFromCloud,
@@ -69,7 +69,22 @@ export function assertDocumentFits(payload: Record<string, unknown>) {
       "Сохранение в аккаунте выросло до предела Firestore (учёт наград за много лет использования). Скачайте резервную копию и сообщите об этом — часть истории нужно будет перенести в архив отдельной доработкой.",
     );
 }
-export function firebaseSave(database: Firestore, userId: string): SaveDriver {
+export function firebaseSave(database: Firestore, userId: string, preferHttps = false): SaveDriver {
+  // При недоступности Listen используем серверное чтение SDK через BatchGet.
+  // Нет чтения из кеша, обхода правил или подмены ошибки пустой игрой.
+  async function getDocFromServer(target: DocumentReference, direct = false) {
+    if (!preferHttps && !direct) {
+      try {
+        return await readStream(target);
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error &&
+          (error.code === 'unavailable' || error.code === 'deadline-exceeded'))) throw error;
+      }
+    }
+    const result = await runTransaction(database, tx => tx.get(target), { maxAttempts: 2 });
+    preferHttps = true;
+    return result;
+  }
   const ref = doc(database, "players", userId);
   const historyRef = (month: string, signature?: string) =>
     doc(
@@ -176,8 +191,8 @@ export function firebaseSave(database: Firestore, userId: string): SaveDriver {
     await Promise.all(writes);
   }
   return {
-    async load() {
-      const snapshot = await getDocFromServer(ref);
+    async load(direct = false) {
+      const snapshot = await getDocFromServer(ref, direct);
       return snapshot.exists() ? assemble(decode(snapshot.data())) : null;
     },
     async create(state) {

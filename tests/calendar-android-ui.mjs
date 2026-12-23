@@ -100,6 +100,7 @@ try {
     await page.locator('footer.footer').waitFor();
     await button(nav,'Фокус').tap();
     const focus=page.locator('.pyl-focus-page');
+    await focus.getByRole('combobox',{name:'Сфера',exact:true}).selectOption('career');
     await focus.getByRole('combobox', { name: 'Задача для фокуса', exact: true }).selectOption('test-1');
     await snap('focus');
     await button(focus,'Начать фокус').tap();

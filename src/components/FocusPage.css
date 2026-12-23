@@ -92,11 +92,13 @@ body:has(.screen-focus) .pyl-menu .pyl-nav-item.active{color:#fff;background:lin
 .gf-choice span { flex:1; min-width:0 }
 .gf-choice select { position:absolute; inset:0; height:100%; opacity:0; cursor:pointer }
 .gf-choice:focus-within { outline:2px solid #90defd; border-radius:10px }
-.gf-links:not(:empty) { display:grid; gap:6px; padding-left:19px; margin-top:10px }
-.gf-links button {
+.gf-links:not(:empty) { display:grid; gap:6px; padding-left:19px; margin-bottom:10px }
+.gf-level {
   position:relative;
+  border:1px solid;
+  align-items:center;
   display:grid;
-  grid-template-columns:38px minmax(0,1fr) 12px;
+  grid-template-columns:38px minmax(0,1fr);
   gap:10px;
   text-align:left;
   white-space:normal;
@@ -107,7 +109,7 @@ body:has(.screen-focus) .pyl-menu .pyl-nav-item.active{color:#fff;background:lin
   border-color:#81b1cf66;
   background:linear-gradient(110deg,#13395488,#05192f88 75%,#3978a026);
 }
-.gf-links button::before {
+.gf-level::before {
   content:"";
   position:absolute;
   left:-18px;
@@ -117,27 +119,24 @@ body:has(.screen-focus) .pyl-menu .pyl-nav-item.active{color:#fff;background:lin
   background:#b3e8ff;
   box-shadow:0 0 6px #54bafa;
 }
-.gf-links button:not(:last-child) span::before {
+.gf-level:not(:last-child)::after {
   content:"";
   position:absolute;
   top:50%;
   left:-15px;
-  height:calc(50% + 5px);
+  height:calc(100% + 9px);
   border-left:1px solid #7eb7d7;
 }
-.gf-links button:not(:first-child) span::after {
-  content:"";
-  position:absolute;
-  bottom:50%;
-  left:-15px;
-  height:calc(50% + 5px);
-  border-left:1px solid #7eb7d7;
-}
-.gf-links button::after { content:""; width:9px; height:9px; border:solid currentColor; border-width:2px 2px 0 0; transform:rotate(45deg) }
+.glass-focus .gf-level button { min-height:0; padding:0; border:0; border-radius:10px }
+.gf-level .gf-choice { padding:0; align-self:stretch }
+.gf-level .gf-choice select { width:100% }
+.gf-level select:disabled { cursor:default }
+.gf-level option { background:#10263d }
+.gf-level::before { z-index:1 }
 .gf-links small { display:block; font-size:12px; color:#98defa }
 .gf-links b { display:grid; place-items:center; width:38px; height:38px; border-radius:10px; overflow:hidden; background:#174462; border:1px solid #7abbd680; box-shadow:inset 0 0 9px #80ccfa55 }
 .gf-links :is(img,.game-art) { width:100%; height:100%; object-fit:cover }
-.gf-links button:hover { border-color:#91d6f7; background-color:#204969 }
+.gf-level:hover { border-color:#91d6f7; background-color:#204969 }
 .gf-preset-scroll { flex-wrap:wrap; overflow:visible }
 .gf-presets { align-items:flex-start }
 .gf-presets>button { margin-top:2px }
@@ -155,7 +154,7 @@ body:has(.screen-focus) .pyl-menu .pyl-nav-item.active{color:#fff;background:lin
   .gf-task,.gf-today { padding:12px 16px }
 }
 @media(max-width:760px){
-  .gf-links button { grid-template-columns:32px minmax(0,1fr) 10px; font-size:14px }
+  .gf-level { grid-template-columns:32px minmax(0,1fr); font-size:14px }
   .gf-links b { width:32px; height:32px }
   .gf-links small { font-size:11px }
   .gf-dial { width:min(100%,54vw,270px) }
@@ -167,7 +166,7 @@ body:has(.screen-focus) .pyl-menu .pyl-nav-item.active{color:#fff;background:lin
 @media(max-width:760px) {
   .gf-choice { font-size:14px; padding-block:4px }
   .gf-task { padding:9px 11px }
-  .gf-links:not(:empty) { gap:4px; margin-top:7px }
+  .gf-links:not(:empty) { gap:4px; margin-bottom:7px }
   .gf-timer,.glass-focus { gap:8px }
   .gf-dial { width:clamp(174px,100dvh - var(--pyl-tabbar-clearance) - 548px,min(56vw,280px)) }
   .gf-actions .gf-start { min-height:48px }
@@ -193,7 +192,7 @@ body:has(.screen-focus) .pyl-menu .pyl-nav-item.active{color:#fff;background:lin
     border-color:var(--gf-border);
   }
   .gf-card h3,.gf-dialog h3,.gf-history summary { color:#15375e }
-  .glass-focus button,.gf-dialog button,.gf-picker,.gf-modes {
+  .glass-focus button,.gf-dialog button,.gf-picker,.gf-modes,.gf-level {
     color:#193f68;
     background:linear-gradient(#fff,#eaf4ff);
     border-color:#afcde8;
@@ -210,7 +209,7 @@ body:has(.screen-focus) .pyl-menu .pyl-nav-item.active{color:#fff;background:lin
   .gf-choice:focus-within { outline-color:#2173c3 }
   .gf-links b { background:#e0efff; border-color:#9fc4e7 }
   .gf-links small,.gf-history td:last-child { color:#1461a1 }
-  .gf-links button::before { background:#378ed4 }
+  .gf-level::before { background:#378ed4 }
   .gf-dial {
     background:radial-gradient(circle,#fff 30%,#edf8ff 58%,#b5e3ff 67%,#e0f3ff 73%);
     box-shadow:0 0 30px #4ba8ff45,inset 0 0 22px #75c4ff55;
@@ -226,7 +225,7 @@ body:has(.screen-focus) .pyl-menu .pyl-nav-item.active{color:#fff;background:lin
   .gf-today progress::-webkit-progress-bar { background:#dbeaf8 }
   .gf-history th { color:#224e7e; background:#e3effb }
   .gf-history .gf-done { color:#07604d; background:#d8f8ed; border-color:#90d8bf }
-  .gf-history select,.gf-picker option,.gf-task input,.gf-dialog :is(input,textarea) {
+  .gf-history select,.gf-choice option,.gf-task input,.gf-dialog :is(input,textarea) {
     background:white;
     color:#132e52;
     border-color:#afcde8;

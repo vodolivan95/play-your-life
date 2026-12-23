@@ -36,6 +36,10 @@ try {
   await page.goto(origin + '/#focus');
   await page.reload();
   const focus = page.locator('.glass-focus');
+  const sphere = focus.getByRole('combobox', { name: 'Сфера', exact: true });
+  const project = focus.getByRole('combobox', { name: 'Проект', exact: true });
+  await sphere.selectOption('tasks');
+  if (await project.isEnabled()) await project.selectOption('');
   const task = focus.getByRole('combobox', { name: 'Задача для фокуса', exact: true });
   await task.selectOption({ label: 'Задача для проверки без сети' });
   const taskId = await task.inputValue();
@@ -45,6 +49,8 @@ try {
   await page.reload();
   await focus.getByRole('button', { name: 'Продолжить' }).waitFor();
   assert.equal(await task.inputValue(), taskId);
+  assert.equal(await sphere.inputValue(), 'tasks');
+  assert.equal(await project.inputValue(), '');
   console.log('Веб-сборка запускается офлайн, локальная задача и ленивые разделы доступны.');
 } finally {
   await browser?.close();

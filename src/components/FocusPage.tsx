@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import GameArt from './GameArt';
 import { sphereAssets } from '../sphereAssets';
 import { dateKey, spheres, type GameState } from '../game';
@@ -26,14 +26,34 @@ const valid = (v: unknown): v is Preferences => {
     integer(p.short, 1, 60) && integer(p.long, 1, 120) && integer(p.cycles, 1, 12) && integer(p.goal, 1, 1440);
 };
 
-type Round = { selected:string; mode:'timer'|'stopwatch'; minutes:number; cycle:number; phase:'focus'|'break'; breakEnd?:number; breakPaused?:number; breakMinutes:number; sessionId?:string };
+type Branch = { sphere:string; goalId?:string; stageId?:string };
+type Round = { branch?:Branch; selected:string; mode:'timer'|'stopwatch'; minutes:number; cycle:number; phase:'focus'|'break'; breakEnd?:number; breakPaused?:number; breakMinutes:number; sessionId?:string };
 const initial: Round = { selected:'', mode:'timer', minutes:25, cycle:1, phase:'focus', breakMinutes:5 };
 function validRound(value: unknown): value is Round {
   const r = value as Round;
-  return !!r && typeof r.selected === 'string' && ['timer','stopwatch'].includes(r.mode) &&
+  return !!r && (r.branch === undefined || (!!r.branch && typeof r.branch.sphere === 'string' &&
+    [r.branch.goalId,r.branch.stageId].every(v => v === undefined || typeof v === 'string'))) && typeof r.selected === 'string' && ['timer','stopwatch'].includes(r.mode) &&
     ['focus','break'].includes(r.phase) && integer(r.minutes,1,180) && integer(r.cycle,1,12) &&
     integer(r.breakMinutes,1,120) && (r.breakPaused === undefined || integer(r.breakPaused,0,r.breakMinutes*60)) &&
     (r.breakEnd === undefined || integer(r.breakEnd,1,Number.MAX_SAFE_INTEGER));
+}
+
+function Level({label, items, value, empty, icon, active, onSelect, onOpen}: {
+  label:string; items:{id:string; name:string}[]; value:string; empty?:string; icon:ReactNode;
+  active:boolean; onSelect:(id:string)=>void; onOpen?:()=>void;
+}) {
+  const name = items.find(item=>item.id===value)?.name ?? empty;
+  return <div className="gf-level">
+    <button type="button" disabled={!onOpen} aria-label={'Открыть · '+name} onClick={onOpen}>{icon}</button>
+    <div className="gf-choice">
+      <span aria-hidden="true"><small>{label}</small>{name}</span>
+      <Icon name="chevronDown" size={18}/>
+      <select aria-label={label} value={value} disabled={active || !items.length} onChange={e=>onSelect(e.target.value)}>
+        {items.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+        {empty && <option value="">{empty}</option>}
+      </select>
+    </div>
+  </div>;
 }
 
 export default function FocusPage({ visible, created, onRest, state, onChange, notify, onCreate, ownerId, onSphere, onProject }: {
@@ -45,13 +65,14 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
   notify: (text: string) => void;
-  onCreate: () => void;
+  onCreate: (branch:Branch) => void;
   ownerId: string;
 }) {
   const [prefs, setPrefs] = useDeviceSetting('pyl-focus-prefs:' + ownerId, defaults, valid);
   const key = 'pyl-focus-round:' + ownerId;
   const [saved] = useState(() => readDeviceSetting(key,initial,validRound));
   const [selected, setSelected] = useState(saved.selected);
+  const [branch,setBranch] = useState(saved.branch);
   const [query,setQuery] = useState('');
   const [search,setSearch] = useState(false);
   const [previous,setPrevious] = useState(created);
@@ -76,11 +97,37 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
   const dialogRef = useRef<HTMLDialogElement>(null);
   const session = state.focusSession;
   const active = !!session;
-  const tasks = state.quests.filter(task => active ? task.id === session?.taskId : !task.done && task.name.toLowerCase().includes(query.trim().toLowerCase()));
-  const task = tasks.find(item => item.id === (session?.taskId ?? selected)) ?? (active ? undefined : tasks[0]);
-  const project = state.goals.find(g => g.id === task?.goalId);
-  const stage = project?.stages?.find(s => s.id === task?.stageId);
-  const sphere = spheres.find(s => s.id === (task?.sphere || project?.sphere));
+  const {sphere, projects, project, stages, stage, tasks, task} = useMemo(() => {
+    const available = state.quests.filter(q => session ? q.id === session.taskId : !q.done);
+    // Восстановленная или перенесённая задача определяет всю цепочку.
+    const current = available.find(q => q.id === (session?.taskId ?? selected)) ?? (!branch ? available[0] : undefined);
+    const goals = new Map(state.goals.map(g => [g.id,g]));
+    const sphereOf = (q:GameState['quests'][number]) => (q.goalId && goals.get(q.goalId)?.sphere) || q.sphere || '';
+    const sphereId = current ? sphereOf(current) : branch?.sphere ?? 'tasks';
+    const sphere = spheres.find(s=>s.id===sphereId);
+    const projects = state.goals.filter(g=>g.sphere===sphereId);
+    const goalId = current ? current.goalId : branch?.goalId;
+    const project = goalId === undefined && !current ? projects[0] : projects.find(g=>g.id===goalId);
+    const stages = project?.stages ?? [];
+    const stageId = current ? current.stageId : branch?.stageId;
+    const stage = stageId === undefined && !current ? stages[0] : stages.find(s=>s.id===stageId);
+    const term = query.trim().toLowerCase();
+    const tasks = session ? available : available.filter(q =>
+      sphereOf(q) === sphereId &&
+      (project ? q.goalId === project.id : !q.goalId || !goals.has(q.goalId)) &&
+      (stage ? q.stageId === stage.id : !stages.some(s=>s.id===q.stageId)) &&
+      q.name.toLowerCase().includes(term));
+    const task = tasks.find(q=>q.id===current?.id) ?? tasks[0];
+    return {sphere, projects, project, stages, stage, tasks, task};
+  }, [state.quests,state.goals,session,selected,branch,query]);
+
+  function chooseBranch(next:Branch) {
+    setBranch(next);
+    setSelected('');
+    setQuery('');
+    setSearch(false);
+  }
+  const scope = {sphere:sphere?.id ?? '', goalId:project?.id, stageId:stage?.id};
   const cover = project && (project.image || sphereAssets[project.sphere as keyof typeof sphereAssets]?.buildingThumbnail);
   const now = useNow(visible || active || breakEnd !== undefined);
   const snap = session ? focusSnapshot(session, now) : undefined;
@@ -97,9 +144,9 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
   useEffect(() => { if (dialog && visible) dialogRef.current?.showModal(); }, [dialog,visible]);
   useEffect(() => { onRest(rest); }, [rest,onRest]);
   useEffect(() => {
-    const round:Round = { selected,mode,minutes,cycle,phase,breakEnd,breakPaused,breakMinutes,sessionId };
+    const round:Round = { branch,selected,mode,minutes,cycle,phase,breakEnd,breakPaused,breakMinutes,sessionId };
     try { localStorage.setItem(key,JSON.stringify(round)); } catch { /* Режим без хранилища. */ }
-  },[key,selected,mode,minutes,cycle,phase,breakEnd,breakPaused,breakMinutes,sessionId]);
+  },[key,branch,selected,mode,minutes,cycle,phase,breakEnd,breakPaused,breakMinutes,sessionId]);
   const advance = useEffectEvent(() => {
     if (expiredBreak) {
       nextFocus();
@@ -182,7 +229,18 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
   return <section className="pyl-focus-page glass-focus" aria-label="Фокус">
       <div className="gf-line gf-settings"><span></span><button type="button" aria-label="Настройки фокуса" onClick={() => { setError(''); setDraft(prefs); setDialog('settings'); }}><Icon name="settings" size={22}/></button></div>
     <div className="gf-task gf-card">
-      <div className="gf-line"><label htmlFor="gf-task-select">Задача для фокуса</label><button type="button" disabled={active} onClick={onCreate}><Icon name="plus" size={18}/> Задача</button></div>
+      <div className="gf-links">
+        <Level label="Сфера" items={spheres} value={scope.sphere} active={active} empty={!sphere ? 'Без сферы' : undefined}
+          icon={sphere && <b style={{borderColor:sphere.color}}><GameArt kind={sphere.id}/></b>}
+          onOpen={sphere && (()=>onSphere(sphere.id))} onSelect={id=>chooseBranch({sphere:id})}/>
+        <Level label="Проект" items={projects} value={project?.id ?? ''} empty="Без проекта" active={active}
+          icon={<b>{cover ? <img alt="" src={cover}/> : '—'}</b>}
+          onOpen={project && (()=>onProject(project.id))} onSelect={id=>chooseBranch({sphere:scope.sphere, goalId:id})}/>
+        <Level label="Этап" items={stages} value={stage?.id ?? ''} empty="Без этапа" active={active}
+          icon={<b>{stage ? String(stages.indexOf(stage)+1).padStart(2,'0') : '—'}</b>}
+          onOpen={project && stage && (()=>onProject(project.id,stage.id))} onSelect={id=>chooseBranch({...scope,stageId:id})}/>
+      </div>
+      <div className="gf-line"><label htmlFor="gf-task-select">Задача для фокуса</label><button type="button" disabled={active || !sphere} onClick={()=>onCreate(scope)}><Icon name="plus" size={18}/> Задача</button></div>
       {search && <input type="search" aria-label="Поиск задачи" placeholder="Поиск по названию" value={query} onChange={e=>setQuery(e.target.value)}/>}
       <div className="gf-picker"><button type="button" aria-label="Найти задачу" disabled={active} aria-pressed={search} onClick={()=>{setSearch(!search);setQuery('');}}><Icon name="search" size={18}/></button>
       <div className="gf-choice">
@@ -190,22 +248,8 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
         <Icon name="chevronDown" size={18}/>
       <select id="gf-task-select" value={task?.id ?? ''} disabled={active} onChange={e => {setSelected(e.target.value); setQuery('');setSearch(false);}}>
         {!task && <option value="">{query ? 'Нет совпадений' : 'Добавьте задачу'}</option>}
-        {tasks.map(item => <option key={item.id} value={item.id}>{[item.name,state.goals.find(g=>g.id===item.goalId)?.name].filter(Boolean).join(' · ')}</option>)}
+        {tasks.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></div></div>
-      {task && <div className="gf-links">
-        {sphere && <button type="button" onClick={() => onSphere(sphere.id)}>
-          <b style={{borderColor:sphere.color}}><GameArt kind={sphere.id}/></b>
-          <span><small>Сфера</small>{sphere.name}</span>
-        </button>}
-        {project && <button type="button" onClick={() => onProject(project.id)}>
-          <b>{cover ? <img alt="" src={cover}/> : project.name.slice(0,1)}</b>
-          <span><small>Проект</small>{project.name}</span>
-        </button>}
-        {project && stage && <button type="button" onClick={() => onProject(project.id, stage.id)}>
-          <b>{String((project.stages?.indexOf(stage) ?? 0)+1).padStart(2,'0')}</b>
-          <span><small>Этап</small>{stage.name}</span>
-        </button>}
-      </div>}
     </div>
     <div className="gf-timer gf-card">
       <div className="gf-modes" role="group" aria-label="Режим">

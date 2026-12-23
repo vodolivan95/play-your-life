@@ -471,7 +471,7 @@ function Statistics({
     .filter((q) => q.goalId === goal.id && (!stageId || q.stageId === stageId))
     .map((q) => q.id);
   const postponed = postponementAnalytics(state, new Date(), scopedIds);
-  const timing = timeAnalytics(state, scopedIds);
+  const timing = timeAnalytics(state, scopedIds, {goalId: goal.id, stageId});
   const dates = data.rows.map((r) => r.date);
   const counts = Math.max(
     1,

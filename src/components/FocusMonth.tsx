@@ -74,9 +74,13 @@ export default function FocusMonth({ state, month, onOpenTask }: {
   const withTime = data.spheres.filter((s) => s.seconds > 0);
   const pickedRow = picked ? data.spheres.find((s) => s.id === picked && s.seconds > 0) : undefined;
   const detail = pickedRow ? monthFocus(state, month, { ...filter, sphere: pickedRow.id }) : null;
-  const recent: FocusRecord[] = pickedRow
-    ? [...new Set(focusSlices(state, { ...filter, sphere: pickedRow.id, from: data.days[0].day, to: data.days[data.days.length - 1].day }).map((slice) => slice.record))].slice(0, 5)
-    : [];
+  const recent = new Map<FocusRecord, number>();
+  if (pickedRow) {
+    for (const {record, seconds} of focusSlices(state, {...filter, sphere:pickedRow.id, from:data.days[0].day, to:data.days.at(-1)?.day})) {
+      if (recent.size === 5 && !recent.has(record)) break;
+      recent.set(record, (recent.get(record) ?? 0) + seconds);
+    }
+  }
   const taskExists = (id: string) => state.quests.some((q) => q.id === id);
   const taskName = (id: string) => state.quests.find((q) => q.id === id)?.name ?? 'Удалённая задача';
   const maxDay = Math.max(1, ...data.days.map((d) => d.seconds));
@@ -202,8 +206,8 @@ export default function FocusMonth({ state, month, onOpenTask }: {
               <p className="fm-chips">{detail.days.filter((d) => d.seconds > 0).map((d) => <span key={d.day}>{dayShort(d.day)} · {formatFocus(d.seconds)}</span>)}</p>
               <h4>Последние сессии</h4>
               <ul className="fm-sessions">
-                {recent.map((r) => (
-                  <li key={r.id}><span>{new Date(r.endedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}</span><span>{taskName(r.taskId)}</span><span>{focusModeLabel(r.mode)}</span><b>{formatFocus(r.seconds)}</b></li>
+                {[...recent].map(([r, seconds]) => (
+                  <li key={r.id}><span>{new Date(r.endedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}</span><span>{taskName(r.taskId)}</span><span>{focusModeLabel(r.mode)}</span><b>{formatFocus(seconds)}</b></li>
                 ))}
               </ul>
             </div>

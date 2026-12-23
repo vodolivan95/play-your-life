@@ -1,3 +1,4 @@
+import { startStopwatch, finishFocus, focusRecords } from '../src/focusSessions.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newAccountGame } from '../src/accountGame.ts';
@@ -323,4 +324,30 @@ test('Ручная отправка останавливается при кон
   assert.equal(cloud.row!.state.profile.name, 'Там');
   assert.equal(engine.current.state!.profile.name, 'Здесь');
   engine.dispose();
+});
+
+test('Офлайн-фокус переживает закрытие, после подключения объединяется с историей второго устройства один раз', async () => {
+  const storage = new MemoryStorage();
+  const base = saveTask(factory(), {id:'task',name:'Проверка',sphere:'health',difficulty:'Simple'});
+  const cloud = driver({state:base, revision:1});
+  const first = new AccountSave('player', cloud.api, storage, 'first');
+  await first.start(factory);
+  const at = (m:number) => new Date(2026, 10, 10, 12, m);
+  cloud.offline(true);
+  first.change(startStopwatch(base, {taskId:'task'}, at(0), 'phone'));
+  await first.flush();
+  assert.equal(first.current.status, 'offline');
+  first.dispose();
+  const reopened = new AccountSave('player', cloud.api, storage, 'reopened');
+  await reopened.start(factory);
+  assert.equal(reopened.current.state?.focusSession?.id, 'phone');
+  reopened.change(finishFocus(reopened.current.state!, {}, at(4)));
+  await reopened.flush();
+  cloud.replace({state:finishFocus(startStopwatch(base,{taskId:'task'},at(5),'web'),{},at(7)), revision:2});
+  cloud.offline(false);
+  await reopened.flush();
+  await reopened.synchronize();
+  assert.equal(reopened.current.status, 'saved');
+  assert.deepEqual(focusRecords(cloud.row!.state).map(r=>r.seconds), [120,240]);
+  reopened.dispose();
 });

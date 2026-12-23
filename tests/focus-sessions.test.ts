@@ -1,3 +1,5 @@
+import { weeklyReviewTotals } from '../src/weeklyReview.ts';
+import { monthlyActualMinutes, planningMetrics, timeAnalytics } from '../src/planningData.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { newAccountGame } from '../src/accountGame.ts';
@@ -417,4 +419,37 @@ test('формат времени: до часа — минуты, дальше 
   assert.equal(formatFocus(42 * 3600 + 30 * 60), '42 ч 30 мин');
   assert.equal(formatClock(24 * 60 + 59), '24:59');
   assert.equal(formatClock(3909), '1:05:09');
+});
+
+test('Секунды коротких сессий суммируются до округления, повтор события не влияет на факт', () => {
+  let s = setup();
+  const id = s.quests[0].id;
+  for (let i=0; i<3; i++) s = session(s,id,at(2026,11,10,10,i),1/3,1,'tiny'+i);
+  s = {...s, events:[s.events[0], ...s.events]};
+  assert.equal(actualMinutes(s,id),1);
+  assert.equal(planningMetrics(s).get(id)?.minutes,1);
+  assert.equal(timeAnalytics(s).actualMinutes,1);
+  assert.equal(monthlyActualMinutes(s,'2026-11'),1);
+  assert.equal(weeklyReviewTotals(s,'2026-11-09').actualMinutes,1);
+  assert.equal(startFocus(s,{taskId:id,minutes:1},at(2026,11,11),'tiny1'),s);
+});
+
+test('Граница месяца и недели делит факт, перенос задачи сохраняет историю этапа', () => {
+  let s = withProject(setup());
+  const id = s.quests[0].id;
+  const scope = {goalId:'g1', stageId:'st1'};
+  s = session(place(s,id,scope),id,at(2026,5,31,23,58),5);
+  s = place(s,id,{stageId:'st2'});
+  assert.equal(weeklyReviewTotals(s,'2026-05-25').actualMinutes,2);
+  assert.equal(monthlyActualMinutes(s,'2026-06'),3);
+  assert.equal(timeAnalytics(s,[],scope).actualMinutes,5);
+  assert.equal(timeAnalytics(s,[id],{...scope,stageId:'st2'}).actualMinutes,0);
+  assert.equal(actualMinutes(s,id),5);
+});
+
+test('Разные активные таймеры двух устройств не смешивают задачи и отрезки', () => {
+  const s = setup('А','Б');
+  const a = startStopwatch(s,{taskId:idOf(s,'А')},at(2026,11,10,9),'first');
+  const b = startFocus(s,{taskId:idOf(s,'Б'),minutes:25},at(2026,11,10,10),'second');
+  assert.deepEqual(mergeStates(s,a,b).focusSession,b.focusSession);
 });

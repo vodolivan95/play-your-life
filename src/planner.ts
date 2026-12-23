@@ -1,3 +1,4 @@
+import { focusByTask } from './focusCore.ts';
 import { dateKey, reopenQuest, syncGoalTasks } from './game.ts';
 import type { GameState, Quest } from './game.ts';
 import { progressQuest, saveCustomQuest } from './personalQuests.ts';
@@ -99,11 +100,12 @@ export function availableMinutes(state: GameState, day: string): number {
   const s = planningSettings(state);
   return s.weekdays.includes(new Date(`${day}T12:00:00`).getDay()) ? Math.floor(s.dailyMinutes * (100 - s.reservePercent) / 100) : 0;
 }
-export function planningSummary(state: GameState, quests: Quest[], metrics = planningMetrics(state)) {
+export function planningSummary(state: GameState, quests: Quest[]) {
   const active = quests.filter(visiblePlanningTask);
   const plan = active.reduce((sum, q) => sum + (q.estimateMinutes ?? 0), 0);
   const remaining = active.filter((q) => !q.done).reduce((sum, q) => sum + (q.estimateMinutes ?? 0), 0);
-  const fact = active.reduce((sum, q) => sum + (metrics.get(q.id)?.minutes ?? 0), 0);
+  const seconds = focusByTask(state);
+  const fact = Math.round(active.reduce((sum, q) => sum + (seconds.get(q.id) ?? 0), 0) / 60);
   const done = active.filter((q) => q.done).length;
   return { count: active.length, done, percent: active.length ? Math.round(done / active.length * 100) : 0,
     plan, remaining, fact, unknown: active.filter((q) => !q.done && !q.estimateMinutes).length };

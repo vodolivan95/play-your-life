@@ -5,6 +5,7 @@ import {
   actualMinutes, ambiguousMoveCount, forwardMoveCount, moveCount, planningSettings, postponeReasons, taskPlanningEvents,
 } from '../planningData';
 import type { PostponeReasonCode } from '../planningData';
+import { focusByTask, formatFocus } from '../focusCore';
 import { logTaskTime } from '../planner';
 import { updateTaskSettings } from '../taskSettings';
 import {
@@ -31,6 +32,7 @@ function historyLine(e: Event): string {
   const change = e.planningChange;
   const when = new Date(e.date).toLocaleString('ru-RU');
   if (!change) return when;
+  if (change.type === 'time' && change.session) return `${when} · ${formatFocus(change.session.focusedSeconds)}`;
   if (change.type === 'time') return `${when} · ${change.minutes} мин`;
   const from = change.from ? new Date(change.from).toLocaleString('ru-RU') : 'Без даты';
   const to = change.to ? new Date(change.to).toLocaleString('ru-RU') : 'Без даты';
@@ -124,7 +126,7 @@ export default function TaskPlanningFields({ state, task, onChange, notify, onRe
       aria-label="Плановое время, мин" onBlur={(e) => apply((s) => updateTaskSettings(s, task.id, { estimateMinutes: e.target.value ? Number(e.target.value) : null }))} /></label>
     {!task.done && <div className="twin-chips">{[5, 15, 30, 45, 60, 90].map((n) => <button key={n} type="button" aria-pressed={task.estimateMinutes === n}
       onClick={() => apply((s) => updateTaskSettings(s, task.id, { estimateMinutes: n }))}>{n} мин</button>)}</div>}
-    <p>Учтено фактически: {actualMinutes(state, task.id)} мин{task.estimateMinutes && actualMinutes(state, task.id)
+    <p>Учтено фактически: {formatFocus(focusByTask(state).get(task.id) ?? 0)}{task.estimateMinutes && actualMinutes(state, task.id)
       ? ` (план ${task.estimateMinutes} мин, отклонение ${actualMinutes(state, task.id) - task.estimateMinutes >= 0 ? '+' : ''}${actualMinutes(state, task.id) - task.estimateMinutes} мин)` : ''}</p>
     <form className="twin-inline" onSubmit={(e) => { e.preventDefault(); const value = Number(minutes); const actionId = crypto.randomUUID(); apply((s) => logTaskTime(s, task.id, value, ownerId, actionId)); setMinutes(''); }}>
       <input type="number" min={1} max={43200} step={1} required value={minutes} aria-label="Добавить фактическое время, мин" placeholder="Фактические минуты" onChange={(e) => setMinutes(e.target.value)} />

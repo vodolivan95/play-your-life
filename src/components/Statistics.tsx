@@ -1,3 +1,4 @@
+import { focusSeconds, formatFocus } from '../focusCore';
 import { useState } from 'react';
 import GameArt from './GameArt';
 import LifeScoreChart from './LifeScoreChart';
@@ -79,6 +80,7 @@ export default function Statistics({
     previousEvents.filter((e) => e.kind === 'quest').length;
   return (
     <div className={`statistics-view ${compact ? 'compact-statistics' : ''}`}>
+      <p>Фокус · {formatFocus(focusSeconds(state, {from: dateKey(start), to: dateKey(now)}))}</p>
       <div className="page-toolbar">
         <div className="tabs">
           {[

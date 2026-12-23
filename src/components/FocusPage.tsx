@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { dateKey, type GameState } from '../game';
+import GameArt from './GameArt';
+import { sphereAssets } from '../sphereAssets';
+import { dateKey, spheres, type GameState } from '../game';
 import {
   dayFocus, discardFocus, finishFocus, focusSnapshot, formatClock,
   formatFocus, pauseFocus, resumeFocus, startFocus, startStopwatch, FOCUS_CUSTOM_MINUTES,
@@ -34,7 +36,9 @@ function validRound(value: unknown): value is Round {
     (r.breakEnd === undefined || integer(r.breakEnd,1,Number.MAX_SAFE_INTEGER));
 }
 
-export default function FocusPage({ visible, created, onRest, state, onChange, notify, onCreate, ownerId }: {
+export default function FocusPage({ visible, created, onRest, state, onChange, notify, onCreate, ownerId, onSphere, onProject }: {
+  onSphere: (id:string) => void;
+  onProject: (id:string, stage?:string) => void;
   visible: boolean;
   created: string;
   onRest: (value:boolean) => void;
@@ -57,9 +61,9 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
   const [mode, setMode] = useState(saved.mode);
   const [minutes, setMinutes] = useState(saved.minutes);
   const [cycle, setCycle] = useState(Math.min(saved.cycle,prefs.cycles));
-  const [phase, setPhase] = useState(saved.phase);
-  const [breakEnd, setBreakEnd] = useState(saved.breakEnd);
-  const [breakPaused, setBreakPaused] = useState(saved.breakPaused);
+  const [phase, setPhase] = useState<Round['phase']>(state.focusSession ? 'focus' : saved.phase);
+  const [breakEnd, setBreakEnd] = useState(state.focusSession ? undefined : saved.breakEnd);
+  const [breakPaused, setBreakPaused] = useState(state.focusSession ? undefined : saved.breakPaused);
   const [breakMinutes, setBreakMinutes] = useState(saved.breakMinutes);
   const [sessionId,setSessionId] = useState(saved.sessionId);
   const [error,setError] = useState('');
@@ -74,6 +78,10 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
   const active = !!session;
   const tasks = state.quests.filter(task => active ? task.id === session?.taskId : !task.done && task.name.toLowerCase().includes(query.trim().toLowerCase()));
   const task = tasks.find(item => item.id === (session?.taskId ?? selected)) ?? (active ? undefined : tasks[0]);
+  const project = state.goals.find(g => g.id === task?.goalId);
+  const stage = project?.stages?.find(s => s.id === task?.stageId);
+  const sphere = spheres.find(s => s.id === (task?.sphere || project?.sphere));
+  const cover = project && (project.image || sphereAssets[project.sphere as keyof typeof sphereAssets]?.buildingThumbnail);
   const now = useNow(visible || active || breakEnd !== undefined);
   const snap = session ? focusSnapshot(session, now) : undefined;
   const stopwatch = session ? snap?.stopwatch : mode === 'stopwatch';
@@ -83,7 +91,7 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
   const seconds = snap ? (snap.stopwatch ? snap.focusedSeconds : snap.remainingSeconds) : rest ? breakSeconds : stopwatch ? 0 : minutes * 60;
   const ratio = snap ? (snap.stopwatch ? (snap.focusedSeconds % 60) / 60 : snap.remainingSeconds / snap.plannedSeconds) : rest ? breakSeconds / (breakMinutes * 60) : stopwatch ? 0 : 1;
   const today = visible ? dayFocus(state, dateKey(now)) : {sessions:0,totalSeconds:0};
-  const progress = Math.min(100, Math.round(today.totalSeconds / (prefs.goal * 60) * 100));
+  const progress = Math.min(100, Math.floor(today.totalSeconds / (prefs.goal * 60) * 100));
   const signal = expiredBreak ? 'rest:'+breakEnd : snap?.status === 'expired' && session?.id === sessionId ? 'work:'+sessionId : '';
   const unlock = useFocusSignals(prefs, snap?.status === 'active' || (rest && !!breakEnd && !expiredBreak), signal, ownerId);
   useEffect(() => { if (dialog && visible) dialogRef.current?.showModal(); }, [dialog,visible]);
@@ -129,8 +137,8 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
       else { if (task) setSelected(task.id); setBreakEnd(Date.now() + (breakPaused ?? breakMinutes * 60) * 1000); setBreakPaused(undefined); }
       return;
     }
-    if (snap?.status === 'active') { run(s => pauseFocus(s, at)); return; }
-    if (snap?.status === 'paused') { run(s => resumeFocus(s, at)); return; }
+    if (snap?.status === 'active') { run(s => s.focusSession?.id === session?.id ? pauseFocus(s, at) : s); return; }
+    if (snap?.status === 'paused') { run(s => s.focusSession?.id === session?.id ? resumeFocus(s, at) : s); return; }
     if (snap?.status === 'expired') { setError(''); setResult(''); setDialog('finish'); return; }
     if (!task) { notify('Добавьте задачу для начала фокуса.'); return; }
     begin(task.id);
@@ -177,10 +185,27 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
       <div className="gf-line"><label htmlFor="gf-task-select">Задача для фокуса</label><button type="button" disabled={active} onClick={onCreate}><Icon name="plus" size={18}/> Задача</button></div>
       {search && <input type="search" aria-label="Поиск задачи" placeholder="Поиск по названию" value={query} onChange={e=>setQuery(e.target.value)}/>}
       <div className="gf-picker"><button type="button" aria-label="Найти задачу" disabled={active} aria-pressed={search} onClick={()=>{setSearch(!search);setQuery('');}}><Icon name="search" size={18}/></button>
+      <div className="gf-choice">
+        <span aria-hidden="true">{task?.name ?? (query ? 'Нет совпадений' : 'Добавьте задачу')}</span>
+        <Icon name="chevronDown" size={18}/>
       <select id="gf-task-select" value={task?.id ?? ''} disabled={active} onChange={e => {setSelected(e.target.value); setQuery('');setSearch(false);}}>
         {!task && <option value="">{query ? 'Нет совпадений' : 'Добавьте задачу'}</option>}
         {tasks.map(item => <option key={item.id} value={item.id}>{[item.name,state.goals.find(g=>g.id===item.goalId)?.name].filter(Boolean).join(' · ')}</option>)}
-      </select></div>
+      </select></div></div>
+      {task && <div className="gf-links">
+        {sphere && <button type="button" onClick={() => onSphere(sphere.id)}>
+          <b style={{borderColor:sphere.color}}><GameArt kind={sphere.id}/></b>
+          <span><small>Сфера</small>{sphere.name}</span>
+        </button>}
+        {project && <button type="button" onClick={() => onProject(project.id)}>
+          <b>{cover ? <img alt="" src={cover}/> : project.name.slice(0,1)}</b>
+          <span><small>Проект</small>{project.name}</span>
+        </button>}
+        {project && stage && <button type="button" onClick={() => onProject(project.id, stage.id)}>
+          <b>{String((project.stages?.indexOf(stage) ?? 0)+1).padStart(2,'0')}</b>
+          <span><small>Этап</small>{stage.name}</span>
+        </button>}
+      </div>}
     </div>
     <div className="gf-timer gf-card">
       <div className="gf-modes" role="group" aria-label="Режим">
@@ -193,10 +218,10 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
         <div className={'gf-clock'+(seconds>=3600?' gf-hours':'')}><BrandLogo size={76} decorative/><strong role="timer" aria-live="off">{formatClock(seconds).padStart(seconds>=3600 ? 8 : 5, '0')}</strong><span>{rest ? 'Время перерыва' : stopwatch ? 'Секундомер' : 'Время фокуса'}</span><small>{snap?.status === 'paused' ? 'На паузе' : snap?.status === 'expired' || expiredBreak ? 'Время вышло' : ''}</small></div>
       </div>
       {!stopwatch && <div className="gf-phases"><button type="button" disabled={active} aria-pressed={!rest} onClick={() => { if (rest) nextFocus(); }}>Фокус</button><button type="button" disabled={active} aria-pressed={rest} onClick={() => { if (rest) return; setPhase('break'); setBreakMinutes(cycle >= prefs.cycles ? prefs.long : prefs.short); resetBreak(); }}>Перерыв</button><span>{cycle} из {prefs.cycles}</span></div>}
-      <div className="gf-actions"><button type="button" className="gf-start" disabled={!active && !rest && !task} onClick={start}><Icon name="playFill" size={23}/>{action}</button><button type="button" className="gf-reset" aria-label={active ? 'Отменить без учёта' : 'Сбросить'} onClick={reset}><Icon name="history" size={25}/></button></div>
+      <div className="gf-actions"><button type="button" className="gf-start" disabled={!active && !rest && !task} onClick={start}>{action === 'Пауза' ? <span aria-hidden="true">Ⅱ</span> : <Icon name="playFill" size={23}/>}{action}</button><button type="button" className="gf-reset" aria-label={active ? 'Отменить без учёта' : 'Сбросить'} onClick={reset}><Icon name="history" size={25}/></button></div>
       {active && snap?.status !== 'expired' && <button type="button" onClick={() => { setError(''); setResult(''); setDialog('finish'); }}>Завершить сессию</button>}
     </div>
-    <div className="gf-today gf-card"><h3><Icon name="statistics" size={22}/> Сегодня</h3><div className="gf-metrics"><div><strong>{today.sessions}</strong><span>сессии</span></div><div><strong>{Math.floor(today.totalSeconds / 60)}</strong><span>мин</span></div><div><span>Цель</span><strong>{progress}%</strong></div></div><progress value={progress} max={100} aria-label="Дневная цель"/></div>
+    <div className="gf-today gf-card"><h3><Icon name="statistics" size={22}/> Сегодня</h3><div className="gf-metrics"><div><strong>{today.sessions}</strong><span>сессии</span></div><div><strong>{today.totalSeconds > 0 && today.totalSeconds < 60 ? '< 1' : Math.round(today.totalSeconds / 60)}</strong><span>мин</span></div><div><span>Цель</span><strong>{progress}%</strong></div></div><progress value={progress} max={100} aria-label="Дневная цель"/></div>
     <FocusHistory state={state} today={dateKey(now)} goal={prefs.goal}/>
     {dialog && <dialog aria-labelledby="gf-dialog-title" ref={dialogRef} className="gf-dialog" onCancel={() => setDialog(undefined)} onClose={() => setDialog(undefined)}>
       <div className="gf-line"><h3 id="gf-dialog-title">{dialog === 'duration' ? 'Своё время фокуса' : dialog === 'settings' ? 'Настройки фокуса' : 'Завершить сессию'}</h3><button type="button" aria-label="Закрыть" onClick={() => setDialog(undefined)}><Icon name="close"/></button></div>

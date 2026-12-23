@@ -661,3 +661,32 @@ test('Фокус — восстановление паузы на телефон
   assert.equal(restored.state.focusSession, undefined);
   assert.deepEqual(focusRecords(restored.state).map(r => [r.seconds,r.pausedSeconds]), [[300,300]]);
 });
+
+
+test('импорт завершённой истории TickTick с сайта сохраняется в Firebase и читается на Android без начисления наград', async () => {
+  const uid = 'history-ticktick';
+  const site = firebaseSave(env.authenticatedContext(uid).firestore(), uid);
+  const phone = firebaseSave(env.authenticatedContext(uid).firestore(), uid, true);
+  const initial = await site.create(newAccountGame('Игрок'));
+  const { importIncomingTasks } = await import('../src/ticktickInbox.ts');
+  const { newConnection } = await import('../src/ticktick.ts');
+  const connection = newConnection('https://bridge.example');
+  const incoming = [1, 2, 3].map(i => ({
+    remote: { id: 'history-' + i, projectId: 'list', title: 'История ' + i,
+      status: 2, createdTime: '2026-10-01T10:00:00+0300', completedTime: '2026-10-02T12:00:00+0300' },
+    projectId: 'list', sphere: 'health', sphereAssigned: true,
+  }));
+  const restored = importIncomingTasks(initial.state, connection, incoming, uid);
+  assert.equal(restored.imported, 3);
+  const written = await site.save(restored.state, initial.revision);
+  assert.ok(written);
+  const actual = await phone.load(true);
+  assert.equal(actual.state.quests.filter(q => q.tickTickHistoryImported && q.done).length, 3);
+  assert.equal(actual.state.coins, initial.state.coins);
+  assert.equal(actual.state.xp, initial.state.xp);
+  assert.equal(actual.state.completed, initial.state.completed);
+  assert.deepEqual(actual.state.coinTransactions ?? [], initial.state.coinTransactions ?? []);
+  const stored = (await getDoc(doc(env.authenticatedContext(uid).firestore(), 'players', uid))).data();
+  assert.ok(actual.state.quests.every(q => stored.economyRecords['quest:' + q.id].completed));
+  assert.equal(importIncomingTasks(actual.state, restored.connection, incoming, uid).imported, 0);
+});

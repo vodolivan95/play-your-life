@@ -59,6 +59,7 @@ export function validQuestExtension(q: Record<string, unknown>) {
     (q.virtualRewardId === undefined ||
       virtualRewards.some((i) => i.id === q.virtualRewardId)) &&
     (q.tickTickSync === undefined || q.tickTickSync === false) &&
+    (q.tickTickHistoryImported === undefined || bool(q.tickTickHistoryImported)) &&
     (q.tickTickRepeatFlag === undefined ||
       (text(q.tickTickRepeatFlag) &&
         String(q.tickTickRepeatFlag).length <= 200)) &&

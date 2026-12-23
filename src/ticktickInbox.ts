@@ -654,9 +654,11 @@ export function importIncomingTasks(
         nextState = saveTask(nextState, input, { allowOutsidePlanRange: true });
         if (!existing && item.remote.status === 2 && item.remote.completedTime) {
           const completedAt = new Date(item.remote.completedTime).toISOString();
+          const created = Date.parse(item.remote.createdTime ?? '');
           nextState = { ...nextState, quests: nextState.quests.map(q => q.id !== id ? q : {
-            ...q, done: true, completedAt, rewardLocked: true, rewardClaimed: true, distributionStatus: 'distributed',
-            createdAt: item.remote.createdTime || completedAt,
+            ...q, done: true, completedAt, rewardLocked: true, rewardClaimed: true,
+            rewardClaimedAt: completedAt, tickTickHistoryImported: true, distributionStatus: 'distributed',
+            createdAt: Number.isFinite(created) ? new Date(created).toISOString() : completedAt,
           }) };
           if (item.goalId) nextState = syncGoalTasks(nextState, item.goalId);
         }

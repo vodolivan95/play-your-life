@@ -338,20 +338,33 @@ export class AccountSave {
       }
     }
   }
-  async start(create: () => GameState) {
+  async sendToCloud() {
+    if (!this.active || this.current.status === 'conflict') return;
+    if (this.current.state) return this.flush();
+    if (this.current.status === 'error') await this.start();
+  }
+
+  async start(create?: () => GameState) {
+    if (!this.active || this.snapshot.state) return;
     const cache = this.readCache();
     this.copies = this.readDrafts();
     const recovered = this.copies[0]?.draft ?? null;
+    if (!create && !recovered) {
+      this.emit({ status: 'error', message: 'Не удалось прочитать черновик этого аккаунта на устройстве. Ничего не отправлено. Повторите загрузку.' });
+      return;
+    }
+    if (this.snapshot.status === 'error') this.emit({ status: 'loading', message: create ? 'Загружаем игру…' : 'Проверяем версию в облаке…' });
     this.clock = Math.max(this.clock, recovered?.savedAt ?? 0, cache?.savedAt ?? 0);
     this.sent = recovered ? [...recovered.sent] : [];
     this.dirty = false;
     try {
       let remote = await this.driver.load();
       if (!this.active) return;
-      if (!remote)
-        remote = await this.driver.create(
-          recovered?.state ?? cache?.state ?? create(),
-        );
+      if (!remote) {
+        const initial = recovered?.state ?? cache?.state ?? create?.();
+        if (!initial) return;
+        remote = await this.driver.create(initial);
+      }
       if (!this.active) return;
       if (!recovered) {
         this.adopt(remote);
@@ -392,7 +405,7 @@ export class AccountSave {
             message: 'Объединяем правки с обоих устройств…',
           });
           this.persistDraft();
-          void this.flush();
+          await this.flush();
           return;
         }
         this.cache(remote);
@@ -410,7 +423,7 @@ export class AccountSave {
         message: 'Отправляем сохранённые изменения…',
       });
       this.persistDraft();
-      void this.flush();
+      await this.flush();
     } catch (error) {
       if (!this.active) return;
       const local = recovered ?? cache;
@@ -421,9 +434,9 @@ export class AccountSave {
         this.emit({
           state: local.state,
           status: 'offline',
-          message: saveError(error),
+          message: saveError(error, !!recovered),
         });
-      } else this.emit({ status: 'error', message: saveError(error) });
+      } else this.emit({ status: 'error', message: saveError(error, false) });
     }
   }
   change(state: GameState) {
@@ -475,7 +488,7 @@ export class AccountSave {
       } else this.emit({ status: 'saved', message: SAVED_TEXT });
     } catch (error) {
       if (this.active)
-        this.emit({ status: 'offline', message: saveError(error) });
+        this.emit({ status: 'offline', message: saveError(error, this.dirty) });
     }
   }
   flush(): Promise<void> {
@@ -595,7 +608,7 @@ export class AccountSave {
       } catch (error) {
         if (this.active) {
           this.persistDraft();
-          this.emit({ status: 'offline', message: saveError(error) });
+          this.emit({ status: 'offline', message: saveError(error, this.dirty) });
         }
         return;
       }

@@ -1,3 +1,4 @@
+import { canonical } from './stateFingerprint.ts';
 import {
   deleteDoc,
   doc,
@@ -13,7 +14,7 @@ import {
   cloudWrites,
   historyDocumentId,
   isCloudForm,
-  monthSignature,
+  matchesMonth,
   splitForCloud,
   unusedImages,
 } from "./cloudSplit.ts";
@@ -91,7 +92,7 @@ export function firebaseSave(database: Firestore, userId: string): SaveDriver {
     await Promise.all([
       ...Object.entries(stored.historyIndex ?? {}).map(async ([month, signature]) => {
         const cached = monthCache.get(month);
-        if (cached && monthSignature(cached) === signature) {
+        if (cached && matchesMonth(cached, signature)) {
           history[month] = cached;
           return;
         }
@@ -138,10 +139,10 @@ export function firebaseSave(database: Firestore, userId: string): SaveDriver {
         writes.push(
           (async () => {
             const ref = historyRef(month, signature);
-            const serialized = JSON.stringify(events);
+            const serialized = canonical(events);
             const existing = await getDocFromServer(ref);
             if (existing.exists()) {
-              if (JSON.stringify(existing.data().events) !== serialized)
+              if (canonical(existing.data().events) !== serialized)
                 throw new Error(`Архив за ${month} уже существует с другим содержимым.`);
               monthCache.set(month, events);
               return;
@@ -153,7 +154,7 @@ export function firebaseSave(database: Firestore, userId: string): SaveDriver {
               const raced = await getDocFromServer(ref);
               if (
                 !raced.exists() ||
-                JSON.stringify(raced.data().events) !== serialized
+                canonical(raced.data().events) !== serialized
               )
                 throw error;
             }

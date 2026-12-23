@@ -269,3 +269,58 @@ test('завершившийся запрос старого аккаунта н
   assert.equal(notifications, 0);
   assert.equal(a.current.state, null);
 });
+
+test('Отправить в облако: после сбоя отправляет правку и ждёт подтверждения', async () => {
+  const storage = new MemoryStorage();
+  const cloud = driver();
+  const engine = new AccountSave('me', cloud.api, storage);
+  await engine.start(factory);
+  cloud.offline(true);
+  engine.change({ ...engine.current.state!, xp: 15 });
+  await engine.sendToCloud();
+  assert.equal(engine.current.status, 'offline');
+  assert.equal(cloud.row!.state.xp, 0);
+  assert.ok(engine.pending);
+  cloud.offline(false);
+  await Promise.all([engine.sendToCloud(), engine.sendToCloud()]);
+  assert.equal(cloud.row!.state.xp, 15);
+  assert.equal(cloud.row!.revision, 2);
+  assert.equal(engine.current.status, 'saved');
+  assert.equal(engine.pending, false);
+  engine.dispose();
+});
+
+test('Отправка с экрана ошибки игнорирует чужую и битую копии, перечитывает свой черновик', async () => {
+  const storage = new MemoryStorage();
+  const cloud = driver();
+  const engine = new AccountSave('me', cloud.api, storage);
+  cloud.offline(true);
+  await engine.start(factory);
+  cloud.offline(false);
+  const draft = { userId: 'me', revision: 1, savedAt: 123, state: { ...factory(), xp: 14 } };
+  storage.setItem('play-your-life-account:me:draft:other', JSON.stringify({ ...draft, userId: 'other' }));
+  storage.setItem('play-your-life-account:me:draft:broken', '{');
+  await engine.sendToCloud();
+  assert.match(engine.current.message, /Ничего не отправлено/);
+  assert.equal(cloud.row, null);
+  cloud.replace({ state: factory(), revision: 1 });
+  storage.setItem('play-your-life-account:me:draft:valid', JSON.stringify(draft));
+  await engine.sendToCloud();
+  assert.equal(engine.current.status, 'saved');
+  assert.equal(cloud.row?.state.xp, 14);
+  engine.dispose();
+});
+
+test('Ручная отправка останавливается при конфликте', async () => {
+  const cloud = driver();
+  const engine = new AccountSave('me', cloud.api, new MemoryStorage());
+  await engine.start(factory);
+  engine.change({ ...factory(), profile: { ...factory().profile, name: 'Здесь' } });
+  cloud.replace({ state: unmergeable(newAccountGame('Там')), revision: 2 });
+  await engine.sendToCloud();
+  await engine.sendToCloud();
+  assert.equal(engine.current.status, 'conflict');
+  assert.equal(cloud.row!.state.profile.name, 'Там');
+  assert.equal(engine.current.state!.profile.name, 'Здесь');
+  engine.dispose();
+});

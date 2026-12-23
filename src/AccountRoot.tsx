@@ -348,6 +348,12 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
       <span>{user.email}</span>
       <span role="status">{unit?.snapshot.message || 'Загружаем игру…'}</span>
       {unit?.snapshot.syncedAt && <span>Последний обмен · {new Date(unit.snapshot.syncedAt).toLocaleString('ru-RU')}</span>}
+      {unit && ((!unit.snapshot.state && unit.snapshot.status === 'error') || unit.engine.pending) && (
+        <button type="button" disabled={leaving || unit.snapshot.status === 'saving'}
+          onClick={() => void unit.engine.sendToCloud()}>
+          {unit.snapshot.status === 'saving' ? 'Отправляем…' : 'Отправить в облако'}
+        </button>
+      )}
       {unit?.snapshot.state && (
         <button
           onClick={() => {

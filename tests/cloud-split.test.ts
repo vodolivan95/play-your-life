@@ -1,3 +1,5 @@
+import { canonical } from '../src/stateFingerprint.ts';
+import { fingerprint, matchesMonth } from '../src/cloudSplit.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -135,4 +137,29 @@ test('разные версии истории месяца получают р�
   const id2 = historyDocumentId('2026-06', monthSignature(second));
   assert.notEqual(id1, id2);
   assert.match(id1, /^2026-06-1-[0-9a-f]{8}$/);
+});
+
+test('Firestore меняет порядок полей, но архив и прежняя подпись остаются проверяемыми', () => {
+  const full = game();
+  const old = { id: 'old', sphere: 'sport', xp: 10, title: 'Задача', date: event('old', 100).date, kind: 'quest' as const, sourceId: 'one' };
+  full.events = [old];
+  const part = splitForCloud(full, now);
+  const sorted = JSON.parse(canonical(part.history));
+  const month = Object.keys(sorted)[0];
+  assert.notEqual(JSON.stringify(sorted[month]), JSON.stringify([old]));
+  assert.equal(monthSignature(sorted[month]), monthSignature([old]));
+  assert.deepEqual(assembleFromCloud(part.stored, sorted, part.images), full);
+  part.stored.historyIndex![month] = '1-' + fingerprint(JSON.stringify([old]));
+  assert.deepEqual(assembleFromCloud(part.stored, sorted, part.images), full);
+  sorted[month][0].xp++;
+  assert.throws(() => assembleFromCloud(part.stored, sorted, part.images));
+});
+
+test('Вложенные поля истории времени проверяются и для старой подписи', () => {
+  const record: Event = { id: 'a', sourceId: 'q', sphere: 'sport', title: 'Учёт', xp: 0, kind: 'planning', date: now.toISOString(), planningChange: { type: 'time', minutes: 25 } };
+  const sorted = JSON.parse(canonical([record]));
+  const legacy = '1-' + fingerprint(JSON.stringify([record]));
+  assert.ok(matchesMonth(sorted, legacy));
+  sorted[0].planningChange.minutes = 26;
+  assert.ok(!matchesMonth(sorted, legacy));
 });

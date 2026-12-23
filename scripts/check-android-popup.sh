@@ -39,7 +39,7 @@ adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell input keyevent KEYCODE_HOME
-app=life.playyourlife.android
+app=life.playyourlife.android.website
 adb install android/app/build/outputs/apk/preview/app-preview.apk
 adb install -t android/app/build/outputs/apk/androidTest/preview/app-preview-androidTest.apk
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
@@ -48,7 +48,7 @@ for mode in yes no; do
   if [[ "$mode" == yes ]]; then permission=allow; else permission=deny; fi
   adb shell appops set "$app" SYSTEM_ALERT_WINDOW "$permission"
   sleep 2
-  timeout 90 adb shell am instrument -w -e overlay "$mode" "$app.test/$app.PopupCheck" | tee "$RUNNER_TEMP/popup.txt"
+  timeout 90 adb shell am instrument -w -e overlay "$mode" "$app.test/life.playyourlife.android.PopupCheck" | tee "$RUNNER_TEMP/popup.txt"
   grep -q 'POPUP_PASS' "$RUNNER_TEMP/popup.txt"
 done
 
@@ -56,7 +56,7 @@ done
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
 adb shell input keyevent KEYCODE_HOME
 sleep 2
-timeout 60 adb shell am instrument -w -e overlay cold "$app.test/$app.PopupCheck" | tee "$RUNNER_TEMP/cold.txt"
+timeout 60 adb shell am instrument -w -e overlay cold "$app.test/life.playyourlife.android.PopupCheck" | tee "$RUNNER_TEMP/cold.txt"
 grep -q 'POPUP_ARMED' "$RUNNER_TEMP/cold.txt"
 adb shell am kill --user current "$app"
 sleep 2

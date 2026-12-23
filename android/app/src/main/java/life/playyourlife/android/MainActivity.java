@@ -12,22 +12,18 @@ import android.provider.Settings;
 import android.view.WindowInsets;
 import android.view.ViewGroup;
 import android.webkit.ValueCallback;
-import android.webkit.MimeTypeMap;
 import android.webkit.WebMessage;
 import android.webkit.WebMessagePort;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.Collections;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -86,15 +82,7 @@ public final class MainActivity extends Activity {
                 closeChannel();
             }
 
-            @Override public void onPageFinished(WebView view, String url) {
-                if (url.equals(view.getUrl()) && isApp(Uri.parse(url))) connectChannel();
-            }
-
-            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (!request.getMethod().equals("GET") || !isApp(request.getUrl())) return null;
-                return bundledResponse(request.getUrl());
-            }
-
+            // Обычный сайт загружается по HTTPS без доступа к нативному каналу APK.
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 Uri url = request.getUrl();
@@ -402,35 +390,6 @@ public final class MainActivity extends Activity {
             && isHttps(url)
             && bridge.equals("https://" + url.getHost())
             && "/callback".equals(url.getPath());
-    }
-
-    private WebResourceResponse bundledResponse(Uri url) {
-        // Используем origin сайта, чтобы сохранить действующие правила Firebase и TickTick.
-        // WebView раздаёт только файлы из APK в пределах пути этого приложения.
-        String path = url.getPath().substring(BASE.length());
-        if (path.isEmpty()) path = "index.html";
-        if (!path.matches("[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*")) return missing();
-        for (String segment : path.split("/")) if (segment.equals(".") || segment.equals("..")) return missing();
-
-        try {
-            String extension = path.substring(path.lastIndexOf('.') + 1);
-            String type = switch (extension) {
-                case "js", "mjs" -> "text/javascript";
-                case "webmanifest" -> "application/manifest+json";
-                case "woff2" -> "font/woff2";
-                case "dict" -> "text/plain";
-                default -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
-            };
-            if (type == null) type = "application/octet-stream";
-            String encoding = type.startsWith("text/") || type.startsWith("application/json") ? "UTF-8" : null;
-            return new WebResourceResponse(type, encoding, getAssets().open(path));
-        } catch (IOException ignored) {
-            return missing();
-        }
-    }
-
-    private static WebResourceResponse missing() {
-        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
     }
 
     @Override protected void onResume() {

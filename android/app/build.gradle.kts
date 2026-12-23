@@ -47,6 +47,8 @@ android {
     buildTypes {
         create("preview") {
             initWith(getByName("release"))
+            applicationIdSuffix = ".website"
+            versionNameSuffix = "-web"
             signingConfig = signingConfigs.getByName("debug")
         }
         getByName("release") {
@@ -60,7 +62,6 @@ android {
     }
 
     sourceSets.named("main") {
-        assets.srcDir(rootProject.file("../work/android-web"))
         res.srcDir(rootProject.file("../work/android-res"))
     }
 }

@@ -29,6 +29,8 @@ export type TickTickManager = {
   inboxBusy: boolean;
   inboxError: string;
   loadIncoming: (calendar?: boolean) => Promise<boolean>;
+  recoveryReport: string;
+  recover: () => Promise<boolean>;
   refreshAll: () => Promise<void>;
   inboxNew: number;
   acceptIncoming: (remoteId: string, choice: IncomingChoice) => Promise<string>;

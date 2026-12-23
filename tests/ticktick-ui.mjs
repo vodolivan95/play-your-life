@@ -156,7 +156,7 @@ try {
     await panel(page).getByText('Доступ к TickTick подтверждён.',{exact:false}).waitFor();
     await panel(page).getByRole('button',{name:'Синхронизировать сейчас'}).click();
     await panel(page).getByText('Связанные задачи проектов синхронизированы.',{exact:true}).waitFor();
-    assert.equal(account(uid).creates,1); assert.equal((await stateOf(page,uid)).quests.length,1);
+    assert.equal(account(uid).creates,1); assert.equal((await stateOf(page,uid)).quests.filter(q=>q.tickTickTaskId !== 'foreign').length,1);
     assert.ok(account(uid).settings.links['task-'+uid],'повторный обмен восстанавливает связь без новой задачи');
     // Изменение задачи в TickTick подхватывается фоновым обменом без ручного клика.
     account(uid).tasks.get('remote-task-'+uid).title='Изменено в TickTick';

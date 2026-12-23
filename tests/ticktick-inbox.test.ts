@@ -12,6 +12,7 @@ import type { RemoteTask } from '../src/ticktick.ts';
 import {
   acceptIncomingTask,
   importIncomingTasks,
+  incomingDefaults,
   incomingForToday,
   dismissIncomingTask,
   findIncomingTasks,
@@ -752,4 +753,66 @@ test('formatIncomingDate: во входящих показывает час за
   const moment = new Date('2026-10-28T19:30:00+0300');
   const hh = String(moment.getHours()).padStart(2, '0'), mm = String(moment.getMinutes()).padStart(2, '0');
   assert.equal(formatIncomingDate('2026-10-28T19:30:00+0300'), `28 октября, ${hh}:${mm}`);
+});
+
+test('два списка идут в один проект, стратегические задачи получают сферу и работа остаётся без проекта', () => {
+  const { connection, state, enId } = setup();
+  state.goals.find(g => g.id === enId)!.name = '🙋 Общие задачи';
+  const projects = ['🙋Общие задачи', '🛠Задачи ремонта', '⏳Стратегические общие задачи', '💼Работа', '💖Здоровье']
+    .map((name, i) => ({ id: 'list' + i, name }));
+  const lists = Object.fromEntries(projects.map(p => [p.id, [remote(p.id, {}, p.id)]]));
+  const pending = importIncomingTasks(state, connection, findIncomingTasks(connection, lists, undefined, true));
+  const discovered = incomingDefaults(pending.state, pending.connection, projects, lists);
+  const loaded = importIncomingTasks(pending.state, pending.connection, discovered);
+  assert.equal(loaded.state.quests.length, 5);
+  for (const id of ['list0', 'list1']) {
+    const task = loaded.state.quests.find(q => q.tickTickTaskId === id)!;
+    assert.equal(task.goalId, enId);
+    assert.equal(task.sphere, 'english');
+  }
+  assert.equal(loaded.state.quests.find(q => q.tickTickTaskId === 'list2')?.sphere, 'together');
+  assert.equal(loaded.state.quests.find(q => q.tickTickTaskId === 'list3')?.sphereAssigned, false);
+  assert.equal(loaded.state.quests.find(q => q.tickTickTaskId === 'list4')?.sphere, 'health');
+  const accepted = acceptIncomingTask(loaded.state, loaded.connection, discovered.find(i => i.projectId === 'list1')!, { sphere: 'sport', goalId: '' });
+  const again = importIncomingTasks(accepted.state, accepted.connection, incomingDefaults(accepted.state, accepted.connection, projects, lists));
+  assert.equal(again.imported, 0);
+  assert.equal(again.state.quests.find(q => q.tickTickTaskId === 'list1')?.sphere, 'sport');
+});
+
+test('восстановление с октября сохраняет завершение, не дублирует повтор и восстанавливает потерянные связи', () => {
+  const { connection, state } = setup();
+  const since = Date.parse('2026-10-01T00:00:00+03:00');
+  const lists = { life: [
+    remote('old', { status: 2, completedTime: '2026-09-30T20:59:59Z' }),
+    remote('done', { status: 2, completedTime: '2026-09-30T21:00:00Z' }),
+    remote('repeat', { repeatFlag: 'RRULE:FREQ=DAILY' }),
+    remote('bad', { dueDate: 'invalid' }),
+  ] };
+  const result = importIncomingTasks(state, connection, incomingDefaults(state, connection, [], lists, since));
+  assert.equal(result.failed, 1);
+  assert.equal(result.imported, 2);
+  assert.equal(result.state.quests.find(q => q.done)?.completedAt, new Date(since).toISOString());
+  assert.equal(result.state.quests.find(q => q.done)?.rewardClaimed, true);
+  assert.equal(result.state.quests.some(q => q.tickTickTaskId === 'old'), false);
+  const repeated = importIncomingTasks(result.state, connection, incomingDefaults(result.state, connection, [], lists, since));
+  assert.equal(repeated.state.quests.length, 2);
+  assert.equal(Object.keys(repeated.connection.links).length, 2);
+  assert.deepEqual(incomingDefaults(result.state, result.connection, [], lists).map(i => i.remote.id), ['repeat', 'bad']);
+});
+
+test('одноимённые задачи на один день требуют разбора до создания копии', () => {
+  const { connection, state } = setup();
+  state.quests = [{ id: 'existing', name: 'Мой урок', sphere: 'english', difficulty: 'Medium', xp: 20, done: false }];
+  const tasks = { life: [
+    remote('first', { title: 'мой  Урок' }),
+    remote('other', { title: 'Другой урок', dueDate: '2026-10-12' }),
+    remote('copy', { title: 'Другой урок', dueDate: '2026-10-12' }),
+    remote('another-day', { title: 'Другой урок', dueDate: '2026-10-13' }),
+  ] };
+  const incoming = incomingDefaults(state, connection, [], tasks);
+  const r = importIncomingTasks(state, connection, incoming);
+  assert.deepEqual([...r.held].sort(), ['copy', 'first', 'other']);
+  assert.equal(r.imported, 1);
+  assert.equal(r.state.quests.length, 2);
+  assert.equal(r.state.quests[1].tickTickTaskId, 'another-day');
 });

@@ -1,10 +1,10 @@
 import { validTaskLabels } from './taskLabels.ts';
-// Входящие задачи TickTick: новые задачи из сопоставленных списков не попадают в игру сами.
-// Игрок выбирает сферу, цель и этап, и только после этого создаётся задача цели и её связь.
-import { dateKey, spheres } from './game.ts';
+import { dateKey, spheres, syncGoalTasks } from './game.ts';
 import type { GameState, Goal, GoalStage, Quest, TaskLabel } from './game.ts';
 import { saveTask } from './planning.ts';
 import {
+  listKey,
+  matchSphereLists,
   localFingerprint,
   remoteFields,
   remoteFingerprint,
@@ -19,6 +19,7 @@ export type IncomingTask = {
   sphere: string;
   /** Сфера определена по сохранённому сопоставлению списка. */
   sphereAssigned?: boolean;
+  goalId?: string;
   /** Копия с тем же названием и описанием, но другим ID/датой — показать для ручной проверки. */
   possibleDuplicate?: boolean;
 };
@@ -33,7 +34,8 @@ export type IncomingScope = {
 export function incomingForScope(incoming: IncomingTask[], connection: TickTickConnection, scope?: IncomingScope): IncomingTask[] {
   if (!scope) return incoming;
   const projectId = connection.sphereLists?.[scope.sphereId];
-  return projectId ? incoming.filter((item) => item.projectId === projectId) : [];
+  return incoming.filter(item => item.projectId === projectId ||
+    (item.sphereAssigned && item.sphere === scope.sphereId && (!item.goalId || !scope.goalId || scope.goalId === item.goalId)));
 }
 
 export type IncomingChoice = {
@@ -198,6 +200,7 @@ export function findIncomingTasks(
   remoteByProject: Record<string, RemoteTask[]>,
   localTasks?: LocalTaskIndex,
   includeUnmapped = false,
+  since?: number,
 ): IncomingTask[] {
   const linked = new Set(
     Object.values(connection.links).map((link) => link.remoteId),
@@ -240,15 +243,15 @@ export function findIncomingTasks(
         dismissed.has(remote.id) ||
         typeof remote.title !== 'string' ||
         !remote.title.trim() ||
-        // Выполненные и отменённые задачи не предлагаем.
-        (remote.status ?? 0) !== 0
+        ((remote.status ?? 0) !== 0 && !(since !== undefined && remote.status === 2 &&
+          Date.parse(remote.completedTime ?? '') >= since))
       )
         continue;
       const ownership = classify(remote);
       if (ownership.gameOwned) continue;
       // Не импортируем голую серию повторов как множество новых задач. Копию с меткой,
       // изменённым содержимым или требующую проверки, оставляем видимой во входящих.
-      if (remote.repeatFlag?.trim() && !remote.content?.includes('[PYL:')) continue;
+      if (remote.repeatFlag?.trim() && !remote.content?.includes('[PYL:') && since === undefined && !pendingRemoteIds.has(remote.id)) continue;
       seen.add(remote.id);
       found.push({
         remote: { ...remote, projectId: remote.projectId || projectId },
@@ -442,7 +445,7 @@ export function acceptIncomingTask(
     if (!local || sameRemote || !canLinkIncomingTask(local, connection, incoming)) {
       throw new Error('Эти записи уже связаны или одна из них изменилась. Обнови список.');
     }
-    const task = { ...local, tickTickSharedAt: new Date().toISOString() };
+    const task = { ...local, tickTickTaskId: incoming.remote.id, tickTickListId: incoming.projectId, tickTickSharedAt: new Date().toISOString() };
     const next = { ...state, quests: state.quests.map(item => item.id === task.id ? task : item) };
     return { state: next, task, remoteUpdate: null, connection: { ...connection, links: { ...connection.links, [task.id]: {
       remoteId: incoming.remote.id, projectId: incoming.projectId, goalId: task.goalId,
@@ -560,7 +563,26 @@ function acceptSingleTask(
   };
 }
 
-/** Создаёт локальную запись один раз сразу при импорте, не создавая копию при распределении. */
+/** Определяем входящие назначения отдельно от разрешений на отправку в TickTick. */
+export function incomingDefaults(state: GameState, connection: TickTickConnection,
+  projects: { id: string; name: string }[], byProject: Record<string, RemoteTask[]>, since?: number) {
+  const sphereLists = matchSphereLists(projects, connection.sphereLists);
+  const local = new Map(state.quests.map(task => [task.id, task]));
+  const shared = state.goals.filter(g => listKey(g.name) === 'общие задачи' && g.current < g.target);
+  const sharedLists = new Set(projects.filter(p => ['общие задачи', 'задачи ремонта', 'задачи по ремонту'].includes(listKey(p.name))).map(p => p.id));
+  return findIncomingTasks({ ...connection, sphereLists }, byProject, local, true, since).map(item => {
+    if (shared.length === 1 && sharedLists.has(item.projectId) && !item.sphereAssigned) {
+      return { ...item, sphere: shared[0].sphere, sphereAssigned: true, goalId: shared[0].id };
+    }
+    return item;
+  });
+}
+
+// Сроки различают повторы. Бездатные задачи с одинаковыми именами требуют проверки.
+function duplicateKey(title: string, done: boolean, date?: string | null) {
+  return JSON.stringify([normalized(title).toLocaleLowerCase('ru'), done, date?.slice(0, 10)]);
+}
+
 export function importIncomingTasks(
   state: GameState,
   connection: TickTickConnection,
@@ -570,31 +592,73 @@ export function importIncomingTasks(
   let nextState = state;
   const nextConnection: TickTickConnection = { ...connection, links: { ...connection.links } };
   let imported = 0;
+  let failed = 0;
+  const held = new Set<string>();
+  const known = new Set(state.quests.map(task =>
+    duplicateKey(task.name, task.done, task.done ? task.completedAt : task.dueAt ?? task.startsAt)));
+  const candidates = new Map<string, string>();
+  for (const { remote } of incoming) {
+    const done = remote.status === 2;
+    const key = duplicateKey(remote.title, done, done ? remote.completedTime : remote.dueDate ?? remote.startDate);
+    const other = candidates.get(key);
+    if (other && other !== remote.id) held.add(other);
+    if (known.has(key) || (other && other !== remote.id)) held.add(remote.id);
+    candidates.set(key, remote.id);
+  }
+  const byRemote = new Map(state.quests.filter(q => q.tickTickTaskId).map(q => [q.tickTickTaskId, q]));
+  const links = new Map(Object.entries(connection.links).map(([id, link]) => [link.remoteId, id]));
   for (const item of incoming) {
-    if (Object.values(nextConnection.links).some(link => link.remoteId === item.remote.id)) continue;
-    const fields = remoteFields(item.remote);
-    const id = crypto.randomUUID();
-    const task = {
-      ...fields, id, name: item.remote.title.trim().slice(0, maxTaskName),
-      sphere: item.sphere, difficulty: 'Medium' as const, sourceType: 'USER_CREATED' as const,
-      ownerId, rewardCoins: 0, distributionStatus: 'inbox' as const,
-      sphereAssigned: item.sphereAssigned !== false, tickTickTaskId: item.remote.id,
-      tickTickListId: item.projectId, tickTickSharedAt: new Date().toISOString(),
-      syncStatus: 'synced' as const, lastSyncedAt: new Date().toISOString(), version: 1,
-    };
+    const existing = byRemote.get(item.remote.id);
+    const linked = links.get(item.remote.id);
+    if (linked || existing) held.delete(item.remote.id);
+    if (linked && linked !== existing?.id) continue;
+    if (!existing && held.has(item.remote.id)) continue;
+    if (existing && connection.links[existing.id] && !linked) {
+      held.add(item.remote.id);
+      continue;
+    }
+    const pending = existing?.distributionStatus === 'inbox' && !existing.done && !existing.goalId && existing.sphereAssigned === false && item.sphereAssigned;
+    if (existing && !pending && linked) continue;
+    const before = nextState;
     try {
-      nextState = saveTask(nextState, task, { allowOutsidePlanRange: true });
+      const fields = remoteFields(item.remote);
+      const id = existing?.id ?? crypto.randomUUID();
+      const task = {
+        ...fields, id, name: item.remote.title.trim().slice(0, maxTaskName),
+        sphere: item.sphere, goalId: item.goalId, difficulty: 'Medium' as const, sourceType: 'USER_CREATED' as const,
+        ownerId, rewardCoins: 0, distributionStatus: 'inbox' as const,
+        sphereAssigned: item.sphereAssigned !== false, tickTickTaskId: item.remote.id,
+        tickTickListId: item.projectId, tickTickSharedAt: new Date().toISOString(),
+        syncStatus: 'synced' as const, lastSyncedAt: new Date().toISOString(), version: 1,
+      };
+      if (!existing || pending) {
+        const input = existing ? { ...existing, sphere: item.sphere, sphereAssigned: true, goalId: item.goalId } : task;
+        nextState = saveTask(nextState, input, { allowOutsidePlanRange: true });
+        if (!existing && item.remote.status === 2 && item.remote.completedTime) {
+          const completedAt = new Date(item.remote.completedTime).toISOString();
+          nextState = { ...nextState, quests: nextState.quests.map(q => q.id !== id ? q : {
+            ...q, done: true, completedAt, rewardLocked: true, rewardClaimed: true, distributionStatus: 'distributed',
+            createdAt: item.remote.createdTime || completedAt,
+          }) };
+          if (item.goalId) nextState = syncGoalTasks(nextState, item.goalId);
+        }
+      }
       const saved = nextState.quests.find(q => q.id === id);
       if (!saved) continue;
       nextConnection.links[id] = {
         remoteId: item.remote.id, projectId: item.projectId,
+        goalId: saved.goalId, done: saved.done,
         local: localFingerprint(saved, nextState), remote: remoteFingerprint(item.remote),
         localModifiedAt: saved.updatedAt, remoteModifiedAt: item.remote.modifiedTime,
       };
+      links.set(item.remote.id, id);
       imported++;
-    } catch { /* Некорректная отдельная запись не должна останавливать импорт остальных. */ }
+    } catch {
+      nextState = before;
+      failed++;
+    }
   }
-  return { state: nextState, connection: nextConnection, imported };
+  return { state: nextState, connection: nextConnection, imported, failed, held };
 }
 
 export function dismissIncomingTask(

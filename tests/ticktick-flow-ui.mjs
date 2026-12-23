@@ -65,7 +65,7 @@ async function context(width) {
     calls.push({uid,path,method});
     let status = 200, result;
     if(path === '/status') result = {connected:a.connected};
-    else if(path === '/calendar/completed') result = {items:[]};
+    else if(path === '/calendar/completed') result = {items:a.archive ?? []};
     else if(path === '/habits') result = {items:[],sections:[]};
     else if(path === '/habits/links') result = {revision:0,links:{},sectionMap:{},lookbackDays:90,imported:[]};
     else if(path === '/authorize') result = {url:'https://ticktick.com/oauth/authorize?state=' + uid};
@@ -426,6 +426,16 @@ try {
   assert.deepEqual((await stateOf(phone, phoneUid)).quests,phoneState.quests);
   await phone.waitForFunction(uid => JSON.parse(localStorage.getItem('play-your-life-ticktick-v1:' + uid + ':projects') ?? '[]').some(p => p.name === 'Переименованный список'), phoneUid);
   assert.equal(calls.slice(beforeReconnect).some(call => call.uid === phoneUid && call.method !== 'GET'), false);
+  phoneAccount.archive = [{ id:'archived', projectId:'english', title:'Архив за октябрь', status:2, completedTime:'2026-10-01T10:00:00+0300' }];
+  await phone.getByRole('button', { name: /^Входящие/ }).first().tap();
+  const recovery = phone.getByRole('button', { name: /^Загрузить открытые/ });
+  for (const count of [2, 0]) {
+    await recovery.tap();
+    await phone.getByText('Добавлено или восстановлено связей — ' + count + '.').waitFor();
+    const recovered = await stateOf(phone, phoneUid);
+    assert.equal(recovered.quests.filter(q => q.tickTickTaskId === 'archived' && q.done).length, 1);
+    assert.equal(recovered.quests.filter(q => q.tickTickTaskId === 'phone-series').length, 1);
+  }
   await phoneCtx.close();
   activePage = page;
 

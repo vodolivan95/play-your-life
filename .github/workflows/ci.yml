@@ -68,6 +68,14 @@ jobs:
           path: android/app/build/outputs/apk/preview/app-preview.apk
           if-no-files-found: error
 
+      - name: Build a separate APK without replacing the installed app
+        run: gradle -p android :app:assembleParallel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-your-life-android-parallel
+          path: android/app/build/outputs/apk/parallel/app-parallel.apk
+          if-no-files-found: error
+
       - name: Verify bottom reminder on Android 15 launcher with and without overlay access
         if: github.event_name == 'pull_request'
         timeout-minutes: 12

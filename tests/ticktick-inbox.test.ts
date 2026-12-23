@@ -816,3 +816,16 @@ test('одноимённые задачи на один день требуют 
   assert.equal(r.state.quests.length, 2);
   assert.equal(r.state.quests[1].tickTickTaskId, 'another-day');
 });
+
+test('старое UTC-сохранение полуночи и срок TickTick с +0300 не создают новую копию', () => {
+  const { connection, state } = setup();
+  state.quests = [{ id: 'legacy', name: 'Повторяющийся урок', sphere: 'english', difficulty: 'Medium', xp: 20, done: false, dueAt: '2026-10-11T21:00:00.000Z' }];
+  const incoming = incomingDefaults(state, connection, [], { life: [
+    remote('duplicate-timezone', { title: 'Повторяющийся урок', dueDate: '2026-10-12T00:00:00+0300' }),
+    remote('another-occurrence', { title: 'Повторяющийся урок', dueDate: '2026-10-13T00:00:00+0300' }),
+  ] });
+  const result = importIncomingTasks(state, connection, incoming);
+  assert.ok(result.held.has('duplicate-timezone'));
+  assert.equal(result.imported, 1);
+  assert.equal(result.state.quests.find(q => q.tickTickTaskId === 'another-occurrence')?.dueAt, '2026-10-13');
+});

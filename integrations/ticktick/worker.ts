@@ -111,29 +111,33 @@ export class TickTickAccount {
   private storage: Storage;
   private env: Env;
   private serial: Promise<unknown> = Promise.resolve();
+  private historyInFlight = new Map<string, Promise<Record<string, unknown>[]>>();
   /** Время последних запросов к маршрутам привычек: простой лимит, чтобы синхронизация не перегружала TickTick. */
   private habitHits: number[] = [];
   constructor(state: ObjectState, env: Env) {
     this.storage = state.storage;
     this.env = env;
   }
-  fetch(request: Request): Promise<Response> {
-    const next = this.serial
-      .then(() => this.handleIdempotent(request))
-      .catch((error) =>
-        json(
-          {
-            error:
-              error instanceof BridgeError
-                ? error.message
-                : 'Не удалось обработать запрос TickTick.',
-            ...(error instanceof BridgeError && error.code ? { code: error.code } : {}),
-          },
-          error instanceof BridgeError ? error.status : 500,
-        ),
-      );
-    this.serial = next;
+  private serialize<T>(run: () => Promise<T>): Promise<T> {
+    const next = this.serial.then(run);
+    this.serial = next.then(() => undefined, () => undefined);
     return next;
+  }
+  fetch(request: Request): Promise<Response> {
+    // Чтение большого архива не должно блокировать очередь записи задач и настроек.
+    const historyRead = request.method === 'GET' && new URL(request.url).pathname === '/calendar/completed';
+    const next = historyRead
+      ? this.calendarCompleted(request)
+      : this.serialize(() => this.handleIdempotent(request));
+    return next.catch((error) =>
+      json(
+        {
+          error: error instanceof BridgeError ? error.message : 'Не удалось обработать запрос TickTick.',
+          ...(error instanceof BridgeError && error.code ? { code: error.code } : {}),
+        },
+        error instanceof BridgeError ? error.status : 500,
+      ),
+    );
   }
   private async handleIdempotent(request: Request): Promise<Response> {
     const operationId = request.headers.get('X-Operation-Id');
@@ -233,9 +237,9 @@ export class TickTickAccount {
     return response;
   }
   /** Один вызов инструмента официального MCP-сервера TickTick (Streamable HTTP, JSON-RPC). Токен остаётся на сервере. */
-  private async mcp(tool: string, args: Record<string, unknown>, purpose: 'habits' | 'calendar history' = 'habits'): Promise<unknown> {
+  private async mcp(tool: string, args: Record<string, unknown>, purpose: 'habits' | 'calendar history' = 'habits', historyToken?: string): Promise<unknown> {
     const base = this.env.TICKTICK_MCP_URL || 'https://mcp.ticktick.com/';
-    const token = await this.token();
+    const token = historyToken ?? await this.token();
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
@@ -301,13 +305,14 @@ export class TickTickAccount {
     timeZone: string,
     startDate: string,
     endDate: string,
+    historyToken: string,
     depth = 0,
   ): Promise<Record<string, unknown>[]> {
     const allowedProjects = new Set(projectIds);
     const response = await this.mcp('list_completed_tasks_by_date', {
       search: { projectIds, startDate, endDate },
       client_timezone: timeZone,
-    }, 'calendar history');
+    }, 'calendar history', historyToken);
     const rows = completedTaskRows(response);
     if (rows.length < COMPLETED_HISTORY_RESPONSE_LIMIT)
       return completedTaskItems(rows, allowedProjects);
@@ -327,9 +332,56 @@ export class TickTickAccount {
     // а возможные повторы безопасно удаляются по ID при объединении.
     const leftEnd = new Date(Math.min(end, midpoint + 1)).toISOString();
     const rightStart = new Date(Math.max(start, midpoint - 1)).toISOString();
-    const left = await this.completedCalendarHistory(projectIds, timeZone, startDate, leftEnd, depth + 1);
-    const right = await this.completedCalendarHistory(projectIds, timeZone, rightStart, endDate, depth + 1);
+    const left = await this.completedCalendarHistory(projectIds, timeZone, startDate, leftEnd, historyToken, depth + 1);
+    const right = await this.completedCalendarHistory(projectIds, timeZone, rightStart, endDate, historyToken, depth + 1);
     return [...new Map([...left, ...right].map(task => [task.id as string, task])).values()];
+  }
+  /** Токен и эпоху берём под короткой блокировкой; медленное чтение выполняем вне очереди.
+   * Если пользователь переподключил TickTick, прежний результат не возвращаем и не кэшируем. */
+  private async calendarCompleted(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const projectIds = [...new Set((url.searchParams.get('projectIds') ?? '').split(',').map(id => id.trim()).filter(Boolean))].sort();
+    if (!projectIds.length || projectIds.length > 200 || projectIds.some(id => !/^[\w-]{1,100}$/.test(id)))
+      throw new BridgeError('Проверь списки TickTick для календаря.', 400, undefined, 'INVALID_PROJECTS');
+    const timeZone = url.searchParams.get('timeZone') || 'UTC';
+    try { new Intl.DateTimeFormat('en', { timeZone }).format(); }
+    catch { throw new BridgeError('Проверь часовой пояс календаря.', 400, undefined, 'INVALID_TIME_ZONE'); }
+    const requestedStart = url.searchParams.get('startDate');
+    const start = requestedStart === null ? 0 : Date.parse(requestedStart);
+    const end = Date.now();
+    if (!Number.isFinite(start) || start < 0 || start > end)
+      throw new BridgeError('Некорректное начало истории TickTick.', 400, undefined, 'INVALID_HISTORY_RANGE');
+    const startDate = requestedStart === null ? '1970-01-01T00:00:00Z' : new Date(start).toISOString();
+    const cacheSlot = requestedStart === null ? 'completedCalendarHistory' : 'completedCalendarRecoveryHistory';
+    const projectKey = await digest(`${projectIds.join(',')}|${timeZone}|${startDate}`);
+    const cached = await this.serialize(async () => {
+      if (!await this.storage.get('token')) throw new BridgeError('Подключи аккаунт TickTick.', 401, undefined, 'TICKTICK_AUTH_REQUIRED');
+      const epoch = (await this.storage.get<number>('epoch')) ?? 0;
+      const previous = await this.storage.get<{ key: string; fetchedAt: number; items: Record<string, unknown>[] }>(cacheSlot);
+      if (url.searchParams.get('fresh') !== '1' && previous?.key === projectKey && Date.now() - previous.fetchedAt < COMPLETED_HISTORY_CACHE_TTL_MS)
+        return { epoch, items: previous.items } as const;
+      return { epoch, token: await this.token() } as const;
+    });
+    if ('items' in cached && cached.items !== undefined) return json({ items: cached.items });
+    if (!('token' in cached) || !cached.token) throw new BridgeError('TickTick не выдал доступ.', 401);
+    const inFlightKey = `${cached.epoch}:${projectKey}`;
+    let pending = this.historyInFlight.get(inFlightKey);
+    if (!pending) {
+      // Не запускаем два одинаковых архивных запроса с телефона и сайта.
+      if (this.historyInFlight.size >= 2)
+        throw new BridgeError('История TickTick уже обновляется. Повтори позже.', 429, undefined, 'TICKTICK_HISTORY_BUSY');
+      const current: Promise<Record<string, unknown>[]> = this.completedCalendarHistory(projectIds, timeZone, startDate, new Date(end).toISOString(), cached.token)
+        .then(items => this.serialize(async () => {
+          if (((await this.storage.get<number>('epoch')) ?? 0) !== cached.epoch || !await this.storage.get('token'))
+            throw new BridgeError('Подключение TickTick изменилось. Обнови историю.', 409, undefined, 'TICKTICK_ACCOUNT_CHANGED');
+          await this.storage.put(cacheSlot, { key: projectKey, fetchedAt: Date.now(), items });
+          return items;
+        }))
+        .finally(() => { if (this.historyInFlight.get(inFlightKey) === current) this.historyInFlight.delete(inFlightKey); });
+      pending = current;
+      this.historyInFlight.set(inFlightKey, current);
+    }
+    return json({ items: await pending });
   }
   private async habitSections(): Promise<HabitSection[]> {
     return normalizeSections(await this.mcp('list_habit_sections', {}));
@@ -390,6 +442,7 @@ export class TickTickAccount {
       }
       await this.storage.put('token', token);
       await this.storage.delete('completedCalendarHistory');
+      await this.storage.delete('completedCalendarRecoveryHistory');
       // Another TickTick login may be a different account. Never retain its task IDs.
       const settings = await this.storage.get<ReturnType<typeof emptyTickTickSettings>>('settings');
       await this.storage.put('settings', emptyTickTickSettings((settings?.revision ?? 0) + 1));
@@ -403,6 +456,7 @@ export class TickTickAccount {
       await this.storage.delete('token');
       await this.storage.delete('recentOccurrences');
       await this.storage.delete('completedCalendarHistory');
+      await this.storage.delete('completedCalendarRecoveryHistory');
       await this.storage.delete('pending');
       const settings = await this.storage.get<ReturnType<typeof emptyTickTickSettings>>('settings');
       await this.storage.put('settings', emptyTickTickSettings((settings?.revision ?? 0) + 1));
@@ -414,31 +468,6 @@ export class TickTickAccount {
     if (url.pathname === '/status' && request.method === 'GET') {
       const token = await this.storage.get<Token>('token');
       return json({ connected: Boolean(token && (token.expiresAt > Date.now() + 60000 || token.refresh_token)) });
-    }
-    if (url.pathname === '/calendar/completed' && request.method === 'GET') {
-      if (!await this.storage.get('token')) throw new BridgeError('Подключи аккаунт TickTick.', 401, undefined, 'TICKTICK_AUTH_REQUIRED');
-      const projectIds = [...new Set((url.searchParams.get('projectIds') ?? '').split(',').map((id) => id.trim()).filter(Boolean))];
-      if (!projectIds.length || projectIds.length > 200 || projectIds.some((id) => !/^[\w-]{1,100}$/.test(id)))
-        throw new BridgeError('Проверь списки TickTick для календаря.', 400, undefined, 'INVALID_PROJECTS');
-      const timeZone = url.searchParams.get('timeZone') || 'UTC';
-      try { new Intl.DateTimeFormat('en', { timeZone }).format(); }
-      catch { throw new BridgeError('Проверь часовой пояс календаря.', 400, undefined, 'INVALID_TIME_ZONE'); }
-      const projectKey = await digest(`${projectIds.sort().join(',')}|${timeZone}`);
-      const cached = await this.storage.get<{ key: string; fetchedAt: number; items: Record<string, unknown>[] }>('completedCalendarHistory');
-      let items: Record<string, unknown>[];
-      const forceRefresh = url.searchParams.get('fresh') === '1';
-      if (!forceRefresh && cached?.key === projectKey && Date.now() - cached.fetchedAt < COMPLETED_HISTORY_CACHE_TTL_MS) {
-        items = cached.items;
-      } else {
-        items = await this.completedCalendarHistory(
-          projectIds,
-          timeZone,
-          '1970-01-01T00:00:00Z',
-          new Date().toISOString(),
-        );
-        await this.storage.put('completedCalendarHistory', { key: projectKey, fetchedAt: Date.now(), items });
-      }
-      return json({ items });
     }
     if (url.pathname === '/settings' && request.method === 'GET') {
       return json(await this.storage.get('settings') ?? emptyTickTickSettings());

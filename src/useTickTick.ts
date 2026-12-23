@@ -8,6 +8,7 @@ import { applyTickTickResult, bridgeRequest, connectionStorageKey, describeHeldR
 import type { TickTickConnection } from './ticktick';
 import { emptyTickTickSettings, validateTickTickSettings } from './ticktickSettings';
 import type { TickTickSettings } from './ticktickSettings';
+import { confirmTickTickSettings } from './ticktickSettingsConfirm.ts';
 import type { TickTickManager } from './tickTickContext';
 import { acceptIncomingTask, dismissIncomingTask, incomingDefaults, findTickTickCalendarTasks, importIncomingTasks, mappedProjectIds, mergeCalendarTasksAfterRefresh } from './ticktickInbox';
 import type { IncomingChoice, IncomingTask } from './ticktickInbox';
@@ -28,6 +29,13 @@ function readConnection(storageKey: string): TickTickConnection | null {
     }
   } catch { /* Invalid or unavailable storage never grants access. */ }
   return null;
+}
+type PendingSettings = 'links' | 'manual' | null;
+function readPendingSettings(storageKey: string): PendingSettings {
+  try {
+    const value = JSON.parse(localStorage.getItem(storageKey) ?? 'null')?.localPendingSettings;
+    return value === 'links' || value === 'manual' ? value : null;
+  } catch { return null; }
 }
 function settings(c: TickTickConnection): TickTickSettings {
   return { sphereLists: c.sphereLists ?? {}, auto: c.auto, deleteRemote: c.deleteRemote, links: c.links, dismissed: c.dismissed, lastSync: c.lastSync, revision: c.revision ?? 0 };
@@ -100,7 +108,9 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
   const [lastSyncError, setLastSyncError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [connected, setConnected] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [pendingSettings, setPendingSettings] = useState<PendingSettings>(() => readPendingSettings(storageKey));
+  const dirty = pendingSettings !== null;
+  const setDirty = (value: boolean, kind: Exclude<PendingSettings, null> = 'manual') => setPendingSettings(value ? kind : null);
   const [offline, setOffline] = useState(() => !navigator.onLine);
   const projectsKey = `${storageKey}:projects`;
   const [projects, setProjects] = useState<Project[]>(() => readCache(projectsKey));
@@ -120,14 +130,27 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
   const recoveryPending = useRef(false);
   const lastSyncAttemptAt = useRef(0);
   const lastReadAttemptAt = useRef(0);
-  const latest = useRef({ state, connection, connected, dirty, incoming: [] as IncomingTask[] });
-  useEffect(() => { latest.current = { state, connection, connected, dirty, incoming }; }, [state, connection, connected, dirty, incoming]);
+  const lastSettingsAttemptAt = useRef(0);
+  const pendingAutoPush = useRef(false);
+  const lastResumeAt = useRef(0);
+  const latest = useRef({ state, connection, connected, dirty, pendingSettings, incoming: [] as IncomingTask[] });
+  useEffect(() => { latest.current = { state, connection, connected, dirty, pendingSettings, incoming }; }, [state, connection, connected, dirty, pendingSettings, incoming]);
   useEffect(() => {
     try {
-      if (connection) localStorage.setItem(storageKey, JSON.stringify(connection));
+      if (connection) localStorage.setItem(storageKey, JSON.stringify({ ...connection, localPendingSettings: pendingSettings }));
       else localStorage.removeItem(storageKey);
     } catch { queueMicrotask(() => setStatus('Браузер не сохраняет настройки подключения.')); }
-  }, [connection, storageKey]);
+  }, [connection, storageKey, pendingSettings]);
+  async function persistSettings(c: TickTickConnection, desired = c): Promise<TickTickSettings> {
+    const payload = settings(desired);
+    if (c.auth !== 'firebase') return payload;
+    const operationId = await stableOperationId('/settings', 'PUT', payload);
+    const saved = await confirmTickTickSettings(payload,
+      () => request(c, '/settings', 'PUT', payload, operationId),
+      () => request(c, '/settings'));
+    recordHistory(acknowledgeOutbox(syncHistoryRef.current, operationId));
+    return saved;
+  }
   async function fetchProjects(c: TickTickConnection) {
     const result = await request<Project[]>(c, '/api/project');
     if (!Array.isArray(result) || result.some(p => typeof p?.id !== 'string' || typeof p.name !== 'string')) throw new Error('Не удалось прочитать списки TickTick.');
@@ -149,7 +172,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       window.location.assign(target.toString());
     } finally { working.current = false; setBusy(false); }
   }
-  async function refresh() {
+  async function refresh(discardPending = false) {
     const c = latest.current.connection;
     if (!c || working.current) return;
     if (!navigator.onLine) { recoveryPending.current = true; return; }
@@ -165,6 +188,11 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
         return;
       }
       await fetchProjects(c);
+      if (latest.current.dirty && !discardPending) {
+        setConnected(true);
+        setStatus('Локальные настройки и связи сохранены. Обмен продолжится после подтверждения сервером.');
+        return;
+      }
       setConnected(true); setDirty(false);
       setConnection({ ...c, ...cloud, activated: true });
       setStatus('Доступ к TickTick подтверждён. Выберите списки для своих сфер и сохраните настройки.');
@@ -178,11 +206,13 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     const { connection: c, connected: ready } = latest.current;
     if (!c || !ready || working.current) return;
     working.current = true; setBusy(true);
+    lastSettingsAttemptAt.current = Date.now();
     try {
-      const next = c.auth === 'firebase' ? validateTickTickSettings(await request(c, '/settings', 'PUT', settings(c))) : settings(c);
+      const next = await persistSettings(c);
       setConnection({ ...c, ...next }); setDirty(false);
       setStatus(c.auth === 'firebase' ? 'Настройки сохранены в вашем аккаунте. Они доступны на других устройствах.' : 'Настройки сохранены на этом устройстве.');
     } catch (error) {
+      if (error instanceof Error && error.message.endsWith('(409)')) setDirty(true, 'manual');
       setStatus(error instanceof Error ? error.message : 'Не удалось сохранить настройки.');
     } finally { working.current = false; setBusy(false); }
   }
@@ -191,6 +221,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     if (working.current || !current.connection || !current.connected || current.dirty || current.state.profile.mode === 'demo') return;
     if (!navigator.onLine) { setStatus(offlineStatus); return; }
     working.current = true; setBusy(true);
+    if (automatic) pendingAutoPush.current = false;
     lastSyncAttemptAt.current = Date.now();
     const operationId = crypto.randomUUID();
     const attemptAt = new Date(lastSyncAttemptAt.current).toISOString();
@@ -209,13 +240,14 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       // Preserve edits made while requests were in flight.
       onChange(state => applyTickTickResult(state, result).state);
       try {
-        const next = c.auth === 'firebase' ? validateTickTickSettings(await request(c, '/settings', 'PUT', settings(applied.connection))) : settings(applied.connection);
+        const next = await persistSettings(c, applied.connection);
         setConnection({ ...c, ...next });
       } catch (error) {
         // TickTick may already have accepted writes. Keep their local state/link and stop auto-sync
         // until settings are refreshed, rather than discarding the result and retrying blindly.
         setConnection(applied.connection);
-        setDirty(true);
+        setDirty(true, error instanceof Error && error.message.endsWith('(409)') ? 'manual' : 'links');
+        lastSettingsAttemptAt.current = Date.now();
         throw error;
       }
       if (result.stopped?.endsWith('(401)')) setConnected(false);
@@ -287,8 +319,9 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
         }
       }
       if ((calendar || since !== undefined) && projectIds.size) {
-        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const timeZone = since !== undefined ? 'Europe/Moscow' : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
         const query = new URLSearchParams({ projectIds: [...projectIds].join(','), timeZone });
+        if (since !== undefined) query.set('startDate', new Date(since).toISOString());
         if (forceCalendarRefresh) query.set('fresh', '1');
         try {
           const history = await request<{ items?: RemoteTask[] }>(c, `/calendar/completed?${query.toString()}`);
@@ -316,9 +349,13 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
         localTasks = new Map(imported.state.quests.map(q => [q.id, { name: q.name, notes: q.notes, distributionStatus: q.distributionStatus }]));
         if (c.auth === 'firebase') {
           try {
-            const saved = validateTickTickSettings(await request(c, '/settings', 'PUT', settings(c)));
+            const saved = await persistSettings(c);
             c = { ...c, ...saved }; setConnection(c);
-          } catch { setDirty(true); setInboxError('Связи не сохранены на сервере. Сохраните настройки TickTick в профиле.'); }
+          } catch (error) {
+            setDirty(true, error instanceof Error && error.message.endsWith('(409)') ? 'manual' : 'links');
+            lastSettingsAttemptAt.current = Date.now();
+            setInboxError('Связи пока не подтверждены сервером. Локальная копия сохранена; повтор после восстановления связи.');
+          }
         }
       }
       const fresh = incomingDefaults(imported.state, c, taskProjects, byProject)
@@ -380,12 +417,13 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       setIncoming(list => list.filter(i => i.remote.id !== remoteId));
       setCalendarTasks(list => list.filter(i => i.remote.id !== remoteId));
       try {
-        const next = c.auth === 'firebase' ? validateTickTickSettings(await request(c, '/settings', 'PUT', settings(accepted.connection))) : settings(accepted.connection);
+        const next = await persistSettings(c, accepted.connection);
         setConnection({ ...c, ...next });
         return choice.linkLocalId ? `Запись TickTick связана с задачей «${accepted.task.name}».` : `Задача «${accepted.task.name}» добавлена в игру и связана с TickTick.`;
       } catch (error) {
         // Задача уже в игре. Оставляем связь здесь и приостанавливаем обмен, чтобы не создать копию.
-        setConnection(accepted.connection); setDirty(true);
+        setConnection(accepted.connection); setDirty(true, error instanceof Error && error.message.endsWith('(409)') ? 'manual' : 'links');
+        lastSettingsAttemptAt.current = Date.now();
         return `Задача «${accepted.task.name}» добавлена, но связь не сохранена: ${error instanceof Error ? error.message : 'нет ответа сервера'}. Нажмите «Сохранить настройки» в профиле.`;
       }
     } finally { working.current = false; setBusy(false); }
@@ -398,7 +436,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       let c = current.connection;
       if (c.auth === 'firebase') c = { ...c, ...validateTickTickSettings(await request(c, '/settings')) };
       const next = dismissIncomingTask(c, remoteId);
-      const saved = c.auth === 'firebase' ? validateTickTickSettings(await request(c, '/settings', 'PUT', settings(next))) : settings(next);
+      const saved = await persistSettings(c, next);
       setConnection({ ...c, ...saved });
       setIncoming(list => list.filter(i => i.remote.id !== remoteId));
     } finally { working.current = false; setBusy(false); }
@@ -414,7 +452,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       try { await request(c, `/api/project/${encodeURIComponent(projectId)}/task/${encodeURIComponent(remoteId)}`, 'DELETE'); }
       catch (error) { if (!isNotFound(error)) throw error; }
       const next = dismissIncomingTask(c, remoteId);
-      const saved = c.auth === 'firebase' ? validateTickTickSettings(await request(c, '/settings', 'PUT', settings(next))) : settings(next);
+      const saved = await persistSettings(c, next);
       setConnection({ ...c, ...saved });
       setIncoming(list => list.filter(i => i.remote.id !== remoteId));
       setCalendarTasks(list => list.filter(i => i.remote.id !== remoteId));
@@ -445,12 +483,24 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
   }, [connected]);
   const mappingKey = JSON.stringify(connection?.sphereLists ?? {});
   useEffect(() => {
-    if (!connection?.auto || !connected || dirty || state.profile.mode === 'demo') return;
-    const timer = setTimeout(() => void sync(undefined, true), 1800);
+    if (!connection?.auto || !connected || dirty || state.profile.mode === 'demo') { pendingAutoPush.current = false; return; }
+    pendingAutoPush.current = true;
+    const timer = setTimeout(() => {
+      if (pendingAutoPush.current && !working.current) void sync(undefined, true);
+    }, 1800);
     return () => clearTimeout(timer);
     // Latest state and connection are supplied by the ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.quests, state.goals, connection?.auto, mappingKey, connected, dirty]);
+  useEffect(() => {
+    // Правка, сделанная во время сетевого обмена, не ждёт следующего пятиминутного цикла.
+    if (busy || !pendingAutoPush.current || !connection?.auto || !connected || dirty) return;
+    const timer = setTimeout(() => {
+      if (pendingAutoPush.current && !working.current) void sync(undefined, true);
+    }, 1800);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy, connection?.auto, connected, dirty]);
   useEffect(() => {
     let retry: ReturnType<typeof setTimeout> | undefined;
     let resumePending = false;
@@ -462,7 +512,14 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       resumePending ||= force;
       if (stopped || !navigator.onLine || document.visibilityState === 'hidden') return;
       const current = latest.current;
-      if (!current.connection || current.dirty) return;
+      if (!current.connection) return;
+      if (current.dirty && current.connected) {
+        if (current.pendingSettings === 'links' && (resumePending || Date.now() - lastSettingsAttemptAt.current >= 60000)) {
+          if (working.current) retryWhenFree();
+          else { resumePending = false; void save(); }
+        }
+        return;
+      }
       if (!current.connected && recoveryPending.current) {
         if (working.current) retryWhenFree();
         else void refresh();
@@ -485,17 +542,21 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       })();
     };
     const check = () => poll();
-    const onResume = () => poll(true);
+    const onResume = () => {
+      const now = Date.now();
+      if (now - lastResumeAt.current >= 30000) { lastResumeAt.current = now; poll(true); }
+      else poll();
+    };
     const onOnline = () => { setOffline(false); setStatus(previous => previous === offlineStatus ? '' : previous); poll(true); };
     const onOffline = () => {
       setOffline(true);
       if (latest.current.connected) setStatus(offlineStatus);
     };
-    const onVisibilityChange = () => { if (document.visibilityState === 'visible') poll(); };
+    const onVisibilityChange = () => { if (document.visibilityState === 'visible') onResume(); };
     const timer = setInterval(check, TICKTICK_AUTO_SYNC_INTERVAL_MS / 10);
     document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('focus', check);
-    window.addEventListener('pageshow', check);
+    window.addEventListener('focus', onResume);
+    window.addEventListener('pageshow', onResume);
     window.addEventListener('pyl-app-resume', onResume);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -508,8 +569,8 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       clearInterval(timer);
       clearTimeout(retry);
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('focus', check);
-      window.removeEventListener('pageshow', check);
+      window.removeEventListener('focus', onResume);
+      window.removeEventListener('pageshow', onResume);
       window.removeEventListener('pyl-app-resume', onResume);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);

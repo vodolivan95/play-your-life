@@ -578,9 +578,16 @@ export function incomingDefaults(state: GameState, connection: TickTickConnectio
   });
 }
 
-// Сроки различают повторы. Бездатные задачи с одинаковыми именами требуют проверки.
-function duplicateKey(title: string, done: boolean, date?: string | null) {
-  return JSON.stringify([normalized(title).toLocaleLowerCase('ru'), done, date?.slice(0, 10)]);
+// Даты различают повторы. У старых сохранений полночь могла храниться как UTC-момент
+// предыдущего дня; сравниваем и календарный день, и точный момент, а не срез строки.
+function duplicateKeys(title: string, done: boolean, date?: string | null, remoteDay?: string) {
+  const name = normalized(title).toLocaleLowerCase('ru');
+  const key = (kind: string, value: string) => JSON.stringify([name, done, kind, value]);
+  if (!date) return [key('day', '')];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return [key('day', date)];
+  const moment = new Date(date);
+  if (!Number.isFinite(moment.getTime())) return [key('invalid', date)];
+  return [...new Set([key('day', remoteDay ?? dateKey(moment)), key('instant', moment.toISOString())])];
 }
 
 export function importIncomingTasks(
@@ -594,16 +601,27 @@ export function importIncomingTasks(
   let imported = 0;
   let failed = 0;
   const held = new Set<string>();
-  const known = new Set(state.quests.map(task =>
-    duplicateKey(task.name, task.done, task.done ? task.completedAt : task.dueAt ?? task.startsAt)));
+  const known = new Set(state.quests.flatMap(task =>
+    duplicateKeys(task.name, task.done, task.done ? task.completedAt : task.dueAt ?? task.startsAt)));
   const candidates = new Map<string, string>();
   for (const { remote } of incoming) {
     const done = remote.status === 2;
-    const key = duplicateKey(remote.title, done, done ? remote.completedTime : remote.dueDate ?? remote.startDate);
-    const other = candidates.get(key);
-    if (other && other !== remote.id) held.add(other);
-    if (known.has(key) || (other && other !== remote.id)) held.add(remote.id);
-    candidates.set(key, remote.id);
+    const raw = done ? remote.completedTime : remote.dueDate ?? remote.startDate;
+    // remoteFields normalizes all-day values into date-only without a UTC date shift.
+    let remoteDay: string | undefined;
+    if (!done) {
+      try {
+        const fields = remoteFields(remote);
+        const date = fields.dueAt ?? fields.startsAt;
+        if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) remoteDay = date;
+      } catch { /* Некорректная запись позднее будет отмечена как failed, не оборвёт весь импорт. */ }
+    }
+    for (const key of duplicateKeys(remote.title, done, raw, remoteDay)) {
+      const other = candidates.get(key);
+      if (other && other !== remote.id) held.add(other);
+      if (known.has(key) || (other && other !== remote.id)) held.add(remote.id);
+      candidates.set(key, remote.id);
+    }
   }
   const byRemote = new Map(state.quests.filter(q => q.tickTickTaskId).map(q => [q.tickTickTaskId, q]));
   const links = new Map(Object.entries(connection.links).map(([id, link]) => [link.remoteId, id]));

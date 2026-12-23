@@ -30,7 +30,7 @@ export default function TickTickConnection({ demo }: { demo: boolean }) {
         }}>{ready ? 'Переподключить TickTick' : 'Подключить TickTick'}</button>
         {c && <button className="secondary-button" disabled={manager.offline || manager.busy} onClick={() => {
           if (manager.dirty && !window.confirm('Обновить настройки из аккаунта? Несохранённый выбор списков на этом устройстве будет заменён.')) return;
-          void action(manager.refresh);
+          void action(() => manager.refresh(manager.dirty));
         }}>Обновить подключение</button>}
       </div>
       {!ready && !manager.offline && c?.lastSync && <p className="ticktick-unsaved" role="alert">Подключение потеряно — нужно переподключение. Последняя успешная синхронизация была {new Date(c.lastSync).toLocaleString('ru-RU')}; с тех пор задачи могли измениться и в игре, и в TickTick без обмена между ними.</p>}

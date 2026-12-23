@@ -15,6 +15,8 @@ export type RemoteTask = {
   timeZone?: string | null;
   priority?: number;
   status?: number;
+  createdTime?: string;
+  completedTime?: string;
   modifiedTime?: string;
   etag?: string;
   /** RRULE активного повторения TickTick, та же задача меняет dueDate при наступлении следующего повтора (Open API v1 не выдаёт отдельный экземпляр). */
@@ -68,7 +70,7 @@ export const tickTickListNames: Record<string, string> = {
   growth: 'Саморазвитие',
   english: 'Английский язык',
   finance: 'Финансы',
-  together: 'Совместные задачи',
+  together: 'Стратегические общие задачи',
   driving: 'Вождение',
   tasks: 'Задачи',
   hobby: 'Досуг и хобби',
@@ -76,22 +78,18 @@ export const tickTickListNames: Record<string, string> = {
   family: 'Семья и отношения',
   career: 'Карьера и бизнес',
 };
+export const listKey = (name: string) => name.toLocaleLowerCase('ru-RU').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export function matchSphereLists(
   projects: { id: string; name: string }[],
   current: Record<string, string> = {},
 ) {
-  const normalize = (name: string) =>
-    name
-      .toLocaleLowerCase('ru-RU')
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim();
   const mappings = { ...current };
   for (const sphere of spheres) {
     if (Object.hasOwn(current, sphere.id)) continue;
     // Prefer the user's exact list name; fall back to the application label.
     for (const name of [tickTickListNames[sphere.id], sphere.name]) {
       const matches = projects.filter(
-        (project) => normalize(project.name) === normalize(name),
+        (project) => listKey(project.name) === listKey(name),
       );
       if (matches.length === 1) {
         mappings[sphere.id] = matches[0].id;

@@ -1,11 +1,11 @@
 import './TickTickInbox.css';
 import { useContext, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
+import { spheres } from '../game';
 import type { GameState, Quest } from '../game';
 import TaskCreationForm from './TaskCreationForm';
 import { remoteFields } from '../ticktick';
 import { TickTickContext } from '../tickTickContext';
-import type { TickTickManager } from '../tickTickContext';
 import { canLinkIncomingTask, formatIncomingDate, goalsForSphere, incomingForScope, openStages } from '../ticktickInbox';
 import type { IncomingChoice, IncomingScope, IncomingTask } from '../ticktickInbox';
 
@@ -20,7 +20,7 @@ export function IncomingTaskEditor({ item, state, onChange, scope, onClose, onAc
   onAccept: (choice: IncomingChoice) => Promise<unknown>;
 }) {
   const sphere = scope?.sphereId ?? item.sphere;
-  const goal = goalsForSphere(state, sphere).find(g => g.id === scope?.goalId);
+  const goal = goalsForSphere(state, sphere).find(g => g.id === (scope?.goalId ?? item.goalId));
   const stage = openStages(goal).find(s => s.id === scope?.stageId);
   return <TaskCreationForm state={state} onGlobalChange={onChange} scopeSphere={scope?.sphereId}
       initial={{ ...remoteFields(item.remote), name: item.remote.title.slice(0, 100), sphere, difficulty: 'Medium', goalId: goal?.id, stageId: stage?.id, tickTickSharedAt: new Date().toISOString() }}
@@ -45,6 +45,8 @@ function Row({ item, state, onChange, busy, listName, scope, candidates, onAccep
     <div className="ticktick-inbox-title"><strong>{item.remote.title}</strong>
       {item.possibleDuplicate && <p className="ticktick-possible-duplicate" role="note">Возможный дубль: в этом списке уже есть задача с таким же названием и описанием. Проверь, что это отдельная задача, прежде чем принимать её.</p>}
       <div className="ticktick-inbox-meta"><span className="ticktick-pill">Список: {listName}</span>
+        <span className="ticktick-pill">{item.sphereAssigned === false ? 'Без сферы' : spheres.find(s => s.id === item.sphere)?.name}</span>
+        {item.goalId && <span className="ticktick-pill">{state.goals.find(g => g.id === item.goalId)?.name}</span>}
         <span className="ticktick-pill">{formatIncomingDate(item.remote.dueDate) || 'Без срока'}</span></div>
     </div>
     {candidates.length > 0 && <div className="quick-task-actions">
@@ -73,25 +75,31 @@ export default function TickTickInbox({ state, onChange, scope }: { state: GameS
   const [shown, setShown] = useState(pageSize);
   const [notice, setNotice] = useState('');
   const active = Boolean(manager?.connection && manager.connected && state.profile.mode !== 'demo');
-  // Функции менеджера создаются заново при каждом рендере: берём свежую из ссылки, а таймер не пересоздаём.
-  const load = useRef<TickTickManager['loadIncoming'] | null>(null);
-  useEffect(() => { if (manager) load.current = manager.loadIncoming; });
+  // Если диалог открылся во время обмена, дождёмся освобождения менеджера.
+  const requested = useRef(false);
   useEffect(() => {
-    if (!active) return;
-    void load.current?.();
-  }, [active]);
+    if (!active || manager?.offline || manager?.dirty) {
+      requested.current = false;
+    } else if (manager && !manager.busy && !requested.current) {
+      requested.current = true;
+      void manager.loadIncoming().then(started => { if (!started) requested.current = false; });
+    }
+  }, [active, manager]);
   if (!manager?.connection || !active) return null;
   const { connection } = manager;
   const names = new Map(manager.projects.map((p) => [p.id, p.name]));
   const items = incomingForScope(manager.incoming, connection, scope);
   const visibleItems = items.slice(0, shown);
-  const mapped = !scope || Boolean(manager.connection?.sphereLists?.[scope.sphereId]);
+  const mapped = !scope || items.length > 0 || Boolean(manager.connection?.sphereLists?.[scope.sphereId]);
   return <section className="ticktick-inbox" aria-label="Входящие из TickTick">
     <div className="ticktick-inbox-head">
       <h3>Входящие из TickTick{items.length > 0 && <span className="ticktick-badge-count" aria-label={`Задач: ${items.length}`}>{items.length}</span>}</h3>
       <span className="ticktick-inbox-note">Без ограничения по сроку{manager.inboxNew > 0 ? ` · новых: ${manager.inboxNew}` : ''}</span>
       <button className="ticktick-refresh" disabled={manager.busy || manager.offline} onClick={() => void manager.refreshAll()}>{manager.inboxBusy ? 'Проверяем…' : 'Обновить'}</button>
     </div>
+    {!scope && <button className="secondary-button" disabled={manager.busy || manager.offline || manager.dirty}
+      onClick={() => void manager.recover()}>Загрузить открытые и завершённые с 1 октября 2026</button>}
+    {!scope && manager.recoveryReport && <p role="status">{manager.recoveryReport}</p>}
     {manager.inboxError && <p className="transfer-message" role="alert">{manager.inboxError}</p>}
     {!mapped && <p className="empty">Сопоставь эту сферу со списком в настройках TickTick ниже и сохрани настройки.</p>}
     {mapped && !items.length && !manager.inboxError && <p className="empty">{manager.inboxBusy ? 'Загружаем входящие…' : scope ? 'Новых задач в списке этой сферы нет.' : 'Новых задач в сопоставленных списках нет.'}</p>}

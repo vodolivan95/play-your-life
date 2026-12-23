@@ -9,7 +9,7 @@ import type { TickTickConnection } from './ticktick';
 import { emptyTickTickSettings, validateTickTickSettings } from './ticktickSettings';
 import type { TickTickSettings } from './ticktickSettings';
 import type { TickTickManager } from './tickTickContext';
-import { acceptIncomingTask, dismissIncomingTask, findIncomingTasks, findTickTickCalendarTasks, importIncomingTasks, mappedProjectIds, mergeCalendarTasksAfterRefresh } from './ticktickInbox';
+import { acceptIncomingTask, dismissIncomingTask, incomingDefaults, findTickTickCalendarTasks, importIncomingTasks, mappedProjectIds, mergeCalendarTasksAfterRefresh } from './ticktickInbox';
 import type { IncomingChoice, IncomingTask } from './ticktickInbox';
 import type { CalendarLinkSnapshot } from './tasksCalendar';
 import { isTickTickAutoSyncDue, TICKTICK_AUTO_SYNC_INTERVAL_MS } from './ticktickScheduler';
@@ -114,6 +114,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
   const [linkedCalendar, setLinkedCalendar] = useState<Map<string, CalendarLinkSnapshot>>(new Map());
   const [inboxBusy, setInboxBusy] = useState(false);
   const [inboxNew, setInboxNew] = useState(0);
+  const [recoveryReport, setRecoveryReport] = useState('');
   const [inboxError, setInboxError] = useState('');
   const working = useRef(false);
   const recoveryPending = useRef(false);
@@ -248,8 +249,8 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     // Массовое удаление без явного согласия не выполняется: при ручном обмене спрашиваем, при автоматическом только сообщаем.
     if (held && !automatic) await sync(taskIds, false, window.confirm(describeHeldRemovals(held)) ? 'confirm' : 'keep');
   }
-  // Входящие: новые задачи сопоставленных списков. В игру они попадают только после выбора сферы, цели и этапа.
-  async function loadIncoming(calendar = false, forceCalendarRefresh = false): Promise<boolean> {
+  // Читаем все списки, включая не назначенные для экспорта.
+  async function loadIncoming(calendar = false, forceCalendarRefresh = false, since?: number): Promise<boolean> {
     const current = latest.current;
     if (working.current || !current.connection || !current.connected || current.dirty || current.state.profile.mode === 'demo' || !navigator.onLine) return false;
     lastReadAttemptAt.current = Date.now();
@@ -264,9 +265,8 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       setConnection(c);
       const byProject: Record<string, RemoteTask[]> = {};
       const availableProjects = new Set(taskProjects.map(p => p.id));
-      const projectIds = new Set(mappedProjectIds(c));
+      const projectIds = new Set([...mappedProjectIds(c), ...availableProjects]);
       if (calendar) {
-        for (const project of availableProjects) projectIds.add(project);
         for (const link of Object.values(c.links)) {
           const project = link.projectId || c.projectId;
           if (project) projectIds.add(project);
@@ -283,7 +283,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
           projectIds.delete(projectId);
         }
       }
-      if (calendar && projectIds.size) {
+      if ((calendar || since !== undefined) && projectIds.size) {
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
         const query = new URLSearchParams({ projectIds: [...projectIds].join(','), timeZone });
         if (forceCalendarRefresh) query.set('fresh', '1');
@@ -301,9 +301,11 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       } else if (calendar) calendarHistoryLoaded = true;
       // Передаём идентичность локальных задач: метка [PYL:id] сама по себе не делает копию новой.
       let localTasks = new Map(latest.current.state.quests.map(q => [q.id, { name: q.name, notes: q.notes, distributionStatus: q.distributionStatus }]));
-      const discovered = findIncomingTasks(c, byProject, localTasks, true);
+      const discovered = incomingDefaults(latest.current.state, c, taskProjects, byProject, since);
       // Импорт — это создание единой Quest-записи, а не отдельной копии для входящих/календаря.
       const imported = importIncomingTasks(latest.current.state, c, discovered, userId ?? 'local');
+      if (imported.failed) setInboxError(previous => [previous, `Не удалось загрузить задач — ${imported.failed}.`].join(' '));
+      if (since !== undefined) setRecoveryReport(`Добавлено или восстановлено связей — ${imported.imported}.`);
       if (imported.imported) {
         onChange(imported.state);
         c = imported.connection;
@@ -313,10 +315,10 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
           try {
             const saved = validateTickTickSettings(await request(c, '/settings', 'PUT', settings(c)));
             c = { ...c, ...saved }; setConnection(c);
-          } catch { setDirty(true); }
+          } catch { setDirty(true); setInboxError('Связи не сохранены на сервере. Сохраните настройки TickTick в профиле.'); }
         }
       }
-      const fresh = findIncomingTasks(c, byProject, localTasks);
+      const fresh = incomingDefaults(imported.state, c, taskProjects, byProject);
       if (calendar) {
         const listed = new Map(Object.values(byProject).flat().map(task => [task.id, task]));
         const confirmed = new Map<string, CalendarLinkSnapshot>();
@@ -516,7 +518,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     const c = latest.current.connection;
     return c ? request<T>(c, path, method, data) : Promise.reject(new Error('TickTick не подключён.'));
   };
-  return { request: bridge, connection, status, lastSyncError, lastAttempt: syncHistory.attemptAt, busy, projects, connected, offline, signedIn, dirty, restoreBlocked, configure, refresh, sync, save, disconnect, incoming, calendarTasks, linkedCalendar, inboxBusy, inboxError, inboxNew, loadIncoming, refreshAll, acceptIncoming, dismissIncoming, deleteIncoming,
+  return { request: bridge, connection, status, lastSyncError, lastAttempt: syncHistory.attemptAt, busy, projects, connected, offline, signedIn, dirty, restoreBlocked, configure, refresh, sync, save, disconnect, incoming, calendarTasks, linkedCalendar, inboxBusy, inboxError, inboxNew, loadIncoming, recoveryReport, recover: () => loadIncoming(false, true, Date.parse('2026-10-01T00:00:00+03:00')), refreshAll, acceptIncoming, dismissIncoming, deleteIncoming,
     update: patch => { if (!working.current) { setConnection(c => c ? { ...c, ...patch } : c); setDirty(true); } },
     suggest: () => { const c = latest.current.connection; if (c && !working.current) { setConnection({ ...c, sphereLists: matchSphereLists(projects, c.sphereLists) }); setDirty(true); } },
   };

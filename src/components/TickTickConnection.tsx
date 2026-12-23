@@ -2,7 +2,7 @@ import { useContext, useState } from 'react';
 import { TickTickContext } from '../tickTickContext';
 import { spheres } from '../game';
 import { syncHistoryDate } from '../syncHistory';
-import { hasTickTickTargets } from '../ticktick';
+import { hasTickTickTargets, matchSphereLists } from '../ticktick';
 export default function TickTickConnection({ demo }: { demo: boolean }) {
   const manager = useContext(TickTickContext);
   const sharedUrl = import.meta.env.VITE_TICKTICK_BRIDGE_URL?.trim() ?? '';
@@ -11,7 +11,8 @@ export default function TickTickConnection({ demo }: { demo: boolean }) {
   if (!manager) return null;
   const c = manager.connection;
   const ready = manager.connected;
-  const selected = Object.values(c?.sphereLists ?? {}).filter(Boolean).length;
+  const defaults = matchSphereLists(manager.projects, c?.sphereLists);
+  const selected = Object.values(defaults).filter(Boolean).length;
   async function action(fn: () => Promise<void>) {
     try { setError(''); await fn(); }
     catch (e) { setError(e instanceof Error ? e.message : 'Проверьте подключение.'); }
@@ -42,13 +43,13 @@ export default function TickTickConnection({ demo }: { demo: boolean }) {
           <button className="text-button" disabled={manager.busy || !manager.projects.length} onClick={manager.suggest}>Предложить совпадения по названиям</button>
           {!manager.projects.length && <p className="score-note">Нет доступных списков задач. Создайте список в TickTick и обновите подключение. Списки заметок не подходят для обмена задачами.</p>}
           {spheres.map(sphere => {
-            const id = c.sphereLists?.[sphere.id] ?? '';
+            const id = defaults[sphere.id] ?? '';
             const missing = Boolean(id && !manager.projects.some(p => p.id === id));
             return <label className="sphere-list-mapping" key={sphere.id}><span>{sphere.icon} {sphere.name}</span><select aria-label={`Список TickTick: ${sphere.name}`} value={id} disabled={manager.busy} onChange={e => manager.update({ sphereLists: { ...c.sphereLists, [sphere.id]: e.target.value } })}>
               <option value="">Не синхронизировать</option>
               {missing && <option value={id}>Сохранённый список недоступен</option>}
               {manager.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>{missing && <small>Выберите доступный список или отключите эту сферу.</small>}</label>;
+            </select>{id && !c.sphereLists?.[sphere.id] && <small>Только для входящих</small>}{missing && <small>Выберите доступный список или отключите эту сферу.</small>}</label>;
           })}
         </div>
         <label className="include-shared"><input type="checkbox" checked={c.auto} disabled={manager.busy} onChange={e => manager.update({ auto: e.target.checked })} />Автоматически синхронизировать связанные задачи, пока приложение открыто</label>
@@ -56,7 +57,7 @@ export default function TickTickConnection({ demo }: { demo: boolean }) {
           if (e.target.checked && !window.confirm('Удалённые здесь связанные задачи также будут удаляться в TickTick. Включить?')) return;
           manager.update({ deleteRemote: e.target.checked });
         }} />Удалять в TickTick связанные задачи, удалённые здесь</label>
-        <p className="score-note">Автоматически связываются активные задачи проектов и одиночные задачи, созданные с 1 октября 2026 года, а также все новые пользовательские задачи — если для сферы выбран список. Уже связанные задачи сохраняют свой список; новый выбор действует на новые связи. Старые несвязанные задачи можно передать вручную. Новые задачи из выбранных списков TickTick появляются в «Входящих из TickTick»: сферу и проект вы выбираете сами, и только принятые задачи попадают в игру. Завершённые задачи, привычки и системные задания автоматически не передаются. Проекты и этапы остаются в PLAY YOUR LIFE.</p>
+        <p className="score-note">Автоматически связываются активные задачи проектов и одиночные задачи, созданные с 1 октября 2026 года, а также все новые пользовательские задачи — если для сферы выбран список. Уже связанные задачи сохраняют свой список; новый выбор действует на новые связи. Старые несвязанные задачи можно передать вручную. Входящие получают сферу по списку. Через «Разобрать» можно сменить сферу и выбрать проект. Для отправки новых задач в предложенные списки нажмите «Предложить совпадения по названиям» и сохраните настройки. Завершённые задачи, привычки и системные задания автоматически не передаются. Проекты и этапы остаются в PLAY YOUR LIFE.</p>
         {manager.dirty && <p className="ticktick-unsaved" role="status">Есть несохранённые настройки. Обмен приостановлен до сохранения.</p>}
         <div className="account-buttons">
           <button className="primary-button" disabled={manager.offline || manager.busy || !manager.dirty || spheres.some(s => c.sphereLists?.[s.id] && !manager.projects.some(p => p.id === c.sphereLists?.[s.id]))} onClick={() => void action(manager.save)}>Сохранить настройки</button>

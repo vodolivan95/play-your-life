@@ -97,7 +97,7 @@ export function androidExport(name: string, text: string, mime: string) {
   return true;
 }
 
-export type NativeAlarm = { key: string; token: string; command?: 'open' | 'plan' | 'finish' | 'focus' };
+export type NativeAlarm = { key: string; token: string; constantReminder?: boolean; command?: 'open' | 'plan' | 'finish' | 'focus' };
 let alarmOwner: string | undefined;
 let schedule: string | undefined;
 let alarms: { owner: string; active: NativeAlarm[] } | undefined;

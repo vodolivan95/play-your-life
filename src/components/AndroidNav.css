@@ -26,7 +26,7 @@
     box-shadow: inset 0 1.4px 1.5px #ffffffbc, inset 0 -1px 2px #deeeff99,
       inset 0 0 9px #dcf4ff47, 0 5px 16px #02092255;
   }
-  .pyl-tabbar[data-compact]::before, .pyl-tab-lens::before, .pyl-mini-icon::before {
+  .pyl-tabbar[data-compact]::before, .pyl-tab-lens::before {
     content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
     padding: 1px; background: linear-gradient(137deg,#ffffffed,#d1ebff7a 20%,#b1daff30 41%,#c9e6ff10 58%,#f2fcffcc 86%,#d0ecff32);
     -webkit-mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
@@ -58,7 +58,7 @@
     position: absolute; inset: 22% 0 0; display: grid; place-items: center;
     font: 800 11px/1 Arial,sans-serif; color: #162857; text-shadow: none;
   }
-  [data-compact] .pyl-mini-icon .pyl-crystal-icon { width: 76%; height: 76%; }
+  [data-compact] .pyl-mini-icon .pyl-crystal-icon { width: 86%; height: 86%; }
   [data-compact] .pyl-mini-icon .pyl-crystal-icon > span { font-size: 16px; }
   :is(.pyl-tabbar,.pyl-more)[data-compact] .pyl-tab-badge {
     top: -3px; right: -8px; height: 15px; min-width: 15px; background: #ff5959; color: white;
@@ -98,9 +98,10 @@
   .pyl-more[data-compact] .pyl-mini-icon {
     position: relative; display: grid; place-items: center;
     width: 50px; height: 50px; border-radius: 29%;
-    background: radial-gradient(ellipse at 24% 3%,#ffffff36,transparent 58%),linear-gradient(152deg,#e7f2ff24,#cbdcff0b 54%,#ffffff22);
-    box-shadow: inset 0 1px 2px #ffffffad, inset 0 -2px 4px #b4e7ff66,0 4px 10px #03082338;
+    background: linear-gradient(145deg,#244669,#10233f 65%,#0a1a34);
+    box-shadow: inset 0 1px 1px #c5e0ff16, 0 2px 5px #03082322;
   }
+  .pyl-more[data-compact][data-theme='light'] .pyl-mini-icon { background: linear-gradient(145deg,#d9eaff,#c0d3ed); box-shadow: inset 0 1px 1px #fff9; }
   :is(.pyl-more, .pyl-tabbar)[data-compact] :is(.pyl-more-item, .pyl-tab)[aria-pressed='true'] {
     background: var(--m-pill); box-shadow: inset 0 0 0 2px var(--m-accent-soft);
   }

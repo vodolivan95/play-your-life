@@ -122,7 +122,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
         <button key={id} type="button" className="pyl-more-item" aria-pressed={editing ? picked === id : undefined}
           aria-current={!editing && page === id ? 'page' : undefined} onClick={() => go(id)}>
           {compact ? <span className="pyl-mini-icon" data-section={id}><AndroidNavIcon id={id} day={day} />{badgeFor(id)}</span>
-            : <img src={menuIconSrc(id as MenuIconId)} alt="" width={48} height={48} />}
+            : <img src={menuIconSrc(id)} alt="" width={48} height={48} />}
           <span>{labelOf(id)}</span>
         </button>
       ))}
@@ -184,7 +184,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
           style={{ transform: `translateX(${(open || currentTab < 0 ? 4 : currentTab) * 100}%)` }} />}
         {mode === 'our' ? ourNavigation.map((item) => (
           <button key={item.id} type="button" className="pyl-tab pyl-our-tab" aria-current={!open && page === item.id ? 'page' : undefined} onClick={() => { close(); onNavigate(item.id); }}>
-            <span className="pyl-tab-icon"><img className="pyl-tab-art" src={menuIconSrc(ourMenuIcon[item.id])} alt="" width={28} height={28} /></span>
+            <span className="pyl-tab-icon"><img className="pyl-tab-art" src={menuIconSrc(ourMenuIcon[item.id], true)} alt="" width={28} height={28} /></span>
             {item.short}
           </button>
         )) : quickSections.map(id => {
@@ -194,7 +194,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
             <button key={id} type="button" className="pyl-tab" aria-pressed={editing ? picked === id : undefined} aria-current={!open && page === id ? 'page' : undefined} aria-label={badge > 0 ? `${label}, на сегодня запланировано ${badge}` : label} onClick={() => go(id)}>
               <span className="pyl-tab-icon">
                 {compact ? <AndroidNavIcon id={id} day={day} />
-                  : <img className="pyl-tab-art" src={menuIconSrc(id as MenuIconId)} alt="" width={28} height={28} />}
+                  : <img className="pyl-tab-art" src={menuIconSrc(id, true)} alt="" width={28} height={28} />}
                 {badgeFor(id)}
               </span>
               <span>{compact ? shortLabels[id] ?? label : label}</span>
@@ -203,9 +203,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
         })}
         <button ref={moreButtonRef} type="button" className="pyl-tab" aria-expanded={open} aria-current={mode !== 'our' && !open && more.some(id => id === page) ? 'page' : undefined} aria-controls={open ? 'pyl-mobile-more' : undefined} onClick={() => open ? close() : setOpen(true)}>
           <span className="pyl-tab-icon">
-            {mode === 'our'
-              ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-              : compact ? <AndroidNavIcon id="more" day={day} /> : <img className="pyl-tab-art" src={menuIconSrc('more')} alt="" width={28} height={28} />}
+            {compact ? <AndroidNavIcon id="more" day={day} /> : <img className="pyl-tab-art" src={menuIconSrc('more', true)} alt="" width={28} height={28} />}
           </span>
           <span>Ещё</span>
         </button>

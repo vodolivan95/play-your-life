@@ -135,7 +135,7 @@ function TaskWindowContent({
   const task = state.quests.find((q) => q.id === taskId);
   const taskExists = !!task;
   const [tab, setTab] = useState<(typeof tabs)[number]>(draftMode && inAndroidApp ? "Основные" : "Планирование");
-  const [compact, setCompact] = useState(() => draftMode && !!onDraftText && window.matchMedia('(max-width: 760px)').matches);
+  const [compact, setCompact] = useState(() => !inAndroidApp && draftMode && !!onDraftText && window.matchMedia('(max-width: 760px)').matches);
   const [name, setName] = useState(task?.name ?? "");
   const [description, setDescription] = useState(task?.notes ?? "");
   const [sub, setSub] = useState("");
@@ -473,6 +473,30 @@ function TaskWindowContent({
             : task.details || task.subtasks?.length || task.repeat
               ? "Частично синхронизировано"
               : "Синхронизировано";
+  const tabNavigation = (
+    <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
+      {tabs.map((t, i) => (
+        <button
+          type="button"
+          role="tab"
+          aria-label={inAndroidApp ? t : undefined}
+          title={inAndroidApp ? t : undefined}
+          aria-selected={tab === t}
+          aria-controls="task-tab-panel"
+          id={`task-tab-${i}`}
+          key={t}
+          style={inAndroidApp && tab === t ? { color: "#fff", background: "#0876d9", borderColor: "#8feaff" } : undefined}
+          onClick={() => setTab(t)}
+        >
+          <Icon name={tabIcons[i]} size={23} />
+          {inAndroidApp ? <span className="twin-tab-label">{androidTabLabels[i]}</span> : t}
+          {t === "Вложения" && attachments.length > 0 && (
+            <i>{attachments.length}</i>
+          )}
+        </button>
+      ))}
+    </nav>
+  );
   return (
     <div
       className="pyl-overlay twin-overlay"
@@ -584,6 +608,7 @@ function TaskWindowContent({
           </div>
         </div>
         {pendingSync && <p className="score-note" role="status">На устройстве · ждёт отправки</p>}
+        {inAndroidApp && tabNavigation}
         <header className="twin-head">
           <div
             className="twin-ring"
@@ -1005,28 +1030,7 @@ function TaskWindowContent({
             </label>
           </div>
         </section>
-        <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
-          {tabs.map((t, i) => (
-            <button
-              type="button"
-              role="tab"
-              aria-label={inAndroidApp ? t : undefined}
-              title={inAndroidApp ? t : undefined}
-              aria-selected={tab === t}
-              aria-controls="task-tab-panel"
-              id={`task-tab-${i}`}
-              key={t}
-              style={inAndroidApp && tab === t ? { color: "#fff", background: "#0876d9", borderColor: "#8feaff" } : undefined}
-              onClick={() => setTab(t)}
-            >
-              <Icon name={tabIcons[i]} size={23} />
-              {inAndroidApp ? <span className="twin-tab-label">{androidTabLabels[i]}</span> : t}
-              {t === "Вложения" && attachments.length > 0 && (
-                <i>{attachments.length}</i>
-              )}
-            </button>
-          ))}
-        </nav>
+        {!inAndroidApp && tabNavigation}
         <div
           id="task-tab-panel"
           role="tabpanel"

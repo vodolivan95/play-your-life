@@ -2010,3 +2010,24 @@
 @media (min-width: 601px) {
   :root .twin.twin-android .twin-tabs .twin-tab-label { font-size: .8125rem; }
 }
+
+/* Согласованный порядок: переключатель Android непосредственно под верхней панелью. */
+.twin.twin-android .twin-tabs button:nth-child(4),
+.twin.twin-android .twin-tabs button:nth-child(10) { --android-tab-icon: #b996ff; }
+.twin.twin-android .twin-tabs button:nth-child(5) { --android-tab-icon: #4bdcff; }
+.twin.twin-android .twin-tabs button:nth-child(6),
+.twin.twin-android .twin-tabs button:nth-child(11) { --android-tab-icon: #ffda64; }
+.twin.twin-android .twin-tabs button:nth-child(7),
+.twin.twin-android .twin-tabs button:nth-child(12) { --android-tab-icon: #67e9ac; }
+.twin.twin-android .twin-tabs button:nth-child(8) { --android-tab-icon: #ff9ac6; }
+.twin.twin-android .twin-tabs button:nth-child(9) { --android-tab-icon: #85bfff; }
+.twin.twin-android .twin-tabs button > svg { color: var(--android-tab-icon, currentColor); }
+:root[data-theme='light'] .twin.twin-android .twin-tabs button > svg { color: color-mix(in srgb, var(--android-tab-icon, currentColor) 60%, #142e57); }
+:root .twin.twin-android .twin-tabs [aria-selected="true"] > svg { color: #fff; }
+:root .twin.twin-android .twin-parameters label:has(input[type="datetime-local"]) > small {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: normal;
+}

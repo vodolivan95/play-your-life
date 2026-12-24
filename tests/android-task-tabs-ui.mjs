@@ -17,7 +17,7 @@ import '../../src/styles.css';
 function Case() {
   const [state, set] = useState(initialState);
   const draft = new URLSearchParams(location.search).has('draft');
-  return <div className={draft ? 'task-editor-draft' : ''}><TaskWindow state={state} taskId="english-1" today="2026-12-25" onChange={set} onClose={()=>{}} notify={()=>{}} draftMode={draft} submitLabel={draft ? 'Создать задачу' : undefined}/></div>;
+  return <div className={draft ? 'task-editor-draft' : ''}><TaskWindow state={state} taskId="english-1" today="2026-12-25" onChange={set} onClose={()=>{}} notify={()=>{}} draftMode={draft} onDraftText={draft ? ()=>{} : undefined} submitLabel={draft ? 'Создать задачу' : undefined}/></div>;
 }
 createRoot(document.getElementById('root')!).render(<Case/>);
 `);
@@ -39,6 +39,8 @@ try {
     const editor = page.locator('.twin-android');
     const tabs = editor.getByRole('tablist', { name: 'Разделы задачи' });
     await tabs.waitFor();
+    assert.ok(await tabs.evaluate(el => !!(el.compareDocumentPosition(el.closest(".twin").querySelector(".twin-head")) & Node.DOCUMENT_POSITION_FOLLOWING)), "Android tabs precede task fields");
+    if (draft) assert.equal(await tabs.getByRole("tab", { name: "Основные", exact: true }).getAttribute("aria-selected"), "true");
     const expectedOrder = ['Основные', 'Планирование', 'Описание', 'Фокус', 'Вложения', 'Заметки', 'История', 'Место', 'Теги', 'Участники', 'Награда', 'TickTick'];
     assert.deepEqual(await tabs.getByRole('tab').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))), expectedOrder);
     for (const width of [320, 360, 390, 412, 844]) {

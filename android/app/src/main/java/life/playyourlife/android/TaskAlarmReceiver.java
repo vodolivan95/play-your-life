@@ -134,6 +134,7 @@ final class TaskScheduler {
                 .put("description", item.optString("description"))
                 .put("end", item.optLong("end")).put("localStart", item.opt("localStart"))
                 .put("localEnd", item.opt("localEnd")).put("advance", item.getLong("start") - at);
+            row.put("constant", item.optBoolean("constantReminder", false));
             updated.put(key, row);
         }
         for (var it = rows.keys(); it.hasNext();) {
@@ -194,6 +195,7 @@ final class TaskScheduler {
                     post(row);
                 }
                 active.put(new JSONObject().put("key", row.getString("key")).put("token", row.getString("token"))
+                    .put("constantReminder", row.optBoolean("constant", false))
                     .put("command", row.opt("command")));
             }
             // Android can notify us about exact alarm access before the first launch.
@@ -310,6 +312,7 @@ final class TaskScheduler {
             .setContentTitle(name).setContentText(summary)
             .setStyle(new Notification.BigTextStyle().bigText(detail))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setOngoing(row.optBoolean("constant", false))
             .setContentIntent(open(token, "open")).setDeleteIntent(dismiss(token, 0))
             .addAction(new Notification.Action.Builder(null, "Отсрочка 15 мин", dismiss(token, 15)).build())
             .addAction(new Notification.Action.Builder(null, "Завтра", dismiss(token, 1440)).build())

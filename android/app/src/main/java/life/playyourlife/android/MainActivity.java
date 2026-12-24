@@ -141,6 +141,7 @@ public final class MainActivity extends Activity {
         pendingShare = saved == null ? readShare(getIntent()) : saved.getBundle("share");
         if (saved == null) new TaskScheduler(this).accept(getIntent());
         String route = reminderRoute(getIntent());
+        if (route == null && "quick-add".equals(getIntent().getStringExtra("pyl_widget_action"))) route = "#tasks";
         web.loadUrl(route != null ? HOME + route : path != null && isApp(Uri.parse(path)) ? path : HOME);
     }
 

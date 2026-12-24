@@ -517,6 +517,7 @@ function TaskWindowContent({
           <div>
             {!draftMode && <button
               className="twin-assistant-button"
+              style={{ color: "#075bc8", background: "#edf5ff", border: "1px solid #b8d6ff", borderRadius: 10, padding: "8px 10px", fontWeight: 700, cursor: "pointer" }}
               aria-label="Помощник задачи"
               aria-pressed={assistantOpen}
               onClick={() => setAssistantOpen((open) => !open)}
@@ -999,16 +1000,16 @@ function TaskWindowContent({
           </div>
         </section>
         {assistantOpen && !draftMode && (
-          <aside className="twin-task-assistant" aria-label="Помощник задачи">
-            <div className="twin-task-assistant-head">
+          <aside className="twin-task-assistant" aria-label="Помощник задачи" style={{ margin: "0 16px 12px", padding: 14, border: "1px solid #b8d6ff", borderRadius: 16, background: "#f2f8ff" }}>
+            <div className="twin-task-assistant-head" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
               <div><strong>Помощник задачи</strong><small>Открывается только по твоей кнопке</small></div>
-              <button type="button" aria-label="Закрыть помощника" onClick={() => setAssistantOpen(false)}>×</button>
+              <button type="button" aria-label="Закрыть помощника" style={{ border: 0, background: "transparent", fontSize: 22, cursor: "pointer" }} onClick={() => setAssistantOpen(false)}>×</button>
             </div>
-            <p>Выбери действие, чтобы быстро перейти к нужной части задачи.</p>
-            <div className="twin-task-assistant-actions">
-              <button type="button" onClick={() => { setTab("Планирование"); setAssistantOpen(false); }}>Разбить на шаги</button>
-              <button type="button" onClick={() => { setTab("Планирование"); setAssistantOpen(false); }}>Поставить срок</button>
-              {onPractice && <button type="button" onClick={() => { setAssistantOpen(false); onPractice(task); }}>Запустить фокус</button>}
+            <p style={{ margin: "10px 0", color: "#435876" }}>Выбери действие, чтобы быстро перейти к нужной части задачи.</p>
+            <div className="twin-task-assistant-actions" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <button type="button" style={{ minHeight: 40, border: "1px solid #a9ccf4", borderRadius: 10, padding: "8px 12px", background: "#fff", color: "#075bc8", fontWeight: 700, cursor: "pointer" }} onClick={() => { setTab("Планирование"); setAssistantOpen(false); }}>Разбить на шаги</button>
+              <button type="button" style={{ minHeight: 40, border: "1px solid #a9ccf4", borderRadius: 10, padding: "8px 12px", background: "#fff", color: "#075bc8", fontWeight: 700, cursor: "pointer" }} onClick={() => { setTab("Планирование"); setAssistantOpen(false); }}>Поставить срок</button>
+              {onPractice && <button type="button" style={{ minHeight: 40, border: "1px solid #a9ccf4", borderRadius: 10, padding: "8px 12px", background: "#fff", color: "#075bc8", fontWeight: 700, cursor: "pointer" }} onClick={() => { setAssistantOpen(false); onPractice(task); }}>Запустить фокус</button>}
             </div>
           </aside>
         )}

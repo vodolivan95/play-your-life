@@ -158,6 +158,7 @@ export default function FocusSection({
   const todayFocusSeconds = records
     .filter((record) => dateKey(new Date(record.endedAt)) === dateKey(new Date()))
     .reduce((sum, record) => sum + record.seconds, 0);
+  const todayProgress = Math.min(100, Math.floor(todayFocusSeconds / (120 * 60) * 100));
   const androidSeconds = snap
     ? snap.stopwatch
       ? snap.focusedSeconds
@@ -622,9 +623,9 @@ export default function FocusSection({
           <div className="focus-android-metrics">
             <div><strong>{records.filter((record) => dateKey(new Date(record.endedAt)) === dateKey(new Date())).length}</strong><span>сессии</span></div>
             <div><strong>{Math.round(todayFocusSeconds / 60)}</strong><span>мин</span></div>
-            <div><span>Цель</span><strong>0%</strong></div>
+            <div><span>Цель</span><strong>{todayProgress}%</strong></div>
           </div>
-          <progress value={0} max={100} aria-label="Дневная цель" />
+          <progress value={todayProgress} max={100} aria-label="Дневная цель" />
         </section>
       )}
 

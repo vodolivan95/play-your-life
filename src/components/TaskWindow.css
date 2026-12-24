@@ -2011,7 +2011,7 @@
   :root .twin.twin-android .twin-tabs .twin-tab-label { font-size: .8125rem; }
 }
 
-/* Согласованный порядок: переключатель Android непосредственно под верхней панелью. */
+/* Цветные символы переключателя Android. */
 .twin.twin-android .twin-tabs button:nth-child(4),
 .twin.twin-android .twin-tabs button:nth-child(10) { --android-tab-icon: #b996ff; }
 .twin.twin-android .twin-tabs button:nth-child(5) { --android-tab-icon: #4bdcff; }
@@ -2030,4 +2030,44 @@
   text-align: left;
   min-width: 0;
   overflow-wrap: normal;
+}
+
+/* Android: настоящий логотип, название и компактный XP, затем вкладки. */
+.twin.twin-android .twin-toolbar { gap: 6px; }
+.twin.twin-android .twin-toolbar > div { gap: 6px; }
+.twin.twin-android .twin-toolbar > div > button,
+.twin.twin-android .twin-toolbar .twin-menu-wrap > button { flex: none; }
+.twin.twin-android .twin-brand-logo { width: 36px; height: 36px; object-fit: contain; flex: none; }
+.twin.twin-android .twin-brand-heading { display: grid; gap: 2px; }
+.twin.twin-android .twin-brand-heading small { font-size: 10px; white-space: nowrap; color: var(--tw-mute); }
+.twin.twin-android .twin-brand-heading strong { font-size: clamp(14px, 4vw, 23px); line-height: 1.15; overflow-wrap: anywhere; }
+.twin.twin-android .twin-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.twin.twin-android .twin-heading { gap: 12px; }
+.twin.twin-android .twin-android-title {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 8px; padding: 12px; border: 1px solid var(--tw-line); border-radius: 18px;
+  background: var(--tw-card);
+}
+.twin.twin-android .twin-name-caption { font-size: 16px; font-weight: 750; grid-column: 1; grid-row: 1; }
+.twin.twin-android:not(.twin-basic) .twin-android-title .twin-ring {
+  grid-column: 2; grid-row: 1 / 3; width: auto; height: auto; padding: 6px 10px;
+  display: flex; align-items: baseline; gap: 3px; border: 1px solid #b996ff88;
+  border-radius: 20px; background: #8754c72b; box-shadow: none; color: var(--tw-ink);
+}
+.twin.twin-android .twin-ring b, .twin.twin-android .twin-ring small { font-size: 14px; line-height: 1.2; }
+.twin.twin-android .twin-android-title .twin-category { grid-column: 1; grid-row: 2; font-size: 11px; }
+:root .twin.twin-android .twin-android-title textarea {
+  grid-column: 1 / -1; grid-row: 3; min-height: 48px; font-size: 16px !important;
+  font-weight: 600; padding: 10px 12px; border: 1px solid var(--tw-line) !important;
+  border-radius: 12px; background: transparent !important;
+}
+.twin.twin-android .twin-projects { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.twin.twin-android .twin-projects label { min-width: 0; border-radius: 14px; }
+.twin.twin-android .twin-cover { grid-column: 1 / -1; }
+:root .twin.twin-android .twin-tabs button:not([aria-selected="true"]) {
+  background: var(--tw-card); border-color: var(--tw-line);
+}
+@media (max-width: 600px) {
+  .twin.twin-android .twin-brand-logo { width: 30px; height: 30px; }
+  .twin.twin-android .twin-toolbar > div { gap: 4px; }
 }

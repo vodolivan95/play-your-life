@@ -39,13 +39,24 @@ try {
     const editor = page.locator('.twin-android');
     const tabs = editor.getByRole('tablist', { name: 'Разделы задачи' });
     await tabs.waitFor();
-    assert.ok(await tabs.evaluate(el => !!(el.compareDocumentPosition(el.closest(".twin").querySelector(".twin-head")) & Node.DOCUMENT_POSITION_FOLLOWING)), "Android tabs precede task fields");
+    assert.ok(await tabs.evaluate(el => {
+      const root = el.closest(".twin");
+      const title = root.querySelector('textarea[aria-label="Название задачи"]');
+      const project = root.querySelector('select[aria-label="Проект"]');
+      return !!(title.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        !!(el.compareDocumentPosition(project) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }), "Android tabs follow task name and precede project");
+    const logo = editor.locator('.twin-toolbar img.twin-brand-logo');
+    await logo.waitFor();
+    assert.ok(await logo.evaluate(img => img.decode().then(() => img.naturalWidth > 0 && /brand\/emblem-.*\/logo-96\.png$/.test(img.getAttribute("src")))), "official app logo loaded");
     if (draft) assert.equal(await tabs.getByRole("tab", { name: "Основные", exact: true }).getAttribute("aria-selected"), "true");
     const expectedOrder = ['Основные', 'Планирование', 'Описание', 'Фокус', 'Вложения', 'Заметки', 'История', 'Место', 'Теги', 'Участники', 'Награда', 'TickTick'];
     assert.deepEqual(await tabs.getByRole('tab').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))), expectedOrder);
     for (const width of [320, 360, 390, 412, 844]) {
       await page.setViewportSize({ width, height: width === 844 ? 412 : 844 });
       const layout = await tabs.evaluate(el => {
+        const titleBox = el.closest(".twin").querySelector("textarea[aria-label='Название задачи']").getBoundingClientRect();
+        if (titleBox.bottom > el.getBoundingClientRect().top + 1) return { invalid: true, reason: "menu overlaps task name" };
         const rows = new Map();
         for (const button of el.querySelectorAll('button')) {
           const box = button.getBoundingClientRect();

@@ -41,6 +41,7 @@ import { isTaskReviewMode } from "../taskReviewMode";
 import type { TaskDetails } from "../taskDetails";
 import TaskDescription from "./TaskDescription";
 import Icon from "./Icon";
+import BrandLogo from "./BrandLogo";
 import "./TaskWindow.css";
 import "./TaskWindow.light.css";
 const FocusSection = lazy(() => import("./FocusSection"));
@@ -473,6 +474,33 @@ function TaskWindowContent({
             : task.details || task.subtasks?.length || task.repeat
               ? "Частично синхронизировано"
               : "Синхронизировано";
+  const rewardBadge = (
+    <div
+      className="twin-ring"
+      style={{ ["--p" as string]: Math.min(100, (c.xp / 80) * 100) }}
+      aria-label={`Награда: ${c.xp} XP`}
+    >
+      <b>+{c.xp}</b>
+      <small>XP</small>
+    </div>
+  );
+  const titleFields = (
+    <>
+      <span className="twin-category">
+        {task.goalId ? "✦ Задача проекта" : "✦ Личная задача"}
+      </span>
+      <textarea
+        placeholder="Название задачи"
+        aria-label="Название задачи"
+        rows={2}
+        maxLength={100}
+        disabled={locked}
+        value={name}
+        onChange={(e) => { setName(e.target.value); onDraftText?.(e.target.value, description); }}
+      />
+    </>
+  );
+  const editorHeading = draftMode ? (submitLabel === "Принять в игру" ? "Разобрать задачу" : "Новая задача") : "Задача";
   const tabNavigation = (
     <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
       {tabs.map((t, i) => (
@@ -551,7 +579,12 @@ function TaskWindowContent({
             <button aria-label="Назад" onClick={close}>
               <Icon name="arrowLeft" size={24} />
             </button>
-            <strong>{draftMode ? (submitLabel === "Принять в игру" ? "Разобрать задачу" : "Новая задача") : "Задача"}</strong>
+            {inAndroidApp ? (
+              <>
+                <BrandLogo size={36} className="twin-brand-logo" />
+                <div className="twin-brand-heading"><small aria-hidden="true">Play Your Life</small><strong>{editorHeading}</strong></div>
+              </>
+            ) : <strong>{editorHeading}</strong>}
           </div>
           <div>
             <button
@@ -608,29 +641,19 @@ function TaskWindowContent({
           </div>
         </div>
         {pendingSync && <p className="score-note" role="status">На устройстве · ждёт отправки</p>}
-        {inAndroidApp && tabNavigation}
         <header className="twin-head">
-          <div
-            className="twin-ring"
-            style={{ ["--p" as string]: Math.min(100, (c.xp / 80) * 100), ...(inAndroidApp ? { background: "conic-gradient(#19d8ff,#2f7cff,#a7e7ff,#19d8ff)" } : {}) }}
-            aria-label={`Награда: ${c.xp} XP`}
-          >
-            <b>+{c.xp}</b>
-            <small>XP</small>
-          </div>
+          {!inAndroidApp && rewardBadge}
           <div className="twin-heading">
-            <span className="twin-category">
-              {task.goalId ? "✦ Задача проекта" : "✦ Личная задача"}
-            </span>
-            <textarea
-              placeholder="Название задачи"
-              aria-label="Название задачи"
-              rows={2}
-              maxLength={100}
-              disabled={locked}
-              value={name}
-              onChange={(e) => { setName(e.target.value); onDraftText?.(e.target.value, description); }}
-            />
+            {inAndroidApp ? (
+              <>
+                <div className="twin-android-title">
+                  <span className="twin-name-caption">Название задачи</span>
+                  {rewardBadge}
+                  {titleFields}
+                </div>
+                {tabNavigation}
+              </>
+            ) : titleFields}
             {(onNewProject || onNewStage) && <div className="twin-inline">
               {onNewProject && <button type="button" onClick={() => { const title = window.prompt('Название нового проекта'); if (title) { try { onNewProject(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый проект</button>}
               {onNewStage && <button type="button" onClick={() => { const title = window.prompt('Название нового этапа'); if (title) { try { onNewStage(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый этап</button>}

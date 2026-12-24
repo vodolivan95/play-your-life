@@ -62,6 +62,8 @@ const OurLife = lazy(() => import('./components/OurLife'));
 import GameArt from './components/GameArt';
 import Avatar from './components/Avatar';
 import DataBackup from './components/DataBackup';
+import SharedTasksPanel from './components/SharedTasksPanel';
+import { database } from './firebaseClient';
 import { stateStorageKey, recoveryStorageKey, adoptBackupOwner } from './backup';
 import { SphereProjects } from './components/SphereCity';
 import { SphereOverview, SphereQuickView, SphereScene, SphereSkills } from './components/SphereHub';
@@ -786,6 +788,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             {page === 'profile' && (
               <div className="profile-page">
                 {accountTools && <section className="panel profile-account" aria-label="Аккаунт и сохранение">{accountTools}</section>}
+                {userId && <SharedTasksPanel database={database} userId={userId} userName={state.profile.name} />}
                 <WeatherSettings place={weatherPlace} onChange={setWeatherPlace} />
                 <section className="panel profile-hero">
                   <span className="player-avatar">

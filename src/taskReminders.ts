@@ -5,6 +5,7 @@ export type TaskAlarm = {
   sphere: string; sphereIcon?: string; project?: string; stage?: string; description?: string;
   priority: string; priorityColor: string;
   key: string; taskId: string; name: string; at: number; start: number; end?: number; localStart?: string; localEnd?: string;
+  constantReminder?: boolean;
 };
 
 // Same four levels as the priority selector in TaskWindow. Share the color with Android.
@@ -52,6 +53,7 @@ export function taskSchedule(tasks: Quest[], owner?: string, goals: Pick<Goal, '
       ...priorities[level],
       description,
       taskId: q.id, name: q.name, at: start - minutes * 60000, start, end,
+      constantReminder: q.details?.constantReminder === true,
       localStart: localDateTime(base), localEnd: end && q.dueAt ? localDateTime(q.dueAt) : undefined,
     }));
   }).sort((a, b) => a.at - b.at);

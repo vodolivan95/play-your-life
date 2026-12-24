@@ -63,7 +63,7 @@ try {
           const y = Math.round(box.top);
           rows.set(y, (rows.get(y) || 0) + 1);
           const label = button.querySelector(".twin-tab-label");
-          if (box.height < 44 || box.width < 40 || !label || label.scrollWidth > label.clientWidth + 1 || getComputedStyle(label).whiteSpace !== "nowrap" || getComputedStyle(label).textAlign !== "center") return { invalid: true, label: label?.textContent };
+          if (box.height < 44 || box.width < 40 || !label || label.scrollWidth > label.clientWidth + 1 || getComputedStyle(label).whiteSpace !== "nowrap" || getComputedStyle(label).textAlign !== "center") return { invalid: true, label: label?.textContent, width: box.width, height: box.height, labelWidth: label?.clientWidth, scrollWidth: label?.scrollWidth, whiteSpace: label && getComputedStyle(label).whiteSpace, textAlign: label && getComputedStyle(label).textAlign, navWidth: el.clientWidth };
         }
         return { rows: [...rows.values()], overflow: el.scrollWidth > el.clientWidth + 1 };
       });

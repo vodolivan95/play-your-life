@@ -2071,3 +2071,12 @@
   .twin.twin-android .twin-brand-logo { width: 30px; height: 30px; }
   .twin.twin-android .twin-toolbar > div { gap: 4px; }
 }
+
+/* На узком Android не тратим ширину плиток на внутренние отступы. */
+@media (max-width: 360px) {
+  :root .twin.twin-android { padding-inline: 8px; }
+  .twin.twin-android:not(.twin-basic) .twin-tabs { gap: 3px; width: 100%; }
+  :root .twin.twin-android .twin-tabs button { padding-inline: 0; }
+  :root .twin.twin-android .twin-tabs .twin-tab-label { font-size: 9px; }
+  :root .twin.twin-android .twin-tabs button[aria-label="Описание"] .twin-tab-label { font-size: 8.5px; }
+}

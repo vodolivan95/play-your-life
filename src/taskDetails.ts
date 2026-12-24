@@ -14,6 +14,8 @@ export type TaskDetails = {
   participants?: { id: string; name: string; phone?: string; role: "participant" | "assignee" }[];
   /** Minutes before the alarm base. Omitted = automatic for timed tasks, [] = off. */
   reminders?: number[];
+  /** Keep a native/web reminder active until the user explicitly handles it. */
+  constantReminder?: boolean;
   coverHidden?: boolean;
   place?: string;
   address?: string;
@@ -65,6 +67,7 @@ export function validTaskDetails(
     (d.reminders === undefined || (Array.isArray(d.reminders) && d.reminders.length <= 5 &&
       new Set(d.reminders).size === d.reminders.length &&
       d.reminders.every(n => Number.isInteger(n) && n >= 0 && n <= 43200))) &&
+    (d.constantReminder === undefined || typeof d.constantReminder === "boolean") &&
     (d.participants === undefined || (Array.isArray(d.participants) && d.participants.length <= 30 &&
       new Set(d.participants.map(p => p?.id)).size === d.participants.length &&
       d.participants.filter(p => p?.role === "assignee").length <= 1 &&

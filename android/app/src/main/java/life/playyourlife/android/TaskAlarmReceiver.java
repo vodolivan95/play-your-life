@@ -232,7 +232,7 @@ final class TaskScheduler {
         if (row == null) return;
         try {
             if (minutes == 0) row.put("dismissed", true);
-            else if (minutes == 5 || minutes == 15 || minutes == 30 || minutes == 60) {
+            else if (minutes == 5 || minutes == 15 || minutes == 30 || minutes == 60 || minutes == 1440) {
                 row.put("at", System.currentTimeMillis() + minutes * MINUTE).put("snoozed", true);
             } else return;
             cancel(row);
@@ -312,6 +312,7 @@ final class TaskScheduler {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(open(token, "open")).setDeleteIntent(dismiss(token, 0))
             .addAction(new Notification.Action.Builder(null, "Отсрочка 15 мин", dismiss(token, 15)).build())
+            .addAction(new Notification.Action.Builder(null, "Завтра", dismiss(token, 1440)).build())
             .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(context, R.drawable.focus_rocket), "Фокус", open(token, "focus")).build())
             .addAction(finish.build());
         notifications.notify(token, 2, note.build());

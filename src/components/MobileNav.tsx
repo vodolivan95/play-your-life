@@ -203,9 +203,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
         })}
         <button ref={moreButtonRef} type="button" className="pyl-tab" aria-expanded={open} aria-current={mode !== 'our' && !open && more.some(id => id === page) ? 'page' : undefined} aria-controls={open ? 'pyl-mobile-more' : undefined} onClick={() => open ? close() : setOpen(true)}>
           <span className="pyl-tab-icon">
-            {mode === 'our'
-              ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-              : compact ? <AndroidNavIcon id="more" day={day} /> : <img className="pyl-tab-art" src={menuIconSrc('more', true)} alt="" width={28} height={28} />}
+            {compact ? <AndroidNavIcon id="more" day={day} /> : <img className="pyl-tab-art" src={menuIconSrc('more', true)} alt="" width={28} height={28} />}
           </span>
           <span>Ещё</span>
         </button>

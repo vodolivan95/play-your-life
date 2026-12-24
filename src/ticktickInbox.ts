@@ -326,6 +326,20 @@ export function incomingForToday(incoming: IncomingTask[], now: Date = new Date(
   });
 }
 
+export type IncomingFilter = 'all' | 'duplicates' | 'today' | 'unassigned';
+
+/** Narrow the inbox without changing the underlying incoming queue or dismissal state. */
+export function filterIncomingTasks(
+  incoming: IncomingTask[],
+  filter: IncomingFilter,
+  now: Date = new Date(),
+): IncomingTask[] {
+  if (filter === 'duplicates') return incoming.filter(item => item.possibleDuplicate);
+  if (filter === 'today') return incomingForToday(incoming, now);
+  if (filter === 'unassigned') return incoming.filter(item => item.sphereAssigned === false);
+  return incoming;
+}
+
 /** Цели сферы, в которые можно добавить задачу. */
 export function goalsForSphere(state: GameState, sphere: string): Goal[] {
   return state.goals.filter(

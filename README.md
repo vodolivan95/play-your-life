@@ -8,7 +8,7 @@
 
 [Календарь на сайте и в приложении Android](docs/CALENDAR.md) · [50 улучшений календаря](docs/CALENDAR-TOOLS.md) · [Расположение разделов](docs/MENU.md)
 
-Текущая версия приложения — **0.99.19**. Актуальные исходники опубликованного сайта находятся в `main`. [Состав версии](CHANGELOG.md). [Быстрый ввод и умные списки](docs/SMART-TASKS.md). [План дня и ещё 50 улучшений](docs/DAILY-TOOLS.md).
+Текущая версия приложения — **0.99.20**. Актуальные исходники опубликованного сайта находятся в `main`. [Состав версии](CHANGELOG.md). [Быстрый ввод и умные списки](docs/SMART-TASKS.md). [План дня и ещё 50 улучшений](docs/DAILY-TOOLS.md).
 
 Для Android собирается APK с входом в существующий аккаунт сайта. [Установка и сборка для Android](docs/ANDROID.md).
 
@@ -168,4 +168,3 @@ SPORT — первый настоящий 3D Room Engine на Three.js, React Th
 
 
 Один раз выберите **Settings → Pages → Source → GitHub Actions**. Подробные шаги: [docs/PAGES.md](docs/PAGES.md).
-

@@ -1304,6 +1304,11 @@ function TaskWindowContent({
                     else next.reminders = reminders;
                     return { details: next };
                   })} />
+                  {offsets.length > 0 && <label className="daily-constant">
+                    <input type="checkbox" disabled={locked} checked={task.details?.constantReminder === true}
+                      onChange={e => patch(current => ({ details: { ...current.details, constantReminder: e.target.checked } }))} />
+                    <span>Постоянный сигнал, пока не обработаю задачу</span>
+                  </label>}
                   <AlarmSettings active={!!alarmBase && !!offsets.length && !locked} />
                 </fieldset>
                 {task.tickTickRepeatFlag && (

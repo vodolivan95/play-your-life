@@ -51,6 +51,10 @@ export default function TaskCreationForm({ quest, initial, state, taskLabels, on
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
+    // Keep focus on the task editor's own focus trap. Focusing the outer
+    // native dialog would swallow Escape before TaskWindow can close it.
+    const focusTarget = element?.querySelector<HTMLElement>('.twin');
+    (focusTarget ?? element)?.focus();
     return () => element?.close();
   }, []);
   useEffect(() => {
@@ -59,7 +63,7 @@ export default function TaskCreationForm({ quest, initial, state, taskLabels, on
   function view(current: Quest): GameState {
     return { ...state, taskLabels: labels, quests: [...state.quests.filter(q => q.id !== current.id), current] };
   }
-  return <dialog className="task-editor-draft" ref={dialog} aria-label={submitLabel ?? (quest ? 'Изменить задачу' : 'Создать задачу')}
+  return <dialog className="task-editor-draft" ref={dialog} tabIndex={-1} aria-label={submitLabel ?? (quest ? 'Изменить задачу' : 'Создать задачу')}
     onCancel={e => { e.preventDefault(); e.stopPropagation(); }}>
     <TaskWindow taskId={draft.id} state={view(draft)} today={dateKey()} draftMode
       scopeSphere={scopeSphere} submitLabel={submitLabel ?? (quest ? 'Сохранить задачу' : 'Создать задачу')}

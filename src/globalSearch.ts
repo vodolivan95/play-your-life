@@ -91,11 +91,22 @@ export function searchEverything(state: GameState, rawQuery: string, limit = 8):
   }
 
   for (const quest of state.quests) {
-    const rank = matchRank(quest.name, query);
-    if (rank < 0) continue;
     const sphere = spheres.find((s) => s.id === quest.sphere);
     const project = state.goals.find(goal => goal.id === quest.goalId)?.name;
     const planned = (quest.dueAt || quest.startsAt)?.slice(0, 10).split('-').reverse().join('.');
+    const label = state.taskLabels?.find(item => item.id === quest.labelId)?.name;
+    const noteText = [
+      quest.notes,
+      ...(quest.details?.notes ?? []).map(item => item.text),
+    ].filter(Boolean).join(' ');
+    // Search the fields users actually see while triaging a task, including
+    // TickTick identity and labels, not just the visible title.
+    const rank = Math.min(
+      ...[quest.name, noteText, label, quest.tickTickTaskId, quest.tickTickListId, planned]
+        .filter((value): value is string => !!value)
+        .map(value => matchRank(value, query)),
+    );
+    if (rank < 0 || !Number.isFinite(rank)) continue;
     push(
       {
         kind: 'task',

@@ -138,6 +138,7 @@ function TaskWindowContent({
   const [spherePicker, setSpherePicker] = useState(draftMode);
   const [showMap, setShowMap] = useState(false);
   const [motivationEditing, setMotivationEditing] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const coverInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -514,6 +515,14 @@ function TaskWindowContent({
             <strong>{draftMode ? (submitLabel === "Принять в игру" ? "Разобрать задачу" : "Новая задача") : "Задача"}</strong>
           </div>
           <div>
+            {!draftMode && <button
+              className="twin-assistant-button"
+              aria-label="Помощник задачи"
+              aria-pressed={assistantOpen}
+              onClick={() => setAssistantOpen((open) => !open)}
+            >
+              <span aria-hidden="true">✦</span> Помощник
+            </button>}
             <button
               aria-label="Избранное"
               aria-pressed={!!task.pinned}
@@ -989,6 +998,20 @@ function TaskWindowContent({
             </label>
           </div>
         </section>
+        {assistantOpen && !draftMode && (
+          <aside className="twin-task-assistant" aria-label="Помощник задачи">
+            <div className="twin-task-assistant-head">
+              <div><strong>Помощник задачи</strong><small>Открывается только по твоей кнопке</small></div>
+              <button type="button" aria-label="Закрыть помощника" onClick={() => setAssistantOpen(false)}>×</button>
+            </div>
+            <p>Выбери действие, чтобы быстро перейти к нужной части задачи.</p>
+            <div className="twin-task-assistant-actions">
+              <button type="button" onClick={() => { setTab("Планирование"); setAssistantOpen(false); }}>Разбить на шаги</button>
+              <button type="button" onClick={() => { setTab("Планирование"); setAssistantOpen(false); }}>Поставить срок</button>
+              {onPractice && <button type="button" onClick={() => { setAssistantOpen(false); onPractice(task); }}>Запустить фокус</button>}
+            </div>
+          </aside>
+        )}
         <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
           {tabs.map((t, i) => (
             <button

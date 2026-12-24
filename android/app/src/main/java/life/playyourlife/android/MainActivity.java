@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.os.PowerManager;
 import android.view.WindowInsets;
 import android.view.ViewGroup;
 import android.webkit.ValueCallback;
@@ -61,7 +62,10 @@ public final class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.setSafeBrowsingEnabled(true);
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                                         FileChooserParams params) {
@@ -234,7 +238,14 @@ public final class MainActivity extends Activity {
         String value = ReminderReceiver.permitted(this) ? "granted" : initial && Build.VERSION.SDK_INT >= 33 ? "default" : "denied";
         boolean enabled = TaskScheduler.channel(this).getImportance() != android.app.NotificationManager.IMPORTANCE_NONE;
         nativePort.postMessage(new WebMessage("{\"overlay\":" + Settings.canDrawOverlays(this)
-            + ",\"enabled\":" + enabled + ",\"exact\":" + TaskScheduler.exact(this) + ",\"type\":\"permission\",\"initial\":" + initial + ",\"value\":\"" + value + "\"}"));
+            + ",\"enabled\":" + enabled + ",\"exact\":" + TaskScheduler.exact(this)
+            + ",\"battery\":" + batteryOptimizationIgnored() + ",\"type\":\"permission\",\"initial\":" + initial + ",\"value\":\"" + value + "\"}"));
+    }
+
+    private boolean batteryOptimizationIgnored() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        PowerManager manager = getSystemService(PowerManager.class);
+        return manager == null || manager.isIgnoringBatteryOptimizations(getPackageName());
     }
 
     void sendAlarms(String json) {
@@ -247,6 +258,8 @@ public final class MainActivity extends Activity {
         if ("overlay".equals(page)) target = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app);
         else if ("exact".equals(page) && Build.VERSION.SDK_INT >= 31)
             target = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app);
+        else if ("battery".equals(page) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+            target = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app);
         else if ("channel".equals(page)) target = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
             .putExtra(Settings.EXTRA_CHANNEL_ID, TaskScheduler.CHANNEL);

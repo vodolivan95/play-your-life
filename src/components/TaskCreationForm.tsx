@@ -51,9 +51,10 @@ export default function TaskCreationForm({ quest, initial, state, taskLabels, on
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
-    // Return focus to the modal itself so keyboard and screen-reader users
-    // start inside the task editor instead of behind its backdrop.
-    element?.focus();
+    // Keep focus on the task editor's own focus trap. Focusing the outer
+    // native dialog would swallow Escape before TaskWindow can close it.
+    const focusTarget = element?.querySelector<HTMLElement>('.twin');
+    (focusTarget ?? element)?.focus();
     return () => element?.close();
   }, []);
   useEffect(() => {

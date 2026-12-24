@@ -350,7 +350,14 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
     <div className="account-bar">
       <span>{user.email}</span>
       <span>{import.meta.env.VITE_ANDROID_APP === 'true' ? 'Android' : 'Сайт'} · Синхронизация{unit?.engine.knownRevision ? ` · №${unit.engine.knownRevision}` : ''}</span>
-      <span role="status">{unit?.snapshot.message || 'Загружаем игру…'}</span>
+      <span
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-save-status={unit?.snapshot.status ?? 'loading'}
+      >
+        {unit?.snapshot.message || 'Загружаем игру…'}
+      </span>
       {unit?.snapshot.syncedAt && <span>Последний обмен · {new Date(unit.snapshot.syncedAt).toLocaleString('ru-RU')}</span>}
       {unit?.snapshot.state && unit.snapshot.status !== 'conflict' && (
         <button type="button" disabled={leaving || syncing || unit.snapshot.status === 'saving'}
@@ -490,7 +497,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
       accountStatus={syncStatus}
       pendingTaskIds={new Set(pendingRecords.filter(record => record.collection === 'quests' && record.action !== 'удаление').map(record => record.id))}
       accountTools={<>{bar}{engine.pending && <details>
-        <summary>Ожидает синхронизации · {pendingRecords.length}</summary>
+        <summary aria-live="polite">Ожидает синхронизации · {pendingRecords.length}</summary>
         {pendingRecords.map(record => <p key={`${record.collection}:${record.id}`}>
           {record.label} · {record.action}{' '}
           <button type="button" className="secondary-button" disabled={snapshot.status === 'saving'} onClick={() => void engine.retryRecord(record)}>Повторить отправку</button>

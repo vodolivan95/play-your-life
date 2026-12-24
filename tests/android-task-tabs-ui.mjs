@@ -39,7 +39,8 @@ try {
     const editor = page.locator('.twin-android');
     const tabs = editor.getByRole('tablist', { name: 'Разделы задачи' });
     await tabs.waitFor();
-    assert.equal(await tabs.getByRole('tab').count(), 12);
+    const expectedOrder = ['Основные', 'Планирование', 'Описание', 'Фокус', 'Вложения', 'Заметки', 'История', 'Место', 'Теги', 'Участники', 'Награда', 'TickTick'];
+    assert.deepEqual(await tabs.getByRole('tab').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))), expectedOrder);
     for (const width of [320, 360, 390, 412, 844]) {
       await page.setViewportSize({ width, height: width === 844 ? 412 : 844 });
       const layout = await tabs.evaluate(el => {
@@ -48,14 +49,15 @@ try {
           const box = button.getBoundingClientRect();
           const y = Math.round(box.top);
           rows.set(y, (rows.get(y) || 0) + 1);
-          if (box.height < 44 || box.width < 40) return { invalid: true };
+          const label = button.querySelector(".twin-tab-label");
+          if (box.height < 44 || box.width < 40 || !label || label.scrollWidth > label.clientWidth + 1 || getComputedStyle(label).whiteSpace !== "nowrap" || getComputedStyle(label).textAlign !== "center") return { invalid: true, label: label?.textContent };
         }
         return { rows: [...rows.values()], overflow: el.scrollWidth > el.clientWidth + 1 };
       });
       assert.deepEqual(layout, { rows: [6, 6], overflow: false }, '2×6 tiles at ' + width);
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const title of ['Основные', 'Планирование', 'Описание', 'Вложения', 'Заметки', 'История', 'Место', 'Теги', 'Участники', 'Награда', 'Фокус', 'TickTick']) {
+    for (const title of expectedOrder) {
       const tab = tabs.getByRole('tab', { name: title, exact: true });
       await tab.click();
       assert.equal(await tab.getAttribute('aria-selected'), 'true');

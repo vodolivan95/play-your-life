@@ -48,6 +48,7 @@ const legacyTabs = [
   "Основные",
   "Планирование",
   "Описание",
+  "Фокус",
   "Вложения",
   "Заметки",
   "История",
@@ -55,15 +56,14 @@ const legacyTabs = [
   "Теги",
   "Участники",
   "Награда",
-  "Фокус",
   "TickTick",
 ] as const;
 const androidTabs = legacyTabs;
-const androidTabLabels = ["Главное", "План", "Описание", "Файлы", "Заметки", "История", "Место", "Теги", "Люди", "Награда", "Фокус", "TickTick"] as const;
+const androidTabLabels = ["Главное", "План", "Описание", "Фокус", "Файлы", "Заметки", "История", "Место", "Теги", "Люди", "Награда", "TickTick"] as const;
 const desktopTabs = ["Планирование", "Описание", "Вложения", "Заметки", "История"] as const;
 const tabs = inAndroidApp ? androidTabs : desktopTabs;
 const tabIcons = inAndroidApp
-  ? ["layers", "calendar", "document", "attachment", "note", "history", "location", "tag", "profile", "trophy", "timer", "check"]
+  ? ["layers", "calendar", "document", "timer", "attachment", "note", "history", "location", "tag", "profile", "trophy", "check"]
   : ["calendar", "document", "attachment", "note", "history"];
 const planningTabs = ["Планирование", "Место", "Теги", "Участники", "Награда", "Фокус", "TickTick"] as const;
 function localValue(value?: string) {

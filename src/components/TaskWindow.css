@@ -1970,19 +1970,25 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 7px 2px;
+  padding: 7px 1px;
   border-radius: 12px;
   white-space: normal;
   text-align: center;
 }
 :root .twin.twin-android .twin-tabs .twin-tab-label {
   display: block;
+  width: 100%;
   max-width: 100%;
   min-width: 0;
-  font-size: clamp(.625rem, 2.8vw, .75rem);
-  line-height: 1.15;
-  overflow-wrap: anywhere;
+  font-size: clamp(.5625rem, calc(2.85vw - .7px), .75rem);
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
+:root .twin.twin-android .twin-tabs button[aria-label="Описание"] .twin-tab-label { font-size: clamp(.5rem, 2.55vw, .75rem); }
 .twin.twin-android .twin-tabs button > svg {
   flex: none;
   width: 19px;

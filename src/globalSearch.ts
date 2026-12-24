@@ -101,11 +101,11 @@ export function searchEverything(state: GameState, rawQuery: string, limit = 8):
     ].filter(Boolean).join(' ');
     // Search the fields users actually see while triaging a task, including
     // TickTick identity and labels, not just the visible title.
-    const rank = Math.min(
-      ...[quest.name, noteText, label, quest.tickTickTaskId, quest.tickTickListId, planned]
-        .filter((value): value is string => !!value)
-        .map(value => matchRank(value, query)),
-    );
+    const ranks = [quest.name, noteText, label, quest.tickTickTaskId, quest.tickTickListId, planned]
+      .filter((value): value is string => !!value)
+      .map(value => matchRank(value, query))
+      .filter(value => value >= 0);
+    const rank = ranks.length ? Math.min(...ranks) : -1;
     if (rank < 0 || !Number.isFinite(rank)) continue;
     push(
       {

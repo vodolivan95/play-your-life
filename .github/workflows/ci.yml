@@ -62,10 +62,23 @@ jobs:
           VITE_TICKTICK_BRIDGE_URL: ${{ vars.VITE_TICKTICK_BRIDGE_URL }}
           VITE_ZENMONEY_BRIDGE_URL: ${{ vars.VITE_ZENMONEY_BRIDGE_URL }}
         run: npm run build:android
+      - name: Verify preview APK metadata
+        run: |
+          set -euo pipefail
+          APK=android/app/build/outputs/apk/preview/app-preview.apk
+          ${ANDROID_HOME}/build-tools/35.0.0/aapt dump badging "\$APK" | grep -F "package: name='life.playyourlife.android' versionCode='99019'"
+          ${ANDROID_HOME}/build-tools/35.0.0/apksigner verify --print-certs "\$APK"
+      - name: Mark preview APK as non-upgrade artifact
+        run: |
+          cat > android/app/build/outputs/apk/preview/INSTALLATION.txt <<'EOF'
+          CI preview APK only. It is signed by a temporary debug key and is not guaranteed to update an installed release APK.
+          For an installable update, use the Signed Android APK workflow (android-release.yml) with the same PYL_RELEASE_KEYSTORE as the installed app.
+          If the installed app was ever installed from a preview signed by a different runner, uninstall it once before using a release-signed APK.
+          EOF
       - uses: actions/upload-artifact@v4
         with:
-          name: play-your-life-android
-          path: android/app/build/outputs/apk/preview/app-preview.apk
+          name: play-your-life-android-preview
+          path: android/app/build/outputs/apk/preview/
           if-no-files-found: error
 
       - name: Build a separate APK without replacing the installed app

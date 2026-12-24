@@ -97,9 +97,9 @@ export default function TickTickInbox({ state, onChange, scope }: { state: GameS
     <div className="ticktick-inbox-head">
       <h3>Входящие из TickTick{items.length > 0 && <span className="ticktick-badge-count" aria-label={`Задач: ${items.length}`}>{items.length}</span>}</h3>
       <span className="ticktick-inbox-note">Без ограничения по сроку{manager.inboxNew > 0 ? ` · новых: ${manager.inboxNew}` : ''}</span>
-      <div className="ticktick-inbox-filters" role="group" aria-label="Фильтр входящих">
+      <div className="ticktick-inbox-choice" role="group" aria-label="Фильтр входящих">
         {([['all', 'Все'], ['duplicates', 'Дубли'], ['today', 'Сегодня'], ['unassigned', 'Без сферы']] as const).map(([id, label]) => (
-          <button key={id} type="button" className={filter === id ? 'is-active' : ''} aria-pressed={filter === id} onClick={() => { setFilter(id); setShown(pageSize); }}>{label}</button>
+          <button key={id} type="button" className="ticktick-chip" aria-pressed={filter === id} onClick={() => { setFilter(id); setShown(pageSize); }}>{label}</button>
         ))}
       </div>
       <button className="ticktick-refresh" disabled={manager.busy || manager.offline} onClick={() => void manager.refreshAll()}>{manager.inboxBusy ? 'Проверяем…' : 'Обновить'}</button>

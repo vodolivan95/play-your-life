@@ -48,3 +48,75 @@ body:has(.twin-overlay) .focus-bar{display:none}
   grid-template-columns: minmax(0, 1fr);
 }
 .pyl-focus-page select { width: 100%; min-width: 0; }
+
+/* Android task focus tab follows the standalone timer layout. */
+.twin .focus.focus-android {
+  background: linear-gradient(145deg,#082746,#061b35 68%,#142b52);
+  border-color:#588ab0;
+  border-radius:20px;
+  padding:14px;
+  gap:12px;
+}
+.twin .focus.focus-android .focus-summary { order:0; }
+.twin .focus.focus-android .focus-top { order:1; border-top:0; padding-top:0; }
+.twin .focus.focus-android .focus-setup { order:2; border-top:0; padding-top:0; gap:12px; }
+.twin .focus.focus-android .focus-setup .focus-context,
+.twin .focus.focus-android .focus-setup .focus-custom,
+.twin .focus.focus-android .focus-setup > small,
+.twin .focus.focus-android .focus-setup > label,
+.twin .focus.focus-android .focus-setup .twin-inline button:last-child { display:none; }
+.twin .focus.focus-android .focus-setup .twin-chips { order:0; }
+.twin .focus.focus-android .focus-setup .focus-minutes { order:1; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.twin .focus.focus-android .focus-setup .focus-minutes button { min-height:52px; border-radius:999px; font-size:17px; }
+.twin .focus.focus-android .focus-setup .focus-android-dial { order:2; }
+.twin .focus.focus-android .focus-setup .twin-inline { order:3; }
+.twin .focus.focus-android .focus-setup .twin-inline .primary-button { width:100%; min-height:54px; border-radius:32px; font-size:18px; background:linear-gradient(110deg,#16c8e9,#0867ef); }
+.twin .focus.focus-android .focus-live { border-top:0; padding-top:0; }
+.twin .focus.focus-android .focus-live .focus-android-dial { margin-inline:auto; }
+.twin .focus.focus-android .focus-live .focus-clock-row { display:none; }
+.focus-android-dial {
+  position:relative;
+  width:min(100%,290px);
+  aspect-ratio:1;
+  margin:2px auto;
+  border-radius:50%;
+  background:radial-gradient(circle,#04182d 28%,#082946 60%,#0d4d74 67%,#082844 73%);
+  box-shadow:0 0 25px #23baff55,inset 0 0 26px #62dfff40;
+}
+.focus-android-dial svg { position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 0 6px #65d8ff); }
+.focus-android-dial-outer { stroke:#55c9ef; stroke-width:4; }
+.focus-android-dial-inner { stroke:#23688f; stroke-width:8; }
+.focus-android-dial-progress { stroke:#b8f5ff; stroke-width:5; stroke-linecap:round; }
+.focus-android-dial-content { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; color:#f4fbff; }
+.focus-android-dial-content img { width:20%; height:auto; }
+.focus-android-dial-content strong { font-size:clamp(34px,14vw,62px); font-weight:650; line-height:1; font-variant-numeric:tabular-nums; }
+.focus-android-dial-content span { font-size:15px; color:#bfdcf0; }
+.twin .focus.focus-android .focus-android-modes { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.twin .focus.focus-android .focus-android-modes button { min-height:52px; border-radius:28px; font-size:17px; }
+.twin .focus.focus-android .focus-android-modes button[aria-pressed=true],
+.twin .focus.focus-android .focus-minutes button[aria-pressed=true] {
+  background:linear-gradient(180deg,#28c7ed,#0874b5 65%,#0d6a9c);
+  border-color:#9cecff;
+  box-shadow:inset 0 0 14px #9eeeff99,0 0 13px #18baff55;
+}
+.focus-android-today {
+  order:4;
+  border:1px solid #477c9d;
+  border-radius:20px;
+  padding:14px;
+  background:linear-gradient(145deg,#143f5e,#09243c 70%);
+}
+.focus-android-today h3 { display:flex; align-items:center; gap:9px; margin:0 0 14px; font-size:18px; }
+.focus-android-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); text-align:center; }
+.focus-android-metrics div { display:flex; flex-direction:column; gap:3px; border-right:1px solid #5783a2; }
+.focus-android-metrics div:last-child { border-right:0; }
+.focus-android-metrics strong { font-size:28px; }
+.focus-android-metrics span { color:#bcd8ec; }
+.focus-android-today progress { width:100%; height:9px; margin-top:14px; accent-color:#6ed4ff; }
+@media(max-width:390px) {
+  .twin .focus.focus-android { padding:10px; }
+  .twin .focus.focus-android .focus-setup .focus-minutes button { min-height:46px; font-size:14px; }
+  .twin .focus.focus-android .focus-android-modes button { min-height:46px; font-size:14px; }
+  .focus-android-dial { width:min(100%,250px); }
+  .focus-android-dial-content strong { font-size:42px; }
+}

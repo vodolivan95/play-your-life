@@ -29,6 +29,8 @@ import {
 import { FOCUS_FIRST_ACTION_MAX, FOCUS_RESULT_MAX } from "../planningData";
 import { useNow } from "../useNow";
 import Icon from "./Icon";
+import BrandLogo from "./BrandLogo";
+import { inAndroidApp } from "../androidBridge";
 import "./FocusSection.css";
 
 type Way = "timer" | "stopwatch";
@@ -66,7 +68,7 @@ export default function FocusSection({
     task.estimateMinutes && task.estimateMinutes <= FOCUS_CUSTOM_MINUTES.max
       ? task.estimateMinutes
       : 25;
-  const [launching, setLaunching] = useState(false);
+  const [launching, setLaunching] = useState(() => inAndroidApp && !session);
   const [way, setWay] = useState<Way>("timer");
   const [minutes, setMinutes] = useState(estimate);
   const [custom, setCustom] = useState("");
@@ -152,6 +154,33 @@ export default function FocusSection({
     session && !mine
       ? state.quests.find((q) => q.id === session.taskId)
       : undefined;
+  const androidPresets = [25, 45, 60];
+  const todayFocusSeconds = records
+    .filter((record) => dateKey(new Date(record.endedAt)) === dateKey(new Date()))
+    .reduce((sum, record) => sum + record.seconds, 0);
+  const androidSeconds = snap
+    ? snap.stopwatch
+      ? snap.focusedSeconds
+      : snap.remainingSeconds
+    : chosenValid
+      ? chosen * 60
+      : 25 * 60;
+  const androidPlanned = snap?.stopwatch ? Math.max(androidSeconds, 1) : snap?.plannedSeconds ?? (chosenValid ? chosen * 60 : 25 * 60);
+  const androidRatio = Math.max(0, Math.min(1, androidSeconds / Math.max(androidPlanned, 1)));
+  const androidDial = inAndroidApp ? (
+    <div className="focus-android-dial" aria-label="Таймер фокуса">
+      <svg viewBox="0 0 300 300" aria-hidden="true">
+        <circle cx="150" cy="150" r="140" fill="none" className="focus-android-dial-outer" />
+        <circle cx="150" cy="150" r="133" fill="none" className="focus-android-dial-inner" />
+        <circle cx="150" cy="150" r="133" fill="none" className="focus-android-dial-progress" pathLength="100" strokeDasharray={`${androidRatio * 100} 100`} transform="rotate(-90 150 150)" />
+      </svg>
+      <div className="focus-android-dial-content">
+        <BrandLogo size={64} decorative />
+        <strong role="timer" aria-live="off">{formatClock(androidSeconds)}</strong>
+        <span>{session && mine ? (snap?.stopwatch ? "Секундомер" : "Время фокуса") : "Время фокуса"}</span>
+      </div>
+    </div>
+  ) : null;
 
   /** Пробный запуск на текущем состоянии решает успех; настоящий — на самом свежем (как в TaskPlanningFields). */
   function run(action: (s: GameState) => GameState): boolean {
@@ -221,7 +250,7 @@ export default function FocusSection({
   }
 
   return (
-    <section className="twin-field focus" aria-label="Фокус">
+    <section className={`twin-field focus${inAndroidApp ? " focus-android" : ""}`} aria-label="Фокус">
       <div className="focus-summary">
         <h3>
           <Icon name="timer" size={23} /> Фокус
@@ -245,7 +274,7 @@ export default function FocusSection({
         {!session && (
           <span
             className="focus-clock focus-idle"
-            role="timer"
+            role={inAndroidApp ? undefined : "timer"}
             aria-label="Таймер сессии"
           >
             00:00
@@ -278,7 +307,8 @@ export default function FocusSection({
       </div>
 
       {launching && !session && (
-        <div className="focus-box">
+        <div className="focus-box focus-setup">
+          {androidDial}
           <dl className="focus-context">
             <div>
               <dt>Задача</dt>
@@ -293,20 +323,20 @@ export default function FocusSection({
               <dd>{goal?.name ?? "Вне проекта"}</dd>
             </div>
           </dl>
-          <div className="twin-chips" role="group" aria-label="Способ работы">
+          <div className="twin-chips focus-android-modes" role="group" aria-label="Способ работы">
             <button
               type="button"
               aria-pressed={way === "timer"}
               onClick={() => setWay("timer")}
             >
-              ⏳ Таймер
+              {inAndroidApp ? "⏱ Помодоро" : "⏳ Таймер"}
             </button>
             <button
               type="button"
               aria-pressed={way === "stopwatch"}
               onClick={() => setWay("stopwatch")}
             >
-              ⏱ Секундомер
+              {inAndroidApp ? "◔ Секундомер" : "⏱ Секундомер"}
             </button>
           </div>
           {way === "timer" ? (
@@ -316,7 +346,7 @@ export default function FocusSection({
                 role="group"
                 aria-label="Продолжительность, минуты"
               >
-                {FOCUS_MODES.map((m) => (
+                {(inAndroidApp ? androidPresets.map((m) => ({ id: String(m), minutes: m, name: `${m} минут`, purpose: "Быстрый интервал" })) : FOCUS_MODES).map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -388,6 +418,7 @@ export default function FocusSection({
 
       {session && mine && snap && (
         <div className="focus-box focus-live" data-status={snap.status}>
+          {androidDial}
           <div className="focus-clock-row">
             <span className="focus-clock" role="timer" aria-live="off">
               {formatClock(
@@ -583,6 +614,18 @@ export default function FocusSection({
             )}
           </div>
         </div>
+      )}
+
+      {inAndroidApp && (
+        <section className="focus-android-today" aria-label="Сегодня">
+          <h3><Icon name="statistics" size={22} /> Сегодня</h3>
+          <div className="focus-android-metrics">
+            <div><strong>{records.filter((record) => dateKey(new Date(record.endedAt)) === dateKey(new Date())).length}</strong><span>сессии</span></div>
+            <div><strong>{Math.round(todayFocusSeconds / 60)}</strong><span>мин</span></div>
+            <div><span>Цель</span><strong>0%</strong></div>
+          </div>
+          <progress value={0} max={100} aria-label="Дневная цель" />
+        </section>
       )}
 
       {history.length === 0 ? (

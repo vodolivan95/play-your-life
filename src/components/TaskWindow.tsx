@@ -501,6 +501,116 @@ function TaskWindowContent({
     </>
   );
   const editorHeading = draftMode ? (submitLabel === "Принять в игру" ? "Разобрать задачу" : "Новая задача") : "Задача";
+  const coverBlock = (
+    <div className="twin-cover">
+            {cover ? (
+              <button
+                className="twin-cover-image"
+                aria-label="Открыть обложку"
+                onClick={() => setPreview(cover)}
+              >
+                <img src={cover} alt="Обложка задачи" />
+              </button>
+            ) : (
+              <div className="twin-cover-empty">
+                <span>▧</span>Обложка задачи
+              </div>
+            )}
+            {cover && coverChoices.length > 1 && (
+              <>
+                <button
+                  className="twin-cover-prev"
+                  disabled={locked}
+                  aria-label="Предыдущая обложка"
+                  onClick={() => stepCover(-1)}
+                >
+                  <Icon name="back" size={24} />
+                </button>
+                <button
+                  className="twin-cover-next"
+                  disabled={locked}
+                  aria-label="Следующая обложка"
+                  onClick={() => stepCover(1)}
+                >
+                  <Icon name="arrow" size={24} />
+                </button>
+              </>
+            )}
+            <button
+              className="twin-cover-edit"
+              aria-label="Изменить обложку"
+              disabled={locked || busy}
+              onClick={() => setCoverMenu(!coverMenu)}
+            >
+              <Icon name="pencil" size={23} />
+            </button>
+            {coverMenu && (
+              <div className="twin-menu">
+                <button onClick={() => coverInput.current?.click()}>
+                  Загрузить изображение
+                </button>
+                <button
+                  onClick={() => {
+                    setTab("Вложения");
+                    setCoverMenu(false);
+                  }}
+                >
+                  Выбрать из вложений
+                </button>
+                {cover && (
+                  <button
+                    onClick={() => {
+                      patch({
+                        coverImage: null,
+                        details: { ...details, coverHidden: true },
+                      });
+                      setCoverMenu(false);
+                    }}
+                  >
+                    Удалить обложку
+                  </button>
+                )}
+                <button
+                  disabled={!tickTickImage}
+                  onClick={() => {
+                    patch({
+                      coverImage: null,
+                      details: { ...details, coverHidden: false },
+                    });
+                    setCoverMenu(false);
+                  }}
+                >
+                  Использовать первое фото TickTick
+                </button>
+                <small>
+                  Доступны изображения из описания. Закрытые файлы TickTick не
+                  загружаются.
+                </small>
+              </div>
+            )}
+            <input
+              hidden
+              ref={coverInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-label="Загрузить обложку"
+              onChange={(e) => {
+                void upload(e.target.files?.[0], true);
+                e.target.value = "";
+              }}
+            />
+          </div>
+  );
+  const sphereBlock = (
+    <section className="twin-card twin-sphere-picker" aria-label="Выбор сферы задачи">
+          <h3>Выберите сферу задачи</h3>
+          <div className="twin-sphere-grid">{spheres.map(s => <button type="button" key={s.id}
+            aria-label={s.name} aria-pressed={task.sphere === s.id}
+            disabled={locked || (!!task.goalId && s.id !== task.sphere) || (!!scopeSphere && s.id !== scopeSphere)}
+            onClick={() => patch({ sphere: s.id })}><GameArt kind={s.id} /><span>{s.name}</span></button>)}</div>
+          {!!task.goalId && <small>Сфера определяется выбранным проектом.</small>}
+        </section>
+  );
   const tabNavigation = (
     <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
       {tabs.map((t, i) => (
@@ -514,7 +624,14 @@ function TaskWindowContent({
           id={`task-tab-${i}`}
           key={t}
           style={inAndroidApp && tab === t ? { color: "#fff", background: "#0876d9", borderColor: "#8feaff" } : undefined}
-          onClick={() => setTab(t)}
+          onClick={(event) => {
+            setTab(t);
+            if (inAndroidApp) {
+              setCoverMenu(false);
+              const nav = event.currentTarget.closest("nav");
+              requestAnimationFrame(() => nav?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+            }
+          }}
         >
           <Icon name={tabIcons[i]} size={23} />
           {inAndroidApp ? <span className="twin-tab-label">{androidTabLabels[i]}</span> : t}
@@ -651,6 +768,7 @@ function TaskWindowContent({
                   {rewardBadge}
                   {titleFields}
                 </div>
+                {tab === "Основные" && <>{coverBlock}{sphereBlock}</>}
                 {tabNavigation}
               </>
             ) : titleFields}
@@ -694,104 +812,7 @@ function TaskWindowContent({
             </div>
             {compact && <label>Дата в плане <input type="date" aria-label="Дата задачи" value={task.dueAt?.slice(0, 10) ?? ''} onChange={event => patch({ dueAt: event.target.value || null })} /></label>}
           </div>
-          <div className="twin-cover">
-            {cover ? (
-              <button
-                className="twin-cover-image"
-                aria-label="Открыть обложку"
-                onClick={() => setPreview(cover)}
-              >
-                <img src={cover} alt="Обложка задачи" />
-              </button>
-            ) : (
-              <div className="twin-cover-empty">
-                <span>▧</span>Обложка задачи
-              </div>
-            )}
-            {cover && coverChoices.length > 1 && (
-              <>
-                <button
-                  className="twin-cover-prev"
-                  disabled={locked}
-                  aria-label="Предыдущая обложка"
-                  onClick={() => stepCover(-1)}
-                >
-                  <Icon name="back" size={24} />
-                </button>
-                <button
-                  className="twin-cover-next"
-                  disabled={locked}
-                  aria-label="Следующая обложка"
-                  onClick={() => stepCover(1)}
-                >
-                  <Icon name="arrow" size={24} />
-                </button>
-              </>
-            )}
-            <button
-              className="twin-cover-edit"
-              aria-label="Изменить обложку"
-              disabled={locked || busy}
-              onClick={() => setCoverMenu(!coverMenu)}
-            >
-              <Icon name="pencil" size={23} />
-            </button>
-            {coverMenu && (
-              <div className="twin-menu">
-                <button onClick={() => coverInput.current?.click()}>
-                  Загрузить изображение
-                </button>
-                <button
-                  onClick={() => {
-                    setTab("Вложения");
-                    setCoverMenu(false);
-                  }}
-                >
-                  Выбрать из вложений
-                </button>
-                {cover && (
-                  <button
-                    onClick={() => {
-                      patch({
-                        coverImage: null,
-                        details: { ...details, coverHidden: true },
-                      });
-                      setCoverMenu(false);
-                    }}
-                  >
-                    Удалить обложку
-                  </button>
-                )}
-                <button
-                  disabled={!tickTickImage}
-                  onClick={() => {
-                    patch({
-                      coverImage: null,
-                      details: { ...details, coverHidden: false },
-                    });
-                    setCoverMenu(false);
-                  }}
-                >
-                  Использовать первое фото TickTick
-                </button>
-                <small>
-                  Доступны изображения из описания. Закрытые файлы TickTick не
-                  загружаются.
-                </small>
-              </div>
-            )}
-            <input
-              hidden
-              ref={coverInput}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              aria-label="Загрузить обложку"
-              onChange={(e) => {
-                void upload(e.target.files?.[0], true);
-                e.target.value = "";
-              }}
-            />
-          </div>
+          {!inAndroidApp && coverBlock}
         </header>
         {draftMode && !!onDraftText && <button type="button" className="text-button twin-options" aria-expanded={!compact} onClick={() => setCompact(!compact)}>{compact ? 'Дополнительные поля' : 'Основные поля'}</button>}
         <div className="twin-info" style={inAndroidApp && tab !== "Основные" ? { display: "none" } : undefined}>
@@ -813,7 +834,7 @@ function TaskWindowContent({
                   </option>
                 ))}
               </select>
-              <button type="button" className="twin-sphere-toggle" aria-expanded={spherePicker} onClick={() => setSpherePicker(!spherePicker)}>Выбрать по иконке</button>
+              {!inAndroidApp && <button type="button" className="twin-sphere-toggle" aria-expanded={spherePicker} onClick={() => setSpherePicker(!spherePicker)}>Выбрать по иконке</button>}
             </span>
           </div>
           <div className="twin-card twin-goal">
@@ -922,14 +943,7 @@ function TaskWindowContent({
             </span>
           </label>
         </div>
-        {spherePicker && <section className="twin-card twin-sphere-picker" style={inAndroidApp && tab !== "Основные" ? { display: "none" } : undefined} aria-label="Выбор сферы задачи">
-          <h3>Выберите сферу задачи</h3>
-          <div className="twin-sphere-grid">{spheres.map(s => <button type="button" key={s.id}
-            aria-label={s.name} aria-pressed={task.sphere === s.id}
-            disabled={locked || (!!task.goalId && s.id !== task.sphere) || (!!scopeSphere && s.id !== scopeSphere)}
-            onClick={() => patch({ sphere: s.id })}><GameArt kind={s.id} /><span>{s.name}</span></button>)}</div>
-          {!!task.goalId && <small>Сфера определяется выбранным проектом.</small>}
-        </section>}
+        {!inAndroidApp && spherePicker && sphereBlock}
         <section className="twin-parameters twin-card" style={inAndroidApp && tab !== "Основные" ? { display: "none" } : undefined}>
           <h3>Параметры задачи</h3>
           <div>

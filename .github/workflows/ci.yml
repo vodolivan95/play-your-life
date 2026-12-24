@@ -203,7 +203,9 @@ jobs:
       - name: Verify focus persistence and single recording on desktop and phone
         run: node --experimental-strip-types --no-warnings tests/focus-ui.mjs
       - name: Check standalone Focus dashboard
-        run: node --experimental-strip-types --no-warnings tests/focus-page-ui.mjs
+        run: |
+          node --experimental-strip-types --no-warnings tests/focus-page-ui.mjs
+          VITE_ANDROID_APP=true node --experimental-strip-types --no-warnings tests/focus-page-ui.mjs
       - run: npm run test:weekly-review-ui
       - run: npm run test:key-results-ui
       - run: npm run test:month-report-ui

@@ -2080,3 +2080,15 @@
   :root .twin.twin-android .twin-tabs .twin-tab-label { font-size: 9px; }
   :root .twin.twin-android .twin-tabs button[aria-label="Описание"] .twin-tab-label { font-size: 8.5px; }
 }
+
+/* Android: название → обложка → сфера → переключатель разделов. */
+.twin.twin-android .twin-heading .twin-cover { width:100%; min-height:140px; }
+.twin.twin-android .twin-heading .twin-sphere-picker { min-width:0; }
+.twin.twin-android .twin-heading .twin-sphere-grid {
+  grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px;
+}
+.twin.twin-android .twin-sphere-grid button { min-height:80px; padding:8px 3px; align-content:start; }
+.twin.twin-android .twin-sphere-grid button span { overflow-wrap:anywhere; text-align:center; }
+@media(min-width:650px) {
+  .twin.twin-android .twin-heading .twin-sphere-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
+}

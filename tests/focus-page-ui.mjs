@@ -19,7 +19,7 @@ try {
   assert.ok(ready);
   await mkdir('work/focus-page', { recursive: true });
   browser = await chromium.launch({ executablePath: process.env.LIFEGAME_CHROMIUM_PATH || undefined, args: ['--no-sandbox','--disable-dev-shm-usage'] });
-  for (const width of android ? [390] : [390,1440,1280,768,430,360,320]) {
+  for (const width of android ? [390,320,360,412,844] : [390,1440,1280,768,430,360,320]) {
     const context = await browser.newContext({ isMobile:android, hasTouch:android, viewport: { width, height: width===320 ? 568 : width===1280 ? 800 : 900 }, timezoneId: 'Europe/Moscow' });
     await context.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
     let game = newAccountGame('Проверка');
@@ -47,6 +47,13 @@ try {
     if (await guest.isVisible()) await guest.click();
     await focus.waitFor();
     assert.ok(await focus.evaluate(el=>el.scrollWidth <= el.clientWidth+1),'Горизонтальный выход за экран');
+    if (android) {
+      assert.ok(await focus.evaluate(el=>el.classList.contains('gf-android')), 'Android timer design');
+      assert.equal(await focus.getByRole('timer').textContent(),'25:00');
+      assert.ok(await focus.locator('.gf-clock img').evaluate(img=>img.getAttribute('src').includes('/brand/emblem-')), 'Original emblem');
+      assert.equal(await focus.locator('.gf-rim-marker').count(),1);
+      assert.ok(await focus.locator('.gf-dial').evaluate(el=>el.getBoundingClientRect().width <= el.closest('.gf-timer').getBoundingClientRect().width + 1));
+    }
     await focus.locator('.gf-links button').nth(2).waitFor();
     await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.querySelectorAll('.glass-focus img')].map(img=>img.decode().catch(()=>{}))); });
     assert.ok(await focus.evaluate(el=>el.scrollWidth <= el.clientWidth+1));

@@ -66,8 +66,8 @@ jobs:
         run: |
           set -euo pipefail
           APK=android/app/build/outputs/apk/preview/app-preview.apk
-          ${ANDROID_HOME}/build-tools/35.0.0/aapt dump badging "\$APK" | grep -F "package: name='life.playyourlife.android' versionCode='99019'"
-          ${ANDROID_HOME}/build-tools/35.0.0/apksigner verify --print-certs "\$APK"
+          ${ANDROID_HOME}/build-tools/35.0.0/aapt dump badging "$APK" | grep -F "package: name='life.playyourlife.android' versionCode='99019'"
+          ${ANDROID_HOME}/build-tools/35.0.0/apksigner verify --print-certs "$APK"
       - name: Mark preview APK as non-upgrade artifact
         run: |
           cat > android/app/build/outputs/apk/preview/INSTALLATION.txt <<'EOF'

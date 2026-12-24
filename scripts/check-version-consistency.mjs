@@ -24,12 +24,12 @@ function match(path, source, pattern, label) {
 const packageData = JSON.parse(read(files.package));
 const versions = {
   'package.json': String(packageData.version ?? ''),
-  README: match(files.readme, read(files.readme), /Текущая версия приложения\\s*[—-]\\s*\\*\\*([^*]+)\\*\\*/, 'README'),
-  'index.html': match(files.index, read(files.index), /<meta\\s+name="application-version"\\s+content="([^"]+)"/, 'meta application-version'),
-  'src/changeJournal.ts': match(files.journal, read(files.journal), /const releases:[\\s\\S]*?\\[\\s*['"]([^'"]+)['"]\\s*,/, 'журнал релизов'),
+  README: match(files.readme, read(files.readme), /Текущая версия приложения\s*[—-]\s*\*\*([^*]+)\*\*/, 'README'),
+  'index.html': match(files.index, read(files.index), /<meta\s+name="application-version"\s+content="([^"]+)"/, 'meta application-version'),
+  'src/changeJournal.ts': match(files.journal, read(files.journal), /const releases:[\s\S]*?\[\s*['"]([^'"]+)['"]\s*,/, 'журнал релизов'),
 };
 
-const invalid = Object.entries(versions).filter(([, version]) => !/^\\d+\\.\\d+\\.\\d+$/.test(version));
+const invalid = Object.entries(versions).filter(([, version]) => !/^\d+\.\d+\.\d+$/.test(version));
 if (invalid.length) {
   throw new Error(`Некорректный формат версии: ${invalid.map(([source, version]) => `${source}=${JSON.stringify(version)}`).join(', ')}. Ожидается MAJOR.MINOR.PATCH.`);
 }

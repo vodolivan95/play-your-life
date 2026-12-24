@@ -31,6 +31,7 @@
     "test:smoke-ui": "node --experimental-strip-types --no-warnings tests/smoke-ui.mjs",
     "test:weekly-review-ui": "node tests/weekly-review-ui.mjs",
     "check:budgets": "node scripts/check-budgets.mjs",
+    "check:version": "node scripts/check-version-consistency.mjs",
     "test:spellcheck-ui": "node tests/spellcheck-ui.mjs"
   },
   "dependencies": {

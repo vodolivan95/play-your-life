@@ -42,6 +42,12 @@
 }
 :root:not([data-theme="dark"]) .ticktick-badge-count { background: #1f6feb; color: #fff; box-shadow: 0 0 0 4px rgba(31, 111, 235, 0.16); }
 .ticktick-inbox-note { margin-left: auto; font-size: 14px; color: var(--glass-muted); }
+.ticktick-inbox-filters { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; order: 4; }
+.ticktick-inbox-filters button {
+  min-height: 34px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700;
+  color: var(--glass-muted); background: var(--glass-pill); border: 1px solid var(--glass-item-border); cursor: pointer;
+}
+.ticktick-inbox-filters button[aria-pressed="true"] { color: var(--glass-text); background: rgba(141, 180, 255, 0.24); border-color: var(--glass-accent); }
 .ticktick-refresh {
   min-height: 36px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
   color: var(--glass-accent); background: var(--glass-pill); border: 1px solid var(--glass-item-border);

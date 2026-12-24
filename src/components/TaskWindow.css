@@ -1970,7 +1970,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 7px 1px;
+  padding: 7px 0;
   border-radius: 12px;
   white-space: normal;
   text-align: center;
@@ -1980,7 +1980,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  font-size: clamp(.5625rem, calc(2.85vw - .7px), .75rem);
+  font-size: clamp(9px, 2.45vw, 12px);
   font-weight: 650;
   line-height: 1.2;
   text-align: center;
@@ -1988,7 +1988,7 @@
   overflow-wrap: normal;
   word-break: normal;
 }
-:root .twin.twin-android .twin-tabs button[aria-label="Описание"] .twin-tab-label { font-size: clamp(.5rem, 2.55vw, .75rem); }
+:root .twin.twin-android .twin-tabs button[aria-label="Описание"] .twin-tab-label { font-size: clamp(8.5px, 2.25vw, 12px); }
 .twin.twin-android .twin-tabs button > svg {
   flex: none;
   width: 19px;

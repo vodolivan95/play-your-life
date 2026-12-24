@@ -171,9 +171,31 @@ try {
     assert.deepEqual((await cards.allTextContents()).sort(), ['Завершённый главный проект', 'Завершённый проект']);
     await projectTab('Активные').click();
     assert.equal(await cards.filter({ hasText: 'Завершённый' }).count(), 0);
-    await page.evaluate((id) => {
-      location.hash = `/goals/${id}`;
-    }, ids.id);
+    if (width < 600) {
+      const stats = page.locator('.gl-overview-summary');
+      assert.equal(await stats.locator(':scope > .gl-summary .gl-tile').count(), 3);
+      await stats.locator('summary').click();
+      assert.equal(await stats.locator('details[open] .gl-tile').count(), 3);
+      await stats.locator('summary').click();
+      const sphereFilters = page.locator('.gl-chips');
+      assert.equal(await sphereFilters.locator('button .gl-chip-icon').count(), 3);
+      await sphereFilters.getByRole('button', { name: 'Спорт', exact: true }).click();
+      assert.deepEqual(await cards.allTextContents(), ['Сохранённые 68 процентов']);
+      await sphereFilters.getByRole('button', { name: 'Все сферы', exact: true }).click();
+      for (const testWidth of [320, 412, width]) {
+        await page.setViewportSize({ width: testWidth, height: 844 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), 'Мобильные фильтры не должны расширять страницу');
+        assert.equal(await page.locator('.goal-tabs').evaluate(el => getComputedStyle(el).flexWrap), 'nowrap');
+      }
+      const englishCard = page.locator('.gl-card').filter({ hasText: 'Достичь уровня B2' });
+      const open = englishCard.getByRole('button', { name: 'Открыть проект', exact: true });
+      await open.click();
+      await page.waitForURL(url => url.hash.includes(ids.id));
+    } else {
+      await page.evaluate((id) => {
+        location.hash = `/goals/${id}`;
+      }, ids.id);
+    }
     const workspace = page.locator('.gw-workspace');
     await workspace.waitFor();
     const tabs = workspace.locator('.gw-tabs');

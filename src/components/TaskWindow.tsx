@@ -41,6 +41,7 @@ import { isTaskReviewMode } from "../taskReviewMode";
 import type { TaskDetails } from "../taskDetails";
 import TaskDescription from "./TaskDescription";
 import Icon from "./Icon";
+import BrandLogo from "./BrandLogo";
 import "./TaskWindow.css";
 import "./TaskWindow.light.css";
 const FocusSection = lazy(() => import("./FocusSection"));
@@ -48,6 +49,7 @@ const legacyTabs = [
   "Основные",
   "Планирование",
   "Описание",
+  "Фокус",
   "Вложения",
   "Заметки",
   "История",
@@ -55,14 +57,14 @@ const legacyTabs = [
   "Теги",
   "Участники",
   "Награда",
-  "Фокус",
   "TickTick",
 ] as const;
 const androidTabs = legacyTabs;
+const androidTabLabels = ["Главное", "План", "Описание", "Фокус", "Файлы", "Заметки", "История", "Место", "Теги", "Люди", "Награда", "TickTick"] as const;
 const desktopTabs = ["Планирование", "Описание", "Вложения", "Заметки", "История"] as const;
 const tabs = inAndroidApp ? androidTabs : desktopTabs;
 const tabIcons = inAndroidApp
-  ? ["layers", "calendar", "document", "attachment", "note", "history", "location", "tag", "profile", "trophy", "timer", "check"]
+  ? ["layers", "calendar", "document", "timer", "attachment", "note", "history", "location", "tag", "profile", "trophy", "check"]
   : ["calendar", "document", "attachment", "note", "history"];
 const planningTabs = ["Планирование", "Место", "Теги", "Участники", "Награда", "Фокус", "TickTick"] as const;
 function localValue(value?: string) {
@@ -134,7 +136,7 @@ function TaskWindowContent({
   const task = state.quests.find((q) => q.id === taskId);
   const taskExists = !!task;
   const [tab, setTab] = useState<(typeof tabs)[number]>(draftMode && inAndroidApp ? "Основные" : "Планирование");
-  const [compact, setCompact] = useState(() => draftMode && !!onDraftText && window.matchMedia('(max-width: 760px)').matches);
+  const [compact, setCompact] = useState(() => !inAndroidApp && draftMode && !!onDraftText && window.matchMedia('(max-width: 760px)').matches);
   const [name, setName] = useState(task?.name ?? "");
   const [description, setDescription] = useState(task?.notes ?? "");
   const [sub, setSub] = useState("");
@@ -472,6 +474,57 @@ function TaskWindowContent({
             : task.details || task.subtasks?.length || task.repeat
               ? "Частично синхронизировано"
               : "Синхронизировано";
+  const rewardBadge = (
+    <div
+      className="twin-ring"
+      style={{ ["--p" as string]: Math.min(100, (c.xp / 80) * 100) }}
+      aria-label={`Награда: ${c.xp} XP`}
+    >
+      <b>+{c.xp}</b>
+      <small>XP</small>
+    </div>
+  );
+  const titleFields = (
+    <>
+      <span className="twin-category">
+        {task.goalId ? "✦ Задача проекта" : "✦ Личная задача"}
+      </span>
+      <textarea
+        placeholder="Название задачи"
+        aria-label="Название задачи"
+        rows={2}
+        maxLength={100}
+        disabled={locked}
+        value={name}
+        onChange={(e) => { setName(e.target.value); onDraftText?.(e.target.value, description); }}
+      />
+    </>
+  );
+  const editorHeading = draftMode ? (submitLabel === "Принять в игру" ? "Разобрать задачу" : "Новая задача") : "Задача";
+  const tabNavigation = (
+    <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
+      {tabs.map((t, i) => (
+        <button
+          type="button"
+          role="tab"
+          aria-label={inAndroidApp ? t : undefined}
+          title={inAndroidApp ? t : undefined}
+          aria-selected={tab === t}
+          aria-controls="task-tab-panel"
+          id={`task-tab-${i}`}
+          key={t}
+          style={inAndroidApp && tab === t ? { color: "#fff", background: "#0876d9", borderColor: "#8feaff" } : undefined}
+          onClick={() => setTab(t)}
+        >
+          <Icon name={tabIcons[i]} size={23} />
+          {inAndroidApp ? <span className="twin-tab-label">{androidTabLabels[i]}</span> : t}
+          {t === "Вложения" && attachments.length > 0 && (
+            <i>{attachments.length}</i>
+          )}
+        </button>
+      ))}
+    </nav>
+  );
   return (
     <div
       className="pyl-overlay twin-overlay"
@@ -526,7 +579,12 @@ function TaskWindowContent({
             <button aria-label="Назад" onClick={close}>
               <Icon name="arrowLeft" size={24} />
             </button>
-            <strong>{draftMode ? (submitLabel === "Принять в игру" ? "Разобрать задачу" : "Новая задача") : "Задача"}</strong>
+            {inAndroidApp ? (
+              <>
+                <BrandLogo size={36} className="twin-brand-logo" />
+                <div className="twin-brand-heading"><small aria-hidden="true">Play Your Life</small><strong>{editorHeading}</strong></div>
+              </>
+            ) : <strong>{editorHeading}</strong>}
           </div>
           <div>
             <button
@@ -584,27 +642,18 @@ function TaskWindowContent({
         </div>
         {pendingSync && <p className="score-note" role="status">На устройстве · ждёт отправки</p>}
         <header className="twin-head">
-          <div
-            className="twin-ring"
-            style={{ ["--p" as string]: Math.min(100, (c.xp / 80) * 100), ...(inAndroidApp ? { background: "conic-gradient(#19d8ff,#2f7cff,#a7e7ff,#19d8ff)" } : {}) }}
-            aria-label={`Награда: ${c.xp} XP`}
-          >
-            <b>+{c.xp}</b>
-            <small>XP</small>
-          </div>
+          {!inAndroidApp && rewardBadge}
           <div className="twin-heading">
-            <span className="twin-category">
-              {task.goalId ? "✦ Задача проекта" : "✦ Личная задача"}
-            </span>
-            <textarea
-              placeholder="Название задачи"
-              aria-label="Название задачи"
-              rows={2}
-              maxLength={100}
-              disabled={locked}
-              value={name}
-              onChange={(e) => { setName(e.target.value); onDraftText?.(e.target.value, description); }}
-            />
+            {inAndroidApp ? (
+              <>
+                <div className="twin-android-title">
+                  <span className="twin-name-caption">Название задачи</span>
+                  {rewardBadge}
+                  {titleFields}
+                </div>
+                {tabNavigation}
+              </>
+            ) : titleFields}
             {(onNewProject || onNewStage) && <div className="twin-inline">
               {onNewProject && <button type="button" onClick={() => { const title = window.prompt('Название нового проекта'); if (title) { try { onNewProject(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый проект</button>}
               {onNewStage && <button type="button" onClick={() => { const title = window.prompt('Название нового этапа'); if (title) { try { onNewStage(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый этап</button>}
@@ -1004,25 +1053,7 @@ function TaskWindowContent({
             </label>
           </div>
         </section>
-        <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
-          {tabs.map((t, i) => (
-            <button
-              role="tab"
-              aria-selected={tab === t}
-              aria-controls="task-tab-panel"
-              id={`task-tab-${i}`}
-              key={t}
-              style={inAndroidApp && tab === t ? { color: "#fff", background: "#0876d9", borderColor: "#8feaff" } : undefined}
-              onClick={() => setTab(t)}
-            >
-              <Icon name={tabIcons[i]} size={23} />
-              {t}
-              {t === "Вложения" && attachments.length > 0 && (
-                <i>{attachments.length}</i>
-              )}
-            </button>
-          ))}
-        </nav>
+        {!inAndroidApp && tabNavigation}
         <div
           id="task-tab-panel"
           role="tabpanel"

@@ -498,3 +498,221 @@
     min-height: 44px;
   }
 }
+
+/* Согласованный мобильный экран проектов (#427). Десктопные стили не меняются. */
+.gl-stat-icon, .gl-stat-chevron, .gl-chip-icon, .gl-sort-icon { display: none; }
+@media (max-width: 760px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  :root:not([data-theme='dark']) .app-shell .screen-goals {
+    --gl-ui-surface: #fff;
+    --gl-ui-soft: #eef4fc;
+    --gl-ui-divider: #dce5f1;
+    --gl-ui-text: #13233d;
+    --gl-ui-muted: #52627d;
+    --gl-ui-blue: #1766cc;
+    --gl-ui-blue-ink: #fff;
+  }
+  :root[data-theme='dark'] .app-shell .screen-goals {
+    --gl-ui-surface: #141d30;
+    --gl-ui-soft: #1b2940;
+    --gl-ui-divider: #36445c;
+    --gl-ui-text: #e6ecfa;
+    --gl-ui-muted: #b5c3de;
+    --gl-ui-blue: #1769d1;
+    --gl-ui-blue-ink: #fff;
+  }
+  .app-shell .screen-goals .gl-overview-summary {
+    min-width: 0;
+    border-radius: 16px;
+    border: 1px solid var(--gl-ui-divider);
+    background: var(--gl-ui-surface);
+    margin-bottom: 12px;
+    padding: 6px 8px 0;
+  }
+  .app-shell .screen-goals .gl-overview-summary .gl-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    margin: 0;
+  }
+  .app-shell .screen-goals .gl-overview-summary .gl-tile {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 4px 5px;
+    align-content: start;
+    align-items: center;
+    padding: 6px 6px 10px;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .app-shell .screen-goals .gl-overview-summary .gl-tile + .gl-tile {
+    border-left: 1px solid var(--gl-ui-divider);
+  }
+  .app-shell .screen-goals .gl-overview-summary .gl-tile > div { display: contents; }
+  .app-shell .screen-goals .gl-overview-summary .gl-tile b {
+    color: var(--gl-ui-text);
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app-shell .screen-goals .gl-overview-summary .gl-tile span {
+    grid-column: 1 / -1;
+    color: var(--gl-ui-muted);
+    font-size: .6875rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .app-shell .screen-goals .gl-overview-summary .gl-ico {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+  .app-shell .screen-goals .gl-overview-summary .gl-summary-extra { margin: 0; }
+  .app-shell .screen-goals .gl-overview-summary .gl-summary-extra summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px;
+    margin: 0;
+    border-top: 1px solid var(--gl-ui-divider);
+    color: var(--gl-ui-text);
+    font-weight: 650;
+    list-style: none;
+  }
+  .gl-summary-extra summary::-webkit-details-marker { display: none; }
+  .gl-stat-icon, .gl-stat-chevron, .gl-chip-icon, .gl-sort-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; }
+  .gl-stat-chevron { margin-left: auto; }
+  .gl-summary-extra[open] .gl-stat-chevron { transform: rotate(90deg); }
+  .app-shell .screen-goals .gl-filters { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
+  .app-shell .screen-goals .gl-filters .goal-tabs {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 4px;
+    gap: 2px;
+    border-radius: 14px;
+    background: var(--gl-ui-surface);
+    border: 1px solid var(--gl-ui-divider);
+    box-shadow: none;
+    scrollbar-width: thin;
+    overscroll-behavior-inline: contain;
+  }
+  .app-shell .screen-goals .gl-filters .goal-tabs button {
+    flex: none;
+    min-height: 44px;
+    padding: 0 11px;
+    border-radius: 11px;
+    border: 0;
+    background: transparent;
+    color: var(--gl-ui-muted);
+    font-size: .8125rem;
+    box-shadow: none;
+    white-space: nowrap;
+  }
+  .app-shell .screen-goals .gl-filters .gl-chips {
+    min-width: 0;
+    max-width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 3px 4px;
+    scrollbar-width: thin;
+    overscroll-behavior-inline: contain;
+  }
+  .app-shell .screen-goals .gl-filters .gl-chips-many {
+    display: grid;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    justify-content: start;
+  }
+  .app-shell .screen-goals .gl-filters .gl-chips button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px 10px;
+    font-size: .8125rem;
+    white-space: nowrap;
+    background: var(--gl-ui-surface);
+    border: 1px solid var(--gl-ui-divider);
+    color: var(--gl-ui-text);
+    border-radius: 16px;
+  }
+  .app-shell .screen-goals .gl-filters .gl-chips button:not(.selected) { background: var(--gl-ui-surface); }
+  .app-shell .screen-goals .gl-filters .gl-chips button.selected {
+    background: var(--gl-ui-soft);
+    color: var(--gl-ui-text);
+    border-color: var(--gl-ui-blue);
+  }
+  .app-shell .screen-goals .gl-filters .gl-chip-icon { width: 20px; height: 20px; color: var(--gl-ui-blue); }
+  .app-shell .screen-goals .gl-filters .gl-chip-icon .game-art { width: 20px; height: 20px; max-width: 20px; padding: 0; }
+  .app-shell .screen-goals .gl-filters .gl-sort {
+    border: 1px solid var(--gl-ui-divider);
+    background: var(--gl-ui-surface);
+    border-radius: 12px;
+    color: var(--gl-ui-muted);
+    padding: 0 8px;
+    gap: 5px;
+    width: 100%;
+    margin: 0;
+  }
+  .app-shell .screen-goals .gl-filters .gl-sort select {
+    min-width: 0;
+    min-height: 44px;
+    flex: 1;
+    background: transparent;
+    color: var(--gl-ui-text);
+    padding: 0 4px;
+  }
+  .app-shell .screen-goals .gl-featured { margin-bottom: 14px; }
+  .app-shell .screen-goals .gl-featured-head { gap: 8px; padding: 10px; }
+  .app-shell .screen-goals .gl-featured-head > div { flex: 1 1 140px; min-width: 0; }
+  .app-shell .screen-goals .gl-featured-head button { min-height: 44px; padding: 6px 10px; font-size: .8125rem; }
+  .app-shell .screen-goals .gl-card {
+    min-width: 0;
+    padding: 12px;
+    gap: 8px;
+    border-radius: 16px;
+    background: var(--gl-ui-surface);
+    box-shadow: 0 2px 8px #00000012;
+  }
+  .app-shell .screen-goals .gl-card:not(.is-main) { border: 1px solid var(--gl-ui-divider); }
+  .app-shell .screen-goals .gl-card .gl-head { gap: 6px 10px; }
+  .app-shell .screen-goals .gl-card .gl-tags { padding-left: 0; gap: 4px; }
+  .app-shell .screen-goals .gl-card .gl-card-bottom { gap: 8px; }
+  .app-shell .screen-goals .gl-card .gl-foot { padding-top: 8px; gap: 4px 8px; }
+  .app-shell .screen-goals .gl-card .gl-card-actions { justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+  .app-shell .screen-goals .gl-card .gl-card-actions .gl-plan {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: .8125rem;
+    font-weight: 700;
+    box-shadow: none;
+  }
+  /* Более точный селектор, чтобы перекрыть отдельные настройки светлой/тёмной темы вкладок. */
+  :root[data-theme='dark'] .app-shell .screen-goals .gl-filters .goal-tabs button { background: transparent; color: var(--gl-ui-muted); }
+  :root[data-theme] .app-shell .screen-goals .gl-filters .goal-tabs button.selected,
+  :root .app-shell .screen-goals .gl-filters .goal-tabs button.selected,
+  :root .app-shell .screen-goals .gl-card .gl-card-actions .gl-plan {
+    background: var(--gl-ui-blue);
+    color: var(--gl-ui-blue-ink);
+    border-color: transparent;
+  }
+  :root[data-theme='dark'] .app-shell .screen-goals .gl-overview-summary .gl-ico.is-blue { color: #81cfff; background: #193449; }
+  :root[data-theme='dark'] .app-shell .screen-goals .gl-overview-summary .gl-ico.is-green { color: #70e1ac; background: #1b3c35; }
+  :root[data-theme='dark'] .app-shell .screen-goals .gl-overview-summary .gl-ico.is-red { color: #ff969a; background: #432b36; }
+}

@@ -98,6 +98,8 @@ export default function GoalsBoard({
   const [focusPicker, setFocusPicker] = useState(false);
   const [copySource, setCopySource] = useState<Goal | null>(null);
   const [sort, setSort] = useState<GoalSort>('due');
+  const statusTabsRef = useRef<HTMLDivElement>(null);
+  const sphereChipsRef = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [taskDraft, setTaskDraft] = useState<Partial<Quest> | null>(null);
   const monthNow = new Date();
@@ -180,6 +182,17 @@ export default function GoalsBoard({
   const usedSpheres = spheres.filter((sp) =>
     state.goals.some((g) => g.sphere === sp.id),
   );
+  useEffect(() => {
+    // Только горизонтальная прокрутка: не перемещаем страницу при выборе фильтра.
+    for (const container of [statusTabsRef.current, sphereChipsRef.current]) {
+      const current = container?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+      if (!container || !current || container.scrollWidth <= container.clientWidth) continue;
+      const bounds = container.getBoundingClientRect();
+      const button = current.getBoundingClientRect();
+      if (button.left < bounds.left) container.scrollLeft += button.left - bounds.left - 4;
+      else if (button.right > bounds.right) container.scrollLeft += button.right - bounds.right + 4;
+    }
+  }, [goalFilter, sphereFilter, selectedId, usedSpheres.length]);
   const summary = goalsSummary(state, state.goals);
   const progress = (g: Goal) => Math.round(goalProgressValue(state, g));
   const listHeading =
@@ -427,6 +440,7 @@ export default function GoalsBoard({
               </button>
             )}
             <button
+              type="button"
               className="primary-button gl-plan"
               onClick={() => onSelect(g.id)}
             >
@@ -470,25 +484,12 @@ export default function GoalsBoard({
       {selectedId && !goal && <div className="panel"><h2>Проект не найден</h2><p>Проверьте ссылку или выберите проект из своей игры.</p><button className="text-button" onClick={() => onSelect(null)}>Все проекты →</button></div>}
       {!goal && (
         <>
-          <div className="gl-summary">
-            {([
-              ['target', 'blue', summary.active, 'Активные проекты'],
-              ['list', 'green', summary.activeOpenTasks, 'Открытые задачи'],
-              ['alert', 'red', summary.overdueTasks, 'Просроченные задачи'],
-            ] as const).map(([icon, color, value, label]) => (
-              <div className="gl-tile" key={icon}>
-                <i className={`gl-ico is-${color}`}><TileIcon kind={icon} /></i>
-                <div><b>{value}</b><span>{label}</span></div>
-              </div>
-            ))}
-          </div>
-          <details className="gl-summary-extra">
-            <summary>Статистика проектов</summary>
+          <div className="gl-overview-summary">
             <div className="gl-summary">
               {([
-                ['pause', 'orange', summary.paused, 'Проекты на паузе'],
-                ['check', 'purple', summary.completed, 'Завершённые проекты'],
-                ['checkBadge', 'gold', summary.completedTasksTotal, 'Всего завершено задач'],
+                ['target', 'blue', summary.active, 'Активные проекты'],
+                ['list', 'green', summary.activeOpenTasks, 'Открытые задачи'],
+                ['alert', 'red', summary.overdueTasks, 'Просроченные задачи'],
               ] as const).map(([icon, color, value, label]) => (
                 <div className="gl-tile" key={icon}>
                   <i className={`gl-ico is-${color}`}><TileIcon kind={icon} /></i>
@@ -496,9 +497,28 @@ export default function GoalsBoard({
                 </div>
               ))}
             </div>
-          </details>
+            <details className="gl-summary-extra">
+              <summary>
+                <span className="gl-stat-icon"><Icon name="statistics" size={18} /></span>
+                Статистика проектов
+                <span className="gl-stat-chevron"><Icon name="arrow" size={16} /></span>
+              </summary>
+              <div className="gl-summary">
+                {([
+                  ['pause', 'orange', summary.paused, 'Проекты на паузе'],
+                  ['check', 'purple', summary.completed, 'Завершённые проекты'],
+                  ['checkBadge', 'gold', summary.completedTasksTotal, 'Всего завершено задач'],
+                ] as const).map(([icon, color, value, label]) => (
+                  <div className="gl-tile" key={icon}>
+                    <i className={`gl-ico is-${color}`}><TileIcon kind={icon} /></i>
+                    <div><b>{value}</b><span>{label}</span></div>
+                  </div>
+                ))}
+              </div>
+            </details>
+          </div>
           <div className="gl-filters">
-            <div className="tabs goal-tabs">
+            <div className="tabs goal-tabs" ref={statusTabsRef} role="group" aria-label="Статус проекта">
               {[
                 ['all', 'Все'],
                 ['active', 'Активные'],
@@ -517,7 +537,7 @@ export default function GoalsBoard({
               ))}
             </div>
             {usedSpheres.length > 0 && (
-              <div className="gl-chips" role="group" aria-label="Сфера проекта">
+              <div className={`gl-chips${usedSpheres.length >= 5 ? ' gl-chips-many' : ''}`} ref={sphereChipsRef} role="group" aria-label="Сфера проекта">
                 {[{ id: 'all', name: 'Все сферы' }, ...usedSpheres].map((sp) => (
                   <button
                     key={sp.id}
@@ -525,12 +545,14 @@ export default function GoalsBoard({
                     aria-pressed={sphereFilter === sp.id}
                     onClick={() => setSphereFilter(sp.id)}
                   >
+                    <span className="gl-chip-icon" aria-hidden="true">{sp.id === 'all' ? <Icon name="layers" size={18} /> : <GameArt kind={sp.id} />}</span>
                     {sp.name}
                   </button>
                 ))}
               </div>
             )}
             <label className="gl-sort">
+              <span className="gl-sort-icon"><Icon name="plan" size={18} /></span>
               <span>Порядок</span>
               <select
                 value={sort}

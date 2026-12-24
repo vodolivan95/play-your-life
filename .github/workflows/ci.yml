@@ -66,7 +66,8 @@ jobs:
         run: |
           set -euo pipefail
           APK=android/app/build/outputs/apk/preview/app-preview.apk
-          ${ANDROID_HOME}/build-tools/35.0.0/aapt dump badging "$APK" | grep -F "package: name='life.playyourlife.android' versionCode='99020'"
+          VERSION_CODE="$(node -p "require('./package.json').version.split('.').map(Number).reduce((code, part) => code * 1000 + part, 0)")"
+          ${ANDROID_HOME}/build-tools/35.0.0/aapt dump badging "$APK" | grep -F "package: name='life.playyourlife.android' versionCode='$VERSION_CODE'"
           ${ANDROID_HOME}/build-tools/35.0.0/apksigner verify --print-certs "$APK"
       - name: Mark preview APK as non-upgrade artifact
         run: |
@@ -113,6 +114,8 @@ jobs:
         run: node --experimental-strip-types --no-warnings tests/home-ui.mjs
       - name: Verify redesigned task window and six responsive widths
         run: node tests/task-window-ui.mjs
+      - name: Verify two-row Android task editor tabs
+        run: node tests/android-task-tabs-ui.mjs
       - run: npm run test:quests-ui
       - name: Verify quick task input and saved filters on phone and desktop
         run: node tests/smart-tasks-ui.mjs

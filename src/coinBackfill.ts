@@ -9,7 +9,7 @@ import { saveCustomQuest } from './personalQuests.ts';
 export const BACKFILL_PREFIX = 'coins-backfill-';
 export const defaultTaskCoins = (xp: number) => Math.max(1, Math.ceil(xp / 5));
 
-const owesCoins = (q: Quest) => q.sourceType === 'USER_CREATED' && q.done && q.rewardClaimed && (q.rewardCoins ?? 0) === 0 && !q.id.startsWith(BACKFILL_PREFIX);
+const owesCoins = (q: Quest) => q.sourceType === 'USER_CREATED' && q.done && q.rewardClaimed && !q.tickTickHistoryImported && (q.rewardCoins ?? 0) === 0 && !q.id.startsWith(BACKFILL_PREFIX);
 
 /** Сколько лайфкоинов недоплачено за закрытые задачи. */
 export function owedTaskCoins(state: GameState): { tasks: number; coins: number } {

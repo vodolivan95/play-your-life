@@ -80,6 +80,7 @@ function completedTaskRows(value: unknown): unknown[] {
 // The TickTick MCP history tool has no pagination and caps a response at 200 tasks.
 const COMPLETED_HISTORY_RESPONSE_LIMIT = 200;
 const COMPLETED_HISTORY_CACHE_TTL_MS = 30000;
+const COMPLETED_RECOVERY_BURST_MS = 2000;
 function userTaskText(value: unknown) {
   return typeof value === 'string'
     ? value.split('\n\n— PLAY YOUR LIFE —')[0].replace(/\n?\\?\[PYL:[\w-]+\\?\]/g, '').trim()
@@ -357,8 +358,13 @@ export class TickTickAccount {
     const cached = await this.serialize(async () => {
       if (!await this.storage.get('token')) throw new BridgeError('Подключи аккаунт TickTick.', 401, undefined, 'TICKTICK_AUTH_REQUIRED');
       const epoch = (await this.storage.get<number>('epoch')) ?? 0;
-      const previous = await this.storage.get<{ key: string; fetchedAt: number; items: Record<string, unknown>[] }>(cacheSlot);
-      if (url.searchParams.get('fresh') !== '1' && previous?.key === projectKey && Date.now() - previous.fetchedAt < COMPLETED_HISTORY_CACHE_TTL_MS)
+      const previous = await this.storage.get<{ key: string; fetchedAt: number; fresh?: boolean; items: Record<string, unknown>[] }>(cacheSlot);
+      const fresh = url.searchParams.get('fresh') === '1';
+      const age = previous ? Date.now() - previous.fetchedAt : Infinity;
+      // Авторизация и хэш списка асинхронны: второй запрос может войти уже после
+      // записи ответа первого. Объединяем только короткий всплеск свежих восстановлений.
+      if (previous?.key === projectKey && age >= 0 &&
+        (!fresh && age < COMPLETED_HISTORY_CACHE_TTL_MS || fresh && requestedStart !== null && previous.fresh && age < COMPLETED_RECOVERY_BURST_MS))
         return { epoch, items: previous.items } as const;
       return { epoch, token: await this.token() } as const;
     });
@@ -374,7 +380,7 @@ export class TickTickAccount {
         .then(items => this.serialize(async () => {
           if (((await this.storage.get<number>('epoch')) ?? 0) !== cached.epoch || !await this.storage.get('token'))
             throw new BridgeError('Подключение TickTick изменилось. Обнови историю.', 409, undefined, 'TICKTICK_ACCOUNT_CHANGED');
-          await this.storage.put(cacheSlot, { key: projectKey, fetchedAt: Date.now(), items });
+          await this.storage.put(cacheSlot, { key: projectKey, fetchedAt: Date.now(), fresh: url.searchParams.get('fresh') === '1', items });
           return items;
         }))
         .finally(() => { if (this.historyInFlight.get(inFlightKey) === current) this.historyInFlight.delete(inFlightKey); });

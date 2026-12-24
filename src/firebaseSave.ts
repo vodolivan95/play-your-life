@@ -273,7 +273,11 @@ export function firebaseSave(database: Firestore, userId: string, preferHttps = 
       const active = structuredClone(state);
       active.quests = active.quests.map((q) => {
         const old = before.quests.find((item) => item.id === q.id);
-        return records[`quest:${q.id}`]
+        // Завершённые до импорта записи не получают награду. Новое определение
+        // сразу блокирует повторную выплату (создание record не даёт доход).
+        const historical = q.tickTickHistoryImported === true && q.rewardClaimed === true && q.rewardLocked === true &&
+          q.rewardCoins === 0 && !q.virtualRewardId && Boolean(q.rewardClaimedAt);
+        return records[`quest:${q.id}`] || (!old && historical)
           ? q
           : (old ?? {
               ...q,

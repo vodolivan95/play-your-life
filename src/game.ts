@@ -171,6 +171,8 @@ export type Quest = {
   tickTickSharedAt?: string;
   /** Единая связь с внешней задачей TickTick; сохраняется при распределении и редактировании. */
   tickTickTaskId?: string;
+  /** Завершена в TickTick до импорта. История не выдаёт игровые награды. */
+  tickTickHistoryImported?: boolean;
   tickTickListId?: string;
   /** Входящая задача остаётся в единой модели до подтверждения распределения. */
   distributionStatus?: 'inbox' | 'distributed';

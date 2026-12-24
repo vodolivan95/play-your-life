@@ -75,13 +75,27 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     const next = appendSyncOperation({ ...syncHistoryRef.current, ...patch }, operation);
     recordHistory(next);
   };
+  // TickTick's rate limit applies to provider access, not our local settings read/write.
+  // Stop bursts on 429; leave the pending edits in the existing outbox.
+  const rateLimitedUntil = useRef(0);
+  const providerRequest = async <T,>(c: TickTickConnection, path: string, method: string, data?: unknown, operationId?: string) => {
+    const provider = /^\/(api|calendar|habits|create)(\/|\?|$)/.test(path);
+    if (provider && Date.now() < rateLimitedUntil.current)
+      throw new Error('TickTick просит подождать. Обмен продолжится автоматически (429)');
+    try { return await bridgeRequest<T>(c, path, method, data, getToken, operationId); }
+    catch (error) {
+      if (provider && error instanceof Error && error.message.endsWith('(429)'))
+        rateLimitedUntil.current = Date.now() + 60000;
+      throw error;
+    }
+  };
   const stableOperationId = async (path: string, method: string, data: unknown) => {
     const source = `${method}:${path}:${JSON.stringify(data ?? null)}`;
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
     return `op-${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`;
   };
   const request = async <T,>(c: TickTickConnection, path: string, method = 'GET', data?: unknown, explicitOperationId?: string) => {
-    if (method === 'GET') return bridgeRequest<T>(c, path, method, data, getToken);
+    if (method === 'GET') return providerRequest<T>(c, path, method, data);
     const operationId = explicitOperationId ?? await stableOperationId(path, method, data);
     const existing = syncHistoryRef.current.outbox?.find(item => item.id === operationId);
     recordHistory(enqueueOutbox(syncHistoryRef.current, {
@@ -93,7 +107,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       ...(existing?.lastError ? { lastError: existing.lastError } : {}),
     }));
     try {
-      const result = await bridgeRequest<T>(c, path, method, data, getToken, operationId);
+      const result = await providerRequest<T>(c, path, method, data, operationId);
       recordHistory(acknowledgeOutbox(syncHistoryRef.current, operationId));
       return result;
     } catch (error) {
@@ -220,6 +234,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     const current = latest.current;
     if (working.current || !current.connection || !current.connected || current.dirty || current.state.profile.mode === 'demo') return;
     if (!navigator.onLine) { setStatus(offlineStatus); return; }
+    if (Date.now() < rateLimitedUntil.current) { setStatus('TickTick просит подождать. Обмен продолжится автоматически.'); return; }
     working.current = true; setBusy(true);
     if (automatic) pendingAutoPush.current = false;
     lastSyncAttemptAt.current = Date.now();
@@ -285,6 +300,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
   async function loadIncoming(calendar = false, forceCalendarRefresh = false, since?: number): Promise<boolean> {
     const current = latest.current;
     if (working.current || !current.connection || !current.connected || current.dirty || current.state.profile.mode === 'demo' || !navigator.onLine) return false;
+    if (Date.now() < rateLimitedUntil.current) { setInboxError('TickTick просит подождать. Входящие обновятся автоматически.'); return false; }
     lastReadAttemptAt.current = Date.now();
     working.current = true; setBusy(true); setInboxBusy(true); setInboxError('');
     try {
@@ -527,6 +543,7 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
       }
       if (!current.connected || current.state.profile.mode === 'demo') return;
       const now = Date.now();
+      if (now < rateLimitedUntil.current) return;
       const push = current.connection.auto && hasTickTickTargets(current.connection)
         && (resumePending || isTickTickAutoSyncDue(lastSyncAttemptAt.current, now));
       const read = resumePending || isTickTickAutoSyncDue(lastReadAttemptAt.current, now);

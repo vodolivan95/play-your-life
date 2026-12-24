@@ -835,12 +835,12 @@ test('фильтры входящих изолируют дубли, сегод�
   const { connection } = setup();
   const now = new Date('2026-10-18T12:00:00');
   const incoming = [
-    { remote: remote('dup', { dueDate: '2026-10-18T09:00:00+0300' }), projectId: 'life', sphere: 'english', possibleDuplicate: true },
+    { remote: remote('dup', { dueDate: '2026-10-17T09:00:00+0300' }), projectId: 'life', sphere: 'english', possibleDuplicate: true },
     { remote: remote('today', { dueDate: '2026-10-18T15:00:00+0300' }), projectId: 'life', sphere: 'english' },
     { remote: remote('unassigned', { dueDate: '2026-10-19T15:00:00+0300' }), projectId: 'life', sphere: 'english', sphereAssigned: false },
   ];
   assert.deepEqual(filterIncomingTasks(incoming, 'duplicates', now).map(item => item.remote.id), ['dup']);
-  assert.deepEqual(filterIncomingTasks(incoming, 'today', now).map(item => item.remote.id), ['dup']);
+  assert.deepEqual(filterIncomingTasks(incoming, 'today', now).map(item => item.remote.id), ['today']);
   assert.deepEqual(filterIncomingTasks(incoming, 'unassigned', now).map(item => item.remote.id), ['unassigned']);
   assert.equal(filterIncomingTasks(incoming, 'all', now).length, 3);
   assert.equal(connection.sphereLists.english, 'life');

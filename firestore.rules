@@ -288,5 +288,124 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if request.auth != null && resource.data.createdBy == request.auth.uid;
     }
+
+    // Общий проект только для сферы «Совместные задачи». Личные players-документы
+    // участников никогда не становятся доступными друг другу.
+    match /sharedSpaces/{spaceId} {
+      function signedIn() { return request.auth != null; }
+      function member() { return signedIn() && request.auth.uid in resource.data.memberIds; }
+      function memberOf(path) {
+        return signedIn() && request.auth.uid in get(path).data.memberIds;
+      }
+      function validName(value) { return value is string && value.size() >= 1 && value.size() <= 120; }
+      function validMembers() {
+        return request.resource.data.memberIds is list
+          && request.resource.data.memberIds.size() >= 1
+          && request.resource.data.memberIds.size() <= 2
+          && request.resource.data.memberIds.toSet().size() == request.resource.data.memberIds.size()
+          && request.resource.data.ownerId in request.resource.data.memberIds
+          && request.resource.data.members.keys().hasOnly(request.resource.data.memberIds)
+          && request.resource.data.members.keys().hasAll(request.resource.data.memberIds);
+      }
+      function joining() {
+        let code = request.resource.data.get('joinCode', '');
+        return signedIn() && !(request.auth.uid in resource.data.memberIds)
+          && resource.data.memberIds.size() == 1
+          && code.matches('^[A-Z0-9]{10}$')
+          && exists(/databases/$(database)/documents/sharedSpaceInvites/$(code))
+          && get(/databases/$(database)/documents/sharedSpaceInvites/$(code)).data.spaceId == spaceId
+          && get(/databases/$(database)/documents/sharedSpaceInvites/$(code)).data.expiresAt > request.time;
+      }
+      // Принимающий код приглашения должен сначала прочитать метаданные проекта,
+      // чтобы транзакционно добавить себя. Сами задачи/комментарии/история ниже
+      // по-прежнему доступны только после появления UID в memberIds.
+      allow get: if member() || (signedIn() && resource.data.memberIds.size() == 1);
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name','ownerId','memberIds','members','revision','createdAt','updatedAt'])
+        && request.resource.data.keys().hasAll(['name','ownerId','memberIds','members','revision','createdAt','updatedAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && validMembers() && validName(request.resource.data.name)
+        && request.resource.data.revision == 1
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if (member() || joining())
+        && request.resource.data.keys().hasOnly(['name','ownerId','memberIds','members','revision','createdAt','updatedAt','joinCode'])
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.memberIds.size() <= 2
+        && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+        && validMembers() && validName(request.resource.data.name)
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedAt == request.time
+        && (member() || request.resource.data.get('joinCode', '') != '');
+      allow delete: if false;
+
+      match /tasks/{taskId} {
+        function taskMember() { return memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId)); }
+        function validTask() {
+          return request.resource.data.keys().hasOnly(['name','notes','sphere','startsAt','dueAt','deadlineAt','priority','done','completedAt','currentValue','targetValue','unit','subtasks','updatedAt','updatedBy','revision','archived'])
+            && request.resource.data.keys().hasAll(['name','sphere','done','subtasks','updatedAt','updatedBy','revision','archived'])
+            && validName(request.resource.data.name)
+            && request.resource.data.sphere == 'together'
+            && request.resource.data.done is bool
+            && request.resource.data.subtasks is list && request.resource.data.subtasks.size() <= 100
+            && request.resource.data.updatedBy == request.auth.uid
+            && request.resource.data.revision is int && request.resource.data.revision >= 1
+            && request.resource.data.archived is bool
+            && request.resource.data.updatedAt == request.time;
+        }
+        allow get, list: if taskMember();
+        allow create: if taskMember() && validTask() && request.resource.data.revision == 1;
+        allow update: if taskMember() && validTask()
+          && request.resource.data.revision == resource.data.revision + 1;
+        allow delete: if false;
+
+        match /comments/{commentId} {
+          function commentMember() { return memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId)); }
+          allow read: if commentMember();
+          allow create: if commentMember()
+            && request.resource.data.keys().hasOnly(['authorId','text','at','updatedAt'])
+            && request.resource.data.authorId == request.auth.uid
+            && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+            && request.resource.data.at == request.time && request.resource.data.updatedAt == request.time;
+          allow update, delete: if false;
+        }
+      }
+      match /history/{historyId} {
+        allow read: if memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId));
+        allow create: if memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId))
+          && request.resource.data.keys().hasOnly(['taskId','actorId','action','changedFields','summary','revision','at'])
+          && request.resource.data.actorId == request.auth.uid
+          && request.resource.data.taskId is string
+          && request.resource.data.action is string
+          && request.resource.data.changedFields is list
+          && request.resource.data.summary is string && request.resource.data.summary.size() <= 300
+          && request.resource.data.revision is int
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /sharedSpaceInvites/{code} {
+      allow get: if request.auth != null
+        && code.matches('^[A-Z0-9]{10}$')
+        && resource.data.expiresAt > request.time;
+      allow list, delete: if false;
+      allow create: if request.auth != null
+        && code.matches('^[A-Z0-9]{10}$')
+        && request.resource.data.keys().hasOnly(['spaceId','createdBy','createdAt','expiresAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(7, 'd')
+        && request.auth.uid in get(/databases/$(database)/documents/sharedSpaces/$(request.resource.data.spaceId)).data.memberIds;
+      allow update: if request.auth != null
+        && resource.data.createdBy != request.auth.uid
+        && resource.data.expiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt'])
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.usedAt == request.time;
+    }
   }
 }

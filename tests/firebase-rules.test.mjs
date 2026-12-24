@@ -22,6 +22,7 @@ import {
 } from "firebase/firestore";
 import { newAccountGame } from "../src/accountGame.ts";
 import { quickPlanningTask, moveTaskToDay, logTaskTime, savePlanningSettings, setTaskDependencies } from '../src/planner.ts';
+import { acceptSharedInvite, createSharedInvite, createSharedSpace, createSharedTask, updateSharedTask } from '../src/sharedTasks.ts';
 import { actualMinutes, moveCount, planningSettings } from '../src/planningData.ts';
 const env = await initializeTestEnvironment({
   projectId: "demo-play-your-life",
@@ -689,4 +690,22 @@ test('импорт завершённой истории TickTick с сайта 
   const stored = (await getDoc(doc(env.authenticatedContext(uid).firestore(), 'players', uid))).data();
   assert.ok(actual.state.quests.every(q => stored.economyRecords['quest:' + q.id].completed));
   assert.equal(importIncomingTasks(actual.state, restored.connection, incoming, uid).imported, 0);
+});
+
+test('только проект «Совместные задачи» доступен двум участникам, история неизменяема, чужой аккаунт закрыт', async () => {
+  const aliceDb = env.authenticatedContext('shared-alice').firestore();
+  const bobDb = env.authenticatedContext('shared-bob').firestore();
+  const outsiderDb = env.authenticatedContext('shared-outsider').firestore();
+  const spaceId = await createSharedSpace(aliceDb, 'shared-alice', 'Совместный проект', 'Алиса');
+  const code = await createSharedInvite(aliceDb, spaceId, 'shared-alice');
+  assert.equal(await acceptSharedInvite(bobDb, code, 'shared-bob', 'Боб'), spaceId);
+  const taskId = await createSharedTask(aliceDb, spaceId, 'shared-alice', 'Купить продукты');
+  const task = (await getDoc(doc(aliceDb, 'sharedSpaces', spaceId, 'tasks', taskId))).data();
+  await updateSharedTask(bobDb, spaceId, 'shared-bob', { id: taskId, ...task }, { done: true, completedAt: new Date().toISOString() }, 'Задача выполнена');
+  assert.equal((await getDoc(doc(bobDb, 'sharedSpaces', spaceId, 'tasks', taskId))).data().done, true);
+  await assertFails(getDoc(doc(outsiderDb, 'sharedSpaces', spaceId)));
+  await assertFails(getDoc(doc(outsiderDb, 'sharedSpaces', spaceId, 'tasks', taskId)));
+  const history = await getDocs(collection(aliceDb, 'sharedSpaces', spaceId, 'history'));
+  assert.equal(history.size, 2);
+  await assertFails(deleteDoc(doc(aliceDb, 'sharedSpaces', spaceId, 'history', history.docs[0].id)));
 });

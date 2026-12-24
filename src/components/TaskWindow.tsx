@@ -59,6 +59,7 @@ const legacyTabs = [
   "TickTick",
 ] as const;
 const androidTabs = legacyTabs;
+const androidTabLabels = ["Главное", "План", "Описание", "Файлы", "Заметки", "История", "Место", "Теги", "Люди", "Награда", "Фокус", "TickTick"] as const;
 const desktopTabs = ["Планирование", "Описание", "Вложения", "Заметки", "История"] as const;
 const tabs = inAndroidApp ? androidTabs : desktopTabs;
 const tabIcons = inAndroidApp
@@ -1007,7 +1008,10 @@ function TaskWindowContent({
         <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
           {tabs.map((t, i) => (
             <button
+              type="button"
               role="tab"
+              aria-label={inAndroidApp ? t : undefined}
+              title={inAndroidApp ? t : undefined}
               aria-selected={tab === t}
               aria-controls="task-tab-panel"
               id={`task-tab-${i}`}
@@ -1016,7 +1020,7 @@ function TaskWindowContent({
               onClick={() => setTab(t)}
             >
               <Icon name={tabIcons[i]} size={23} />
-              {t}
+              {inAndroidApp ? <span className="twin-tab-label">{androidTabLabels[i]}</span> : t}
               {t === "Вложения" && attachments.length > 0 && (
                 <i>{attachments.length}</i>
               )}

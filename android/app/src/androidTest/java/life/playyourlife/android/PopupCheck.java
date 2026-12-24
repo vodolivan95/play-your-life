@@ -146,12 +146,12 @@ public final class PopupCheck extends Instrumentation {
             waitUntil(() -> notifications.getActiveNotifications().length == 1, "no notification from AlarmManager");
             trace.append("overlay=").append(overlay).append(", delayMs=").append(System.currentTimeMillis() - trigger).append(", ");
             var note = notifications.getActiveNotifications()[0].getNotification();
-            check(note.actions.length == 3, "missing actions");
+            check(note.actions.length == 4, "missing actions");
             var fmt = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).withZone(ZoneId.systemDefault());
             String from = fmt.format(Instant.ofEpochMilli(start)), to = fmt.format(Instant.ofEpochMilli(end));
             String summary = note.extras.getString(android.app.Notification.EXTRA_TEXT, "");
             check(summary.contains(from) && summary.contains(to), "range: " + summary);
-            trace.append("alarm, vibration channel, 3 actions, range ").append(from).append(" - ").append(to);
+            trace.append("alarm, vibration channel, 4 actions, range ").append(from).append(" - ").append(to);
             if (overlay) {
                 waitUntil(() -> popup() != null, "no overlay on launcher");
                 main(() -> {

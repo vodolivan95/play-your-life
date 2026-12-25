@@ -56,7 +56,7 @@ try {
       }
       assert.equal(await theme(), name);
       assert.equal(await bodyLight(), name === 'light', `Фон страницы соответствует теме ${name}`);
-      const list = mobile ? ['Главная', 'Мои задачи', 'Привычки', 'Проекты'] : pages;
+      const list = mobile ? ['Главная', 'Мои задачи', 'Проекты', 'Фокус'] : pages;
       for (const [i, label] of list.entries()) {
         const nav = mobile ? page.locator('.pyl-tabbar') : page.locator('.sidebar');
         await nav.getByRole('button', { name: new RegExp('^' + label) }).first().click();

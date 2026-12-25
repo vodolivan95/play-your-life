@@ -71,7 +71,8 @@ try {
       await page.getByRole('button', { name: /^Домашний интернет след\. платёж/ }).waitFor();
     }
 
-    await nav.getByRole('button', { name: 'Привычки', exact: true }).tap();
+    await nav.getByRole('button', { name: 'Ещё', exact: true }).tap();
+    await page.locator('.pyl-more').getByRole('button', { name: 'Привычки', exact: true }).tap();
     await page.getByRole('button', { name: /Новая привычка/ }).first().tap();
     const habit = page.getByRole('dialog', { name: 'Новая привычка' });
     const title = habit.getByRole('textbox', { name: /Название/ });

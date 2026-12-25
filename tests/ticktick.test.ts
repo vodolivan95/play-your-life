@@ -547,7 +547,7 @@ test('удалённая в TickTick задача удаляется и в иг�
   assert.equal(again.state.quests.length, 0);
   assert.equal(api.calls.filter((c) => c.path === '/create').length, 1);
 });
-test('локальное удаление по умолчанию удаляет задачу и в TickTick, обратно она не приходит', async () => {
+test('локальное удаление по умолчанию не удаляет задачу в TickTick', async () => {
   let { state, connection } = setup();
   const api = upstream();
   let result = applyTickTickResult(
@@ -561,12 +561,15 @@ test('локальное удаление по умолчанию удаляет
     await syncTickTick(state, connection, api.request),
   );
   assert.equal(result.state.quests.length, 0);
-  assert.equal(api.tasks.size, 0);
+  assert.equal(api.tasks.size, 1);
+  assert.equal(result.connection.links[state.quests[0]?.id ?? ''], undefined);
+  assert.equal(result.connection.dismissed.length, 1);
   const repeated = applyTickTickResult(
     result.state,
     await syncTickTick(result.state, result.connection, api.request),
   );
   assert.equal(repeated.state.quests.length, 0);
+  assert.equal(api.tasks.size, 1);
 });
 test('удаление в TickTick работает только для связанной задачи при включённой настройке', async () => {
   let { state, connection } = setup();

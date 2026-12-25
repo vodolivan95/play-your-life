@@ -30,6 +30,8 @@ import type { IncomingTask } from "../ticktickInbox";
 import { TICKTICK_CALENDAR_REFRESH_INTERVAL_MS } from "../ticktickScheduler";
 import "./QuestBoard.css";
 import "./TasksAside.css";
+import MyTasksHeader from "./MyTasksHeader";
+import "./MyTasksHeader.css";
 
 const PlanningWorkspace = lazy(() => import("./PlanningWorkspace"));
 
@@ -85,12 +87,27 @@ export default function QuestBoard({
     [celebrate, setCelebrate] = useState(''),
     [celebratedId, setCelebratedId] = useState<string>();
   const [calendarTask, setCalendarTask] = useState<{ item: IncomingTask; canAccept: boolean } | null>(null);
+  const [myTasksFilter, setMyTasksFilter] = useState<"today" | "inbox" | "overdue" | "week" | "all">("all");
+  const [myTasksSearch, setMyTasksSearch] = useState("");
   useEffect(() => {
     if (!initialTaskId) return;
     queueMicrotask(() => { setOpenTask(initialTaskId); onInitialTaskOpened?.(); });
   }, [initialTaskId, onInitialTaskOpened]);
   const quests = state.quests.filter((q) => (!q.ownerId || q.ownerId === ownerId) && !q.planning?.archivedAt);
   const todayCount = questsForCalendarDay(quests, today).length;
+  const todayTime = parseDay(today).getTime();
+  const myTasksOverdue = quests.filter(q => !q.done && !q.wontDo && (calendarItem(q)?.day ?? "9999") < today).length;
+  const completedWeek = quests.filter(q => q.done && q.completedAt && todayTime - parseDay(q.completedAt).getTime() <= 7 * 86400000).length;
+  const visibleMyTasks = quests.filter(q => {
+    const text = myTasksSearch.trim().toLocaleLowerCase("ru-RU");
+    if (text && !q.name.toLocaleLowerCase("ru-RU").includes(text)) return false;
+    const day = calendarItem(q)?.day;
+    if (myTasksFilter === "today" && day !== today) return false;
+    if (myTasksFilter === "overdue" && (q.done || q.wontDo || !day || day >= today)) return false;
+    if (myTasksFilter === "week" && (!day || parseDay(day).getTime() < todayTime || parseDay(day).getTime() > todayTime + 6 * 86400000)) return false;
+    if (myTasksFilter === "inbox" && q.goalId) return false;
+    return true;
+  });
   const connected = Boolean(
     manager?.connection && manager.connected && state.profile.mode !== "demo",
   );
@@ -219,7 +236,8 @@ export default function QuestBoard({
         {actions}
       </header>}
       {mode === "plan" ? planContent : <>
-      {(mode === "list" || mode === "inbox") && <TasksSummary quests={quests} today={today} />}
+      {mode === "list" && <MyTasksHeader filter={myTasksFilter} onFilter={setMyTasksFilter} search={myTasksSearch} onSearch={setMyTasksSearch} todayCount={todayCount} overdueCount={myTasksOverdue} completedWeek={completedWeek} onPlan={() => onMode("plan")} />}
+      {(mode === "list" || mode === "inbox") && <TasksSummary quests={mode === "list" ? visibleMyTasks : quests} today={today} />}
       <div className={`pyl-tasks-layout${standalone ? " cal-standalone" : mode === "workspace" ? " is-planning" : ""}`}>
       <div className="pyl-tasks-main">
       {mode === "workspace" && <Suspense fallback={<p>Загрузка плана…</p>}><PlanningWorkspace state={state} ownerId={ownerId} today={today} onChange={onChange} onOpen={setOpenTask} notify={notify} /></Suspense>}
@@ -257,7 +275,7 @@ export default function QuestBoard({
         <GoalTaskList key={ownerId} ownerId={ownerId}
           pendingTaskIds={pendingTaskIds}
           state={state}
-          quests={quests}
+          quests={visibleMyTasks}
           today={today}
           onOpen={setOpenTask}
           onChange={onChange}

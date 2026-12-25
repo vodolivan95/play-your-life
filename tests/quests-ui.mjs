@@ -193,9 +193,9 @@ try {
       'native scrolling cancels active FLIP effects so they do not compete for mobile frames',
     );
     await page.waitForFunction(() => {
-      const state = JSON.parse(localStorage.getItem("play-your-life-v1"));
-      const names = state.quests.filter((q) => q.name.startsWith("Тестовая задача ")).map((q) => q.name);
-      return names.length === 4 && names.at(-1) === "Тестовая задача вчера";
+      const names = [...document.querySelectorAll('.task-reorder-item[data-task-order-id] .gtl-name > span')]
+        .map((item) => item.textContent);
+      return names.length === 4 && names.at(-1)?.includes("Тестовая задача вчера");
     });
     assert.deepEqual(await readOrder(), [...beforeOrder.slice(1), beforeOrder[0]], "задача переносится через весь список в конец");
     await page

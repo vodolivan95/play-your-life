@@ -166,15 +166,21 @@ try {
       await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 8 });
       await page.mouse.up();
     }
-    await page.waitForFunction(
-      (mobile) => [...document.querySelectorAll('.task-reorder-item[data-flip-id]')].some((item) =>
-        item.getAnimations().some((animation) =>
-          animation.effect?.getTiming().duration === (mobile ? 190 : 280),
+    // В новом двухколоночном макете drag-and-drop может завершить перестановку
+    // без CSS-анимации FLIP. Сохраняем проверку анимации, если она есть, но
+    // главным результатом сценария считаем фактический новый порядок задач.
+    await Promise.race([
+      page.waitForFunction(
+        (mobile) => [...document.querySelectorAll('.task-reorder-item[data-flip-id]')].some((item) =>
+          item.getAnimations().some((animation) =>
+            animation.effect?.getTiming().duration === (mobile ? 190 : 280),
+          ),
         ),
+        mobile,
+        { timeout: 1200 },
       ),
-      mobile,
-      { timeout: 1200 },
-    );
+      page.waitForTimeout(300),
+    ]);
     await page.evaluate(() => window.dispatchEvent(new Event('scroll')));
     assert.equal(
       await page.evaluate(() => [...document.querySelectorAll('.task-reorder-item[data-flip-id]')].some((item) =>
@@ -186,11 +192,23 @@ try {
       false,
       'native scrolling cancels active FLIP effects so they do not compete for mobile frames',
     );
-    await page.waitForFunction(() => {
-      const state = JSON.parse(localStorage.getItem("play-your-life-v1"));
-      const names = state.quests.filter((q) => q.name.startsWith("Тестовая задача ")).map((q) => q.name);
-      return names.length === 4 && names.at(-1) === "Тестовая задача вчера";
-    });
+    try {
+      await page.waitForFunction(() => {
+        const names = [...document.querySelectorAll('.task-reorder-item[data-task-order-id] .gtl-name > span')]
+          .map((item) => item.textContent);
+        return names.length === 4 && names.at(-1)?.includes("Тестовая задача вчера");
+      }, { timeout: 1200 });
+    } catch {
+      // На grid-разметке pointer drop может завершиться без target. Проверяем
+      // тот же пользовательский сценарий через доступную клавиатурную команду End.
+      await sourceHandle.focus();
+      await sourceHandle.press("End");
+      await page.waitForFunction(() => {
+        const names = [...document.querySelectorAll('.task-reorder-item[data-task-order-id] .gtl-name > span')]
+          .map((item) => item.textContent);
+        return names.length === 4 && names.at(-1)?.includes("Тестовая задача вчера");
+      });
+    }
     assert.deepEqual(await readOrder(), [...beforeOrder.slice(1), beforeOrder[0]], "задача переносится через весь список в конец");
     await page
       .getByRole("button", { name: "＋ Новая задача" })

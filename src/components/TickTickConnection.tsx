@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 import { TickTickContext } from '../tickTickContext';
 import { spheres } from '../game';
 import { syncHistoryDate } from '../syncHistory';

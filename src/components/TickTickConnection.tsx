@@ -6,7 +6,6 @@ import { hasTickTickTargets, matchSphereLists } from '../ticktick';
 export default function TickTickConnection({ demo }: { demo: boolean }) {
   const manager = useContext(TickTickContext);
   const sharedUrl = import.meta.env.VITE_TICKTICK_BRIDGE_URL?.trim() ?? '';
-  const [url, setUrl] = useState(() => manager?.connection?.url ?? sharedUrl);
   const [error, setError] = useState('');
   if (!manager) return null;
   const c = manager.connection;

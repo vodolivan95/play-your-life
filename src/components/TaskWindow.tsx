@@ -154,6 +154,7 @@ function TaskWindowContent({
   const [spherePicker, setSpherePicker] = useState(draftMode);
   const [showMap, setShowMap] = useState(false);
   const [motivationEditing, setMotivationEditing] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const coverInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -285,13 +286,12 @@ function TaskWindowContent({
   }
   function close() {
     if (busy) return;
-    if (
-      (!dirty && !draftMode) ||
-      window.confirm(
-        "Есть несохранённый текст. Закрыть без сохранения этого текста?",
-      )
-    )
-      onClose();
+    // Пустой редактор не должен показывать предупреждение о несохранённом тексте.
+    // Для черновика предупреждение появляется только после изменения названия,
+    // описания или незавершённого текста пункта/метки/заметки.
+    if (!dirty || window.confirm(
+      "Есть несохранённый текст. Закрыть без сохранения этого текста?",
+    )) onClose();
   }
   async function save() {
     if (busy) return;
@@ -501,200 +501,8 @@ function TaskWindowContent({
     </>
   );
   const editorHeading = draftMode ? (submitLabel === "Принять в игру" ? "Разобрать задачу" : "Новая задача") : "Задача";
-  const tabNavigation = (
-    <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
-      {tabs.map((t, i) => (
-        <button
-          type="button"
-          role="tab"
-          aria-label={inAndroidApp ? t : undefined}
-          title={inAndroidApp ? t : undefined}
-          aria-selected={tab === t}
-          aria-controls="task-tab-panel"
-          id={`task-tab-${i}`}
-          key={t}
-          style={inAndroidApp && tab === t ? { color: "#fff", background: "#0876d9", borderColor: "#8feaff" } : undefined}
-          onClick={() => setTab(t)}
-        >
-          <Icon name={tabIcons[i]} size={23} />
-          {inAndroidApp ? <span className="twin-tab-label">{androidTabLabels[i]}</span> : t}
-          {t === "Вложения" && attachments.length > 0 && (
-            <i>{attachments.length}</i>
-          )}
-        </button>
-      ))}
-    </nav>
-  );
-  return (
-    <div
-      className="pyl-overlay twin-overlay"
-      onClick={(e) => e.target === e.currentTarget && close()}
-    >
-      <section
-        ref={dialog}
-        tabIndex={-1}
-        className={`twin${compact ? ' twin-basic' : ''}${inAndroidApp ? ' twin-android' : ''}`}
-        data-mobile-tab={tab}
-        role={draftMode ? undefined : "dialog"}
-        aria-modal={draftMode ? undefined : true}
-        aria-label={draftMode ? (submitLabel ?? "Создать задачу") : task.name}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            // Commit existing blur-saved fields before the editor can unmount.
-            if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement)
-              document.activeElement.blur();
-            if (preview) setPreview(undefined);
-            else if (menu) setMenu(false);
-            else if (coverMenu) setCoverMenu(false);
-            else close();
-          }
-          if (e.key === "Tab") {
-            const focusable = Array.from(
-              e.currentTarget.querySelectorAll<HTMLElement>(
-                'button:not(:disabled), input:not(:disabled):not([type=hidden]), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
-              ),
-            ).filter((el) => el.getClientRects().length > 0);
-            const first = focusable[0],
-              last = focusable.at(-1);
-            if (e.shiftKey && document.activeElement === first) {
-              e.preventDefault();
-              last?.focus();
-            } else if (!e.shiftKey && document.activeElement === last) {
-              e.preventDefault();
-              first?.focus();
-            }
-          }
-        }}
-      >
-        {isTaskReviewMode() && (
-          <small className="twin-review-label">
-            Проверочный режим · локальная игра, без данных аккаунта
-          </small>
-        )}
-        <h2 className="twin-sr-title">{draftMode ? (submitLabel === "Сохранить задачу" ? "Изменить задачу" : submitLabel ?? "Создать задачу") : task.name}</h2>
-        <div className="twin-toolbar">
-          <div>
-            <button aria-label="Назад" onClick={close}>
-              <Icon name="arrowLeft" size={24} />
-            </button>
-            {inAndroidApp ? (
-              <>
-                <BrandLogo size={36} className="twin-brand-logo" />
-                <div className="twin-brand-heading"><small aria-hidden="true">Play Your Life</small><strong>{editorHeading}</strong></div>
-              </>
-            ) : <strong>{editorHeading}</strong>}
-          </div>
-          <div>
-            <button
-              aria-label="Избранное"
-              aria-pressed={!!task.pinned}
-              disabled={locked}
-              onClick={() => patch({ pinned: !task.pinned })}
-            >
-              <Icon name="star" size={23} />
-            </button>
-            {onDuplicate && (
-              <button aria-label="Дублировать" onClick={duplicate}>
-                <Icon name="copy" size={21} />
-              </button>
-            )}
-            <button disabled={draftMode} title={draftMode ? "Ссылка появится после сохранения" : undefined} aria-label="Копировать ссылку" onClick={copyLink}>
-              <Icon name="link" size={21} />
-            </button>
-            <div className="twin-menu-wrap">
-              <button
-                aria-label="Дополнительное меню"
-                aria-expanded={menu}
-                onClick={() => setMenu(!menu)}
-              >
-                <Icon name="more" size={24} />
-              </button>
-              {menu && (
-                <div className="twin-menu">
-                  <button
-                    onClick={() => {
-                      setTab("История");
-                      setMenu(false);
-                    }}
-                  >
-                    История задачи
-                  </button>
-                  {onTransfer && (
-                    <button onClick={() => onTransfer(task)}>
-                      Передать в TickTick
-                    </button>
-                  )}
-                  {!draftMode && <button onClick={template}>Экспорт шаблона</button>}
-                  <button className="twin-mobile-action" disabled={locked} onClick={() => patch({ pinned: !task.pinned })}>{task.pinned ? 'Убрать из избранного' : 'В избранное'}</button>
-                  <button className="twin-mobile-action" disabled={draftMode} onClick={copyLink}>Копировать ссылку</button>
-                  {onAdvanced && <button className="twin-mobile-action" onClick={advanced}>Расширенные настройки</button>}
-                  {onDelete && <button className="twin-mobile-action" onClick={remove}>Удалить</button>}
-                  {onDuplicate && <button className="twin-mobile-action" onClick={duplicate}>Дублировать</button>}
-                </div>
-              )}
-            </div>
-            <button aria-label="Закрыть" onClick={close}>
-              <Icon name="close" size={24} />
-            </button>
-          </div>
-        </div>
-        {pendingSync && <p className="score-note" role="status">На устройстве · ждёт отправки</p>}
-        <header className="twin-head">
-          {!inAndroidApp && rewardBadge}
-          <div className="twin-heading">
-            {inAndroidApp ? (
-              <>
-                <div className="twin-android-title">
-                  <span className="twin-name-caption">Название задачи</span>
-                  {rewardBadge}
-                  {titleFields}
-                </div>
-                {tabNavigation}
-              </>
-            ) : titleFields}
-            {(onNewProject || onNewStage) && <div className="twin-inline">
-              {onNewProject && <button type="button" onClick={() => { const title = window.prompt('Название нового проекта'); if (title) { try { onNewProject(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый проект</button>}
-              {onNewStage && <button type="button" onClick={() => { const title = window.prompt('Название нового этапа'); if (title) { try { onNewStage(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый этап</button>}
-            </div>}
-            <div className="twin-projects">
-              <label>
-                <Icon name="home" size={23} />
-                <select
-                  aria-label="Проект"
-                  disabled={locked}
-                  value={task.goalId ?? ""}
-                  onChange={(e) => patch({ goalId: e.target.value || null })}
-                >
-                  <option value="">Проект: не выбран</option>
-                  {state.goals.filter(g => !scopeSphere || g.sphere === scopeSphere).map((g) => (
-                    <option key={g.id} value={g.id}>
-                      Проект: {g.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <Icon name="flag" size={22} />
-                <select
-                  aria-label="Этап"
-                  disabled={locked || !c.goal}
-                  value={task.stageId ?? ""}
-                  onChange={(e) => patch({ stageId: e.target.value || null })}
-                >
-                  <option value="">Этап: не выбран</option>
-                  {c.goal?.stages?.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      Этап: {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {compact && <label>Дата в плане <input type="date" aria-label="Дата задачи" value={task.dueAt?.slice(0, 10) ?? ''} onChange={event => patch({ dueAt: event.target.value || null })} /></label>}
-          </div>
-          <div className="twin-cover">
+  const coverBlock = (
+    <div className="twin-cover">
             {cover ? (
               <button
                 className="twin-cover-image"
@@ -792,6 +600,228 @@ function TaskWindowContent({
               }}
             />
           </div>
+  );
+  const sphereBlock = (
+    <section className="twin-card twin-sphere-picker" aria-label="Выбор сферы задачи">
+          <h3>Выберите сферу задачи</h3>
+          <div className="twin-sphere-grid">{spheres.map(s => <button type="button" key={s.id}
+            aria-label={s.name} aria-pressed={task.sphere === s.id}
+            disabled={locked || (!!task.goalId && s.id !== task.sphere) || (!!scopeSphere && s.id !== scopeSphere)}
+            onClick={() => patch({ sphere: s.id })}><GameArt kind={s.id} /><span>{s.name}</span></button>)}</div>
+          {!!task.goalId && <small>Сфера определяется выбранным проектом.</small>}
+        </section>
+  );
+  const tabNavigation = (
+    <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
+      {tabs.map((t, i) => (
+        <button
+          type="button"
+          role="tab"
+          aria-label={inAndroidApp ? t : undefined}
+          title={inAndroidApp ? t : undefined}
+          aria-selected={tab === t}
+          aria-controls="task-tab-panel"
+          id={`task-tab-${i}`}
+          key={t}
+          style={inAndroidApp && tab === t ? { color: "#fff", background: "#0876d9", borderColor: "#8feaff" } : undefined}
+          onClick={(event) => {
+            setTab(t);
+            if (inAndroidApp) {
+              setCoverMenu(false);
+              const nav = event.currentTarget.closest("nav");
+              requestAnimationFrame(() => nav?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+            }
+          }}
+        >
+          <Icon name={tabIcons[i]} size={23} />
+          {inAndroidApp ? <span className="twin-tab-label">{androidTabLabels[i]}</span> : t}
+          {t === "Вложения" && attachments.length > 0 && (
+            <i>{attachments.length}</i>
+          )}
+        </button>
+      ))}
+    </nav>
+  );
+  return (
+    <div
+      className="pyl-overlay twin-overlay"
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
+      <section
+        ref={dialog}
+        tabIndex={-1}
+        className={`twin${compact ? ' twin-basic' : ''}${inAndroidApp ? ' twin-android' : ''}`}
+        data-mobile-tab={tab}
+        role={draftMode ? undefined : "dialog"}
+        aria-modal={draftMode ? undefined : true}
+        aria-label={draftMode ? (submitLabel ?? "Создать задачу") : task.name}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            // Commit existing blur-saved fields before the editor can unmount.
+            if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement)
+              document.activeElement.blur();
+            if (preview) setPreview(undefined);
+            else if (menu) setMenu(false);
+            else if (coverMenu) setCoverMenu(false);
+            else close();
+          }
+          if (e.key === "Tab") {
+            const focusable = Array.from(
+              e.currentTarget.querySelectorAll<HTMLElement>(
+                'button:not(:disabled), input:not(:disabled):not([type=hidden]), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
+              ),
+            ).filter((el) => el.getClientRects().length > 0);
+            const first = focusable[0],
+              last = focusable.at(-1);
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last?.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first?.focus();
+            }
+          }
+        }}
+      >
+        {isTaskReviewMode() && (
+          <small className="twin-review-label">
+            Проверочный режим · локальная игра, без данных аккаунта
+          </small>
+        )}
+        <h2 className="twin-sr-title">{draftMode ? (submitLabel === "Сохранить задачу" ? "Изменить задачу" : submitLabel ?? "Создать задачу") : task.name}</h2>
+        <div className="twin-toolbar">
+          <div>
+            <button aria-label="Назад" onClick={close}>
+              <Icon name="arrowLeft" size={24} />
+            </button>
+            {inAndroidApp ? (
+              <>
+                <BrandLogo size={36} className="twin-brand-logo" />
+                <div className="twin-brand-heading"><small aria-hidden="true">Play Your Life</small><strong>{editorHeading}</strong></div>
+              </>
+            ) : <strong>{editorHeading}</strong>}
+          </div>
+          <div>
+            {!draftMode && <button
+              className="twin-assistant-button"
+              style={{ color: "#075bc8", background: "#edf5ff", border: "1px solid #b8d6ff", borderRadius: 10, padding: "8px 10px", fontWeight: 700, cursor: "pointer" }}
+              aria-label="Помощник задачи"
+              aria-pressed={assistantOpen}
+              onClick={() => setAssistantOpen((open) => !open)}
+            >
+              <span aria-hidden="true">✦</span> Помощник
+            </button>}
+            <button
+              aria-label="Избранное"
+              aria-pressed={!!task.pinned}
+              disabled={locked}
+              onClick={() => patch({ pinned: !task.pinned })}
+            >
+              <Icon name="star" size={23} />
+            </button>
+            {onDuplicate && (
+              <button aria-label="Дублировать" onClick={duplicate}>
+                <Icon name="copy" size={21} />
+              </button>
+            )}
+            <button disabled={draftMode} title={draftMode ? "Ссылка появится после сохранения" : undefined} aria-label="Копировать ссылку" onClick={copyLink}>
+              <Icon name="link" size={21} />
+            </button>
+            <div className="twin-menu-wrap">
+              <button
+                aria-label="Дополнительное меню"
+                aria-expanded={menu}
+                onClick={() => setMenu(!menu)}
+              >
+                <Icon name="more" size={24} />
+              </button>
+              {menu && (
+                <div className="twin-menu">
+                  <button
+                    onClick={() => {
+                      setTab("История");
+                      setMenu(false);
+                    }}
+                  >
+                    История задачи
+                  </button>
+                  {onTransfer && (
+                    <button onClick={() => onTransfer(task)}>
+                      Передать в TickTick
+                    </button>
+                  )}
+                  {!draftMode && <button onClick={template}>Экспорт шаблона</button>}
+                  <button className="twin-mobile-action" disabled={locked} onClick={() => patch({ pinned: !task.pinned })}>{task.pinned ? 'Убрать из избранного' : 'В избранное'}</button>
+                  <button className="twin-mobile-action" disabled={draftMode} onClick={copyLink}>Копировать ссылку</button>
+                  {onAdvanced && <button className="twin-mobile-action" onClick={advanced}>Расширенные настройки</button>}
+                  {onDelete && <button className="twin-mobile-action" onClick={remove}>Удалить</button>}
+                  {onDuplicate && <button className="twin-mobile-action" onClick={duplicate}>Дублировать</button>}
+                </div>
+              )}
+            </div>
+            <button aria-label="Закрыть" onClick={close}>
+              <Icon name="close" size={24} />
+            </button>
+          </div>
+        </div>
+        {pendingSync && <p className="score-note" role="status">На устройстве · ждёт отправки</p>}
+        <header className="twin-head">
+          {!inAndroidApp && rewardBadge}
+          <div className="twin-heading">
+            {inAndroidApp ? (
+              <>
+                <div className="twin-android-title">
+                  <span className="twin-name-caption">Название задачи</span>
+                  {rewardBadge}
+                  {titleFields}
+                </div>
+                {tab === "Основные" && <>{coverBlock}{sphereBlock}</>}
+                {tabNavigation}
+              </>
+            ) : titleFields}
+            {(onNewProject || onNewStage) && <div className="twin-inline">
+              {onNewProject && <button type="button" onClick={() => { const title = window.prompt('Название нового проекта'); if (title) { try { onNewProject(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый проект</button>}
+              {onNewStage && <button type="button" onClick={() => { const title = window.prompt('Название нового этапа'); if (title) { try { onNewStage(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый этап</button>}
+            </div>}
+            <div className="twin-projects">
+              <label>
+                <Icon name="home" size={23} />
+                <select
+                  aria-label="Проект"
+                  disabled={locked}
+                  value={task.goalId ?? ""}
+                  onChange={(e) => patch({ goalId: e.target.value || null })}
+                >
+                  <option value="">Проект: не выбран</option>
+                  {state.goals.filter(g => !scopeSphere || g.sphere === scopeSphere).map((g) => (
+                    <option key={g.id} value={g.id}>
+                      Проект: {g.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <Icon name="flag" size={22} />
+                <select
+                  aria-label="Этап"
+                  disabled={locked || !c.goal}
+                  value={task.stageId ?? ""}
+                  onChange={(e) => patch({ stageId: e.target.value || null })}
+                >
+                  <option value="">Этап: не выбран</option>
+                  {c.goal?.stages?.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      Этап: {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {compact && <label>Дата в плане <input type="date" aria-label="Дата задачи" value={task.dueAt?.slice(0, 10) ?? ''} onChange={event => patch({ dueAt: event.target.value || null })} /></label>}
+          </div>
+          {!inAndroidApp && coverBlock}
         </header>
         {draftMode && !!onDraftText && <button type="button" className="text-button twin-options" aria-expanded={!compact} onClick={() => setCompact(!compact)}>{compact ? 'Дополнительные поля' : 'Основные поля'}</button>}
         <div className="twin-info" style={inAndroidApp && tab !== "Основные" ? { display: "none" } : undefined}>
@@ -813,7 +843,7 @@ function TaskWindowContent({
                   </option>
                 ))}
               </select>
-              <button type="button" className="twin-sphere-toggle" aria-expanded={spherePicker} onClick={() => setSpherePicker(!spherePicker)}>Выбрать по иконке</button>
+              {!inAndroidApp && <button type="button" className="twin-sphere-toggle" aria-expanded={spherePicker} onClick={() => setSpherePicker(!spherePicker)}>Выбрать по иконке</button>}
             </span>
           </div>
           <div className="twin-card twin-goal">
@@ -922,14 +952,7 @@ function TaskWindowContent({
             </span>
           </label>
         </div>
-        {spherePicker && <section className="twin-card twin-sphere-picker" style={inAndroidApp && tab !== "Основные" ? { display: "none" } : undefined} aria-label="Выбор сферы задачи">
-          <h3>Выберите сферу задачи</h3>
-          <div className="twin-sphere-grid">{spheres.map(s => <button type="button" key={s.id}
-            aria-label={s.name} aria-pressed={task.sphere === s.id}
-            disabled={locked || (!!task.goalId && s.id !== task.sphere) || (!!scopeSphere && s.id !== scopeSphere)}
-            onClick={() => patch({ sphere: s.id })}><GameArt kind={s.id} /><span>{s.name}</span></button>)}</div>
-          {!!task.goalId && <small>Сфера определяется выбранным проектом.</small>}
-        </section>}
+        {!inAndroidApp && spherePicker && sphereBlock}
         <section className="twin-parameters twin-card" style={inAndroidApp && tab !== "Основные" ? { display: "none" } : undefined}>
           <h3>Параметры задачи</h3>
           <div>
@@ -1053,6 +1076,20 @@ function TaskWindowContent({
             </label>
           </div>
         </section>
+        {assistantOpen && !draftMode && (
+          <aside className="twin-task-assistant" aria-label="Помощник задачи" style={{ margin: "0 16px 12px", padding: 14, border: "1px solid #b8d6ff", borderRadius: 16, background: "#f2f8ff" }}>
+            <div className="twin-task-assistant-head" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+              <div><strong>Помощник задачи</strong><small>Открывается только по твоей кнопке</small></div>
+              <button type="button" aria-label="Закрыть помощника" style={{ border: 0, background: "transparent", fontSize: 22, cursor: "pointer" }} onClick={() => setAssistantOpen(false)}>×</button>
+            </div>
+            <p style={{ margin: "10px 0", color: "#435876" }}>Выбери действие, чтобы быстро перейти к нужной части задачи.</p>
+            <div className="twin-task-assistant-actions" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <button type="button" style={{ minHeight: 40, border: "1px solid #a9ccf4", borderRadius: 10, padding: "8px 12px", background: "#fff", color: "#075bc8", fontWeight: 700, cursor: "pointer" }} onClick={() => { setTab("Планирование"); setAssistantOpen(false); }}>Разбить на шаги</button>
+              <button type="button" style={{ minHeight: 40, border: "1px solid #a9ccf4", borderRadius: 10, padding: "8px 12px", background: "#fff", color: "#075bc8", fontWeight: 700, cursor: "pointer" }} onClick={() => { setTab("Планирование"); setAssistantOpen(false); }}>Поставить срок</button>
+              {onPractice && <button type="button" style={{ minHeight: 40, border: "1px solid #a9ccf4", borderRadius: 10, padding: "8px 12px", background: "#fff", color: "#075bc8", fontWeight: 700, cursor: "pointer" }} onClick={() => { setAssistantOpen(false); onPractice(task); }}>Запустить фокус</button>}
+            </div>
+          </aside>
+        )}
         {!inAndroidApp && tabNavigation}
         <div
           id="task-tab-panel"

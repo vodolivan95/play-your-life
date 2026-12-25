@@ -35,9 +35,22 @@ const symbols: Record<LiquidIconId, string> = {
   "plan": "<rect x=\"9\" y=\"13\" width=\"46\" height=\"43\" rx=\"8\" fill=\"url(#pale)\"/><path d=\"M9 25V20a7 7 0 0 1 7-7h32a7 7 0 0 1 7 7v5z\" fill=\"url(#violet)\"/><path d=\"M21 7v13m22-13v13\" stroke=\"url(#indigo)\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"m22 38 7 7 13-14\" stroke=\"url(#blue)\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/>"
 };
 const cache = new Map<string, string>();
+const volumetricAsset = (name: string) => typeof document === 'undefined'
+  ? `android-nav/${name}.svg`
+  : new URL(`android-nav/${name}.svg`, document.baseURI).href;
+const volumetricAssets: Partial<Record<LiquidIconId, string>> = {
+  home: volumetricAsset('home'), budget: volumetricAsset('budget'), quests: volumetricAsset('quests'), spheres: volumetricAsset('spheres'),
+  tree: volumetricAsset('tree'), achievements: volumetricAsset('achievements'), future: volumetricAsset('future'), shop: volumetricAsset('shop'),
+  city: volumetricAsset('city'), psychology: volumetricAsset('psychology'), statistics: volumetricAsset('statistics'),
+  knowledge: volumetricAsset('knowledge'), notes: volumetricAsset('notes'), profile: volumetricAsset('profile'), tasks: volumetricAsset('tasks'),
+  calendar: volumetricAsset('calendar'), plan: volumetricAsset('calendar'), goals: volumetricAsset('goals'), focus: volumetricAsset('focus'),
+  more: volumetricAsset('more'), theme: volumetricAsset('theme'),
+};
 
 /** Плитка для меню или тот же знак без подложки для компактной панели. */
 export function menuIconSrc(id: LiquidIconId, compact = false): string {
+  const volumetric = volumetricAssets[id];
+  if (volumetric) return volumetric;
   const key = `${id}:${compact}`;
   let src = cache.get(key);
   if (!src) {

@@ -23,6 +23,9 @@ export default defineConfig({
   optimizeDeps: { include: ['nspell'] },
   build: {
     cssMinify: 'lightningcss',
+    // Keep the shaded Android navigation SVGs as cacheable files instead of
+    // inlining all twenty icons into the JavaScript entry bundle.
+    assetsInlineLimit: (filePath) => filePath.includes('/src/assets/android-nav/') ? false : undefined,
     // Библиотеки — в отдельных файлах: они меняются редко и остаются в кеше браузера после обновлений игры,
     // а скачиваются параллельно с кодом приложения.
     rollupOptions: {

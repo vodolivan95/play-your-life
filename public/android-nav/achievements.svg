@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<defs>
+<linearGradient id="gold" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ffffdb"/>
+<stop offset="0.32" stop-color="#ffe98d"/>
+<stop offset="0.72" stop-color="#ffc137"/>
+<stop offset="1" stop-color="#fc891d"/>
+</linearGradient>
+<linearGradient id="edge" x2=".24" y2="1">
+<stop stop-color="#fff" stop-opacity=".9"/>
+<stop offset=".55" stop-color="#f8ffff" stop-opacity=".18"/>
+<stop offset="1" stop-color="#dff1ff" stop-opacity=".51"/>
+</linearGradient>
+<radialGradient id="shine" cx=".28" cy=".12" r=".88">
+<stop stop-color="#fff" stop-opacity=".33"/>
+<stop offset=".48" stop-color="#fff" stop-opacity="0"/>
+<stop offset=".82" stop-color="#1b035d" stop-opacity=".09"/>
+<stop offset="1" stop-color="#fff" stop-opacity=".19"/>
+</radialGradient>
+</defs>
+<path d="M17 15H5Q5 34 23 35M47 15H59Q59 34 41 35" fill="none" stroke="url(#gold)" stroke-width="5" opacity="1"/>
+<rect x="28" y="36" width="8" height="18" rx="3" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<rect x="17" y="51" width="30" height="7" rx="3" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M14 11H50L48 26Q47 42 32 44Q17 42 16 26Z" fill="url(#gold)" opacity="1"  stroke="url(#edge)" stroke-width=".92"/>
+<rect x="12" y="7" width="40" height="7" rx="3.5" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M0-12 3.6-4 12-3 5.7 3 7 11 0 7.3-7 11-5.7 3-12-3-3.6-4Z" fill="#df7919" opacity="1" transform="translate(32 25) scale(0.89)" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M0-12 3.6-4 12-3 5.7 3 7 11 0 7.3-7 11-5.7 3-12-3-3.6-4Z" fill="#ffffec" opacity="1" transform="translate(32 24) scale(0.76)" stroke="url(#edge)" stroke-width=".92"/>
+</svg>

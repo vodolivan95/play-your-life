@@ -361,7 +361,7 @@ try {
   const phoneUid = 'calendar-phone';
   const phoneAccount = account(phoneUid);
   phoneAccount.connected = true;
-  phoneAccount.settings = { ...emptyTickTickSettings(), auto: false, sphereLists: { english: 'english' } };
+  phoneAccount.settings = { ...emptyTickTickSettings(), auto: true, sphereLists: { english: 'english' } };
   const phoneDay = new Date().toISOString().slice(0, 10);
   phoneAccount.tasks.set('phone-remote', {
     id: 'phone-remote', projectId: 'english', title: 'Задача TickTick на телефоне',
@@ -397,7 +397,7 @@ try {
   const phoneState = await stateOf(phone, phoneUid);
   assert.equal(phoneState.quests.length,2);
   assert.equal(phoneState.quests.filter(q=>q.tickTickTaskId==='phone-remote' && q.distributionStatus==='inbox').length,1);
-  // Обмен игровыми задачами выключен. Чтение календаря всё равно отражает перенос и удаление.
+  // Автоматический обмен включён по умолчанию; календарь отражает перенос и удаление.
   const alternate = phoneDay.slice(0, 8) + (phoneDay.endsWith('10') ? '11' : '10');
   phoneAccount.tasks.get('phone-linked').dueDate = alternate + 'T09:00:00+0000';
   const linkedChip = day => phoneCalendar.locator(`.tcal-cell[data-day="${day}"] .tcal-chip`).filter({hasText:'Игровая задача на телефоне'});

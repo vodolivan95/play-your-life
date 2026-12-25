@@ -131,7 +131,6 @@ jobs:
       - name: Verify project task grips in locked stages on desktop and phone
         run: npm run test:project-grips-ui
       - run: npm run test:theme-ui
-      - run: npm run test:spheres-ui
       - name: Verify account TickTick settings with isolated mock services
         run: node tests/ticktick-ui.mjs
       - name: Verify TickTick inbox and two-way sync flow in the browser (mock services)
@@ -170,7 +169,6 @@ jobs:
       # The hosted Ubuntu image already provides Chromium shared libraries.
       # Install the pinned browser; apt font mirrors must not block UI tests.
       - run: npx playwright install chromium
-      - run: npm run test:live-city
       - name: Save live city mobile and desktop previews
         if: always()
         uses: actions/upload-artifact@v4

@@ -125,13 +125,13 @@ try {
       await nav.getByRole('button', { name: 'Главная', exact: true }).click();
       const homeY = await page.evaluate(() => { window.scrollTo({ top: 420, behavior: 'instant' }); return window.scrollY; });
       assert.ok(homeY > 0);
-      await nav.getByRole('button', { name: 'Привычки', exact: true }).click();
-      await page.locator('.hb-page').waitFor();
+      await nav.getByRole('button', { name: 'Проекты', exact: true }).click();
+      await page.locator('.goal-tabs').waitFor();
       const habitsY = await page.evaluate(() => { window.scrollTo({ top: 155, behavior: 'instant' }); return window.scrollY; });
       assert.ok(habitsY > 0);
       await nav.getByRole('button', { name: 'Главная', exact: true }).click();
       await page.waitForFunction(top => Math.abs(window.scrollY - top) <= 1, homeY);
-      await nav.getByRole('button', { name: 'Привычки', exact: true }).click();
+      await nav.getByRole('button', { name: 'Проекты', exact: true }).click();
       await page.waitForFunction(top => Math.abs(window.scrollY - top) <= 1, habitsY);
       await nav.getByRole('button', { name: 'Главная', exact: true }).click();
     }

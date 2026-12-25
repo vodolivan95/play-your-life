@@ -403,7 +403,8 @@ try {
   const linkedChip = day => phoneCalendar.locator(`.tcal-cell[data-day="${day}"] .tcal-chip`).filter({hasText:'Игровая задача на телефоне'});
   await phone.evaluate(() => window.dispatchEvent(new Event('focus')));
   await linkedChip(alternate).waitFor();
-  assert.equal(await linkedChip(phoneDay).count(), 0);
+  // Локальная задача с тем же названием остаётся; удалённая карточка переехала.
+  assert.equal(await linkedChip(phoneDay).count(), 1);
   phoneAccount.tasks.delete('phone-linked');
   await phone.evaluate(() => window.dispatchEvent(new Event('focus')));
   await linkedChip(alternate).waitFor({ state:'detached' });

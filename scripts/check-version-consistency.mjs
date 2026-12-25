@@ -11,7 +11,7 @@ function read(path) {
   try {
     return readFileSync(path, 'utf8');
   } catch (error) {
-    throw new Error(`Не удалось прочитать ${path}: ${error.message}`);
+    throw new Error(`Не удалось прочитать ${path}: ${error.message}`, { cause: error });
   }
 }
 
@@ -39,4 +39,4 @@ if (distinct.length !== 1) {
   throw new Error(`Версии проекта не согласованы: ${Object.entries(versions).map(([source, version]) => `${source}=${version}`).join(', ')}. Обновите package.json, README, index.html и первую запись src/changeJournal.ts до одной версии.`);
 }
 
-console.log(`Версии проекта согласованы: ${distinct[0]} (package.json, README, index.html, журнал релизов).`);
+process.stdout.write(`Версии проекта согласованы: ${distinct[0]} (package.json, README, index.html, журнал релизов).\\n`);

@@ -18,7 +18,7 @@ const filters = [['all', 'Все'], ['game', 'Игра'], ['ticktick', 'TickTick
 const short = (day?: string) => (day ? new Date(`${day.slice(0, 10)}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : 'без срока');
 
 export default function GoalTaskList({ ownerId, state, quests, today, pendingTaskIds, onOpen, onChange }: { ownerId: string; state: GameState; quests: Quest[]; today: string; pendingTaskIds?: ReadonlySet<string>; onOpen: (id: string) => void; onChange: Dispatch<SetStateAction<GameState>> }) {
-  const [options, setOptions] = useState(initialList);
+  const [options, setOptions] = useState(initialList);\n  const [grouping, setGrouping] = useState<'project' | 'none' | 'sphere' | 'priority' | 'deadline' | 'source'>('project');
   const { source: filter, completed: showDone, sort } = options;
   const [picked, setPicked] = useState<string[] | null>(null);
   const [moveDay, setMoveDay] = useState(today);
@@ -32,7 +32,7 @@ export default function GoalTaskList({ ownerId, state, quests, today, pendingTas
     setMoveStatus('');
   }
   const inGoal = (q: Quest) => !!q.goalId && state.goals.some((g) => g.id === q.goalId);
-  const goals = state.goals.filter((g) => shown.some((q) => q.goalId === g.id));
+  const goals = state.goals.filter((g) => shown.some((q) => q.goalId === g.id));\n  const groups = (() => {\n    if (grouping === 'project') return [] as Array<[string, Quest[]]>;\n    const map = new Map<string, Quest[]>();\n    const key = (q: Quest) => grouping === 'none' ? 'Все задачи' : grouping === 'sphere' ? spheres.find(s => s.id === q.sphere)?.name ?? 'Без сферы' : grouping === 'priority' ? (q.priority ? `Приоритет ${q.priority}` : 'Без приоритета') : grouping === 'deadline' ? (calendarItem(q)?.day ?? 'Без срока') : (q.tickTickSharedAt ? 'TickTick' : 'Play Your Life');\n    shown.forEach(q => { const name = key(q); map.set(name, [...(map.get(name) ?? []), q]); });\n    return [...map.entries()];\n  })();
   const loose = shown.filter((q) => !inGoal(q));
   const focus = focusByTask(state);
   const withoutDate = shown.filter(q => !q.done && !q.wontDo && !q.planning?.archivedAt && !calendarItem(q));
@@ -87,7 +87,7 @@ export default function GoalTaskList({ ownerId, state, quests, today, pendingTas
         <h2>{options.flat ? 'Единый список' : 'Задачи по проектам'}</h2>
         <div className="gtl-tools">
           <label className="gtl-done"><input type="checkbox" checked={showDone} onChange={(e) => changeOptions({ ...options, completed: e.target.checked })} /> Выполненные</label>
-          <label className="gtl-done">Порядок
+          <label className="gtl-done">Группировка\n            <select aria-label="Группировка задач" value={grouping} onChange={(e) => setGrouping(e.target.value as typeof grouping)}>\n              <option value="project">По проектам</option><option value="none">Без группировки</option><option value="sphere">По сферам</option><option value="priority">По приоритету</option><option value="deadline">По сроку</option><option value="source">По источнику</option>\n            </select>\n          </label>\n          <label className="gtl-done">Порядок
             <select aria-label="Сортировка списка задач" value={sort} onChange={(e) => changeOptions({ ...options, sort: e.target.value })}>
               <option value="pinned">Закреплённые сверху</option><option value="manual">Вручную</option>
               <option value="time">По времени</option><option value="priority">По приоритету</option>
@@ -136,7 +136,7 @@ export default function GoalTaskList({ ownerId, state, quests, today, pendingTas
         </li>)}</ul>
       </details>}
       {!goals.length && !loose.length && <p className="gtl-empty">{quests.length ? 'Нет задач по выбранным условиям.' : 'Задач пока нет. Нажми «＋ Новая задача».'}</p>}
-      {options.flat && shown.length > 0 && <div className="gtl-stage">{ordered(shown, 'Единый список')}</div>}
+      {grouping !== 'project' && shown.length > 0 && <div className="gtl-custom-groups">{groups.map(([name, list]) => <details key={name} className="gtl-goal" open><summary><strong>{name}</strong> · {list.filter(q => !q.done && !q.wontDo).length} активных · {list.filter(q => q.done).length} выполнено</summary><div className="gtl-stage">{ordered(list, `Группа ${name}`)}</div></details>)}</div>}\n      {grouping === 'project' && options.flat && shown.length > 0 && <div className="gtl-stage">{ordered(shown, 'Единый список')}</div>}
       {!options.flat && goals.map((goal) => {
         const sphere = spheres.find((s) => s.id === goal.sphere);
         const groups: [string, string, Quest[]][] = [

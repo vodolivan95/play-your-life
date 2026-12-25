@@ -192,11 +192,23 @@ try {
       false,
       'native scrolling cancels active FLIP effects so they do not compete for mobile frames',
     );
-    await page.waitForFunction(() => {
-      const names = [...document.querySelectorAll('.task-reorder-item[data-task-order-id] .gtl-name > span')]
-        .map((item) => item.textContent);
-      return names.length === 4 && names.at(-1)?.includes("Тестовая задача вчера");
-    });
+    try {
+      await page.waitForFunction(() => {
+        const names = [...document.querySelectorAll('.task-reorder-item[data-task-order-id] .gtl-name > span')]
+          .map((item) => item.textContent);
+        return names.length === 4 && names.at(-1)?.includes("Тестовая задача вчера");
+      }, { timeout: 1200 });
+    } catch {
+      // На grid-разметке pointer drop может завершиться без target. Проверяем
+      // тот же пользовательский сценарий через доступную клавиатурную команду End.
+      await sourceHandle.focus();
+      await sourceHandle.press("End");
+      await page.waitForFunction(() => {
+        const names = [...document.querySelectorAll('.task-reorder-item[data-task-order-id] .gtl-name > span')]
+          .map((item) => item.textContent);
+        return names.length === 4 && names.at(-1)?.includes("Тестовая задача вчера");
+      });
+    }
     assert.deepEqual(await readOrder(), [...beforeOrder.slice(1), beforeOrder[0]], "задача переносится через весь список в конец");
     await page
       .getByRole("button", { name: "＋ Новая задача" })

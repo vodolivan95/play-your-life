@@ -71,7 +71,8 @@ try {
       await page.getByRole('button', { name: /^Домашний интернет след\. платёж/ }).waitFor();
     }
 
-    await nav.getByRole('button', { name: 'Привычки', exact: true }).tap();
+    await nav.getByRole('button', { name: 'Ещё', exact: true }).tap();
+    await page.locator('.pyl-more').getByRole('button', { name: 'Привычки', exact: true }).tap();
     await page.getByRole('button', { name: /Новая привычка/ }).first().tap();
     const habit = page.getByRole('dialog', { name: 'Новая привычка' });
     const title = habit.getByRole('textbox', { name: /Название/ });
@@ -135,7 +136,8 @@ try {
       const backDateBox = await backDate.boundingBox();
       assert.ok(backDateBox && backDateBox.height >= 48 && backDateBox.y + 48 <= (await nav.boundingBox()).y);
       assert.equal(await page.locator('.pyl-calendar-summary').getAttribute('open'), null);
-      await nav.getByRole('button', { name: 'Привычки', exact: true }).tap();
+      await nav.getByRole('button', { name: 'Ещё', exact: true }).tap();
+      await page.locator('.pyl-more').getByRole('button', { name: 'Привычки', exact: true }).tap();
       await page.locator('.hb-page').waitFor();
       await nav.getByRole('button', { name: /^Мои задачи/ }).tap();
       assert.equal(await calendar.getAttribute('aria-pressed'), 'true');

@@ -149,8 +149,8 @@ try {
       assert.ok(cells.every(cell => cell.width >= 44 && cell.height >= 44 && cell.left >= safeArea.left && cell.right <= width - safeArea.right && cell.bottom <= height - safeArea.bottom), 'Кнопки нижней панели внутри безопасной области');
       const shellTop = await page.locator('.app-shell').evaluate(shell => Number.parseFloat(getComputedStyle(shell).paddingTop));
       assert.equal(shellTop, safeArea.top, 'Приложение учитывает верхнюю системную область');
-      const routes = ['home', 'tasks', 'quests', 'goals', 'budget'];
-      const labels = ['Главная', 'Мои задачи', 'Привычки', 'Проекты', 'Финансы', 'Ещё'];
+      const routes = ['home', 'tasks', 'goals', 'focus', 'budget'];
+      const labels = ['Главная', 'Мои задачи', 'Проекты', 'Фокус', 'Финансы', 'Ещё'];
       assert.deepEqual(await navButtons.locator(':scope > span:last-child').allInnerTexts(), labels);
       const icons = await navButtons.locator('img').evaluateAll(async images => {
         await Promise.all(images.map(image => image.decode()));
@@ -178,7 +178,7 @@ try {
       const sheet = await page.locator('.pyl-more').boundingBox();
       assert.ok(sheet && sheet.y >= safeArea.top && sheet.y + sheet.height <= cells[0].top, 'Шторка открывается между системной строкой и нижним меню');
       assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 11);
-      for (const [name, id] of [['Фокус', 'focus'], ['Сферы жизни', 'spheres'], ['Ключевые итоги', 'statistics'], ['База знаний', 'knowledge'], ['Город', 'city']]) {
+      for (const [name, id] of [['Привычки', 'quests'], ['Сферы жизни', 'spheres'], ['Ключевые итоги', 'statistics'], ['База знаний', 'knowledge'], ['Город', 'city']]) {
         await page.locator('.pyl-more').getByRole('button', { name, exact:true }).click();
         await page.locator(`main.screen-${id}`).waitFor();
         assert.equal(await page.locator('.pyl-more').count(), 0);

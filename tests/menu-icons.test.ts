@@ -8,6 +8,10 @@ test('Liquid Color: все разделы имеют плитку и тот же
   for (const id of ids) {
     const full = menuIconSrc(id);
     const compact = menuIconSrc(id, true);
+    if (full.startsWith('android-nav/')) {
+      assert.equal(compact, full, id);
+      continue;
+    }
     assert.ok(full.startsWith('data:image/svg+xml;utf8,'));
     assert.equal(menuIconSrc(id), full);
     const tile = decodeURIComponent(full.split(',')[1] ?? '');

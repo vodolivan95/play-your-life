@@ -96,13 +96,15 @@ test('порог массового удаления равен четырём',
   assert.equal(MASS_REMOVAL_MIN, 4);
 });
 
-test('удаление нескольких задач в игре (меньше порога) доходит до TickTick без вопросов', async () => {
+test('локальное удаление по умолчанию не удаляет задачи в TickTick', async () => {
   const { state, connection, api } = await linked(6);
   const next = remove(state, ['t1', 't2', 't3']);
   const result = await syncTickTick(next, connection, api.request);
   assert.equal(result.held, undefined);
-  assert.equal(deletes(api), 3);
+  assert.equal(deletes(api), 0);
+  assert.equal(api.tasks.size, 6);
   assert.equal(Object.keys(result.connection.links).length, 3);
+  assert.equal(result.connection.dismissed.length, 3);
 });
 
 test('массовое удаление в игре не доходит до TickTick без подтверждения', async () => {
@@ -119,8 +121,9 @@ test('массовое удаление в игре не доходит до Tic
   assert.equal(empty.held?.inTickTick.length, 6);
 });
 
-test('подтверждённое массовое удаление выполняется', async () => {
-  const { state, connection, api } = await linked(6);
+test('подтверждённое массовое удаление выполняется только во внутреннем режиме', async () => {
+  const { state, connection: baseConnection, api } = await linked(6);
+  const connection = { ...baseConnection, deleteRemote: true };
   const next = remove(state, ['t1', 't2', 't3', 't4']);
   const result = await syncTickTick(next, connection, api.request, undefined, { removals: 'confirm' });
   assert.equal(result.held, undefined);

@@ -6,8 +6,8 @@ import type { GameState, Quest } from '../game';
 import TaskCreationForm from './TaskCreationForm';
 import { remoteFields } from '../ticktick';
 import { TickTickContext } from '../tickTickContext';
-import { canLinkIncomingTask, formatIncomingDate, goalsForSphere, incomingForScope, openStages } from '../ticktickInbox';
-import type { IncomingChoice, IncomingScope, IncomingTask } from '../ticktickInbox';
+import { canLinkIncomingTask, filterIncomingTasks, formatIncomingDate, goalsForSphere, incomingForScope, openStages } from '../ticktickInbox';
+import type { IncomingChoice, IncomingFilter, IncomingScope, IncomingTask } from '../ticktickInbox';
 
 const pageSize = 20;
 
@@ -73,6 +73,7 @@ function Row({ item, state, onChange, busy, listName, scope, candidates, onAccep
 export default function TickTickInbox({ state, onChange, scope }: { state: GameState; onChange: Dispatch<SetStateAction<GameState>>; scope?: IncomingScope }) {
   const manager = useContext(TickTickContext);
   const [shown, setShown] = useState(pageSize);
+  const [filter, setFilter] = useState<IncomingFilter>('all');
   const [notice, setNotice] = useState('');
   const active = Boolean(manager?.connection && manager.connected && state.profile.mode !== 'demo');
   // Если диалог открылся во время обмена, дождёмся освобождения менеджера.
@@ -88,13 +89,19 @@ export default function TickTickInbox({ state, onChange, scope }: { state: GameS
   if (!manager?.connection || !active) return null;
   const { connection } = manager;
   const names = new Map(manager.projects.map((p) => [p.id, p.name]));
-  const items = incomingForScope(manager.incoming, connection, scope);
+  const scopedItems = incomingForScope(manager.incoming, connection, scope);
+  const items = filterIncomingTasks(scopedItems, filter);
   const visibleItems = items.slice(0, shown);
   const mapped = !scope || items.length > 0 || Boolean(manager.connection?.sphereLists?.[scope.sphereId]);
   return <section className="ticktick-inbox" aria-label="Входящие из TickTick">
     <div className="ticktick-inbox-head">
       <h3>Входящие из TickTick{items.length > 0 && <span className="ticktick-badge-count" aria-label={`Задач: ${items.length}`}>{items.length}</span>}</h3>
       <span className="ticktick-inbox-note">Без ограничения по сроку{manager.inboxNew > 0 ? ` · новых: ${manager.inboxNew}` : ''}</span>
+      <div className="ticktick-inbox-choice" role="group" aria-label="Фильтр входящих">
+        {([['all', 'Все'], ['duplicates', 'Дубли'], ['today', 'Сегодня'], ['unassigned', 'Без сферы']] as const).map(([id, label]) => (
+          <button key={id} type="button" className="ticktick-chip" aria-pressed={filter === id} onClick={() => { setFilter(id); setShown(pageSize); }}>{label}</button>
+        ))}
+      </div>
       <button className="ticktick-refresh" disabled={manager.busy || manager.offline} onClick={() => void manager.refreshAll()}>{manager.inboxBusy ? 'Проверяем…' : 'Обновить'}</button>
     </div>
     {!scope && <button className="secondary-button" disabled={manager.busy || manager.offline || manager.dirty}
@@ -102,7 +109,7 @@ export default function TickTickInbox({ state, onChange, scope }: { state: GameS
     {!scope && manager.recoveryReport && <p role="status">{manager.recoveryReport}</p>}
     {manager.inboxError && <p className="transfer-message" role="alert">{manager.inboxError}</p>}
     {!mapped && <p className="empty">Сопоставь эту сферу со списком в настройках TickTick ниже и сохрани настройки.</p>}
-    {mapped && !items.length && !manager.inboxError && <p className="empty">{manager.inboxBusy ? 'Загружаем входящие…' : scope ? 'Новых задач в списке этой сферы нет.' : 'Новых задач в сопоставленных списках нет.'}</p>}
+    {mapped && !items.length && !manager.inboxError && <p className="empty">{manager.inboxBusy ? 'Загружаем входящие…' : filter !== 'all' ? 'По этому фильтру задач нет.' : scope ? 'Новых задач в списке этой сферы нет.' : 'Новых задач в сопоставленных списках нет.'}</p>}
       {items.length > 0 && <ul className="ticktick-inbox-list">
       {visibleItems.map((item) => <Row key={`${scope?.sphereId ?? ''}:${scope?.goalId ?? ''}:${scope?.stageId ?? ''}:${item.remote.id}`} item={item} state={state} onChange={onChange} busy={manager.busy} scope={scope}
         candidates={state.quests.filter(task => canLinkIncomingTask(task, connection, item))}

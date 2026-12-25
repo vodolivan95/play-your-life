@@ -217,7 +217,7 @@ export default function QuestBoard({
   return (
     <div className="pyl-quest-board">
       {!standalone && <header className="pyl-tasks-head">
-        <nav className="pyl-quest-modes" aria-label="Раздел">
+        <details className="my-tasks-legacy-modes"><summary>Режимы и календарь</summary><nav className="pyl-quest-modes" aria-label="Раздел">
           {[
             { label: 'Списки задач', items: modes.slice(0, 3) },
             { label: 'Представление', items: modes.slice(3).filter(([id]) => !inAndroidApp || id !== "calendar") },
@@ -232,7 +232,7 @@ export default function QuestBoard({
               ))}
             </div>
           ))}
-        </nav>
+        </nav></details>
         {actions}
       </header>}
       {mode === "plan" ? planContent : <>

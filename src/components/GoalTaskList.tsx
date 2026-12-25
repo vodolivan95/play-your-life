@@ -68,13 +68,20 @@ export default function GoalTaskList({ ownerId, state, quests, today, pendingTas
     const item = calendarItem(q);
     const deadline = deadlineText(q, today);
     const late = !q.done && !q.wontDo && (item?.day ?? '9') < today;
+    const goal = q.goalId ? state.goals.find(g => g.id === q.goalId) : undefined;
+    const stage = goal?.stages?.find(s => s.id === q.stageId);
+    const cardClass = q.wontDo ? 'gtl-item is-wontdo' : q.done ? 'gtl-item is-done' : late ? 'gtl-item is-late' : 'gtl-item';
     return (
-      <div className={q.wontDo ? 'gtl-item is-wontdo' : q.done ? 'gtl-item is-done' : 'gtl-item'}>
+      <div className={cardClass} data-task-id={q.id}>
         {picked && !q.done && !q.wontDo && <input type="checkbox" aria-label={`Выбрать «${q.name}»`} checked={picked.includes(q.id)} onChange={event => setPicked(event.target.checked ? [...picked, q.id] : picked.filter(id => id !== q.id))} />}
         <button type="button" className="gtl-row" onClick={() => onOpen(q.id)}>
-          <span className="gtl-name"><span>{q.pinned ? '📌 ' : ''}{q.tickTickSharedAt ? '⟳ ' : ''}{q.name}</span>{pendingTaskIds?.has(q.id) && <small className="gtl-pending">На устройстве · ждёт отправки</small>}<TaskLabelBadge labelId={q.labelId} labels={state.taskLabels} />{focused > 0 && <small className="gtl-focus">⏱ {formatFocus(focused)}</small>}</span>
-          <span className={late ? 'gtl-due is-late' : 'gtl-due'}>{short(item?.day)}{item?.start && " · " + item.start}{q.estimateMinutes && " · " + q.estimateMinutes + " мин"}{deadline && <small>{deadline}</small>}</span>
-          <span className="gtl-xp">+{c.xp} XP</span>
+          <span className="gtl-card-top"><span className="gtl-name"><span>{q.pinned ? '📌 ' : ''}{q.tickTickSharedAt ? '⟳ ' : ''}{q.name}</span>{pendingTaskIds?.has(q.id) && <small className="gtl-pending">На устройстве · ждёт отправки</small>}<TaskLabelBadge labelId={q.labelId} labels={state.taskLabels} />{focused > 0 && <small className="gtl-focus">⏱ {formatFocus(focused)}</small>}</span><span className="gtl-xp">+{c.xp} XP</span></span>
+          <span className="gtl-card-meta">
+            <span className={late ? 'gtl-due is-late' : 'gtl-due'}><i className="task-marker task-marker-deadline" />{short(item?.day)}{item?.start && " · " + item.start}{deadline && <small>{deadline}</small>}</span>
+            <span className="gtl-duration"><i className="task-marker task-marker-duration" />{q.startsAt && q.dueAt ? `${q.startsAt.slice(11,16)}–${q.dueAt.slice(11,16)}` : q.estimateMinutes ? `${q.estimateMinutes} мин` : "без длительности"}</span>
+            <span className="gtl-project"><i className="task-marker task-marker-project" />{goal?.name ?? "Без проекта"}{stage ? ` · ${stage.name}` : ""}</span>
+          </span>
+          <span className="gtl-card-tags"><small>{q.priority ? `Приоритет: ${q.priority}` : "Без приоритета"}</small><small>Сфера: {spheres.find(s => s.id === q.sphere)?.name ?? q.sphere}</small>{q.tickTickSharedAt && <small className="gtl-source">Из TickTick</small>}<small>{q.done ? "Выполнено" : q.wontDo ? "Не делаем" : late ? "Просрочено" : "Активна"}</small></span>
         </button>
         {q.wontDo ? <span className="gtl-wontdo" aria-label="Не делаем">⊘</span> : q.done ? <span className="gtl-ok" aria-label="Выполнено">✓</span> : null}
       </div>

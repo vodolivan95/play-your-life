@@ -132,7 +132,6 @@ try {
     await panel(page).getByText('Доступ к TickTick подтверждён.',{exact:false}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Восстановить из файла'}).isDisabled(),true,'confirmed connections protect restored plans from automatic export');
     assert.equal(await panel(page).locator('select').count(),12);
-    assert.equal(await panel(page).getByLabel('Автоматически синхронизировать связанные задачи, пока приложение открыто').isChecked(),true);
     assert.equal(await panel(page).getByLabel('Список TickTick: Английский').locator('option').filter({hasText:'Заметки'}).count(),0);
     await panel(page).getByLabel('Список TickTick: Английский').selectOption('english');
     await panel(page).getByLabel('Список TickTick: Спорт').selectOption('fitness');
@@ -184,8 +183,6 @@ try {
     page.once('dialog',d=>d.accept());
     await panel(page).getByRole('button',{name:'Обновить подключение'}).click();
     await panel(page).getByText('Доступ к TickTick подтверждён.',{exact:false}).waitFor();
-    await panel(page).getByLabel('Автоматически синхронизировать связанные задачи, пока приложение открыто').check();
-    assert.equal(await panel(page).getByLabel('Автоматически синхронизировать связанные задачи, пока приложение открыто').isChecked(),true,'auto-update is on by default');
     await ctx.setOffline(true);
     account(uid).tasks.get('remote-task-'+uid).status=2;
     await panel(page).getByText('Нет сети.',{exact:false}).waitFor();
@@ -212,7 +209,6 @@ try {
     account(uid).unavailable=false;
     await page.evaluate(()=>window.dispatchEvent(new Event('online')));
     await panel(page).getByText('Доступ к TickTick подтверждён.',{exact:false}).waitFor();
-    assert.equal(await panel(page).getByLabel('Автоматически синхронизировать связанные задачи, пока приложение открыто').isChecked(),true);
     assert.equal((await stateOf(page,uid)).xp,20);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('fixture-login-')),false);

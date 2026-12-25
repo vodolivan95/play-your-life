@@ -125,6 +125,14 @@ try {
     await dayButton(20).tap();
     await page.waitForTimeout(380);
     assert.equal(await dayPanel.locator('li').count(),3);
+    const dayPalette = await dayPanel.evaluate(el => ({
+      bg: getComputedStyle(el).backgroundColor,
+      fg: getComputedStyle(el).color,
+      meta: getComputedStyle(el.querySelector('.month-task small')).color,
+    }));
+    assert.deepEqual(dayPalette, width === 390
+      ? { bg: 'rgba(255, 255, 255, 0.92)', fg: 'rgb(24, 35, 52)', meta: 'rgb(82, 99, 123)' }
+      : { bg: 'rgb(24, 36, 60)', fg: 'rgb(255, 255, 255)', meta: 'rgb(195, 206, 232)' });
     const top=(await calendar.locator('.tcal-grid').boundingBox()).y;
     assert.ok(Math.abs((await dayButton(20).boundingBox()).y-top)<2);
     const card=await dayPanel.boundingBox();

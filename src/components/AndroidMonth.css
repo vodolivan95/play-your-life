@@ -72,6 +72,9 @@
 .month-task { min-width:0; flex:1; display:flex; align-items:center; gap:8px; text-align:left }
 .month-task span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .month-task small { flex:none; color:#52637b }
+:root[data-theme='dark'] .month-day { color:var(--t-text); background:#18243c }
+:root[data-theme='dark'] .month-day li { border-bottom-color:var(--t-line) }
+:root[data-theme='dark'] .month-task small { color:var(--t-soft) }
 @media (prefers-reduced-motion:reduce) {
   .cal-standalone .cal-mode-month :is(.tcal-cell,.month-day) { transition:none }
 }

@@ -1,7 +1,7 @@
 {
   "name": "play-your-life",
   "private": true,
-  "version": "0.99.24",
+  "version": "0.99.25",
   "type": "module",
   "engines": {
     "node": ">=24 <25"

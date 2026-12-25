@@ -31,7 +31,8 @@ try {
   const nav = page.getByRole('navigation', { name: 'Быстрый доступ' });
   await nav.getByRole('button', { name: /^Мои задачи/ }).tap();
   await page.getByRole('button', { name: /Задача для проверки без сети/ }).first().waitFor();
-  await nav.getByRole('button', { name: 'Привычки', exact: true }).tap();
+  await nav.getByRole('button', { name: 'Ещё', exact: true }).tap();
+  await page.locator('.pyl-more').getByRole('button', { name: 'Привычки', exact: true }).tap();
   await page.locator('.hb-page').waitFor();
   await page.goto(origin + '/#focus');
   await page.reload();

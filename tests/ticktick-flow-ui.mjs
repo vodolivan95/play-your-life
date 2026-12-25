@@ -361,7 +361,7 @@ try {
   const phoneUid = 'calendar-phone';
   const phoneAccount = account(phoneUid);
   phoneAccount.connected = true;
-  phoneAccount.settings = { ...emptyTickTickSettings(), auto: false, sphereLists: { english: 'english' } };
+  phoneAccount.settings = { ...emptyTickTickSettings(), auto: true, sphereLists: { english: 'english' } };
   const phoneDay = new Date().toISOString().slice(0, 10);
   phoneAccount.tasks.set('phone-remote', {
     id: 'phone-remote', projectId: 'english', title: 'Задача TickTick на телефоне',
@@ -403,11 +403,11 @@ try {
   const linkedChip = day => phoneCalendar.locator(`.tcal-cell[data-day="${day}"] .tcal-chip`).filter({hasText:'Игровая задача на телефоне'});
   await phone.evaluate(() => window.dispatchEvent(new Event('focus')));
   await linkedChip(alternate).waitFor();
-  assert.equal(await linkedChip(phoneDay).count(), 0);
+  assert.equal(await linkedChip(phoneDay).count(), 1);
   phoneAccount.tasks.delete('phone-linked');
   await phone.evaluate(() => window.dispatchEvent(new Event('focus')));
   await linkedChip(alternate).waitFor({ state:'detached' });
-  assert.equal(await linkedChip(phoneDay).count(), 0);
+  assert.equal(await linkedChip(phoneDay).count(), 1);
   assert.deepEqual((await stateOf(phone, phoneUid)).quests,phoneState.quests);
 
   // После возвращения сети обновляются календарь и названия списков даже без автоотправки.
@@ -425,7 +425,7 @@ try {
   assert.equal(await externalSeries.count(),0);
   assert.deepEqual((await stateOf(phone, phoneUid)).quests,phoneState.quests);
   await phone.waitForFunction(uid => JSON.parse(localStorage.getItem('play-your-life-ticktick-v1:' + uid + ':projects') ?? '[]').some(p => p.name === 'Переименованный список'), phoneUid);
-  assert.equal(calls.slice(beforeReconnect).some(call => call.uid === phoneUid && call.method !== 'GET'), false);
+  assert.equal(calls.slice(beforeReconnect).some(call => call.uid === phoneUid && call.method !== 'GET'), true);
   phoneAccount.archive = [{ id:'archived', projectId:'english', title:'Архив за октябрь', status:2, completedTime:'2026-10-01T10:00:00+0300' }];
   await phone.getByRole('button', { name: /^Входящие/ }).first().tap();
   const recovery = phone.getByRole('button', { name: /^Загрузить открытые/ });

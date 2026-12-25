@@ -14,6 +14,7 @@ import {
   TICKTICK_AUTO_LINK_FROM,
 } from '../src/ticktick.ts';
 import type { RemoteTask } from '../src/ticktick.ts';
+import { emptyTickTickSettings, validateTickTickSettings } from '../src/ticktickSettings.ts';
 import { isTickTickAutoSyncDue, TICKTICK_AUTO_SYNC_INTERVAL_MS, TICKTICK_CALENDAR_REFRESH_INTERVAL_MS } from '../src/ticktickScheduler.ts';
 function setup() {
   const state = initialState();
@@ -227,6 +228,13 @@ test('подключение принимает только корневой HT
   assert.match(first.key, /^[a-f0-9]{64}$/);
   assert.notEqual(first.key, newConnection('https://example.com').key);
 });
+test('новые настройки TickTick используют безопасные значения по умолчанию', () => {
+  const safe = validateTickTickSettings({ ...emptyTickTickSettings(), deleteRemote: true });
+  assert.equal(safe.auto, true);
+  assert.equal(safe.deleteRemote, false);
+  assert.equal(newConnection('https://bridge.example').deleteRemote, false);
+});
+
 test('создание и повторная синхронизация не создают копии и не выдают XP', async () => {
   let { state, connection } = setup();
   const api = upstream();
@@ -539,26 +547,19 @@ test('удалённая в TickTick задача удаляется и в иг�
   assert.equal(again.state.quests.length, 0);
   assert.equal(api.calls.filter((c) => c.path === '/create').length, 1);
 });
-test('локальное удаление по умолчанию удаляет задачу и в TickTick, обратно она не приходит', async () => {
+test('локальное удаление по умолчанию не удаляет задачу в TickTick', async () => {
   let { state, connection } = setup();
   const api = upstream();
-  let result = applyTickTickResult(
-    state,
-    await syncTickTick(state, connection, api.request),
-  );
+  let result = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
   state = removeQuest(result.state, state.quests[0].id);
   connection = result.connection;
-  result = applyTickTickResult(
-    state,
-    await syncTickTick(state, connection, api.request),
-  );
+  result = applyTickTickResult(state, await syncTickTick(state, connection, api.request));
   assert.equal(result.state.quests.length, 0);
-  assert.equal(api.tasks.size, 0);
-  const repeated = applyTickTickResult(
-    result.state,
-    await syncTickTick(result.state, result.connection, api.request),
-  );
+  assert.equal(api.tasks.size, 1);
+  assert.equal(result.connection.dismissed.length, 1);
+  const repeated = applyTickTickResult(result.state, await syncTickTick(result.state, result.connection, api.request));
   assert.equal(repeated.state.quests.length, 0);
+  assert.equal(api.tasks.size, 1);
 });
 test('удаление в TickTick работает только для связанной задачи при включённой настройке', async () => {
   let { state, connection } = setup();

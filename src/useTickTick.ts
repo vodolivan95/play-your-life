@@ -38,7 +38,7 @@ function readPendingSettings(storageKey: string): PendingSettings {
   } catch { return null; }
 }
 function settings(c: TickTickConnection): TickTickSettings {
-  return { sphereLists: c.sphereLists ?? {}, auto: c.auto, deleteRemote: c.deleteRemote, links: c.links, dismissed: c.dismissed, lastSync: c.lastSync, revision: c.revision ?? 0 };
+  return { sphereLists: c.sphereLists ?? {}, auto: c.auto, deleteRemote: false, links: c.links, dismissed: c.dismissed, lastSync: c.lastSync, revision: c.revision ?? 0 };
 }
 function wasActivated(c: TickTickConnection | null) {
   return Boolean(c && (c.activated || c.auth !== 'firebase' || Object.keys(c.links).length));

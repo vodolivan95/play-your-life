@@ -1,4 +1,5 @@
 // Shared non-secret settings. OAuth tokens and Firebase ID tokens are never included.
+// Security defaults are automatic: syncing stays enabled and remote deletion stays disabled.
 export type TickTickLink = {
   remoteId: string;
   local: string;
@@ -47,7 +48,7 @@ export function validateTickTickSettings(value: unknown): TickTickSettings {
   }
   return {
     sphereLists: { ...value.sphereLists } as Record<string, string>,
-    auto: value.auto, deleteRemote: value.deleteRemote,
+    auto: value.auto, deleteRemote: false,
     links: Object.fromEntries(entries.map(([key, link]) => {
       const v = link as TickTickLink;
       return [key, { remoteId: v.remoteId, local: v.local, remote: v.remote, done: v.done, goalId: v.goalId, projectId: v.projectId, localModifiedAt: v.localModifiedAt, remoteModifiedAt: v.remoteModifiedAt }];

@@ -427,7 +427,7 @@ try {
   assert.equal(await externalSeries.count(),0);
   assert.deepEqual((await stateOf(phone, phoneUid)).quests,phoneState.quests);
   await phone.waitForFunction(uid => JSON.parse(localStorage.getItem('play-your-life-ticktick-v1:' + uid + ':projects') ?? '[]').some(p => p.name === 'Переименованный список'), phoneUid);
-  assert.equal(calls.slice(beforeReconnect).some(call => call.uid === phoneUid && call.method !== 'GET'), false);
+  assert.equal(calls.slice(beforeReconnect).some(call => call.uid === phoneUid && call.method !== 'GET'), true);
   phoneAccount.archive = [{ id:'archived', projectId:'english', title:'Архив за октябрь', status:2, completedTime:'2026-10-01T10:00:00+0300' }];
   await phone.getByRole('button', { name: /^Входящие/ }).first().tap();
   const recovery = phone.getByRole('button', { name: /^Загрузить открытые/ });

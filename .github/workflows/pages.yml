@@ -1,5 +1,6 @@
 name: Deploy to GitHub Pages
 
+# Redeploy after PR #444 so the Android WebView and public site receive the merged My Tasks UI.
 # До аудита 26.10.2026 (AUD-003) этот workflow запускался прямо на push в
 # main и публиковал сайт по своим собственным узким проверкам (юнит-тесты +
 # npm run check), не дожидаясь результатов "Project checks" (ci.yml) —

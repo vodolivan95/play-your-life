@@ -20,7 +20,7 @@ export type TickTickSettings = {
 };
 export const tickTickSphereIds = ['health', 'sport', 'growth', 'english', 'finance', 'together', 'driving', 'tasks', 'hobby', 'psychology', 'family', 'career'];
 export function emptyTickTickSettings(revision = 0): TickTickSettings {
-  return { sphereLists: {}, auto: true, deleteRemote: true, links: {}, dismissed: [], revision };
+  return { sphereLists: {}, auto: true, deleteRemote: false, links: {}, dismissed: [], revision };
 }
 export function validateTickTickSettings(value: unknown): TickTickSettings {
   const invalid = () => { throw new Error('Некорректные настройки TickTick.'); };
@@ -47,7 +47,7 @@ export function validateTickTickSettings(value: unknown): TickTickSettings {
   }
   return {
     sphereLists: { ...value.sphereLists } as Record<string, string>,
-    auto: value.auto, deleteRemote: value.deleteRemote,
+    auto: true, deleteRemote: false,
     links: Object.fromEntries(entries.map(([key, link]) => {
       const v = link as TickTickLink;
       return [key, { remoteId: v.remoteId, local: v.local, remote: v.remote, done: v.done, goalId: v.goalId, projectId: v.projectId, localModifiedAt: v.localModifiedAt, remoteModifiedAt: v.remoteModifiedAt }];

@@ -1,5 +1,3 @@
-import type { Quest } from "../game";
-
 type QuickFilter = "today" | "inbox" | "overdue" | "week" | "all";
 
 export default function MyTasksHeader({

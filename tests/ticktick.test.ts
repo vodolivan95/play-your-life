@@ -14,6 +14,7 @@ import {
   TICKTICK_AUTO_LINK_FROM,
 } from '../src/ticktick.ts';
 import type { RemoteTask } from '../src/ticktick.ts';
+import { emptyTickTickSettings, validateTickTickSettings } from '../src/ticktickSettings.ts';
 import { isTickTickAutoSyncDue, TICKTICK_AUTO_SYNC_INTERVAL_MS, TICKTICK_CALENDAR_REFRESH_INTERVAL_MS } from '../src/ticktickScheduler.ts';
 function setup() {
   const state = initialState();
@@ -227,6 +228,13 @@ test('подключение принимает только корневой HT
   assert.match(first.key, /^[a-f0-9]{64}$/);
   assert.notEqual(first.key, newConnection('https://example.com').key);
 });
+test('новые настройки TickTick используют безопасные значения по умолчанию', () => {
+  const safe = validateTickTickSettings({ ...emptyTickTickSettings(), auto: false, deleteRemote: true });
+  assert.equal(safe.auto, true);
+  assert.equal(safe.deleteRemote, false);
+  assert.equal(newConnection('https://bridge.example').deleteRemote, false);
+});
+
 test('создание и повторная синхронизация не создают копии и не выдают XP', async () => {
   let { state, connection } = setup();
   const api = upstream();

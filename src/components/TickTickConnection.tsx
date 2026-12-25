@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext } from 'react';
 import { TickTickContext } from '../tickTickContext';
 import { spheres } from '../game';
 import { syncHistoryDate } from '../syncHistory';
@@ -6,7 +6,6 @@ import { hasTickTickTargets, matchSphereLists } from '../ticktick';
 export default function TickTickConnection({ demo }: { demo: boolean }) {
   const manager = useContext(TickTickContext);
   const sharedUrl = import.meta.env.VITE_TICKTICK_BRIDGE_URL?.trim() ?? '';
-  const [url, setUrl] = useState(() => manager?.connection?.url ?? sharedUrl);
   const [error, setError] = useState('');
   if (!manager) return null;
   const c = manager.connection;
@@ -22,11 +21,10 @@ export default function TickTickConnection({ demo }: { demo: boolean }) {
     <p className="muted">Подключите свой аккаунт и выберите, какие списки TickTick соответствуют вашим сферам жизни.</p>
     {demo || (!manager.signedIn && !c) ? <p className="score-note">Войдите или зарегистрируйтесь в PLAY YOUR LIFE, чтобы настроить личную синхронизацию. Демо и игра на устройстве не передаются в TickTick.</p> : <>
       {!sharedUrl && <div className="ticktick-setup-note"><strong>Подключение сайта ещё не настроено</strong><p>Владелец сайта должен один раз опубликовать сервер подключения. После настройки пользователи смогут подключать свои аккаунты этой кнопкой.</p><a href="https://github.com/vodolivan95/play-your-life/blob/main/docs/TICKTICK-SETUP.md" target="_blank" rel="noreferrer">Инструкция по настройке →</a></div>}
-      {(!sharedUrl || (c && c.url !== sharedUrl)) && <details className="ticktick-server-settings"><summary>Дополнительные настройки сервера</summary><label>Адрес сервера подключения<input type="url" placeholder="https://play-your-life-ticktick.…workers.dev" value={url} disabled={manager.busy} onChange={e => setUrl(e.target.value)} /></label><p className="score-note">Только публичный адрес сервера. Пароль вводится на сайте TickTick; ключи приложения здесь не нужны.</p></details>}
       <div className="account-buttons">
-        <button className="primary-button" disabled={manager.offline || manager.busy || !url || !manager.signedIn} onClick={() => {
+        <button className="primary-button" disabled={manager.offline || manager.busy || !sharedUrl || !manager.signedIn} onClick={() => {
           if (ready && !window.confirm('Повторный вход может подключить другой TickTick. Сопоставление списков потребуется настроить заново; задачи сохранятся. Продолжить?')) return;
-          void action(() => manager.configure(url));
+          void action(() => manager.configure(sharedUrl));
         }}>{ready ? 'Переподключить TickTick' : 'Подключить TickTick'}</button>
         {c && <button className="secondary-button" disabled={manager.offline || manager.busy} onClick={() => {
           if (manager.dirty && !window.confirm('Обновить настройки из аккаунта? Несохранённый выбор списков на этом устройстве будет заменён.')) return;
@@ -52,11 +50,6 @@ export default function TickTickConnection({ demo }: { demo: boolean }) {
             </select>{id && !c.sphereLists?.[sphere.id] && <small>Только для входящих</small>}{missing && <small>Выберите доступный список или отключите эту сферу.</small>}</label>;
           })}
         </div>
-        <label className="include-shared"><input type="checkbox" checked={c.auto} disabled={manager.busy} onChange={e => manager.update({ auto: e.target.checked })} />Автоматически синхронизировать связанные задачи, пока приложение открыто</label>
-        <label className="include-shared"><input type="checkbox" checked={c.deleteRemote} disabled={manager.busy} onChange={e => {
-          if (e.target.checked && !window.confirm('Удалённые здесь связанные задачи также будут удаляться в TickTick. Включить?')) return;
-          manager.update({ deleteRemote: e.target.checked });
-        }} />Удалять в TickTick связанные задачи, удалённые здесь</label>
         <p className="score-note">Автоматически связываются активные задачи проектов и одиночные задачи, созданные с 1 октября 2026 года, а также все новые пользовательские задачи — если для сферы выбран список. Уже связанные задачи сохраняют свой список; новый выбор действует на новые связи. Старые несвязанные задачи можно передать вручную. Входящие получают сферу по списку. Через «Разобрать» можно сменить сферу и выбрать проект. Для отправки новых задач в предложенные списки нажмите «Предложить совпадения по названиям» и сохраните настройки. Завершённые задачи, привычки и системные задания автоматически не передаются. Проекты и этапы остаются в PLAY YOUR LIFE.</p>
         {manager.dirty && <p className="ticktick-unsaved" role="status">Есть несохранённые настройки. Обмен приостановлен до сохранения.</p>}
         <div className="account-buttons">

@@ -51,7 +51,7 @@ const androidIcons: Partial<Record<AndroidSection | 'theme', string>> = {
   theme: themeIcon,
 };
 
-export function androidNavIconSrc(id: AndroidSection | 'theme'): string {
+function androidNavIconSrc(id: AndroidSection | 'theme'): string {
   return androidIcons[id] ?? menuIconSrc(id, true);
 }
 

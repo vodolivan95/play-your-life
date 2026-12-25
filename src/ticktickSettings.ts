@@ -1,4 +1,5 @@
 // Shared non-secret settings. OAuth tokens and Firebase ID tokens are never included.
+// Security defaults are automatic: syncing stays enabled and remote deletion stays disabled.
 export type TickTickLink = {
   remoteId: string;
   local: string;

@@ -250,3 +250,13 @@ test('календарь: внешняя запись с датой остаёт
   const incoming = [{ projectId: 'p', sphere: 'health', remote: { id: 'linked', projectId: 'p', title: 'Внешняя', dueDate: '2026-12-09' } }];
   assert.deepEqual(mergeCalendarItems([local], incoming).map(x => x.quest.id), ['ticktick:linked']);
 });
+
+test('календарь: подтверждённая внешняя дата важнее старой даты того же ID из кэша', () => {
+  const snapshot = { id: 'moved', projectId: 'p', title: 'Переехала', dueDate: '2026-12-10', status: 2 };
+  const incoming = [
+    { projectId: 'p', sphere: 'health', remote: snapshot },
+    { projectId: 'p', sphere: 'health', remote: { ...snapshot, dueDate: '2026-12-09' } },
+  ];
+  const items = mergeCalendarItems([], incoming);
+  assert.deepEqual(items.map(x => [x.remoteId, x.day]), [['moved', '2026-12-10']]);
+});

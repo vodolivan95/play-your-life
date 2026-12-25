@@ -235,8 +235,14 @@ export function tickTickCalendarItems(incoming: IncomingTask[]): CalendarItem[] 
 /** Показываем связанную запись один раз по точному ID, даже если внешняя копия осталась в кэше. */
 export function mergeCalendarItems(quests: Quest[], incoming: IncomingTask[]): CalendarItem[] {
   const local = calendarItems(quests);
-  const localRemoteIds = new Set(local.map(({ quest }) => quest.tickTickTaskId));
-  return [...local, ...tickTickCalendarItems(incoming.filter(({ remote }) => !localRemoteIds.has(remote.id)))];
+  const seen = new Set(local.flatMap(({ quest }) => quest.tickTickTaskId ? [quest.tickTickTaskId] : []));
+  // QuestBoard передаёт подтверждённые записи раньше внешнего кэша.
+  const external = tickTickCalendarItems(incoming).filter(({ remoteId }) => {
+    if (!remoteId || seen.has(remoteId)) return false;
+    seen.add(remoteId);
+    return true;
+  });
+  return [...local, ...external];
 }
 
 export function itemsForDay(items: CalendarItem[], day: string): CalendarItem[] {

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<defs>
+<linearGradient id="lilac" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#f7eaff"/>
+<stop offset="0.32" stop-color="#dcafff"/>
+<stop offset="0.72" stop-color="#ac74ff"/>
+<stop offset="1" stop-color="#7241ec"/>
+</linearGradient>
+<linearGradient id="blue" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ccfbff"/>
+<stop offset="0.32" stop-color="#6be5ff"/>
+<stop offset="0.72" stop-color="#268bff"/>
+<stop offset="1" stop-color="#3549ed"/>
+</linearGradient>
+<linearGradient id="ice" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ffffff"/>
+<stop offset="0.32" stop-color="#f3fcff"/>
+<stop offset="0.72" stop-color="#d9eeff"/>
+<stop offset="1" stop-color="#95c6fa"/>
+</linearGradient>
+<linearGradient id="gold" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ffffdb"/>
+<stop offset="0.32" stop-color="#ffe98d"/>
+<stop offset="0.72" stop-color="#ffc137"/>
+<stop offset="1" stop-color="#fc891d"/>
+</linearGradient>
+<linearGradient id="edge" x2=".24" y2="1">
+<stop stop-color="#fff" stop-opacity=".9"/>
+<stop offset=".55" stop-color="#f8ffff" stop-opacity=".18"/>
+<stop offset="1" stop-color="#dff1ff" stop-opacity=".51"/>
+</linearGradient>
+<radialGradient id="shine" cx=".28" cy=".12" r=".88">
+<stop stop-color="#fff" stop-opacity=".33"/>
+<stop offset=".48" stop-color="#fff" stop-opacity="0"/>
+<stop offset=".82" stop-color="#1b035d" stop-opacity=".09"/>
+<stop offset="1" stop-color="#fff" stop-opacity=".19"/>
+</radialGradient>
+</defs>
+<circle cx="31" cy="28" r="23" fill="url(#lilac)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="31" cy="28" r="23" fill="url(#shine)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M16.97 18.799999999999997q4.14 -7.13 12.65 -8.049999999999999" fill="none" stroke="#ffffffba" stroke-width="3.22" opacity="1"/>
+<path d="M11 40 24 23 31 32 39 20 52 40Q33 60 11 40Z" fill="url(#blue)" opacity="0.92"  stroke="url(#edge)" stroke-width=".92"/>
+<path d="M31 32 39 20 46 31 39 28Z" fill="url(#ice)" opacity="1"  stroke="url(#edge)" stroke-width=".92"/>
+<rect x="14" y="48" width="35" height="8" rx="4" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<rect x="10" y="54" width="43" height="5" rx="2" fill="url(#lilac)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M0-11Q1-1 10 0Q1 1 0 11Q-1 1-10 0Q-1-1 0-11Z" fill="#fffcc6" opacity="1" transform="translate(24 16) scale(0.91)" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M0-11Q1-1 10 0Q1 1 0 11Q-1 1-10 0Q-1-1 0-11Z" fill="#fffffc" opacity="1" transform="translate(52 9) scale(0.78)" stroke="url(#edge)" stroke-width=".92"/>
+</svg>

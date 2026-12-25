@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<defs>
+<linearGradient id="ice" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ffffff"/>
+<stop offset="0.32" stop-color="#f3fcff"/>
+<stop offset="0.72" stop-color="#d9eeff"/>
+<stop offset="1" stop-color="#95c6fa"/>
+</linearGradient>
+<linearGradient id="aqua" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#efffff"/>
+<stop offset="0.32" stop-color="#8cfbff"/>
+<stop offset="0.72" stop-color="#1ce3de"/>
+<stop offset="1" stop-color="#0782d2"/>
+</linearGradient>
+<linearGradient id="blue" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ccfbff"/>
+<stop offset="0.32" stop-color="#6be5ff"/>
+<stop offset="0.72" stop-color="#268bff"/>
+<stop offset="1" stop-color="#3549ed"/>
+</linearGradient>
+<linearGradient id="deep" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#588ee4"/>
+<stop offset="0.32" stop-color="#4258b8"/>
+<stop offset="0.72" stop-color="#183775"/>
+<stop offset="1" stop-color="#101c49"/>
+</linearGradient>
+<linearGradient id="gold" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#ffffdb"/>
+<stop offset="0.32" stop-color="#ffe98d"/>
+<stop offset="0.72" stop-color="#ffc137"/>
+<stop offset="1" stop-color="#fc891d"/>
+</linearGradient>
+<linearGradient id="edge" x2=".24" y2="1">
+<stop stop-color="#fff" stop-opacity=".9"/>
+<stop offset=".55" stop-color="#f8ffff" stop-opacity=".18"/>
+<stop offset="1" stop-color="#dff1ff" stop-opacity=".51"/>
+</linearGradient>
+<radialGradient id="shine" cx=".28" cy=".12" r=".88">
+<stop stop-color="#fff" stop-opacity=".33"/>
+<stop offset=".48" stop-color="#fff" stop-opacity="0"/>
+<stop offset=".82" stop-color="#1b035d" stop-opacity=".09"/>
+<stop offset="1" stop-color="#fff" stop-opacity=".19"/>
+</radialGradient>
+</defs>
+<path d="M32 6V13M48 18 53 13" fill="none" stroke="url(#ice)" stroke-width="5" opacity="1"/>
+<rect x="24" y="2.5" width="16" height="6" rx="3" fill="url(#aqua)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="32" cy="36" r="24" fill="url(#blue)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="32" cy="36" r="20" fill="url(#deep)" opacity="0.83" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M32 36V16A20 20 0 0 1 51 41Z" fill="url(#aqua)" opacity="0.62"  stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="32" cy="36" r="22" fill="none" stroke="url(#aqua)" stroke-width="4.7"/>
+<path d="M32 36 42 24" fill="none" stroke="url(#ice)" stroke-width="4.6" opacity="1"/>
+<circle cx="32" cy="36" r="4.4" fill="url(#gold)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<circle cx="32" cy="36" r="4.4" fill="url(#shine)" opacity="1" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M29.316 34.24q0.792 -1.364 2.4200000000000004 -1.54" fill="none" stroke="#ffffffba" stroke-width="1" opacity="1"/>
+<path d="M13 29Q18 17 29 16" fill="none" stroke="#ffffffaa" stroke-width="1.6" opacity="1"/>
+</svg>

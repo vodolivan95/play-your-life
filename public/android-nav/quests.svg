@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<defs>
+<linearGradient id="deep" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#588ee4"/>
+<stop offset="0.32" stop-color="#4258b8"/>
+<stop offset="0.72" stop-color="#183775"/>
+<stop offset="1" stop-color="#101c49"/>
+</linearGradient>
+<linearGradient id="coral" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#fff0b0"/>
+<stop offset="0.32" stop-color="#ffb04d"/>
+<stop offset="0.72" stop-color="#ff5e3b"/>
+<stop offset="1" stop-color="#f91d61"/>
+</linearGradient>
+<linearGradient id="jade" x1=".2" y1="0" x2=".63" y2="1">
+<stop offset="0" stop-color="#e4ffeb"/>
+<stop offset="0.32" stop-color="#7dffd3"/>
+<stop offset="0.72" stop-color="#0cd794"/>
+<stop offset="1" stop-color="#00817f"/>
+</linearGradient>
+<linearGradient id="edge" x2=".24" y2="1">
+<stop stop-color="#fff" stop-opacity=".9"/>
+<stop offset=".55" stop-color="#f8ffff" stop-opacity=".18"/>
+<stop offset="1" stop-color="#dff1ff" stop-opacity=".51"/>
+</linearGradient>
+<radialGradient id="shine" cx=".28" cy=".12" r=".88">
+<stop stop-color="#fff" stop-opacity=".33"/>
+<stop offset=".48" stop-color="#fff" stop-opacity="0"/>
+<stop offset=".82" stop-color="#1b035d" stop-opacity=".09"/>
+<stop offset="1" stop-color="#fff" stop-opacity=".19"/>
+</radialGradient>
+</defs>
+<circle cx="32" cy="32" r="21" fill="url(#deep)" opacity="0.52" stroke="url(#edge)" stroke-width=".92"/>
+<path d="M60 33A28 28 0 1 1 50.5 11L55 6.5Q57 4.5 57.4 7.4L57.7 22Q57.7 24.7 55 24.5L40 23.3Q37 23 39.2 20.8L44.5 16A20 20 0 1 0 52 33Q52 29 56 29Q60 29 60 33Z" fill="url(#coral)" opacity="1"  stroke="url(#edge)" stroke-width=".92"/>
+<path d="M8.2 24A25 25 0 0 1 40 8M54.8 11 55 20" fill="none" stroke="#ffffffaa" stroke-width="2.2" opacity="1"/>
+<path d="M20.5 33 28.6 41.3 43.5 25.2" fill="none" stroke="#042f61" stroke-width="7.9" opacity="0.63"/>
+<path d="M20.5 31.7 28.6 40 43.5 23.9" fill="none" stroke="url(#jade)" stroke-width="7.4" opacity="1"/>
+<path d="M20 30.5 28.6 38.7 43 22.9" fill="none" stroke="#ffffffaa" stroke-width="1.45" opacity="1"/>
+</svg>

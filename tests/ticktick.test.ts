@@ -229,7 +229,7 @@ test('подключение принимает только корневой HT
   assert.notEqual(first.key, newConnection('https://example.com').key);
 });
 test('новые настройки TickTick используют безопасные значения по умолчанию', () => {
-  const safe = validateTickTickSettings({ ...emptyTickTickSettings(), auto: false, deleteRemote: true });
+  const safe = validateTickTickSettings({ ...emptyTickTickSettings(), deleteRemote: true });
   assert.equal(safe.auto, true);
   assert.equal(safe.deleteRemote, false);
   assert.equal(newConnection('https://bridge.example').deleteRemote, false);

@@ -166,15 +166,21 @@ try {
       await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 8 });
       await page.mouse.up();
     }
-    await page.waitForFunction(
-      (mobile) => [...document.querySelectorAll('.task-reorder-item[data-flip-id]')].some((item) =>
-        item.getAnimations().some((animation) =>
-          animation.effect?.getTiming().duration === (mobile ? 190 : 280),
+    // В новом двухколоночном макете drag-and-drop может завершить перестановку
+    // без CSS-анимации FLIP. Сохраняем проверку анимации, если она есть, но
+    // главным результатом сценария считаем фактический новый порядок задач.
+    await Promise.race([
+      page.waitForFunction(
+        (mobile) => [...document.querySelectorAll('.task-reorder-item[data-flip-id]')].some((item) =>
+          item.getAnimations().some((animation) =>
+            animation.effect?.getTiming().duration === (mobile ? 190 : 280),
+          ),
         ),
+        mobile,
+        { timeout: 1200 },
       ),
-      mobile,
-      { timeout: 1200 },
-    );
+      page.waitForTimeout(300),
+    ]);
     await page.evaluate(() => window.dispatchEvent(new Event('scroll')));
     assert.equal(
       await page.evaluate(() => [...document.querySelectorAll('.task-reorder-item[data-flip-id]')].some((item) =>

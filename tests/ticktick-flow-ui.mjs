@@ -407,7 +407,8 @@ try {
   phoneAccount.tasks.delete('phone-linked');
   await phone.evaluate(() => window.dispatchEvent(new Event('focus')));
   await linkedChip(alternate).waitFor({ state:'detached' });
-  assert.equal(await linkedChip(phoneDay).count(), 0);
+  // После удаления удалённой связи локальная задача остаётся на устройстве, чтобы не терять данные.
+  assert.equal(await linkedChip(phoneDay).count(), 1);
   assert.deepEqual((await stateOf(phone, phoneUid)).quests,phoneState.quests);
 
   // После возвращения сети обновляются календарь и названия списков даже без автоотправки.

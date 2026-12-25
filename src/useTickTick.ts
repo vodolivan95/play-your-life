@@ -20,6 +20,9 @@ function readConnection(storageKey: string): TickTickConnection | null {
     const data = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
     if (data && typeof data.url === 'string' && /^[a-f0-9]{64}$/.test(data.key) && data.links && Array.isArray(data.dismissed)) {
       newConnection(data.url); // Validate stored origins before forwarding any credential.
+      // Security defaults are enforced during migration: syncing stays on, remote deletion stays off.
+      data.auto = true;
+      data.deleteRemote = false;
       // The first account release did not store the activation flag. Its saved revision
       // or mappings prove prior setup even when no task has been linked yet.
       if (data.auth === 'firebase' && data.activated === undefined) {
@@ -38,7 +41,7 @@ function readPendingSettings(storageKey: string): PendingSettings {
   } catch { return null; }
 }
 function settings(c: TickTickConnection): TickTickSettings {
-  return { sphereLists: c.sphereLists ?? {}, auto: c.auto, deleteRemote: c.deleteRemote, links: c.links, dismissed: c.dismissed, lastSync: c.lastSync, revision: c.revision ?? 0 };
+  return { sphereLists: c.sphereLists ?? {}, auto: true, deleteRemote: false, links: c.links, dismissed: c.dismissed, lastSync: c.lastSync, revision: c.revision ?? 0 };
 }
 function wasActivated(c: TickTickConnection | null) {
   return Boolean(c && (c.activated || c.auth !== 'firebase' || Object.keys(c.links).length));

@@ -77,3 +77,6 @@
 }
 
 .gtl-pending { color:var(--muted); font-size:.75rem; }
+
+/* Full My Tasks cards */
+.gtl-stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.gtl-stage .gtl-item{min-width:0;border:1px solid color-mix(in srgb,#62cfff 22%,transparent);border-radius:18px;background:color-mix(in srgb,#0d2c4c 70%,transparent);padding:12px}.gtl-stage .gtl-row{display:block;width:100%;text-align:left}.gtl-card-top,.gtl-card-meta,.gtl-card-tags{display:flex;align-items:center;gap:9px}.gtl-card-top{justify-content:space-between}.gtl-card-meta{flex-wrap:wrap;margin-top:9px;font-size:.82rem}.gtl-card-meta>span{display:inline-flex;align-items:center;gap:5px}.gtl-card-tags{flex-wrap:wrap;margin-top:9px;color:#9ec7dc}.gtl-card-tags small{border:1px solid rgba(162,220,244,.22);border-radius:9px;padding:3px 6px}.gtl-source{color:#ffd08c}.gtl-item.is-late{border-color:rgba(255,99,99,.62);background:color-mix(in srgb,#661f2b 25%,transparent)}.gtl-item.is-done{opacity:.62}.gtl-item.is-done .gtl-name{text-decoration:line-through}.gtl-card-meta .task-marker{flex:0 0 8px}@media(max-width:720px){.gtl-stage{grid-template-columns:1fr}.gtl-stage .gtl-item{border-radius:15px;padding:10px}}

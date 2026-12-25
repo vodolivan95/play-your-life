@@ -58,7 +58,7 @@ export function newConnection(url: string): TickTickConnection {
     projectId: '',
     sphereLists: {},
     auto: true,
-    deleteRemote: true,
+    deleteRemote: false,
     links: {},
     dismissed: [],
   };

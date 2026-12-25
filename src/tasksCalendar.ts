@@ -232,6 +232,13 @@ export function tickTickCalendarItems(incoming: IncomingTask[]): CalendarItem[] 
   });
 }
 
+/** Показываем связанную запись один раз по точному ID, даже если внешняя копия осталась в кэше. */
+export function mergeCalendarItems(quests: Quest[], incoming: IncomingTask[]): CalendarItem[] {
+  const local = calendarItems(quests);
+  const localRemoteIds = new Set(local.map(({ quest }) => quest.tickTickTaskId));
+  return [...local, ...tickTickCalendarItems(incoming.filter(({ remote }) => !localRemoteIds.has(remote.id)))];
+}
+
 export function itemsForDay(items: CalendarItem[], day: string): CalendarItem[] {
   return items
     .filter((item) => item.day === day)

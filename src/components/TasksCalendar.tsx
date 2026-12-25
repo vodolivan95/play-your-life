@@ -6,7 +6,7 @@ import { agendaDefaults, emptySearch, findEvents, isAgendaSettings } from '../ca
 import type { Goal, Quest, TaskLabel } from '../game';
 import {
   calendarDays,
-  calendarItems,
+  mergeCalendarItems,
   calendarSegmentsForDay,
   timedColumnsForDay,
   calendarViews,
@@ -17,7 +17,6 @@ import {
   parseDay,
   questReward,
   shiftAnchor,
-  tickTickCalendarItems,
   weekLoad,
 } from '../tasksCalendar';
 import type { CalendarItem, CalendarView } from '../tasksCalendar';
@@ -162,7 +161,7 @@ export default function TasksCalendar({
   const [overDay, setOverDay] = useState('');
   const [resize, setResize] = useState<{ id: string; day: string; edge: 'start' | 'end'; colTop: number; start: string; end: string } | null>(null);
   const suppressClick = useRef(false);
-  const all = useMemo(() => [...calendarItems(quests), ...tickTickCalendarItems(incoming)], [quests, incoming]);
+  const all = useMemo(() => mergeCalendarItems(quests, incoming), [quests, incoming]);
   const context = { goals, labels, pending:pendingTaskIds };
   const [tools, setTools] = useState(false);
   const [search, setSearch] = useState(emptySearch);

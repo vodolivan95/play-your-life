@@ -4,6 +4,7 @@ import {
   addDays,
   calendarDays,
   calendarItem,
+  mergeCalendarItems,
   calendarSegmentsForDay,
   timedColumnsForDay,
   daySummary,
@@ -228,4 +229,24 @@ test('календарь: пересечения занимают соседни
     .map(([start,end],i) => ({day,start,end,quest:quest({id:String(i)})}));
   const blocks = timedColumnsForDay([...items.reverse(), {day,quest:quest({})}], day);
   assert.deepEqual(blocks.map(b => [b.lane,b.lanes]), [[0,2],[1,2],[0,2],[0,1]]);
+});
+
+test('календарь: связанная завершённая задача и её копия из кэша отображаются один раз', () => {
+  const title = 'Повторяющаяся задача';
+  const date = '2026-12-09';
+  const local = quest({ id: 'local', name: title, done: true, dueAt: date, tickTickTaskId: 'linked' });
+  const unrelated = quest({ id: 'unrelated', name: title, done: true, dueAt: date });
+  const incoming = ['linked', 'another'].map(id => ({
+    projectId: 'p', sphere: 'health', remote: { id, projectId: 'p', title, dueDate: date, status: 2 },
+  }));
+  const items = mergeCalendarItems([local, unrelated], incoming);
+  assert.deepEqual(itemsForDay(items, date).map(x => x.quest.id), ['local', 'unrelated', 'ticktick:another']);
+  assert.equal(items[0].quest, local, 'сохраняем действия и статус локальной карточки');
+  assert.equal(incoming.length, 2, 'исходный кэш не изменяется');
+});
+
+test('календарь: внешняя запись с датой остаётся, если локальная связанная задача без даты', () => {
+  const local = quest({ tickTickTaskId: 'linked' });
+  const incoming = [{ projectId: 'p', sphere: 'health', remote: { id: 'linked', projectId: 'p', title: 'Внешняя', dueDate: '2026-12-09' } }];
+  assert.deepEqual(mergeCalendarItems([local], incoming).map(x => x.quest.id), ['ticktick:linked']);
 });

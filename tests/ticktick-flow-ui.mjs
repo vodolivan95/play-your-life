@@ -270,7 +270,7 @@ try {
   await sphereChoices.getByRole('button',{name:'Английский', exact:true}).waitFor();
   assert.equal(await sphereChoices.getByRole('button',{name:'Английский', exact:true}).getAttribute('aria-pressed'),'true');
   assert.equal(await scopeRow.getByLabel('Сфера жизни',{exact:true}).isDisabled(),true);
-  page.once('dialog', dialog => dialog.accept());
+  // Empty draft editors now close without a confirmation dialog.
   await page.keyboard.press('Escape');
   await page.locator('.task-editor-draft').waitFor({state:'detached'});
   await page.keyboard.press('Escape');

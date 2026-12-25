@@ -9,6 +9,7 @@ import {
 } from '../focusSessions';
 import { useNow } from '../useNow';
 import BrandLogo from './BrandLogo';
+import { inAndroidApp } from '../androidBridge';
 import Icon from './Icon';
 import FocusHistory from './FocusHistory';
 import { useFocusSignals, type Signals } from './useFocusSignals';
@@ -137,6 +138,7 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
   const expiredBreak = rest && breakEnd !== undefined && breakSeconds === 0;
   const seconds = snap ? (snap.stopwatch ? snap.focusedSeconds : snap.remainingSeconds) : rest ? breakSeconds : stopwatch ? 0 : minutes * 60;
   const ratio = snap ? (snap.stopwatch ? (snap.focusedSeconds % 60) / 60 : snap.remainingSeconds / snap.plannedSeconds) : rest ? breakSeconds / (breakMinutes * 60) : stopwatch ? 0 : 1;
+  const rimAngle = Math.max(0, Math.min(1, ratio)) * Math.PI * 2;
   const today = visible ? dayFocus(state, dateKey(now)) : {sessions:0,totalSeconds:0};
   const progress = Math.min(100, Math.floor(today.totalSeconds / (prefs.goal * 60) * 100));
   const signal = expiredBreak ? 'rest:'+breakEnd : snap?.status === 'expired' && session?.id === sessionId ? 'work:'+sessionId : '';
@@ -226,7 +228,7 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
   }
   const action = rest ? expiredBreak ? 'Следующий фокус' : breakEnd !== undefined ? 'Пауза' : breakPaused !== undefined ? 'Продолжить' : 'Начать перерыв' : snap?.status === 'active' ? 'Пауза' : snap?.status === 'paused' ? 'Продолжить' : snap?.status === 'expired' ? 'Завершить сессию' : 'Начать фокус';
   if (!visible) return null;
-  return <section className="pyl-focus-page glass-focus" aria-label="Фокус">
+  return <section className={`pyl-focus-page glass-focus${inAndroidApp ? " gf-android" : ""}`} aria-label="Фокус">
       <div className="gf-line gf-settings"><span></span><button type="button" aria-label="Настройки фокуса" onClick={() => { setError(''); setDraft(prefs); setDialog('settings'); }}><Icon name="settings" size={22}/></button></div>
     <div className="gf-task gf-card">
       <div className="gf-links">
@@ -258,7 +260,7 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
       </div>
       {!stopwatch && <div className="gf-presets"><div className="gf-preset-scroll" role="group" aria-label="Быстрые интервалы">{prefs.presets.map(m => <button key={m} type="button" disabled={active || rest} aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m} мин</button>)}</div><button type="button" disabled={active || rest} aria-label="Добавить интервал" onClick={() => { setError(''); setHours(String(Math.floor(minutes / 60))); setCustom(String(minutes % 60)); setDialog('duration'); }}><Icon name="plus" size={26}/></button></div>}
       <div className="gf-dial">
-        <svg viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="gf-rim" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#d0f4ff"/><stop offset=".45" stopColor="#7bc9f5"/><stop offset="1" stopColor="#3b8abc"/></linearGradient></defs><circle cx="150" cy="150" r="141" fill="none" stroke="#547b99" strokeWidth="2"/><circle cx="150" cy="150" r="137" fill="none" stroke="#365874" strokeWidth="7"/><circle cx="150" cy="150" r="137" fill="none" stroke="url(#gf-rim)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={Math.max(0, Math.min(1, ratio)) * 100 + ' 100'} transform="rotate(-90 150 150)"/></svg>
+        <svg viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="gf-rim" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#d0f4ff"/><stop offset=".45" stopColor="#7bc9f5"/><stop offset="1" stopColor="#3b8abc"/></linearGradient></defs><circle cx="150" cy="150" r="141" fill="none" stroke="#547b99" strokeWidth="2"/><circle cx="150" cy="150" r="137" fill="none" stroke="#365874" strokeWidth="7"/><circle cx="150" cy="150" r="137" fill="none" className="gf-progress-ring" stroke="url(#gf-rim)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={Math.max(0, Math.min(1, ratio)) * 100 + ' 100'} transform="rotate(-90 150 150)"/>{inAndroidApp && <circle className="gf-rim-marker" cx={150 + 137 * Math.sin(rimAngle)} cy={150 - 137 * Math.cos(rimAngle)} r="5" fill="#d0f9ff"/>}</svg>
         <div className={'gf-clock'+(seconds>=3600?' gf-hours':'')}><BrandLogo size={76} decorative/><strong role="timer" aria-live="off">{formatClock(seconds).padStart(seconds>=3600 ? 8 : 5, '0')}</strong><span>{rest ? 'Время перерыва' : stopwatch ? 'Секундомер' : 'Время фокуса'}</span><small>{snap?.status === 'paused' ? 'На паузе' : snap?.status === 'expired' || expiredBreak ? 'Время вышло' : ''}</small></div>
       </div>
       {!stopwatch && <div className="gf-phases"><button type="button" disabled={active} aria-pressed={!rest} onClick={() => { if (rest) nextFocus(); }}>Фокус</button><button type="button" disabled={active} aria-pressed={rest} onClick={() => { if (rest) return; setPhase('break'); setBreakMinutes(cycle >= prefs.cycles ? prefs.long : prefs.short); resetBreak(); }}>Перерыв</button><span>{cycle} из {prefs.cycles}</span></div>}

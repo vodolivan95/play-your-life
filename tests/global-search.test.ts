@@ -89,3 +89,20 @@ test('совпадения с начала названия идут выше с
   assert.ok(startIndex >= 0 && midIndex >= 0);
   assert.ok(startIndex < midIndex);
 });
+
+
+test('находит задачу по заметке, метке и идентификатору TickTick', () => {
+  const state = {
+    ...initialState(),
+    taskLabels: [{ id: 'label-1', name: 'Ремонт' }],
+    quests: [withQuest({
+      notes: 'Купить краску и кисти',
+      labelId: 'label-1',
+      tickTickTaskId: 'tick-42',
+    })],
+    goals: [],
+  };
+  assert.equal(searchEverything(state, 'краску')[0]?.id, 'q1');
+  assert.equal(searchEverything(state, 'ремонт')[0]?.id, 'q1');
+  assert.equal(searchEverything(state, 'tick-42')[0]?.id, 'q1');
+});

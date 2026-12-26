@@ -31,6 +31,8 @@ try {
     }));
     game.quests.push({id:'extra',name:'Урок',sphere:'english',xp:5,difficulty:'Simple',done:false,estimateMinutes:30,priority:'high'});
     game.quests[1].notes='Разбор графиков';
+    // Прошлая плановая дата не отменяет явно заданный будущий дедлайн.
+    game.quests[3].deadlineAt='2026-12-26';
     await page.addInitScript(({game,width})=>{
       localStorage.setItem('play-your-life-v1',JSON.stringify(game));
       localStorage.setItem('pyl-task-view:local','"calendar"');
@@ -247,6 +249,66 @@ try {
     await button(page.locator('.pyl-celebration'),'Продолжить →').tap();
     await nav.getByRole('button',{name:/^Мои задачи/}).tap();
     await page.locator('.gtl-smart').waitFor();
+    const mobile=page.locator('.mt-root');
+    const tabs=mobile.locator('.mt-tabs button');
+    assert.equal(await tabs.count(),6);
+    await snap('tasks-list');
+    if(width===412) {
+      await mobile.getByLabel('Найти задачу',{exact:true}).fill('Тренировка');
+      await button(mobile,'Фильтры').tap();
+      const query=mobile.getByLabel('Поиск по задачам и чек-листам',{exact:true});
+      assert.equal(await query.inputValue(),'Тренировка');
+      await query.fill('');
+      await mobile.locator('.gtl-row').filter({hasText:'Подготовить отчёт'}).first().waitFor({state:'attached'});
+      await button(mobile,'‹ К списку').tap();
+      await mobile.getByLabel('Найти задачу',{exact:true}).fill('');
+      await mobile.locator('.mt-chips button').filter({hasText:'Просрочено'}).tap();
+      assert.equal(await mobile.locator('.mt-entry').filter({hasText:'Бассейн'}).count(),0);
+      await button(mobile,'Фильтры').tap();
+      await mobile.locator('.gtl-row').filter({hasText:'Чтение'}).first().waitFor({state:'attached'});
+      assert.equal(await mobile.locator('.gtl-row').filter({hasText:'Бассейн'}).count(),0);
+      await button(mobile,'Просрочено · Сбросить ×').tap();
+      await mobile.locator('.gtl-row').filter({hasText:'Бассейн'}).first().waitFor({state:'attached'});
+      await button(mobile,'‹ К списку').tap();
+    }
+    for (const [index,target,name] of [[0,'.mt-budget','plan'],[2,'.mt-note','inbox'],[4,'.life-planner','life'],[5,'.mt-summary','stats'],[1,'.mt-quick','today']]) {
+      await tabs.nth(index).tap();
+      await mobile.locator(target).first().waitFor();
+      assert.equal(await tabs.nth(index).getAttribute('aria-pressed'),'true');
+      assert.ok(await tabs.evaluateAll(items=>items.every(el=>el.clientWidth+1>=el.scrollWidth)),name+' tabs '+width);
+      await snap('tasks-'+name);
+    }
+    assert.ok(await mobile.locator('.mt-progress').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Подпись прогресса '+width);
+    assert.ok(await mobile.locator('.mt-entry').evaluateAll(entries=>entries.length>0 && entries.every(el=>{
+      const time=el.querySelector('time');
+      return time && Math.abs(el.getBoundingClientRect().right-time.getBoundingClientRect().right)<2;
+    })),'Выравнивание времени '+width);
+    await button(mobile,'Календарь').tap();
+    await mobile.locator('.mt-viewport').waitFor();
+    assert.ok(await mobile.locator('.mt-event').count()>0);
+    await snap('tasks-timeline');
+    if(width===412) {
+      const resizeOrMove = async (label,dy) => {
+        const grip=button(mobile,label);
+        await grip.scrollIntoViewIfNeeded();
+        const box=await grip.boundingBox();
+        assert.ok(box);
+        const x=box.x+box.width/2,y=box.y+box.height/2;
+        await page.mouse.move(x,y);
+        await page.mouse.down();
+        await page.mouse.move(x,y+dy,{steps:5});
+        await page.mouse.up();
+      };
+      await resizeOrMove('Перенести: Подготовить отчёт',14);
+      await mobile.locator('.mt-event-label').filter({hasText:'Подготовить отчёт'}).getByText('11:45',{exact:true}).waitFor();
+      await resizeOrMove('Изменить длительность: Подготовить отчёт',14);
+      await mobile.locator('.mt-event-label').filter({hasText:'Подготовить отчёт'}).getByText('11:45–13:00',{exact:true}).waitFor();
+    }
+    await tabs.nth(3).tap();
+    await tabs.nth(1).tap();
+    await mobile.locator('.mt-viewport').waitFor();
+    await button(mobile,'Лента').tap();
+    await tabs.nth(3).tap();
     assert.equal(await button(page.locator('.pyl-quest-modes'),'Календарь').count(),0);
     await button(nav,'Ещё').tap();
     await button(page.locator('.pyl-more-grid'),'Привычки').tap();

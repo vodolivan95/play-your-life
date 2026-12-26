@@ -132,3 +132,31 @@ export function alarmSetting(page: 'overlay' | 'exact' | 'channel' | 'battery') 
 export function resolveAndroidAlarm(token: string, minutes = 0, retry = false) {
   port?.postMessage(JSON.stringify({ type: retry ? 'alarm-retry' : 'alarm-resolve', token, minutes }));
 }
+
+// Android показывает системный диалог. Результат — только черновик до явного сохранения.
+export function dictateTask(signal: AbortSignal): Promise<string> {
+  const bridge = port;
+  const unavailable = new Error('Голосовой ввод недоступен. Используй микрофон клавиатуры.');
+  if (!bridge) return Promise.reject(unavailable);
+  const token = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => finish('', true), 90000);
+    function cancel() { finish(''); }
+    function finish(value: string, error = false) {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
+      bridge!.removeEventListener('message', receive);
+      if (error) reject(unavailable);
+      else resolve(value);
+    }
+    function receive(event: MessageEvent) {
+      try {
+        const r = JSON.parse(event.data);
+        if (r.type === 'task-dictation' && r.token === token) finish(String(r.text ?? '').trim(), r.unavailable);
+      } catch { /* Другие сообщения обрабатывает основной мост. */ }
+    }
+    signal.addEventListener('abort', cancel);
+    bridge.addEventListener('message', receive);
+    bridge.postMessage(JSON.stringify({type: 'task-dictation', token}));
+  });
+}

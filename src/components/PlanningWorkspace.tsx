@@ -33,12 +33,13 @@ const workflows = [['planned', 'Запланировано'], ['ready', 'К вы
 const fmt = (n: number) => n >= 60 ? `${Math.floor(n / 60)} ч ${n % 60 ? `${n % 60} мин` : ''}`.trim() : `${n} мин`;
 const labelDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
 
-export default function PlanningWorkspace({ state, ownerId, today, onChange, onOpen, notify }: {
+export default function PlanningWorkspace({ state, ownerId, today, onChange, onOpen, notify, initialWeek, initialSettings }: {
+  initialWeek?: string; initialSettings?: boolean;
   state: GameState; ownerId: string; today: string; onChange: Dispatch<SetStateAction<GameState>>; onOpen: (id: string) => void; notify: (s: string) => void;
 }) {
-  const [scope, setScope] = useState<Scope>('today');
-  const [view, setView] = useState<View>('list');
-  const [anchor, setAnchor] = useState(today);
+  const [scope, setScope] = useState<Scope>(initialWeek?'week':'today');
+  const [view, setView] = useState<View>(initialWeek?'week-board':'list');
+  const [anchor, setAnchor] = useState(initialWeek ?? today);
   const [query, setQuery] = useState('');
   const [sphere, setSphere] = useState('');
   const [project, setProject] = useState('');
@@ -52,7 +53,7 @@ export default function PlanningWorkspace({ state, ownerId, today, onChange, onO
   const [reason, setReason] = useState('');
   const [proposal, setProposal] = useState<WeekProposal | null>(null);
   const [review, setReview] = useState<'morning' | 'evening' | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(!!initialSettings);
   const [weeklyReviewOpen, setWeeklyReviewOpen] = useState(false);
   const weekBoard = scope === 'week' && view === 'week-board';
   const settings = planningSettings(state);

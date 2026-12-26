@@ -1,15 +1,21 @@
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { spheres, type GameState, type Quest } from '../game';
 import { initialList, isPresets, type SmartList } from '../smartTasks';
 import { useDeviceSetting } from './useDeviceSetting';
+import { accountSmartFilters, removeAccountSmartList, saveAccountSmartList, SMART_PRESET_LIMIT } from '../accountSmartLists';
 import './SmartFilters.css';
 
-export default function SmartFilters({ ownerId, state, shown, value, change }: {
+export default function SmartFilters({ ownerId, state, shown, value, change, changeState }: {
   ownerId: string; state: GameState; shown: Quest[]; value: SmartList; change: (next: SmartList) => void;
+  changeState: Dispatch<SetStateAction<GameState>>;
 }) {
   const [stored, save] = useDeviceSetting('pyl-smart-lists-v1:' + ownerId, [], isPresets);
-  const presets = stored.map(p => ({ ...p, filters: { ...initialList, ...p.filters } }));
-  const [editing, setEditing] = useState('');
+  const device = stored.map(p => ({ ...p, id: undefined, filters: { ...initialList, ...p.filters } }));
+  const signedIn = ownerId !== 'local' && state.profile.mode === 'personal';
+  const account = signedIn ? state.accountSmartListsV1 ?? [] : [];
+  const presets = [...device, ...account];
+  const [editing, setEditing] = useState<{ id?: string; name: string }>();
+  const [includeQuery, setIncludeQuery] = useState(false);
   const [name, setName] = useState('');
   const [open, setOpen] = useState(false);
   const active = (Object.keys(initialList) as (keyof SmartList)[]).filter(key => value[key] !== initialList[key]);
@@ -18,7 +24,13 @@ export default function SmartFilters({ ownerId, state, shown, value, change }: {
   const unknown = pending.filter(q => !q.estimateMinutes).length;
   const patch = (p: Partial<SmartList>) => change({ ...value, ...p });
   const clean = name.trim();
-  const exists = presets.some(p => p.name !== editing && p.name.toLowerCase() === clean.toLowerCase());
+  const matches = (entry: {name: string}) => entry.name.trim().toLocaleLowerCase('ru-RU') === clean.toLocaleLowerCase('ru-RU');
+  const deviceExists = device.some(p => p.name !== editing?.name && matches(p));
+  const accountExists = account.some(p => p.id !== editing?.id && matches(p));
+  const deviceFull = !editing && device.length >= SMART_PRESET_LIMIT;
+  const accountFull = !editing?.id && account.length >= SMART_PRESET_LIMIT;
+  const apply = (preset: typeof presets[number]) => preset.id !== undefined ? { ...value, ...preset.filters } : preset.filters;
+  const clearEditor = () => { setEditing(undefined); setName(''); setIncludeQuery(false); };
   const select = (key: keyof SmartList, label: string, choices: string[][]) =>
     <label>{label}<select aria-label={label} value={String(value[key])} onChange={event => {
       const next = event.target.value;
@@ -33,14 +45,17 @@ export default function SmartFilters({ ownerId, state, shown, value, change }: {
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Фильтры{active.length ? ' · ' + active.length : ''}</button>
     </div>
     {!!presets.length && <div className="smart-tags">{presets.map(p =>
-      <div key={p.name}><button type="button" aria-pressed={JSON.stringify(p.filters) === JSON.stringify(value)} onClick={() => change(p.filters)}>{p.name}</button>
-        {open && <button type="button" aria-label={'Изменить список «' + p.name + '»'} onClick={() => {
-          change(p.filters); setEditing(p.name); setName(p.name);
+      <div key={p.id ?? 'device:' + p.name}><button type="button" aria-label={p.id ? p.name + " · аккаунт" : undefined} aria-pressed={JSON.stringify(apply(p)) === JSON.stringify(value)} onClick={() => change(apply(p))}>{p.name}</button>
+        {p.id && <small>Аккаунт</small>}
+        {open && <button type="button" aria-label={'Изменить список «' + p.name + '»' + (p.id ? ' в аккаунте' : '')} onClick={() => {
+          change(apply(p)); setEditing(p); setName(p.name); setIncludeQuery(!!p.id && !!p.filters.query);
         }}>✎</button>}
-        {open && <button type="button" aria-label={'Удалить список «' + p.name + '»'} onClick={() => {
-          if (window.confirm('Удалить список «' + p.name + '»? Задачи сохранятся.')) {
-            save(presets.filter(item => item !== p));
-            if (editing === p.name) { setEditing(''); setName(''); }
+        {open && <button type="button" aria-label={'Удалить список «' + p.name + '»' + (p.id ? ' в аккаунте' : '')} onClick={() => {
+          if (window.confirm('Удалить список «' + p.name + '»' + (p.id ? ' из аккаунта на сайте и Android' : '') + '? Задачи сохранятся.')) {
+            const id = p.id;
+            if (id) changeState(current => removeAccountSmartList(current, id));
+            else save(device.filter(item => item !== p).map(({ name, filters }) => ({ name, filters })));
+            if (editing?.id === p.id && editing?.name === p.name) clearEditor();
           }
         }}>×</button>}</div>)}</div>}
     {open && <>
@@ -68,19 +83,34 @@ export default function SmartFilters({ ownerId, state, shown, value, change }: {
           <button key={key} type="button" aria-pressed={value[key]} onClick={() => patch({ [key]: !value[key] })}>{title}</button>)}
       </div>
       <small>Для точной фразы используй кавычки, например "годовой отчёт". Минус исключает слово, например -черновик.</small>
-      {editing && <button type="button" onClick={() => {setName(''); setEditing('');}}>Отменить правку «{editing}»</button>}
-      <form className="smart-bar" onSubmit={event => {
+      {editing && <button type="button" onClick={clearEditor}>Отменить правку «{editing.name}»</button>}
+      {signedIn && <label className="smart-query-choice"><input type="checkbox" checked={includeQuery} onChange={event => setIncludeQuery(event.target.checked)} /> Включить поисковый запрос в список аккаунта</label>}
+      <form className={signedIn ? 'smart-save' : 'smart-bar'} onSubmit={event => {
         event.preventDefault();
-        if (!clean || exists || (!editing && presets.length >= 20)) return;
-        const entry = { name: clean, filters: value };
-        save(editing ? presets.map(p => p.name === editing ? entry : p) : [...presets, entry]);
-        setEditing('');
-        setName('');
+        if (!clean) return;
+        const target = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
+        if (target === 'account' || editing?.id) {
+          if (!signedIn || accountExists || accountFull) return;
+          const id = editing?.id ?? crypto.randomUUID();
+          const entry = { id, name: clean, filters: accountSmartFilters(value, includeQuery) };
+          changeState(current => saveAccountSmartList(current, entry, !!editing?.id));
+        } else {
+          if (deviceExists || deviceFull) return;
+          const entry = { name: clean, filters: value };
+          const local = device.map(({ name, filters }) => ({ name, filters }));
+          save(editing ? local.map(p => p.name === editing.name ? entry : p) : [...local, entry]);
+        }
+        clearEditor();
       }}>
         <input aria-label="Название умного списка" placeholder="Например, До обеда" maxLength={32} value={name} onChange={e => setName(e.target.value)} />
-        <button type="submit" disabled={!clean || exists || (!editing && presets.length >= 20)}>{editing ? 'Обновить' : 'Сохранить'}</button>
+        <div className="smart-tags">
+        {!editing?.id && <button type="submit" value="device" disabled={!clean || deviceExists || deviceFull}>{editing ? 'Обновить' : 'Сохранить'}</button>}
+        {signedIn && <button type="submit" value="account" disabled={!clean || accountExists || accountFull}>{editing?.id ? 'Обновить в аккаунте' : editing ? 'Сохранить копию в аккаунте' : 'Сохранить в аккаунте'}</button>}
+        </div>
       </form>
-      <small>{exists ? 'Выбери другое название.' : !editing && presets.length >= 20 ? 'Сохранено 20 списков. Удали ненужный, чтобы добавить новый.' : 'Список сохранится на этом устройстве для твоего профиля.'}</small>
+      {!editing?.id && (deviceExists || deviceFull) && <small>{deviceExists ? 'На устройстве уже есть список с таким названием.' : 'На устройстве уже сохранено 20 списков.'}</small>}
+      {signedIn && (accountExists || accountFull) && <small>{accountExists ? 'В аккаунте уже есть список с таким названием.' : 'В аккаунте уже сохранено 20 списков.'}</small>}
+      <small>{signedIn ? 'Списки аккаунта доступны на сайте и Android. Сортировка и группировка остаются на устройстве.' : 'Список сохранится на этом устройстве для твоего профиля.'}</small>
     </>}
     <div className="smart-info"><span role="status">Найдено {shown.length} · В плане {total} мин{unknown > 0 && ' · Без оценки ' + unknown}</span>
       {active.length > 0 && <button type="button" onClick={() => change(initialList)}>Сбросить</button>}

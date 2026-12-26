@@ -1,3 +1,4 @@
+import { isAccountSmartLists } from './accountSmartLists.ts';
 import { validProjectMaterials } from './projectMaterials.ts';
 import { validTaskPlanning, validPlanningSettings, validPlanningEvent, validActiveFocus, validDay } from './planningData.ts';
 import { validPersonalState, validQuestExtension } from './questValidation.ts';
@@ -95,6 +96,7 @@ export function validateState(value: unknown): asserts value is SavedState {
   if (!record(value) || value.version !== 1) return fail();
   if (!validPersonalState(value)) return fail();
   if (value.planningSettings !== undefined && !validPlanningSettings(value.planningSettings)) return fail();
+  if (value.accountSmartListsV1 !== undefined && !isAccountSmartLists(value.accountSmartListsV1)) return fail();
   if (value.focusSession !== undefined && !validActiveFocus(value.focusSession)) return fail();
   if (value.taskLabels !== undefined && !validTaskLabels(value.taskLabels)) return fail();
   const taskLabelIds = new Set(

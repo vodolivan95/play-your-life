@@ -1,7 +1,7 @@
 import type { GameState } from './game.ts';
 import { canonical } from './stateFingerprint.ts';
 
-const collections = { quests: 'Задача', goals: 'Проект', habits: 'Привычка', financeTransactions: 'Финансовая запись', financePayments: 'Платёж' } as const;
+const collections = { quests: 'Задача', goals: 'Проект', habits: 'Привычка', financeTransactions: 'Финансовая запись', financePayments: 'Платёж', accountSmartListsV1: 'Умный список' } as const;
 type Collection = keyof typeof collections;
 type Entry = { id: string; name?: string; title?: string; note?: string };
 const equal = (a: unknown, b: unknown) => a === b || canonical(a) === canonical(b);

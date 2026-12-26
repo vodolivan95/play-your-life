@@ -123,7 +123,7 @@ export default function GoalTaskList({ ownerId, state, quests, today, pendingTas
           </div>
         </div>
       </div>
-      <SmartFilters ownerId={ownerId} state={state} shown={shown} value={options} change={changeOptions} />
+      <SmartFilters ownerId={ownerId} state={state} shown={shown} value={options} change={changeOptions} changeState={onChange} />
       <div className="quick-task-actions">
         <button type="button" className="secondary-button" aria-pressed={picked !== null} onClick={() => setPicked(picked ? null : [])}>{picked ? 'Выйти из выбора' : 'Выбрать несколько'}</button>
         {picked && <><button type="button" className="secondary-button" disabled={!selectable.length}

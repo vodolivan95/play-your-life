@@ -9,6 +9,8 @@ import { firebaseSave } from '../src/firebaseSave.ts';
 import { completeQuest } from '../src/game.ts';
 import { saveCustomQuest } from '../src/personalQuests.ts';
 import { updateTaskSettings } from '../src/taskSettings.ts';
+import { accountSmartFilters, removeAccountSmartList, saveAccountSmartList } from '../src/accountSmartLists.ts';
+import { initialList } from '../src/smartTasks.ts';
 
 const projectId = 'demo-play-your-life';
 assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? '', /^(?:127\.0\.0\.1|localhost):\d+$/,
@@ -139,4 +141,37 @@ test('офлайн-очередь переживает перезапуск и �
   assert.equal(reopened.engine.pending, false);
   assert.deepEqual(confirmed.state.quests.map(q => q.id).sort(), [mobileId, webId].sort());
   assert.equal(reopened.engine.knownRevision, confirmed.revision);
+});
+
+test('умные списки аккаунта доходят в обе стороны без временного поиска или изменений задач', { timeout: 60000 }, async t => {
+  const owner = 'two-client-named-filters';
+  const web = client(t, owner, 'web');
+  await web.engine.start(() => newAccountGame('Умные списки'));
+  const mobile = client(t, owner, 'android');
+  await mobile.engine.start();
+
+  const webView = { ...initialList, period: 'week', query: 'локальный поиск сайта', sort: 'deadline', flat: true };
+  web.engine.change(saveAccountSmartList(web.engine.current.state, {
+    id: 'shared-one', name: 'На неделю', filters: accountSmartFilters(webView, false),
+  }, false));
+  const first = await waitForSave(mobile.engine, s => s.status === 'saved' && s.state?.accountSmartListsV1?.length === 1,
+    'Android не увидел общий список');
+  const filters = first.state.accountSmartListsV1[0].filters;
+  assert.equal(filters.period, 'week');
+  for (const key of ['query', 'sort', 'flat']) assert.equal(Object.hasOwn(filters, key), false);
+
+  mobile.engine.change(saveAccountSmartList(mobile.engine.current.state, {
+    id: 'shared-one', name: 'Явно сохранённая фраза',
+    filters: accountSmartFilters({ ...initialList, query: 'закрытие месяца' }, true),
+  }, true));
+  const second = await waitForSave(web.engine, s => s.status === 'saved' && s.state?.accountSmartListsV1?.[0]?.filters.query === 'закрытие месяца',
+    'Сайт не получил явно сохранённый критерий');
+  assert.equal(second.state.accountSmartListsV1[0].id, 'shared-one');
+  assert.equal(second.state.accountSmartListsV1[0].name, 'Явно сохранённая фраза');
+  assert.equal(second.state.quests.length, 0);
+
+  web.engine.change(removeAccountSmartList(web.engine.current.state, 'shared-one'));
+  await waitForSave(mobile.engine, s => s.status === 'saved' && s.state?.accountSmartListsV1?.length === 0,
+    'Android не получил удаление списка');
+  assert.equal((await mobile.firestoreDriver.load()).state.quests.length, 0);
 });

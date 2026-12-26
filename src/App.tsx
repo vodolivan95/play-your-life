@@ -38,7 +38,7 @@ const LifeCity = lazy(() => import('./components/LifeCity'));
 const OurBackground = lazy(() => import('./components/OurBackground'));
 const TaskAlerts = lazy(() => import('./components/TaskAlerts'));
 const FocusPage = lazy(() => import('./components/FocusPage'));
-const FocusBar = lazy(() => import('./components/FocusBar'));
+const FocusBar = import.meta.env.VITE_ANDROID_APP === 'true' ? lazy(() => import('./components/FocusBar')) : null;
 // Страницы разделов грузятся по требованию: при первом открытии сайта виден
 // только «Главная», остальные разделы не нужны и не должны лежать в главном
 // скрипте. «Главная» (HomeDashboard) намеренно остаётся обычным импортом.
@@ -356,13 +356,13 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     setFocusedGoalId(id); setGoalLocation(id ? { goalId: id } : null);
     window.location.hash = id ? goalRoute(id) : 'goals';
   }
-  const [documentHit, setDocumentHit] = useState<SearchResult>();
+  const [documentHit, setDocumentHit] = useState<(SearchResult & { key: string })>();
   function openSearchResult(result: SearchResult) {
     switch (result.kind) {
       case 'article':
       case 'note':
         navigate(result.kind === 'article' ? 'knowledge' : 'notes');
-        setDocumentHit(result);
+        setDocumentHit({ ...result, key: crypto.randomUUID() });
         return;
       case 'task':
         setPendingTask(result.id);
@@ -784,12 +784,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             {page === 'future' && <FutureVision state={state} />}
             {page === 'notes' && (
               <Suspense fallback={<p role="status">Загружаем заметки…</p>}>
-                <AllNotes key={documentHit?.id} initialNote={documentHit?.kind === 'note' && documentHit.sphereId ? { sphere: documentHit.sphereId, note: documentHit.id } : null} ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} spheres={spheres} notify={notify} />
+                <AllNotes key={documentHit?.key} initialNote={documentHit?.kind === 'note' && documentHit.sphereId ? { sphere: documentHit.sphereId, note: documentHit.id } : null} ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} spheres={spheres} notify={notify} />
               </Suspense>
             )}
             {page === 'knowledge' && (
               <Suspense fallback={<p role="status">Загружаем базу знаний…</p>}>
-                <KnowledgeBase ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} photo={state.profile.photo} spheres={spheres} start="spaces" key={documentHit?.id} articleId={documentHit?.kind === 'article' ? documentHit.id : undefined} notify={notify} />
+                <KnowledgeBase ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} photo={state.profile.photo} spheres={spheres} start="spaces" key={documentHit?.key} articleId={documentHit?.kind === 'article' ? documentHit.id : undefined} notify={notify} />
               </Suspense>
             )}
             {page === 'statistics' && (
@@ -1018,7 +1018,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   location.hash = goalRoute(goalId, stageId);
                 }} /></Suspense>
             )}
-            {inAndroidApp && state.focusSession && page !== 'focus' && (
+            {FocusBar && state.focusSession && page !== 'focus' && (
               <Suspense fallback={null}><FocusBar state={state} onChange={setState} onOpen={setSphereTaskId} /></Suspense>
             )}
             {(page === 'tasks' || page === 'calendar') && <QuestBoard

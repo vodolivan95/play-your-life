@@ -77,7 +77,7 @@ import TickTickConnection from './components/TickTickConnection';
 import TickTickInboxDialog from './components/TickTickInboxDialog';
 import { TickTickContext, TickTickHabitsContext } from './tickTickContext';
 import useTickTickHabits from './useTickTickHabits';
-import { openTaskCount, questsForCalendarDay } from './tasksCalendar';
+import { matchesTaskStatus } from './taskSummary';
 import {
   achievements,
   completeQuest,
@@ -92,7 +92,6 @@ import {
   streakRewards,
   removeQuest,
   restoreRemovedQuest,
-  isOverdue,
   hasClockTime,
 } from './game';
 import type { Quest, GameState } from './game';
@@ -224,7 +223,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   useEffect(() => { if (isResumePage(page)) rememberPage(page, ownerId); }, [page, ownerId]);
   const [goalOrigin, setGoalOrigin] = useState<string | null>(null);
   const [today, setToday] = useState(dateKey);
-  const todayTaskCount = useMemo(() => questsForCalendarDay(state.quests, today, userId ?? 'local').length, [state.quests, today, userId]);
+  const todayTaskCount = useMemo(() => state.quests.filter(q => (!q.ownerId || q.ownerId === (userId ?? 'local')) && matchesTaskStatus(q, 'today', today)).length, [state.quests, today, userId]);
   const tickTickHabits = useTickTickHabits(tickTick, state, setState, userId ?? 'local', today);
   const [focusedGoalId, setFocusedGoalId] = useState<string | null>(() => readGoalRoute()?.goalId ?? null);
   const [goalLocation, setGoalLocation] = useState(readGoalRoute);
@@ -428,6 +427,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         (taskDialog ?? window).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         return;
       }
+      const closeCalendarTools = document.querySelector<HTMLButtonElement>('.ct-panel > button:last-child');
+      if (closeCalendarTools) {
+        event.preventDefault();
+        closeCalendarTools.click();
+        return;
+      }
       if (readGoalRoute() || readTaskRoute()) return;
       const prev = sectionHistory.current.pop();
       if (prev) { event.preventDefault(); navigate(prev, true, false); }
@@ -483,23 +488,23 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     onOpen?: () => void;
   }) {
     const info = spheres.find((s) => s.id === quest.sphere)!;
+    const boundary = quest.deadlineAt ?? quest.dueAt ?? quest.startsAt;
+    const overdue = matchesTaskStatus(quest, 'overdue', today);
     const taskInfo = <>
       <strong>{quest.name}</strong>
       <TaskLabelBadge labelId={quest.labelId} labels={state.taskLabels} />
       <small>{info.name}</small>
-      {(quest.dueAt || quest.startsAt) && (
+      {boundary && (
         <small
-          className={`quest-deadline ${!quest.done && isOverdue(quest.dueAt) ? 'is-overdue' : ''}`}
+          className={`quest-deadline ${overdue ? 'is-overdue' : ''}`}
         >
-          {!quest.done && isOverdue(quest.dueAt) ? 'Срок прошёл · ' : ''}
+          {overdue ? 'Срок прошёл · ' : ''}
           {new Date(
-            (quest.dueAt ?? quest.startsAt!).length === 10
-              ? `${quest.dueAt ?? quest.startsAt}T12:00:00`
-              : (quest.dueAt ?? quest.startsAt!),
+            boundary.length === 10 ? `${boundary}T12:00:00` : boundary,
           ).toLocaleString('ru-RU', {
             day: 'numeric',
             month: 'short',
-            ...(hasClockTime(quest.dueAt ?? quest.startsAt)
+            ...(hasClockTime(boundary)
               ? { hour: '2-digit', minute: '2-digit' }
               : {}),
           })}
@@ -540,7 +545,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       </div>
     );
   }
-  const taskBadge = openTaskCount(state.quests) + tickTick.incoming.length;
   const [shortLandscape, setShortLandscape] = useState(() => window.matchMedia(compactLandscape).matches);
   useEffect(() => {
     const query = window.matchMedia(compactLandscape);
@@ -561,7 +565,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       <div
         className={`app-shell pyl-shell app-page-${page} ${modal === 'quest' ? 'quest-dialog-open' : ''}`}
       >
-        <AppSidebar owner={owner} page={page} state={state} questCount={taskBadge} onNavigate={navigate} onMode={switchMode} />
+        <AppSidebar owner={owner} page={page} state={state} questCount={todayTaskCount} onNavigate={navigate} onMode={switchMode} />
         <div className="main-wrap">
           <header className="topbar"><DashboardHeader state={state} weatherPlace={weatherBelowGreeting ? false : weatherPlace} accountStatus={accountStatus ?? (userId ? undefined : 'На устройстве')} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
           <main
@@ -922,8 +926,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                               <button key={id} className="profile-quick-tile" onClick={() => navigate(n.id)}>
                                 <Icon name={n.icon} />
                                 <span>{n.label}</span>
-                                {id === 'tasks' && taskBadge > 0 && (
-                                  <span className="profile-quick-badge">{taskBadge}</span>
+                                {id === 'tasks' && todayTaskCount > 0 && (
+                                  <span className="profile-quick-badge">{todayTaskCount}</span>
                                 )}
                               </button>
                             );

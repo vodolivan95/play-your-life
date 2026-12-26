@@ -1,6 +1,29 @@
 import type { Quest } from './game.ts';
 import { addDays, calendarDay, calendarItem, mondayOf } from './tasksCalendar.ts';
 
+export const taskStatusFilters = [
+  ['today', 'Сегодня'], ['overdue', 'Просрочено'], ['completed', 'Выполнено'], ['undated', 'Не запланировано'],
+] as const;
+export type TaskStatusFilter = typeof taskStatusFilters[number][0];
+
+export function taskOverdueDay(quest: Quest, timeZone?: string) {
+  return calendarDay(quest.deadlineAt, timeZone) ?? calendarItem(quest, timeZone)?.day;
+}
+
+/** Общие правила списка, проекта и инструментов календаря. Интервал включает оба конца. */
+export function matchesTaskStatus(quest: Quest, status: TaskStatusFilter, today: string, timeZone?: string): boolean {
+  if (quest.wontDo || quest.planning?.archivedAt) return false;
+  if (status === 'completed') return quest.done;
+  if (quest.done) return false;
+  if (status === 'overdue') {
+    const day = taskOverdueDay(quest, timeZone);
+    return !!day && day < today;
+  }
+  const item = calendarItem(quest, timeZone);
+  if (status === 'undated') return !item;
+  return !!item && (item.spanStartDay ?? item.day) <= today && today <= (item.spanEndDay ?? item.day);
+}
+
 /** Выполнения за выбранную неделю в часовом поясе устройства, включая обе границы. */
 export function completedInWeek(quests: Quest[], today: string): Quest[] {
   const start = mondayOf(today);

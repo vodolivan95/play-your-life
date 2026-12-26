@@ -1,3 +1,5 @@
+import { dateKey } from './game.ts';
+import { matchesTaskStatus } from './taskSummary.ts';
 import type { GameState, Goal } from './game.ts';
 import {
   activeGoalStage,
@@ -75,16 +77,13 @@ export function goalsSummary(
     .filter((d): d is number => d !== undefined && d >= 0);
   const activeIds = new Set(active.map((g) => g.id));
   const projectTasks = state.quests.filter((q) => q.goalId);
+  const today = dateKey(now);
   const activeOpenTasks = projectTasks.filter(
-    (q) => !q.done && activeIds.has(q.goalId as string),
+    q => !q.done && !q.wontDo && !q.planning?.archivedAt && activeIds.has(q.goalId as string),
   ).length;
-  const completedTasksTotal = projectTasks.filter((q) => q.done).length;
+  const completedTasksTotal = projectTasks.filter(q => matchesTaskStatus(q, 'completed', today)).length;
   const overdueTasks = projectTasks.filter(
-    (q) =>
-      !q.done &&
-      q.dueAt &&
-      Date.parse(q.dueAt) < now.getTime() &&
-      activeIds.has(q.goalId as string),
+    q => activeIds.has(q.goalId as string) && matchesTaskStatus(q, 'overdue', today),
   ).length;
   return {
     active: active.length,

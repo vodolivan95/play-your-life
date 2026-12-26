@@ -293,3 +293,18 @@ test('календарь: подтверждённое снятие даты и�
     assert.deepEqual(mergeCalendarItems(moved.local, moved.remote).map(x => x.day), ['2026-12-10']);
   }
 });
+
+
+test('календарь: изменённая дата TickTick открывает карточку точно связанной задачи', () => {
+  const local = quest({ id: 'my-task', dueAt: '2026-12-09' });
+  const external = { id: 'remote-1', title: local.name, dueDate: '2026-12-10', projectId: 'p' };
+  const recurring = {remote:{...external,id:'remote-2'},projectId:'p',sphere: 'health' as const};
+  const links = { [local.id]: { remoteId: external.id, local: '', remote: '' } };
+  const dates = new Map([[external.id, {localDone:local.done, localDue:local.dueAt, remote:external}]]);
+  const projection = reconcileCalendar([local], links, dates, [recurring]);
+  assert.equal(projection.local.length, 0);
+  assert.deepEqual(projection.remote.map(item => [item.remote.id, item.localQuestId]), [
+    ['remote-1', 'my-task'], ['remote-2', undefined],
+  ]);
+  assert.deepEqual(mergeCalendarItems(projection.local, projection.remote).map(item => item.day), ['2026-12-10','2026-12-10']);
+});

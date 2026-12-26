@@ -213,7 +213,7 @@ test('старая ветка той же ревизии остаётся в к�
   } finally { a.dispose(); b.dispose(); }
 });
 
-test('если запись карантина не проходит, подтверждённый новый черновик закрывает старую ветку', async () => {
+test('если запись карантина не проходит, обе ветки сохраняются без повторной отправки', async () => {
   const s = newAccountGame('draft');
   const db = store();
   const confirmed = task(s, 'confirmed');
@@ -260,5 +260,60 @@ test('карантин не переписывает ветку, которую 
     await settle();
     assert.equal(db.values.get(oldKey), rewritten);
     assert.equal(db.values.has(recentKey), false);
+  } finally { instance.dispose(); }
+});
+
+test('квота не удаляет уникальный старый черновик после настоящего слияния с ревизией облака', async () => {
+  const s = newAccountGame('draft');
+  const db = store();
+  const confirmed = task(s, 'confirmed');
+  const oldKey = prefix + 'old';
+  const recentKey = prefix + 'most-recent';
+  const olderRaw = JSON.stringify({ userId: 'u1', revision: 1, savedAt: 1, state: task(s, 'unique-old') });
+  const ownRaw = JSON.stringify({ userId: 'u1', revision: 1, savedAt: 2, state: confirmed });
+  await db.indexed.put(oldKey, olderRaw);
+  await db.indexed.put(recentKey, ownRaw);
+  db.unavailable(); // Запись/карантин отклонены, но удаление по-прежнему возможно.
+  const cloud = driver(confirmed, 1);
+  cloud.connect();
+  const a = new AccountSave('u1', cloud.driver, rejectLocal, 'first', db.indexed);
+  const b = new AccountSave('u1', cloud.driver, rejectLocal, 'second', db.indexed);
+  try {
+    await a.start(); // Облако совпадает с новым черновиком, но архивирование старого отклонено.
+    await settle();
+    assert.equal(a.current.status, 'saved');
+    a.change(task(a.current.state!, 'local-edit'));
+    await cloud.driver.save(task(confirmed, 'unrelated-cloud'), 1);
+    await a.flush();
+    await settle();
+    assert.equal(cloud.row().revision, 3);
+    assert.deepEqual(cloud.row().state.quests.map(q => q.id).sort(), ['confirmed', 'local-edit', 'unrelated-cloud']);
+    assert.equal(db.values.get(oldKey), olderRaw);
+    assert.equal(db.values.get(recentKey), ownRaw);
+    a.dispose();
+
+    await b.start();
+    await settle();
+    assert.equal(b.current.status, 'conflict');
+    assert.equal(cloud.row().revision, 3);
+    assert.equal(db.values.get(oldKey), olderRaw);
+    assert.equal(db.values.get(recentKey), ownRaw);
+  } finally { a.dispose(); b.dispose(); }
+});
+
+test('два разных черновика не создают новую облачную игру автоматически', async () => {
+  const s = newAccountGame('draft');
+  const db = store();
+  for (const [id, savedAt] of [['old', 1], ['new', 2]] as const) {
+    await db.indexed.put(prefix + id, JSON.stringify({ userId: 'u1', revision: 1, savedAt, state: task(s, id) }));
+  }
+  let created = false;
+  const cloud = { ...driver(s, 1).driver, async load() { return null; }, async create() { created = true; return { revision: 1, state: s }; } };
+  const instance = new AccountSave('u1', cloud, rejectLocal, 'first', db.indexed);
+  try {
+    await instance.start(() => s);
+    assert.equal(instance.current.status, 'conflict');
+    assert.equal(created, false);
+    assert.equal(db.values.size, 2);
   } finally { instance.dispose(); }
 });

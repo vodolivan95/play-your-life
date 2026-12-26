@@ -160,7 +160,7 @@ export class AccountSave {
       if (!raw) return null;
       const d = JSON.parse(raw);
       if (
-        d.userId !== this.userId ||
+        d.userId !== this.userId || d.retired === true ||
         !Number.isInteger(d.revision) ||
         d.revision < 1 ||
         !Number.isFinite(d.savedAt)
@@ -344,44 +344,99 @@ export class AccountSave {
     }
     return true;
   }
-  /**
-   * Версия подтверждена облаком: черновики больше не нужны. Более старые черновики
-   * других вкладок не пропадают молча, а уходят в страховочные копии.
-   */
+  /** Старая ветка остаётся копией для восстановления, но больше не может отправиться автоматически. */
+  private retireDraft(copy: DraftCopy) {
+    // Без базы и отпечатков запись короче, чем действующий черновик. Сами данные
+    // пользователя сохраняем из исходной записи без повторной миграции.
+    const { userId, revision, savedAt, state } = JSON.parse(copy.raw);
+    return JSON.stringify({ userId, revision, savedAt, state, retired: true });
+  }
+  private readLocalDraftRaw(key: string) {
+    try { return this.storage.getItem(key); }
+    catch { return null; }
+  }
+  private removeLocalDraft(key: string, raw: string) {
+    try {
+      if (this.storage.getItem(key) === raw) this.storage.removeItem(key);
+      return true;
+    } catch { return false; }
+  }
+  /** Сначала гасим старые ветки, затем убираем подтверждённый новый черновик. */
   private finishDraft(saved: GameState | null) {
     ++this.draftAttempt;
     const indexed = this.indexedDraft;
-    if (indexed) {
-      // Дожидаемся всех уже начатых записей; последняя попытка могла не пройти.
-      this.indexedDraftQueue = this.indexedDraftQueue.then(async () => {
-        const raw = this.indexedDraftRaw;
-        if (raw !== undefined) {
-          this.indexedDraftRaw = undefined;
-          await indexed.removeIfUnchanged(this.draftKey, raw).catch(() => undefined);
-        }
-      });
-    }
-    try {
-      this.storage.removeItem(this.draftKey);
-    } catch {
-      /* Confirmed data also remains in the cloud. */
-    }
+    const ownLocal = this.readLocalDraftRaw(this.draftKey);
     const [newest, ...older] = this.copies;
     this.copies = [];
     const savedMarks = saved ? marks(saved) : [];
-    for (const copy of [newest, ...older]) {
-      if (!copy) continue;
+    const isConfirmed = (raw: string | null | undefined) => {
+      const draft = this.decode(raw ?? null);
+      return !!draft && savedMarks.includes(fingerprint(draft.state));
+    };
+    const failed: DraftCopy[] = [];
+    const actions: Array<() => Promise<void>> = [];
+    for (const copy of older) {
+      const same = savedMarks.includes(fingerprint(copy.draft.state));
+      if (copy.indexed) {
+        if (!indexed) continue;
+        actions.push(async () => {
+          try {
+            if (same) await indexed.removeIfUnchanged(copy.key, copy.raw);
+            else await indexed.retireIfUnchanged(copy.key, copy.raw, this.retireDraft(copy));
+          } catch { failed.push(copy); }
+        });
+        continue;
+      }
+      try { if (this.storage.getItem(copy.key) !== copy.raw) continue; }
+      catch { failed.push(copy); continue; }
+      if ((same || this.keepRecovery(copy.draft.state, 'retired')) && this.removeLocalDraft(copy.key, copy.raw)) continue;
+      const retired = this.retireDraft(copy);
       try {
-        if (!copy.indexed && this.storage.getItem(copy.key) !== copy.raw) continue;
-        const same = savedMarks.includes(fingerprint(copy.draft.state));
-        if (copy !== newest && !same && !this.keepRecovery(copy.draft.state, 'retired')) continue;
-        if (copy.indexed)
-          void this.indexedDraft?.removeIfUnchanged(copy.key, copy.raw).catch(() => undefined);
-        else this.storage.removeItem(copy.key);
+        if (this.storage.getItem(copy.key) === copy.raw) this.storage.setItem(copy.key, retired);
       } catch {
-        /* Retain copy when storage is unavailable. */
+        if (!indexed) { failed.push(copy); continue; }
+        actions.push(async () => {
+          try {
+            await indexed.put(`${this.cacheKey}:retired-indexed:${copy.draft.savedAt}:${copy.key.slice(this.draftPrefix.length)}`, retired);
+            if (!this.removeLocalDraft(copy.key, copy.raw)) failed.push(copy);
+          } catch { failed.push(copy); }
+        });
       }
     }
+    const finishLocal = (keepNewest: boolean, keepOwnLocal: boolean) => {
+      if (!keepNewest && newest && !newest.indexed) this.removeLocalDraft(newest.key, newest.raw);
+      if (!keepOwnLocal && ownLocal !== null) this.removeLocalDraft(this.draftKey, ownLocal);
+    };
+    if (!indexed) {
+      const keepNewest = failed.length > 0 && !!newest && isConfirmed(newest.raw);
+      const keepOwnLocal = failed.length > 0 && isConfirmed(ownLocal);
+      if (!keepNewest && !keepOwnLocal)
+        for (const copy of failed) this.removeLocalDraft(copy.key, copy.raw);
+      finishLocal(keepNewest, keepOwnLocal);
+      return;
+    }
+    // Записи IndexedDB подтверждаются асинхронно. Новая правка может появиться
+    // до конца очистки, поэтому каждое удаление сравнивает прочитанный снимок.
+    this.indexedDraftQueue = this.indexedDraftQueue.then(async () => {
+      const ownIndexed = this.indexedDraftRaw;
+      for (const action of actions) await action();
+      const keepNewest = failed.length > 0 && !!newest && isConfirmed(newest.raw);
+      const keepOwnLocal = failed.length > 0 && isConfirmed(ownLocal);
+      const keepOwnIndexed = failed.length > 0 && isConfirmed(ownIndexed);
+      if (!keepNewest && !keepOwnLocal && !keepOwnIndexed) {
+        for (const copy of failed) {
+          if (copy.indexed) await indexed.removeIfUnchanged(copy.key, copy.raw).catch(() => undefined);
+          else this.removeLocalDraft(copy.key, copy.raw);
+        }
+      }
+      finishLocal(keepNewest, keepOwnLocal);
+      if (!keepNewest && newest?.indexed)
+        await indexed.removeIfUnchanged(newest.key, newest.raw).catch(() => undefined);
+      if (!keepOwnIndexed && ownIndexed !== undefined) {
+        await indexed.removeIfUnchanged(this.draftKey, ownIndexed).catch(() => undefined);
+        if (this.indexedDraftRaw === ownIndexed) this.indexedDraftRaw = undefined;
+      }
+    });
   }
   /** Без местной копии сначала читаем аккаунт. Пустую игру вручную не создаём. */
   async synchronize() {

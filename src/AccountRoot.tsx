@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { FormEvent } from 'react';
 import {
   createUserWithEmailAndPassword,
@@ -25,7 +25,18 @@ import type { SaveSnapshot } from './accountPersistence';
 import { newAccountGame } from './accountGame';
 import { backupText, restoreBackup, stateStorageKey } from './backup';
 import type { GameState } from './game';
+import { taskCloudLabels, taskCloudStatuses } from './taskCloudStatus';
+import { TaskCloudStatusContext } from './taskCloudStatusContext';
 import './account.css';
+
+function subscribeNetwork(notify: () => void) {
+  window.addEventListener('online', notify);
+  window.addEventListener('offline', notify);
+  return () => {
+    window.removeEventListener('online', notify);
+    window.removeEventListener('offline', notify);
+  };
+}
 
 function AccountBrand() {
   return <div className="account-brand"><BrandLogo size={44} decorative /><span>PLAY YOUR LIFE 2.0</span></div>;
@@ -260,6 +271,7 @@ function Login({ onGuest, deviceGame }: { onGuest: () => void; deviceGame: GameS
   );
 }
 function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; deviceGame: GameState | null; onDismissTransfer: () => void }) {
+  const online = useSyncExternalStore(subscribeNetwork, () => navigator.onLine);
   const [unit, setUnit] = useState<{
     engine: AccountSave;
     snapshot: SaveSnapshot;
@@ -441,6 +453,10 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
       </div>
     );
   const { engine, snapshot } = unit;
+  const taskStatuses = taskCloudStatuses(snapshot.state!.quests, engine.taskSyncEvidence, {
+    online, conflictRemote: snapshot.status === 'conflict' ? snapshot.remote?.state.quests : null,
+  });
+  const conflicts = snapshot.state!.quests.filter(task => taskStatuses.get(task.id) === 'conflict');
   if (snapshot.status === 'conflict')
     return (
       <div className="account-screen">
@@ -449,6 +465,9 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
           {bar}
           <h2>Две версии игры</h2>
           <p>{snapshot.message} Автоматическая перезапись остановлена.</p>
+          {conflicts.length > 0 && <ul aria-label="Подтверждённые конфликты задач">
+            {conflicts.map(task => <li key={task.id}>{task.name} · {taskCloudLabels.conflict}</li>)}
+          </ul>}
           <p>
             На устройстве: {snapshot.state!.xp} XP. В облаке:{' '}
             {snapshot.remote?.state.xp ?? 'недоступно'} XP.
@@ -514,6 +533,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
   </section></div>;
   const syncStatus = snapshot.status === 'saved' ? 'Сохранено в аккаунте' : snapshot.status === 'saving' || snapshot.status === 'pending' ? 'Отправляется' : 'На устройстве';
   return (
+    <TaskCloudStatusContext.Provider value={taskStatuses}>
     <App
       state={snapshot.state!}
       userId={user.uid}
@@ -535,6 +555,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
           engine.change(typeof next === 'function' ? next(state) : next);
       }}
     />
+    </TaskCloudStatusContext.Provider>
   );
 }
 export default function AccountRoot() {

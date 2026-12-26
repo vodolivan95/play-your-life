@@ -486,8 +486,9 @@ try {
 import React, {useState,useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import TaskWindow from '../../src/components/TaskWindow';
+import {TaskCloudStatusContext} from '../../src/taskCloudStatusContext';
 import {initialState} from '../../src/game';
-function Case(){const [s,set]=useState(initialState);useEffect(()=>{const timer=setTimeout(()=>set(v=>({...v,quests:[]})),1000);return()=>clearTimeout(timer)},[]);return <TaskWindow state={s} taskId="english-1" today="2026-11-11" onChange={set} onClose={()=>{}} notify={()=>{}}/>}
+function Case(){const [s,set]=useState(initialState);useEffect(()=>{const timer=setTimeout(()=>set(v=>({...v,quests:[]})),1000);return()=>clearTimeout(timer)},[]);return <TaskCloudStatusContext.Provider value={new Map([["english-1","saved"]])}><TaskWindow state={s} taskId="english-1" today="2026-11-11" onChange={set} onClose={()=>{}} notify={()=>{}}/></TaskCloudStatusContext.Provider>}
 createRoot(document.getElementById('root')!).render(<Case/>);
 `,
   );
@@ -498,6 +499,10 @@ createRoot(document.getElementById('root')!).render(<Case/>);
   await remote.clock.install();
   await remote.goto(`${origin}/${fixtureBase}.html`);
   await remote.locator(".twin").waitFor();
+  await remote.locator('[data-task-cloud-status="saved"]').waitFor();
+  await remote.getByLabel("Название задачи", { exact:true }).fill("Ещё не подтверждённый текст");
+  await remote.locator('[data-task-cloud-status="editing"]').waitFor();
+  assert.equal(await remote.locator('[data-task-cloud-status="saved"]').count(),0);
   assert.equal(
     await remote.evaluate(() => document.body.style.overflow),
     "hidden",

@@ -2,7 +2,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react';
 import { spheres, type GameState, type Quest } from '../game';
 import { initialList, isPresets, type SmartList } from '../smartTasks';
 import { useDeviceSetting } from './useDeviceSetting';
-import { accountSmartFilters, removeAccountSmartList, saveAccountSmartList, SMART_PRESET_LIMIT } from '../accountSmartLists';
+import { accountSmartFilters, removeAccountSmartList, saveAccountSmartList, SMART_PRESET_LIMIT, smartListNameKey } from '../accountSmartLists';
 import './SmartFilters.css';
 
 export default function SmartFilters({ ownerId, state, shown, value, change, changeState }: {
@@ -24,12 +24,12 @@ export default function SmartFilters({ ownerId, state, shown, value, change, cha
   const unknown = pending.filter(q => !q.estimateMinutes).length;
   const patch = (p: Partial<SmartList>) => change({ ...value, ...p });
   const clean = name.trim();
-  const matches = (entry: {name: string}) => entry.name.trim().toLocaleLowerCase('ru-RU') === clean.toLocaleLowerCase('ru-RU');
+  const matches = (entry: {name: string}) => smartListNameKey(entry.name) === smartListNameKey(clean);
   const deviceExists = device.some(p => p.name !== editing?.name && matches(p));
-  const accountExists = account.some(p => p.id !== editing?.id && matches(p));
+  const accountExists = !account.some(p => p.id === editing?.id && matches(p)) && account.some(matches);
   const deviceFull = !editing && device.length >= SMART_PRESET_LIMIT;
   const accountFull = !editing?.id && account.length >= SMART_PRESET_LIMIT;
-  const apply = (preset: typeof presets[number]) => preset.id !== undefined ? { ...value, ...preset.filters } : preset.filters;
+  const apply = (preset: typeof presets[number]) => preset.id !== undefined ? { ...value, ...accountSmartFilters(preset.filters, true) } : preset.filters;
   const clearEditor = () => { setEditing(undefined); setName(''); setIncludeQuery(false); };
   const select = (key: keyof SmartList, label: string, choices: string[][]) =>
     <label>{label}<select aria-label={label} value={String(value[key])} onChange={event => {
@@ -44,20 +44,22 @@ export default function SmartFilters({ ownerId, state, shown, value, change, cha
       <input aria-label="Поиск по задачам и чек-листам" type="search" maxLength={100} placeholder="Задача, проект или пункт" value={value.query} onChange={e => patch({ query: e.target.value })} />
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Фильтры{active.length ? ' · ' + active.length : ''}</button>
     </div>
-    {!!presets.length && <div className="smart-tags">{presets.map(p =>
-      <div key={p.id ?? 'device:' + p.name}><button type="button" aria-label={p.id ? p.name + " · аккаунт" : undefined} aria-pressed={JSON.stringify(apply(p)) === JSON.stringify(value)} onClick={() => change(apply(p))}>{p.name}</button>
+    {!!presets.length && <div className="smart-tags">{presets.map(p => {
+      const sameName = p.id ? account.filter(row => smartListNameKey(row.name) === smartListNameKey(p.name)).map(row => row.id).sort() : [];
+      const label = p.id && sameName.length > 1 ? p.name + ' · ' + (sameName.indexOf(p.id) + 1) : p.name;
+      return <div key={p.id ?? 'device:' + p.name}><button type="button" aria-label={p.id ? label + " · аккаунт" : undefined} aria-pressed={JSON.stringify(apply(p)) === JSON.stringify(value)} onClick={() => change(apply(p))}>{label}</button>
         {p.id && <small>Аккаунт</small>}
-        {open && <button type="button" aria-label={'Изменить список «' + p.name + '»' + (p.id ? ' в аккаунте' : '')} onClick={() => {
+        {open && <button type="button" aria-label={'Изменить список «' + label + '»' + (p.id ? ' в аккаунте' : '')} onClick={() => {
           change(apply(p)); setEditing(p); setName(p.name); setIncludeQuery(!!p.id && !!p.filters.query);
         }}>✎</button>}
-        {open && <button type="button" aria-label={'Удалить список «' + p.name + '»' + (p.id ? ' в аккаунте' : '')} onClick={() => {
-          if (window.confirm('Удалить список «' + p.name + '»' + (p.id ? ' из аккаунта на сайте и Android' : '') + '? Задачи сохранятся.')) {
+        {open && <button type="button" aria-label={'Удалить список «' + label + '»' + (p.id ? ' в аккаунте' : '')} onClick={() => {
+          if (window.confirm('Удалить список «' + label + '»' + (p.id ? ' из аккаунта на сайте и Android' : '') + '? Задачи сохранятся.')) {
             const id = p.id;
             if (id) changeState(current => removeAccountSmartList(current, id));
             else save(device.filter(item => item !== p).map(({ name, filters }) => ({ name, filters })));
             if (editing?.id === p.id && editing?.name === p.name) clearEditor();
           }
-        }}>×</button>}</div>)}</div>}
+        }}>×</button>}</div>; })}</div>}
     {open && <>
       <div className="smart-grid">
         {select('period', 'Период', [['','Все даты'],['today','Сегодня'],['tomorrow','Завтра'],['week','Ближайшие 7 дней'],['custom','Свои даты'],['late','До сегодняшнего дня'],['none','Без даты']])}
@@ -109,7 +111,7 @@ export default function SmartFilters({ ownerId, state, shown, value, change, cha
         </div>
       </form>
       {!editing?.id && (deviceExists || deviceFull) && <small>{deviceExists ? 'На устройстве уже есть список с таким названием.' : 'На устройстве уже сохранено 20 списков.'}</small>}
-      {signedIn && (accountExists || accountFull) && <small>{accountExists ? 'В аккаунте уже есть список с таким названием.' : 'В аккаунте уже сохранено 20 списков.'}</small>}
+      {signedIn && (accountExists || accountFull) && <small>{accountExists ? 'В аккаунте уже есть список с таким названием.' : 'Лимит новых списков: 20. Уже сохранённые списки остаются доступны.'}</small>}
       <small>{signedIn ? 'Списки аккаунта доступны на сайте и Android. Сортировка и группировка остаются на устройстве.' : 'Список сохранится на этом устройстве для твоего профиля.'}</small>
     </>}
     <div className="smart-info"><span role="status">Найдено {shown.length} · В плане {total} мин{unknown > 0 && ' · Без оценки ' + unknown}</span>

@@ -1,6 +1,6 @@
 /** Локальный резерв того же черновика, если запись в localStorage не удалась. */
 export interface AccountDraftStore {
-  read(prefix: string): Promise<Array<{ key: string; raw: string }>>;
+  read(prefix: string, limit?: number): Promise<Array<{ key: string; raw: string }>>;
   put(key: string, raw: string): Promise<void>;
   removeIfUnchanged(key: string, raw: string): Promise<void>;
   retireIfUnchanged(key: string, raw: string, retired: string): Promise<void>;
@@ -61,13 +61,14 @@ export function indexedAccountDraftStore(factory: IDBFactory): AccountDraftStore
   }
 
   return {
-    read(prefix) {
+    read(prefix, limit = Infinity) {
       const rows: Array<{ key: string; raw: string }> = [];
       return transaction('readonly', rows, (store) => {
         const request = store.openCursor(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+        let scanned = 0;
         request.onsuccess = () => {
           const cursor = request.result;
-          if (!cursor) return;
+          if (!cursor || scanned++ >= limit) return;
           if (typeof cursor.key === 'string' && cursor.key.startsWith(prefix) && typeof cursor.value === 'string')
             rows.push({ key: cursor.key, raw: cursor.value });
           cursor.continue();

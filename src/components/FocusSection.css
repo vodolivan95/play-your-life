@@ -120,3 +120,49 @@ body:has(.twin-overlay) .focus-bar{display:none}
   .focus-android-dial { width:min(100%,250px); }
   .focus-android-dial-content strong { font-size:42px; }
 }
+
+/* Фокус внутри карточки использует ту же спокойную синюю палитру, что и основной таймер. */
+.twin .focus {
+  background: linear-gradient(145deg, #173e73ee, #0b2348f5 64%, #12315fdc);
+  border-color: #5d82bd;
+  box-shadow: inset 0 1px 2px #dce9ff2b, 0 8px 24px #020e1c33;
+}
+.twin .focus .focus-manual-button {
+  border-color: #8eafea;
+  background: linear-gradient(160deg, #5f8fe5, #3d70c4 62%, #3159a3);
+  box-shadow: inset 0 1px 8px #dbe8ff45, 0 0 12px #477bd033;
+}
+.twin .focus-manual-dialog {
+  border-color: #7396d2;
+  background: linear-gradient(145deg, #173e73, #0b2348 66%, #12315f);
+  box-shadow: 0 0 40px #244f963d;
+}
+.twin .focus-manual-footer .primary-button {
+  background: linear-gradient(160deg, #6f9ff0, #3e70c8 62%, #3159a3);
+}
+.twin .focus.focus-android {
+  background: linear-gradient(145deg, #173e73ee, #0b2348f5 64%, #12315fdc);
+  border-color: #5d82bd;
+}
+.twin .focus.focus-android .focus-setup .twin-inline .primary-button {
+  background: linear-gradient(160deg, #6f9ff0, #3e70c8 62%, #3159a3);
+}
+.focus-android-dial {
+  background: radial-gradient(circle, #0b2854 26%, #12366d 57%, #4074c6 66%, #102d5c 73%);
+  box-shadow: 0 0 30px #477bd03b, inset 0 0 20px #8eaff436;
+}
+.focus-android-dial svg { filter: drop-shadow(0 0 5px #7ea7ef) drop-shadow(0 0 12px #3d70c433); }
+.focus-android-dial-outer { stroke: #7699d1; }
+.focus-android-dial-inner { stroke: #23477e; }
+.focus-android-dial-progress { stroke: #dbe8ff; }
+.twin .focus.focus-android .focus-android-modes button[aria-pressed=true],
+.twin .focus.focus-android .focus-minutes button[aria-pressed=true] {
+  background: linear-gradient(160deg, #6f9ff0, #3e70c8 62%, #3159a3);
+  border-color: #a9c5fa;
+  box-shadow: inset 0 1px 8px #dbe8ff45, 0 0 12px #477bd033;
+}
+.focus-android-today {
+  border-color: #5d82bd;
+  background: linear-gradient(145deg, #173e73ee, #0b2348f5 64%, #12315fdc);
+}
+.focus-android-today progress { accent-color: #6f9ff0; }

@@ -77,6 +77,7 @@ function Chip({ item, selected, onPick, onDragStart, onDragEnd, dragging }: { it
   const spanTitle = item.spanStartDay && item.spanEndDay
     ? ` · период ${item.spanStartDay}${item.spanStartTime ? ` ${item.spanStartTime}` : ''} — ${item.spanEndDay}${item.spanEndTime ? ` ${item.spanEndTime}` : ''}`
     : '';
+  const statusTitle = quest.done ? ' · Выполнено' : quest.wontDo ? ' · Не буду делать' : '';
   return (
     <button
       type="button"
@@ -86,7 +87,7 @@ function Chip({ item, selected, onPick, onDragStart, onDragEnd, dragging }: { it
       draggable={movable}
       onDragStart={movable ? onDragStart : undefined}
       onDragEnd={onDragEnd}
-      title={`${quest.name}${spanTitle}${item.source === 'ticktick' ? ' · из TickTick' : quest.tickTickSharedAt ? ' · перенос уйдёт в TickTick' : ''}`}
+      title={`${quest.name}${statusTitle}${spanTitle}${item.source === 'ticktick' ? ' · из TickTick' : quest.tickTickSharedAt ? ' · перенос уйдёт в TickTick' : ''}`}
     >
       <span className="cal-chip-info">{spanLead}{item.start && item.start+' '}</span>{`${quest.pinned ? '📌 ' : ''}${item.source === 'ticktick' || quest.tickTickSharedAt ? '⟳ ' : ''}${quest.name}`}
     </button>

@@ -221,18 +221,24 @@ test('чек-лист: удаление всех пунктов не восст�
 
 test('чек-лист: совместные отметки не платят автоматически; потерянный ответ не дублирует награду', { timeout: 60000 }, async t => {
   let dropAcknowledgement = false;
-  let completedWrites = 0;
+  let firstConfirmed = null;
+  let saveAttempts = 0;
+  const replayCommits = [];
   const { web, android, id } = await checklistClients(t, 'checklist-single-reward', [step('a'), step('b')], {
     wrapDriver: driver => ({
       ...driver,
-      save: async (...args) => {
-        const row = await driver.save(...args);
-        if (row?.state.quests[0].done) {
-          completedWrites++;
-          if (dropAcknowledgement) {
-            dropAcknowledgement = false;
-            throw Object.assign(new Error('Emulator only: lost acknowledgement'), { code: 'unavailable' });
-          }
+      save: async (state, revision, progress) => {
+        if (state.quests[0]?.done) saveAttempts++;
+        const row = await driver.save(state, revision, (step, committed) => {
+          if (firstConfirmed && committed) replayCommits.push(step);
+          return progress?.(step, committed);
+        });
+        if (row?.state.quests[0].done && dropAcknowledgement) {
+          dropAcknowledgement = false;
+          // Capture the authoritative state before the engine can start any retry.
+          firstConfirmed = await driver.load(true);
+          assert.equal(firstConfirmed.revision, row.revision);
+          throw Object.assign(new Error('Emulator only: lost acknowledgement'), { code: 'unavailable' });
         }
         return row;
       },
@@ -255,7 +261,8 @@ test('чек-лист: совместные отметки не платят а�
     'Автоповтор не подтвердил завершение');
   await android.engine.flush();
   await web.engine.refresh();
-  const confirmed = (await web.firestoreDriver.load()).state;
+  const finalRow = await web.firestoreDriver.load(true);
+  const confirmed = finalRow.state;
   assert.equal(web.engine.current.state.quests[0].done, true);
   assert.equal(confirmed.coins, 20);
   assert.equal(confirmed.coinTransactions.length, 1);
@@ -268,5 +275,19 @@ test('чек-лист: совместные отметки не платят а�
   assert.equal(confirmed.quests[0].rewardClaimed, true);
   assert.equal(confirmed.completed, 1);
   assert.equal(dropAcknowledgement, false, 'Ответ на успешное сохранение действительно был потерян');
-  assert.equal(completedWrites, 1);
+  assert.ok(firstConfirmed, 'Завершение уже было записано до повторного запроса');
+  assert.ok(saveAttempts >= 1); // Driver attempts are not monetary operations.
+  const proof = state => ({
+    coins: state.coins,
+    xp: state.xp,
+    completed: state.completed,
+    payments: state.coinTransactions,
+    taskEvents: state.events.filter(event => event.kind === 'quest' && event.sourceId === id),
+  });
+  assert.deepEqual(proof(confirmed), proof(firstConfirmed.state));
+  assert.equal(finalRow.revision - firstConfirmed.revision, replayCommits.length);
+  for (const [i, step] of replayCommits.entries()) {
+    assert.equal(step.revision, firstConfirmed.revision + i + 1);
+    assert.deepEqual(proof(step.state), proof(firstConfirmed.state), 'Повторный коммит не меняет награду или событие');
+  }
 });

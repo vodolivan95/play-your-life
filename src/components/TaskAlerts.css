@@ -1,69 +1,66 @@
 dialog.pyl-alarm {
   position: fixed; inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0;
-  margin: 0 auto; padding: 7px 10px 14px; box-sizing: border-box;
-  width: min(440px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  margin: 0 auto; padding: 12px clamp(12px,3vw,24px) 20px; box-sizing: border-box;
+  width: min(560px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
   max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  overflow: auto; overscroll-behavior: contain; color: #f7fbff;
-  background: linear-gradient(155deg,#152b4b,#09182f) !important; border: 1px solid #ffda7c !important;
+  overflow: auto; overscroll-behavior: contain; --ink:#f7fbff; --sub:#c0cde0; --gold:#ffda50; --blue:#15ceff; --surface:#10294d; --paper:#081c3b;
+  color:var(--ink);
+  background: linear-gradient(155deg,var(--surface),var(--paper)) !important; border: 2px solid #ffd04b !important;
   border-radius: 24px; box-shadow: 0 6px 26px #020e2366; text-align: left;
 }
 .pyl-alarm::backdrop { background: #020b2066; backdrop-filter: blur(3px); }
-.pyl-alarm header { display:flex; gap: 8px; align-items:center; padding-left: 9px; font-size: 15px; font-weight: 600; }
-.pyl-alarm header { color:#ffda7c; }
+.pyl-alarm header { display:flex; gap: 8px; align-items:center; padding-left: 0; font-size: 15px; font-weight: 600; }
+.pyl-alarm header { color:var(--gold); }
 .pyl-alarm header svg { flex: none; }
 .pyl-alarm button { display:flex; align-items:center; justify-content:center; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer; transition:transform .14s; }
 .pyl-alarm button:focus-visible { outline:2px solid #80d5ff; outline-offset: -2px; }
 .pyl-alarm button:active { transform:scale(.96); }
 .pyl-alarm header button { margin-left:auto; min-width:44px; min-height:44px; border-radius:50%; color:#a0b2ca; }
-.pyl-alarm .pyl-alarm-title { display:block; padding: 0 9px; text-align:left; font-size: clamp(21px,6.6vw,27px); line-height:1.2; font-weight:700; overflow-wrap:anywhere; max-height:26dvh; overflow-y:auto; }
+.pyl-alarm .pyl-alarm-title { display:block; padding: 0; text-align:left; font-size: clamp(21px,6.6vw,27px); line-height:1.2; font-weight:700; overflow-wrap:anywhere; max-height:32dvh; overflow-y:auto; }
 .pyl-alarm-count { overflow-wrap:anywhere; margin: 10px 0; color:#98c9f8; font-size:14px; }
 .pyl-alarm-actions, .pyl-alarm-delays { display:grid; gap:6px; grid-template-columns:repeat(3,minmax(0,1fr)); }
 .pyl-alarm-actions button, .pyl-alarm-delays button {
-  flex-direction:column; gap:4px; padding:7px 1px; border:1px solid #2e5075;
-  border-radius:18px; background:linear-gradient(#1c395e,#102442); min-height:92px;
+  flex-direction:row; gap:7px; padding:7px 1px; border:1.5px solid var(--blue);
+  border-radius:13px; background:var(--surface); min-height:46px;
   font-size:clamp(12px,3.55vw,15px); font-weight:650; line-height:1.15; overflow-wrap:anywhere;
 }
-.pyl-alarm-actions button:last-child { background:linear-gradient(145deg,#ffe38a,#efb34d); border-color:#ffe698; color:#0a1c37; }
+.pyl-alarm-actions button:last-child { background:linear-gradient(145deg,#ffdf40,#ffb600); border-color:#ffe698; color:#0a1c37; }
 .pyl-alarm-delays { grid-template-columns: repeat(4,minmax(0,1fr)); }
 .pyl-alarm-delays button { min-height:45px; border-radius:14px; }
-.pyl-alarm-delays button:first-child { grid-column:1/-1; background:transparent; color:#ffda7c; border:0; }
+.pyl-alarm-delays button:first-child { grid-column:1/-1; background:transparent; color:var(--gold); border:0; }
 @media (min-width: 760px) { dialog.pyl-alarm { margin-right:24px; bottom:24px; } }
 @media (prefers-reduced-motion:no-preference) {
   dialog.pyl-alarm[open] { animation: pyl-alarm-in .2s ease-out; }
   @keyframes pyl-alarm-in { from { opacity:0; transform:translateY(12px); } }
 }
-.pyl-alarm [role="alert"] { color:#ffda7c; font-size:14px; margin:4px 9px 14px; }
-.pyl-alarm-actions button svg { height:48px; }
-.pyl-alarm-actions button:not(:last-child) { background:linear-gradient(155deg,#284977,#112442 63%,#1d3962); border-color:#81b7f8bd; box-shadow:inset 0 2px 8px #cbebff38; }
+.pyl-alarm [role="alert"] { color:var(--gold); font-size:14px; margin:4px 9px 14px; }
 .pyl-alarm header .pyl-alarm-when { color:inherit; margin:0; gap:8px; border-radius:12px; text-align:left; font-size:clamp(13px,3.8vw,16px); }
-.pyl-alarm-when svg:last-child { color:#b0c5e1; }
-.pyl-alarm-notes { color:#c6d5ec; margin:9px 9px 0; font-size:15px; line-height:1.4; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; white-space:pre-line; overflow:hidden; }
+.pyl-alarm-when svg:last-child { color:var(--blue); }
+.pyl-alarm-notes { color:var(--sub); margin:6px 0 0; font-size:17px; line-height:1.4; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:9; white-space:pre-line; overflow:hidden; }
 
-.pyl-alarm-tags { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:12px 0 15px; }
-.pyl-alarm-tags > div {
-  --accent:#6cc4ff;
-  position:relative; padding:7px 6px 7px 37px; border-radius:14px; border:1px solid var(--accent);
-  display:flex; flex-direction:column; justify-content:center;
-  font-size:clamp(12px,3.35vw,14px); line-height:1.24; overflow-wrap:anywhere;
-  background:linear-gradient(155deg,#254f7d,#102947);
-  background:linear-gradient(155deg,color-mix(in srgb,var(--accent) 30%,#0d2243),color-mix(in srgb,var(--accent) 9%,#071632));
-  box-shadow:inset 0 2px 6px #cbebff27;
-}
-.pyl-alarm-tags > div:nth-child(3):last-child { grid-column:1/-1; }
-.pyl-alarm-tags dt { color:var(--accent); font-weight:600; font-size:.91em; }
-.pyl-alarm-tags dd { margin:2px 0 0; color:white; font-weight:650; }
-.pyl-alarm-tags :is(svg,i) { position:absolute; top:50%; transform:translateY(-50%); left:7px; font-size:20px; font-style:normal; }
-.pyl-alarm-tags .pyl-alarm-priority svg { fill:currentColor; }
-.pyl-alarm-tags > div:nth-child(4) svg { color:#b5a2ff; fill:#8874f7; }
 .pyl-alarm-more svg { margin-left:6px; }
 .pyl-alarm-more[aria-expanded=true] svg { transform:rotate(180deg); }
-@media (max-width:359px) {
-  .pyl-alarm-tags > div { padding-left:29px; }
-  .pyl-alarm-tags :is(svg,i) { width:18px; font-size:16px; left:5px; }
-}
-
 .pyl-alarm[open] { display:flex; flex-direction:column; }
 .pyl-alarm-content { overflow-y:auto; overscroll-behavior:contain; min-height:min(65px,18dvh); }
 .pyl-alarm header,.pyl-alarm-actions,.pyl-alarm-delays { flex:none; }
-.pyl-alarm .pyl-alarm-more { min-height:44px; padding:0 10px; color:#ffda7c; font-size:14px; font-weight:600; }
+.pyl-alarm .pyl-alarm-more { min-height:44px; padding:0 10px; color:var(--gold); font-size:14px; font-weight:600; }
 .pyl-alarm-notes[data-expanded=true] { display:block; overflow:visible; }
+:root[data-theme="light"] dialog.pyl-alarm {
+  --ink:#061938; --sub:#506075; --gold:#895608; --blue:#0289ce;
+  --surface:#e3f3ff; --paper:#fff; background:white !important;
+}
+.pyl-alarm-content { margin:5px 0 18px; }
+.pyl-alarm-tags { display:flex; flex-wrap:wrap; gap:9px; margin-top:14px; }
+.pyl-alarm-tags label {
+  --accent:var(--blue); position:relative; display:flex; align-items:center; gap:8px;
+  min-height:38px; padding:4px 13px; border-radius:12px; border:1.5px solid var(--accent);
+  background:color-mix(in srgb,var(--accent) 12%,var(--paper)); font-size:15px; font-weight:650;
+}
+.pyl-alarm-tags select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.pyl-alarm-tags label:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
+.pyl-alarm-priority svg { color:var(--accent); fill:var(--accent); }
+.pyl-alarm-project { margin-top:10px; font-size:14px; color:var(--sub); overflow-wrap:anywhere; }
+@media (max-width:480px) {
+  .pyl-alarm-actions button { flex-direction:column; gap:2px; }
+  .pyl-alarm-tags label { padding:4px 8px; font-size:13px; gap:5px; }
+}

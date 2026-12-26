@@ -16,16 +16,17 @@ import {
 import type { SharedHistory, SharedSpace, SharedTask } from '../sharedTasks';
 import './SharedTasksPanel.css';
 
-type Props = { database: Firestore; userId: string; userName: string };
+type Props = { database: Firestore; userId: string; userName: string; savedId?: string; onLink: (id: string) => void };
 
-export default function SharedTasksPanel({ database, userId, userName }: Props) {
-  const [spaceId, setSpaceId] = useState(() => readSharedSpaceId(localStorage, userId));
+export default function SharedTasksPanel({ database, userId, userName, savedId, onLink }: Props) {
+  const spaceId = savedId ?? readSharedSpaceId(localStorage, userId);
   const [space, setSpace] = useState<SharedSpace | null>(null);
   const [tasks, setTasks] = useState<SharedTask[]>([]);
   const [history, setHistory] = useState<SharedHistory[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [projectName, setProjectName] = useState('Наши совместные задачи');
+  const [myCode, setMyCode] = useState('');
+  const [loaded, setLoaded] = useState(false);
   const [invite, setInvite] = useState('');
   const [taskName, setTaskName] = useState('');
   const [comment, setComment] = useState<Record<string, string>>({});
@@ -34,7 +35,7 @@ export default function SharedTasksPanel({ database, userId, userName }: Props) 
     if (!spaceId) return;
     const fail = (error: Error) => setMessage(error.message || 'Не удалось синхронизировать общие задачи.');
     const unsubSpace = subscribeSharedSpace(database, spaceId, setSpace, fail);
-    const unsubTasks = subscribeSharedTasks(database, spaceId, setTasks, fail);
+    const unsubTasks = subscribeSharedTasks(database, spaceId, list => { setTasks(list); setLoaded(true); }, fail);
     const unsubHistory = subscribeSharedHistory(database, spaceId, setHistory, fail);
     return () => { unsubSpace(); unsubTasks(); unsubHistory(); };
   }, [database, spaceId]);
@@ -43,25 +44,33 @@ export default function SharedTasksPanel({ database, userId, userName }: Props) 
     try { await action(); setMessage(success); } catch (error) { setMessage(error instanceof Error ? error.message : 'Не удалось выполнить действие.'); }
     finally { setBusy(false); }
   }
-  function remember(id: string) { rememberSharedSpaceId(localStorage, userId, id); setSpaceId(id); }
+  function remember(id: string) { rememberSharedSpaceId(localStorage, userId, id); onLink(id); }
   return (
     <section className="panel shared-tasks-panel" aria-label="Совместные задачи">
       <div className="shared-tasks-heading">
-        <div><span className="profile-section-label">Совместный проект</span><h2>Совместные задачи</h2></div>
+        <div><span className="profile-section-label">Сфера для двоих</span><h2>Совместные задачи</h2></div>
         {space && <span className="shared-status">{space.memberIds.length}/2 участника</span>}
       </div>
-      <p className="shared-tasks-note">Только этот проект синхронизируется с другим пользователем. Остальные сферы, проекты и личные задачи приватны.</p>
-      {!spaceId && <div className="shared-setup">
-        <label>Название проекта<input value={projectName} maxLength={120} onChange={event => setProjectName(event.target.value)} /></label>
-        <button type="button" className="primary-button" disabled={busy} onClick={() => void run(async () => remember(await createSharedSpace(database, userId, projectName, userName)), 'Проект создан. Теперь пригласи второго участника.')}>Создать общий проект</button>
-        <div className="shared-divider">или</div>
-        <label>Код приглашения<input value={invite} maxLength={10} onChange={event => setInvite(event.target.value.toUpperCase())} /></label>
-        <button type="button" className="secondary-button" disabled={busy || invite.length !== 10} onClick={() => void run(async () => remember(await acceptSharedInvite(database, invite, userId, userName)), 'Ты подключён к общему проекту.')}>Принять приглашение</button>
+      <p className="shared-tasks-note">Задачи из этого списка видны обоим участникам в сфере «Совместные задачи». Личные задачи, проекты и остальные сферы доступны только тебе.</p>
+      {space && <div className="shared-members">{space.memberIds.map(id => <span key={id}>{space.members[id]?.name || 'Участник'}{id === space.ownerId ? ' · владелец' : ''}</span>)}</div>}
+      {(!spaceId || space?.memberIds.length === 1) && <div className="shared-setup">
+        <button type="button" className="primary-button" disabled={busy} onClick={() => void run(async () => {
+          const id = spaceId ?? await createSharedSpace(database, userId, 'Совместные задачи', userName);
+          remember(id);
+          setMyCode(await createSharedInvite(database, id, userId));
+        }, 'Код действует 7 дней. Передай его только второму участнику.')}>Создать код приглашения</button>
+        {myCode && <p className="shared-invite">Твой код <strong>{myCode}</strong></p>}
+        {(!spaceId || (loaded && !tasks.length)) && <>
+          <div className="shared-divider">или</div>
+          <label>Код другого пользователя<input value={invite} autoComplete="off" spellCheck={false} maxLength={10} onChange={event => setInvite(event.target.value.trim().toUpperCase())} /></label>
+          <button type="button" className="secondary-button" disabled={busy || invite.length !== 10} onClick={() => void run(async () => {
+            const id = await acceptSharedInvite(database, invite, userId, userName);
+            setSpace(null); setTasks([]); setHistory([]); setMyCode(''); setInvite('');
+            remember(id);
+          }, 'Совместная сфера подключена.')}>Принять приглашение</button>
+        </>}
       </div>}
       {space && <>
-        <div className="shared-members">{space.memberIds.map(id => <span key={id}>{space.members[id]?.name || 'Участник'}{id === space.ownerId ? ' · владелец' : ''}</span>)}</div>
-        {space.memberIds.length < 2 && <button type="button" className="secondary-button" disabled={busy} onClick={() => void run(async () => setInvite(await createSharedInvite(database, space.id, userId)), 'Код приглашения создан на 7 дней.')}>Создать код приглашения</button>}
-        {invite && <p className="shared-invite" role="status">Код: <strong>{invite}</strong> · передай его второму пользователю</p>}
         <div className="shared-new-task"><input aria-label="Название общей задачи" placeholder="Новая общая задача" value={taskName} maxLength={120} onChange={event => setTaskName(event.target.value)} /><button type="button" className="primary-button" disabled={busy || !taskName.trim()} onClick={() => void run(async () => { await createSharedTask(database, space.id, userId, taskName); setTaskName(''); }, 'Задача добавлена.')}>Добавить</button></div>
         <div className="shared-task-list">{tasks.filter(task => !task.archived).map(task => <article className={task.done ? 'shared-task is-done' : 'shared-task'} key={task.id}>
           <label><input type="checkbox" checked={task.done} disabled={busy} onChange={() => void run(() => updateSharedTask(database, space.id, userId, task, { done: !task.done, completedAt: !task.done ? new Date().toISOString() : undefined }, task.done ? 'Снята отметка выполнения' : 'Задача выполнена'), 'Изменение синхронизировано.')} /><strong>{task.name}</strong></label>

@@ -10,13 +10,13 @@ import './AllNotes.css';
 const SphereNotes = lazy(() => import('./SphereNotes'));
 
 type SphereInfo = { id: string; name: string; icon: string; color?: string };
-type Props = { ownerId: string; author: string; spheres: SphereInfo[]; notify: (message: string) => void };
+type Props = { initialNote?: { sphere: string; note: string } | null; ownerId: string; author: string; spheres: SphereInfo[]; notify: (message: string) => void };
 
 const short = (iso: string) => new Date(iso).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Раздел меню «Заметки»: все заметки всех сфер, сгруппированные по сферам. Редактирование — в заметках сферы. */
-export default function AllNotes({ ownerId, author, spheres, notify }: Props) {
-  const [open, setOpen] = useState<{ sphere: string; note: string | null } | null>(null);
+export default function AllNotes({ initialNote = null, ownerId, author, spheres, notify }: Props) {
+  const [open, setOpen] = useState<{ sphere: string; note: string | null } | null>(initialNote);
   if (open) {
     const sphere = spheres.find((s) => s.id === open.sphere);
     return (

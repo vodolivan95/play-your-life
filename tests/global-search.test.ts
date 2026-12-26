@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState } from '../src/game.ts';
 import type { Goal, Quest } from '../src/game.ts';
-import { searchEverything } from '../src/globalSearch.ts';
+import { searchEverything, searchDocuments } from '../src/globalSearch.ts';
 
 function withQuest(overrides: Partial<Quest> = {}): Quest {
   return {
@@ -105,4 +105,18 @@ test('находит задачу по заметке, метке и идент�
   assert.equal(searchEverything(state, 'краску')[0]?.id, 'q1');
   assert.equal(searchEverything(state, 'ремонт')[0]?.id, 'q1');
   assert.equal(searchEverything(state, 'tick-42')[0]?.id, 'q1');
+});
+
+test('поиск по личным статьям и заметкам пропускает архив и чужие записи', () => {
+  const page = { id: 'a', title: 'Книга', spaceId: 's', parentId: null, html: '<b>КаниКулы</b>', tags: ['чтение'] };
+  const note = { id: 'n', title: 'Планы', sphereId: 'sport', html: '<p>Каникулы</p>' };
+  const records = new Map([
+    ['pyl-knowledge-v1:u', JSON.stringify({ spaces: [{ id: 's', name: 'Библиотека' }], articles: [page, { ...page, id: 'b', archivedAt: '2026-01-01' }] })],
+    ['pyl-sphere-notes-v1:u', JSON.stringify({ notes: [note, { ...note, id: 'm', archived: true }] })],
+  ]);
+  const storage = { getItem: (key: string) => records.get(key) ?? null };
+  const docs = searchDocuments(storage, 'u');
+  assert.deepEqual(searchEverything(initialState(), 'каникулы', 8, docs).map(r => r.id), ['a', 'n']);
+  assert.equal(searchEverything(initialState(), 'чтение', 8, docs)[0].id, 'a');
+  assert.deepEqual(searchDocuments(storage, 'other'), []);
 });

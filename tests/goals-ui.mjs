@@ -178,7 +178,7 @@ try {
       assert.equal(await stats.locator('details[open] .gl-tile').count(), 3);
       await stats.locator('summary').click();
       const sphereFilters = page.locator('.gl-chips');
-      assert.equal(await sphereFilters.locator('button .gl-chip-icon').count(), 3);
+      assert.equal(await sphereFilters.locator('button .gl-chip-icon').count(), 13);
       await sphereFilters.getByRole('button', { name: 'Спорт', exact: true }).click();
       assert.deepEqual(await cards.allTextContents(), ['Сохранённые 68 процентов']);
       await sphereFilters.getByRole('button', { name: 'Все сферы', exact: true }).click();

@@ -68,3 +68,15 @@ test('незнакомые будущие поля сохраняются в а�
   assert.equal(Object.hasOwn(accountSmartFilters(filters, true), 'futureFlag'), false);
   assert.equal(Object.hasOwn(accountSmartFilters(filters, true), 'flat'), false);
 });
+
+test('несовместимые данные списка не отвергают резервную копию аккаунта и не портят очередь задач', () => {
+  const malformed = { unsupported: true };
+  const expected = newAccountGame('Локальные задачи');
+  const raw = { ...expected, accountSmartListsV1: malformed } as unknown as typeof expected;
+  const decoded = restoreBackup(backupText(raw));
+  assert.deepEqual(decoded.accountSmartListsV1, malformed);
+  assert.deepEqual(decoded.quests, expected.quests);
+  assert.deepEqual(pendingAccountRecords(decoded, expected), []);
+  assert.equal(saveAccountSmartList(decoded, { id: 'list', name: 'Неделя', filters: accountSmartFilters(initialList, false) }, false), decoded);
+  assert.equal(removeAccountSmartList(decoded, 'list'), decoded);
+});

@@ -48,9 +48,8 @@ const SAVE_RETRY_MIN_MS = 1500;
 const SAVE_RETRY_MAX_MS = 30000;
 
 function isTemporarySaveError(error: unknown) {
-  const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
-  if (code) return ['unavailable', 'deadline-exceeded', 'aborted', 'internal'].includes(code);
-  return error instanceof TypeError && /failed to fetch|network(?: request)? (?:error|failed)|load failed/i.test(error.message);
+  const code = (error as { code?: string } | null)?.code;
+  return !!code && ['unavailable', 'deadline-exceeded', 'aborted', 'internal'].includes(code);
 }
 /** Сколько отпечатков «наших» версий хранить в черновике. */
 const SENT_LIMIT = 24;

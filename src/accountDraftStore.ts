@@ -3,6 +3,7 @@ export interface AccountDraftStore {
   read(prefix: string): Promise<Array<{ key: string; raw: string }>>;
   put(key: string, raw: string): Promise<void>;
   removeIfUnchanged(key: string, raw: string): Promise<void>;
+  retireIfUnchanged(key: string, raw: string, retired: string): Promise<void>;
 }
 
 export function indexedAccountDraftStore(factory: IDBFactory): AccountDraftStore {
@@ -75,6 +76,12 @@ export function indexedAccountDraftStore(factory: IDBFactory): AccountDraftStore
     },
     put(key, raw) {
       return transaction('readwrite', undefined, (store) => { store.put(raw, key); });
+    },
+    retireIfUnchanged(key, raw, retired) {
+      return transaction('readwrite', undefined, (store) => {
+        const request = store.get(key);
+        request.onsuccess = () => { if (request.result === raw) store.put(retired, key); };
+      });
     },
     removeIfUnchanged(key, raw) {
       return transaction('readwrite', undefined, (store) => {

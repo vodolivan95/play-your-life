@@ -44,6 +44,13 @@ export type SaveSnapshot = {
 const DEBOUNCE_MS = 650;
 /** Как долго можно откладывать отправку при непрерывных правках. */
 const MAX_WAIT_MS = 5000;
+const SAVE_RETRY_MIN_MS = 1500;
+const SAVE_RETRY_MAX_MS = 30000;
+
+function isTemporarySaveError(error: unknown) {
+  const code = (error as { code?: string } | null)?.code;
+  return !!code && ['unavailable', 'deadline-exceeded', 'aborted', 'internal'].includes(code);
+}
 /** Сколько отпечатков «наших» версий хранить в черновике. */
 const SENT_LIMIT = 24;
 /** Сколько раз подряд можно пересесть на новую версию облака, если там лежит наша же запись. */
@@ -95,8 +102,12 @@ export class AccountSave {
   /** Часы черновиков: только растут, даже если системное время сдвинули назад или две правки в одну миллисекунду. */
   private clock = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private retryDelay = SAVE_RETRY_MIN_MS;
   private active = true;
   private inFlight: Promise<void> | null = null;
+  private readInFlight: Promise<void> | null = null;
+  private readQueued = false;
   private snapshot: SaveSnapshot = {
     state: null,
     status: 'loading',
@@ -459,25 +470,43 @@ export class AccountSave {
     this.emit({ state, status: 'pending', message: 'Сохраняем изменения…' });
     this.persistDraft();
     clearTimeout(this.timer);
+    if (this.retryTimer !== undefined) return;
     const wait = Math.max(
       0,
       Math.min(DEBOUNCE_MS, this.firstDirtyAt + MAX_WAIT_MS - Date.now()),
     );
     this.timer = setTimeout(() => void this.flush(), wait);
   }
-  async refresh() {
-    if (
-      !this.active ||
-      this.dirty ||
-      this.inFlight ||
-      this.snapshot.status === 'conflict' ||
-      !this.snapshot.state
-    )
-      return;
+  private canRefresh() {
+    return this.active && !this.dirty && !this.inFlight && this.snapshot.status !== 'conflict' && !!this.snapshot.state;
+  }
+  refresh(): Promise<void> {
+    if (!this.canRefresh()) return Promise.resolve();
+    if (this.readInFlight) {
+      this.readQueued = true;
+      return this.readInFlight;
+    }
+    const read = async () => {
+      try {
+        do {
+          this.readQueued = false;
+          await this.readRemote();
+        } while (this.readQueued && this.canRefresh());
+      } finally {
+        // Освобождаем слот в том же микрозадании, которое проверяет очередь.
+        this.readInFlight = null;
+      }
+    };
+    this.readInFlight = read();
+    return this.readInFlight;
+  }
+  private async readRemote() {
+    const requestedRevision = this.revision;
     try {
       const row = await this.driver.load();
-      if (!this.active || this.dirty || this.inFlight) return;
+      if (!this.canRefresh()) return;
       if (!row) {
+        if (this.revision !== requestedRevision) return;
         this.emit({
           status: 'error',
           message:
@@ -486,6 +515,7 @@ export class AccountSave {
         return;
       }
       if (row.revision < this.revision) {
+        if (this.revision !== requestedRevision) return;
         this.emit({ status: 'error', message: 'В облаке более старая версия. Скачайте копию с устройства.' });
         return;
       }
@@ -498,9 +528,23 @@ export class AccountSave {
         });
       } else this.emit({ status: 'saved', message: SAVED_TEXT });
     } catch (error) {
-      if (this.active && !this.dirty && !this.inFlight)
+      if (this.canRefresh() && this.revision === requestedRevision)
         this.emit({ status: 'offline', message: saveError(error, false) });
     }
+  }
+  private cancelRetry() {
+    clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+  }
+  private scheduleRetry(error: unknown) {
+    if (!this.active || !this.dirty || !isTemporarySaveError(error) || globalThis.navigator?.onLine === false) return 0;
+    const delay = this.retryDelay;
+    this.retryDelay = Math.min(delay * 2, SAVE_RETRY_MAX_MS);
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined;
+      if (globalThis.navigator?.onLine !== false) void this.flush();
+    }, delay);
+    return delay;
   }
   flush(): Promise<void> {
     clearTimeout(this.timer);
@@ -508,6 +552,7 @@ export class AccountSave {
     if (!this.active || this.snapshot.status === 'conflict')
       return Promise.resolve();
     if (!this.dirty) return this.refresh();
+    this.cancelRetry();
     this.inFlight = this.run().finally(() => {
       this.inFlight = null;
     });
@@ -518,6 +563,7 @@ export class AccountSave {
     if (this.inFlight) return this.inFlight;
     if (!this.pendingRecords.some(entry => entry.collection === record.collection && entry.id === record.id)) return Promise.resolve();
     clearTimeout(this.timer);
+    this.cancelRetry();
     this.inFlight = this.run(record).finally(() => { this.inFlight = null; });
     return this.inFlight;
   }
@@ -536,6 +582,7 @@ export class AccountSave {
     this.adopt(row);
     if (edit === this.edit) {
       this.dirty = false;
+      this.retryDelay = SAVE_RETRY_MIN_MS;
       this.finishDraft(row.state);
       this.emit({ status: 'saved', message: SAVED_TEXT, remote: null });
     } else this.persistDraft();
@@ -619,7 +666,10 @@ export class AccountSave {
       } catch (error) {
         if (this.active) {
           this.persistDraft();
-          this.emit({ status: 'offline', message: saveError(error, this.dirty) });
+          // При ручной отправке одной записи не расширяем повтор на всю очередь.
+          const retry = record ? 0 : this.scheduleRetry(error);
+          const message = saveError(error, this.dirty);
+          this.emit({ status: 'offline', message: retry ? `${message} Повторим автоматически.` : message });
         }
         return;
       }
@@ -684,6 +734,7 @@ export class AccountSave {
   dispose() {
     this.active = false;
     clearTimeout(this.timer);
+    this.cancelRetry();
     this.listeners.clear();
   }
 }

@@ -306,6 +306,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
     );
     const timer = setInterval(sync, 60000);
     window.addEventListener('online', sync);
+    window.addEventListener('focus', sync);
     window.addEventListener('pyl-app-resume', sync);
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', visibility);
@@ -313,6 +314,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
       live();
       clearInterval(timer);
       window.removeEventListener('online', sync);
+      window.removeEventListener('focus', sync);
       window.removeEventListener('pyl-app-resume', sync);
       window.removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', visibility);

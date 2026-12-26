@@ -2,6 +2,7 @@ import { startFocus, pauseFocus, resumeFocus, finishFocus, focusRecords } from '
 import { mergeStates } from '../src/stateMerge.ts';
 import assert from "node:assert/strict";
 import { firebaseSave } from "../src/firebaseSave.ts";
+import { compareAndSetTaskMetadata } from "../src/firebaseTaskMetadataCas.ts";
 import { completeQuest, reopenQuest } from "../src/game.ts";
 import { test, after, beforeEach } from "node:test";
 import { readFileSync } from "node:fs";
@@ -708,4 +709,28 @@ test('только проект «Совместные задачи» досту
   const history = await getDocs(collection(aliceDb, 'sharedSpaces', spaceId, 'history'));
   assert.equal(history.size, 2);
   await assertFails(deleteDoc(doc(aliceDb, 'sharedSpaces', spaceId, 'history', history.docs[0].id)));
+});
+
+test("ограниченный CAS обновляет только выбранную заметку и не трогает награды/архив", async () => {
+  const db = env.authenticatedContext("alice").firestore(), ref = doc(db,"players","alice");
+  const driver = firebaseSave(db,"alice");
+  const game = saveCustomQuest(newAccountGame("Алиса"), { name:"Проверка", sphere:"health", difficulty:"Medium", rewardCoins:0 }, "alice");
+  const created = await driver.create(game);
+  const docBefore = (await getDoc(ref)).data();
+  assert.ok(docBefore.economyRecords);
+  const task = created.state.quests[0];
+  const edit = { id:task.id, field:"notes", from:null, to:"Новая заметка" };
+  assert.equal(await compareAndSetTaskMetadata(db,"alice",{revision:created.revision,changes:[edit]}),created.revision+1);
+  assert.equal(await compareAndSetTaskMetadata(db,"alice",{revision:created.revision,changes:[edit]}),null);
+  const docAfter = (await getDoc(ref)).data();
+  assert.deepEqual(docAfter.economyRecords,docBefore.economyRecords);
+  assert.deepEqual(docAfter.recordChanges,[]);
+  assert.deepEqual({...docAfter.state,quests:docBefore.state.quests},docBefore.state);
+  assert.deepEqual(docAfter.state.quests[0],{...docBefore.state.quests[0],notes:edit.to});
+  assert.equal(await compareAndSetTaskMetadata(db,"alice",{revision:docAfter.revision,changes:[{...edit,from:"устаревшее",to:"Ошибка"}]}),null);
+  assert.equal(await compareAndSetTaskMetadata(db,"alice",{revision:docAfter.revision,changes:[{...edit,field:"rewardCoins",from:0,to:10}]}),null);
+  await assertFails(compareAndSetTaskMetadata(env.authenticatedContext("bob").firestore(),"alice",{revision:docAfter.revision,changes:[edit]}));
+  const readBack = await driver.load(true);
+  assert.equal(readBack.revision,docAfter.revision);
+  assert.equal(readBack.state.quests[0].notes,edit.to);
 });

@@ -77,7 +77,7 @@ import TickTickConnection from './components/TickTickConnection';
 import TickTickInboxDialog from './components/TickTickInboxDialog';
 import { TickTickContext, TickTickHabitsContext } from './tickTickContext';
 import useTickTickHabits from './useTickTickHabits';
-import { openTaskCount, questsForCalendarDay } from './tasksCalendar';
+import { questsForCalendarDay } from './tasksCalendar';
 import {
   achievements,
   completeQuest,
@@ -356,8 +356,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     setFocusedGoalId(id); setGoalLocation(id ? { goalId: id } : null);
     window.location.hash = id ? goalRoute(id) : 'goals';
   }
+  const [documentHit, setDocumentHit] = useState<SearchResult>();
   function openSearchResult(result: SearchResult) {
     switch (result.kind) {
+      case 'article':
+      case 'note':
+        navigate(result.kind === 'article' ? 'knowledge' : 'notes');
+        setDocumentHit(result);
+        return;
       case 'task':
         setPendingTask(result.id);
         navigate('tasks');
@@ -404,6 +410,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     else if (location.hash.startsWith('#our/')) window.history.pushState(null, '', location.pathname + location.search + (id === 'profile' ? '#profile' : id === 'city' ? '#city' : ''));
     else if (id === 'profile') window.history.pushState(null, '', location.pathname + location.search + '#profile');
     else if (readGoalRoute() || readTaskRoute() || location.hash === '#goals' || location.hash === '#profile' || location.hash === '#focus' || location.hash.startsWith('#ticktick=')) window.history.pushState(null, '', location.pathname + location.search + (id === 'city' ? '#city' : ''));
+    setDocumentHit(undefined);
     setGoalLocation(null);
     setPage(id);
     setPendingHabit(undefined);
@@ -552,7 +559,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       </div>
     );
   }
-  const taskBadge = openTaskCount(state.quests) + tickTick.incoming.length;
   const [shortLandscape, setShortLandscape] = useState(() => window.matchMedia(compactLandscape).matches);
   useEffect(() => {
     const query = window.matchMedia(compactLandscape);
@@ -573,9 +579,9 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       <div
         className={`app-shell pyl-shell app-page-${page} ${modal === 'quest' ? 'quest-dialog-open' : ''}`}
       >
-        <AppSidebar owner={owner} page={page} state={state} questCount={taskBadge} onNavigate={navigate} onMode={switchMode} />
+        <AppSidebar owner={owner} page={page} state={state} questCount={todayTaskCount} onNavigate={navigate} onMode={switchMode} />
         <div className="main-wrap">
-          <header className="topbar"><DashboardHeader state={state} weatherPlace={weatherBelowGreeting ? false : weatherPlace} accountStatus={accountStatus ?? (userId ? undefined : 'На устройстве')} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
+          <header className="topbar"><DashboardHeader ownerId={userId ?? 'local'} state={state} weatherPlace={weatherBelowGreeting ? false : weatherPlace} accountStatus={accountStatus ?? (userId ? undefined : 'На устройстве')} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
           <main
             ref={mainRef}
             className={`screen-${page} ${sphere ? 'screen-sphere-detail' : ''}`}
@@ -778,12 +784,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             {page === 'future' && <FutureVision state={state} />}
             {page === 'notes' && (
               <Suspense fallback={<p role="status">Загружаем заметки…</p>}>
-                <AllNotes ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} spheres={spheres} notify={notify} />
+                <AllNotes key={documentHit?.id} initialNote={documentHit?.kind === 'note' && documentHit.sphereId ? { sphere: documentHit.sphereId, note: documentHit.id } : null} ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} spheres={spheres} notify={notify} />
               </Suspense>
             )}
             {page === 'knowledge' && (
               <Suspense fallback={<p role="status">Загружаем базу знаний…</p>}>
-                <KnowledgeBase ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} photo={state.profile.photo} spheres={spheres} start="spaces" notify={notify} />
+                <KnowledgeBase ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} photo={state.profile.photo} spheres={spheres} start="spaces" key={documentHit?.id} articleId={documentHit?.kind === 'article' ? documentHit.id : undefined} notify={notify} />
               </Suspense>
             )}
             {page === 'statistics' && (
@@ -935,8 +941,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                               <button key={id} className="profile-quick-tile" onClick={() => navigate(n.id)}>
                                 <Icon name={n.icon} />
                                 <span>{n.label}</span>
-                                {id === 'tasks' && taskBadge > 0 && (
-                                  <span className="profile-quick-badge">{taskBadge}</span>
+                                {id === 'tasks' && todayTaskCount > 0 && (
+                                  <span className="profile-quick-badge">{todayTaskCount}</span>
                                 )}
                               </button>
                             );

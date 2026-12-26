@@ -113,14 +113,15 @@ function TreeItem({ kb, article, depth, currentId, open, onToggle, onOpen, onAdd
   );
 }
 
-type Props = { ownerId: string; author: string; photo?: string; spheres: SphereLike[]; sphereId?: string; notify: (message: string) => void; /** С чего открыть раздел: страница пространства (вкладка сферы) или список пространств (пункт меню). */ start?: 'home' | 'spaces'; /** Фото сфер для карточек пространств. */ covers?: Record<string, string> };
+type Props = { articleId?: string; ownerId: string; author: string; photo?: string; spheres: SphereLike[]; sphereId?: string; notify: (message: string) => void; /** С чего открыть раздел: страница пространства (вкладка сферы) или список пространств (пункт меню). */ start?: 'home' | 'spaces'; /** Фото сфер для карточек пространств. */ covers?: Record<string, string> };
 
 /** База знаний: пространства по сферам жизни, дерево статей и редактор — по образцу Teamly. */
-export default function KnowledgeBase({ ownerId, author, photo, spheres, sphereId, notify, start = 'home', covers = {} }: Props) {
+export default function KnowledgeBase({ articleId, ownerId, author, photo, spheres, sphereId, notify, start = 'home', covers = {} }: Props) {
   const parse = useCallback((raw: string | null) => parseKnowledgeBase(raw, spheres), [spheres]);
   const { doc: kb, update, error, savedAt } = useStoredDoc<KbData>(kbStorageKey(ownerId), parse);
-  const [spaceId, setSpaceId] = useState(() => spaceOfSphere(kb, sphereId ?? '')?.id ?? kb.spaces[0]?.id ?? '');
-  const [view, setView] = useState<View>({ k: start });
+  const initial = articleId ? kb.articles.find(a => a.id === articleId && isAlive(a)) : undefined;
+  const [spaceId, setSpaceId] = useState(() => initial?.spaceId ?? spaceOfSphere(kb, sphereId ?? '')?.id ?? kb.spaces[0]?.id ?? '');
+  const [view, setView] = useState<View>(initial ? { k: 'page', id: initial.id } : { k: start });
   const importInput = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
   const [rail, setRail] = useState<Rail>(null);
@@ -128,7 +129,7 @@ export default function KnowledgeBase({ ownerId, author, photo, spheres, sphereI
   const [menu, setMenu] = useState<'' | 'page' | 'space'>('');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => !!initial && window.matchMedia('(max-width: 760px)').matches);
   const [linksOpen, setLinksOpen] = useState(true);
   const [createIn, setCreateIn] = useState<string | null>(null);
   const [draft, setDraft] = useState({ a: '', b: '' });

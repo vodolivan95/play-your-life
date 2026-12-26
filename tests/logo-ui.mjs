@@ -177,7 +177,7 @@ try {
       await more.click();
       const sheet = await page.locator('.pyl-more').boundingBox();
       assert.ok(sheet && sheet.y >= safeArea.top && sheet.y + sheet.height <= cells[0].top, 'Шторка открывается между системной строкой и нижним меню');
-      assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 11);
+      assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 12);
       for (const [name, id] of [['Привычки', 'quests'], ['Сферы жизни', 'spheres'], ['Ключевые итоги', 'statistics'], ['База знаний', 'knowledge'], ['Город', 'city']]) {
         await page.locator('.pyl-more').getByRole('button', { name, exact:true }).click();
         await page.locator(`main.screen-${id}`).waitFor();

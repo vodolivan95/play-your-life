@@ -110,14 +110,14 @@ try {
     assert.equal(await homeToday.locator(".quest-row").filter({ hasText: /вчера|завтра|без даты/ }).count(), 0);
     const openTotal = await page.evaluate(() => JSON.parse(localStorage.getItem("play-your-life-v1")).quests.filter((q) => !q.done && !q.wontDo && !q.planning?.archivedAt).length);
     assert.ok(openTotal >= 4);
-    assert.equal(await page.locator(".pyl-nav-count").textContent(), String(openTotal), "счётчик меню показывает все открытые задачи, а не только на сегодня (0.89.14)");
+    assert.equal(await page.locator(".pyl-nav-count").textContent(), "1", "счётчик меню показывает задачи на сегодня");
     assert.equal(await page.locator(".dashboard-notifications summary span").textContent(), "1", "счётчик уведомлений не включает просрочку или задачи без даты");
     await openTasks(page, mobile);
     const taskModes = page.locator(".pyl-quest-modes");
     const taskLists = taskModes.getByRole("group", { name: "Списки задач" });
     const presentations = taskModes.getByRole("group", { name: "Представление" });
     assert.equal(await taskLists.getByRole("button").count(), 3);
-    assert.equal(await presentations.getByRole("button").count(), 3);
+    assert.equal(await presentations.getByRole("button").count(), 2);
     assert.equal(await taskLists.getByRole("button", { name: "Мой план", exact: true }).count(), 1);
     const todayTab = page.locator(".pyl-quest-modes").getByRole("button", { name: /Задачи на сегодня/ });
     await todayTab.click();

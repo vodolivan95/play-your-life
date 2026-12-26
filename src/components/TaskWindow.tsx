@@ -14,6 +14,7 @@ import { difficulties, spheres } from "../game";
 import type { GameState, Quest, TaskLabel } from "../game";
 import { localFingerprint } from "../ticktick";
 import { TickTickContext } from "../tickTickContext";
+import { matchesTaskStatus } from "../taskSummary";
 import { taskRoute } from "../taskRoutes";
 import { addDays, weekdayOf } from '../habitsView';
 import { dependencyBlockers } from '../taskDependencies';
@@ -940,13 +941,7 @@ function TaskWindowContent({
                   Выполнена
                 </option>
               </select>
-              {!task.done &&
-                task.dueAt &&
-                Date.parse(
-                  task.dueAt.length === 10
-                    ? task.dueAt + "T23:59:59"
-                    : task.dueAt,
-                ) < Date.now() && (
+              {matchesTaskStatus(task, "overdue", today) && (
                   <small className="twin-overdue">Просрочена</small>
                 )}
             </span>

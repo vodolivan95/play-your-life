@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useDeviceSetting } from './useDeviceSetting';
 import { spheres, type Quest } from '../game';
+import { matchesTaskStatus, taskOverdueDay } from '../taskSummary';
 import { formatFocus } from '../focusCore';
-import { addDays, calendarItem, calendarSegmentsForDay, parseDay, type CalendarItem } from '../tasksCalendar';
+import { addDays, calendarDay, calendarSegmentsForDay, parseDay, type CalendarItem } from '../tasksCalendar';
 import {
   agendaDefaults, availability, backlog, clockText, emptySearch, endDay, isAgendaSettings, isSavedSearch, priority, priorityNames, startDay,
   type AgendaContext, type AgendaSettings, type CalendarSearch,
@@ -111,6 +112,8 @@ function Plan({all,quests,day,now,today,settings:s,save,open,edit,schedule,creat
   const valid = isAgendaSettings({...s,start,end});
   const {gaps,conflicts,busy} = availability(all,day,s,today,now);
   const tasks = backlog(quests,today,late,query);
+  const undatedCount = quests.filter(q => matchesTaskStatus(q, "undated", today)).length;
+  const overdueCount = quests.filter(q => matchesTaskStatus(q, "overdue", today)).length;
   const match = (q:Quest) => q.estimateMinutes && gaps.find(g=>g.end-g.start>=q.estimateMinutes!);
   const shown = tasks.filter(q=>!valid || !fit || match(q));
   return <>
@@ -149,19 +152,23 @@ function Plan({all,quests,day,now,today,settings:s,save,open,edit,schedule,creat
       {gaps.length>0 && <small>Нажмите на промежуток для новой задачи на {s.gap} мин.</small>}
     </>}
     <div className="ct-tabs">
-      <button type="button" aria-pressed={!late} onClick={()=>{setLate(false);setLimit(6);}}>Без даты</button>
-      <button type="button" aria-pressed={late} onClick={()=>{setLate(true);setFit(false);setLimit(6);}}>Просрочены</button>
+      <button type="button" aria-pressed={!late} aria-label="Не запланировано" onClick={()=>{setLate(false);setLimit(6);}}>Не запланировано <b>{undatedCount}</b></button>
+      <button type="button" aria-pressed={late} aria-label="Просрочено" onClick={()=>{setLate(true);setFit(false);setLimit(6);}}>Просрочено <b>{overdueCount}</b></button>
     </div>
     <input aria-label="Найти дело для планирования" type="search" placeholder="Поиск среди дел" value={query} onChange={e=>setQuery(e.target.value)}/>
     {!late && valid && <label className="ct-check"><input type="checkbox" checked={fit} onChange={()=>setFit(!fit)}/>Оценка помещается в свободное время</label>}
-    {late && <small>Переносится срок вместе с началом интервала. Время сохраняется.</small>}
+    {late && <small>Для просроченного дедлайна откройте настройки задачи. Без отдельного дедлайна переносится дата расписания, время сохраняется.</small>}
     <div className="ct-rows">{shown.slice(0,limit).map(q=>{
       const slot = !late && valid && match(q);
+      const deadline = calendarDay(q.deadlineAt);
+      const editDeadline = late && !!deadline && deadline < today;
       return <div key={q.id}>
-        <button type="button" onClick={()=>edit(q)}>{q.name}<small>{priorityNames[priority(q)]}{q.estimateMinutes ? ' · '+formatFocus(q.estimateMinutes*60) : ''}{late && ' · '+caption(calendarItem(q)!.day)}</small></button>
+        <button type="button" onClick={()=>edit(q)}>{q.name}<small>{priorityNames[priority(q)]}{q.estimateMinutes ? ' · '+formatFocus(q.estimateMinutes*60) : ''}{late && ' · '+caption(taskOverdueDay(q)!)}</small></button>
         <span>
           {slot && <button type="button" aria-label={'В свободное время · '+q.name} onClick={()=>schedule?.(q,day,clockText(slot.start),clockText(slot.start+q.estimateMinutes!))}>{clockText(slot.start)} – {clockText(slot.start+q.estimateMinutes!)}</button>}
-          <button type="button" disabled={day<today} aria-label={'Назначить на выбранный день · '+q.name} onClick={()=>schedule?.(q,day)}>{late?'Перенести':'На день'}</button>
+          {editDeadline
+            ? <button type="button" aria-label={'Изменить дедлайн · '+q.name} onClick={()=>edit(q)}>Изменить дедлайн</button>
+            : <button type="button" disabled={day<today} aria-label={'Назначить на выбранный день · '+q.name} onClick={()=>schedule?.(q,day)}>{late?'Перенести':'На день'}</button>}
         </span>
       </div>;
     })}</div>

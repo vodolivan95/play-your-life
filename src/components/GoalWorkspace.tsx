@@ -75,7 +75,7 @@ import TaskLabelBadge from './TaskLabelBadge';
 import TaskWindow from './TaskWindow';
 import ProjectMaterials, { ProjectFavorites } from './ProjectMaterials';
 import { ProjectNextStep, ProjectTaskDate, ProjectReschedule } from './ProjectTaskTools';
-import { calendarDay, questsForCalendarDay } from '../tasksCalendar';
+import { matchesTaskStatus, taskStatusFilters, type TaskStatusFilter } from '../taskSummary';
 import TaskReorderList from './TaskReorderList';
 import { focusSlices, formatFocus } from '../focusCore';
 const FocusStats = lazy(() => import('./FocusStats'));
@@ -716,7 +716,7 @@ export default function GoalWorkspace(p: Props) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [tab, setTab] = useState(goal.projectReview ? 'tasks' : 'overview');
   const [filter, setFilter] = useState('all');
-  const [dateFilter, setDateFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState<TaskStatusFilter | 'all'>('all');
   const [now, setNow] = useState(() => Date.now());
   const today = dateKey(new Date(now));
   const monthNow = new Date(now);
@@ -785,8 +785,7 @@ export default function GoalWorkspace(p: Props) {
         ? !q.stageId || !stages.some((s) => s.id === q.stageId)
         : q.stageId === filter),
   );
-  const todayIds = new Set(questsForCalendarDay(stageFilteredTasks, today).map(q => q.id));
-  const matchesDate = (q: Quest, f: string) => f === 'all' || (f === 'today' ? todayIds.has(q.id) : f === 'overdue' ? !q.done && !!calendarDay(q.deadlineAt || q.dueAt) && calendarDay(q.deadlineAt || q.dueAt)! < today : !q.dueAt && !q.startsAt);
+  const matchesDate = (q: Quest, f: TaskStatusFilter | 'all') => f === 'all' || matchesTaskStatus(q, f, today);
   const visibleTasks = stageFilteredTasks.filter(q => matchesDate(q, dateFilter));
   const viewedTask =
     detail?.kind === 'task'
@@ -1967,7 +1966,7 @@ export default function GoalWorkspace(p: Props) {
                       ＋ Добавить задачу
                     </button>
                   </div>
-                  {!stage && <div className="pw-filters" aria-label="Фильтры дат">{[['all', 'Все'], ['today', 'Сегодня'], ['overdue', 'Просрочено'], ['undated', 'Без даты']].map(([id, label]) => <button key={id} aria-pressed={dateFilter === id} onClick={() => setDateFilter(id)}>{label} <b>{stageFilteredTasks.filter(q => matchesDate(q, id)).length}</b></button>)}</div>}
+                  {!stage && <div className="pw-filters" aria-label="Фильтры дат">{([['all', 'Все'], ...taskStatusFilters] as const).map(([id, label]) => <button key={id} aria-pressed={dateFilter === id} onClick={() => setDateFilter(id)}>{label} <b>{stageFilteredTasks.filter(q => matchesDate(q, id)).length}</b></button>)}</div>}
                   <TaskReorderList
                     tasks={visibleTasks}
                     label={stage ? 'Задачи этапа в выбранном порядке' : 'Задачи проекта в выбранном порядке'}

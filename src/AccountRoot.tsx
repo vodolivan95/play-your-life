@@ -501,7 +501,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
           )}
           <button
             className="secondary-button"
-            onClick={() => window.location.reload()}
+            onClick={() => snapshot.remote ? window.location.reload() : void engine.synchronize()}
           >
             Повторить загрузку
           </button>

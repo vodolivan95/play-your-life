@@ -495,6 +495,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const sharedPanel = userId && (
     <SharedTasksPanel key={userId} database={database} userId={userId} userName={state.profile.name}
       savedId={state.profile.sharedTaskSpaceId}
+      projectSource={{ goals: state.goals, quests: state.quests }}
       onLink={id => setState(current => ({ ...current, profile: { ...current.profile, sharedTaskSpaceId: id } }))} />
   );
   function QuestRow({

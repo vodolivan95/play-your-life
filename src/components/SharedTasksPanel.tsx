@@ -14,11 +14,14 @@ import {
   updateSharedTask,
 } from '../sharedTasks';
 import type { SharedHistory, SharedSpace, SharedTask } from '../sharedTasks';
+import SharedProjectCopiesPanel from './SharedProjectCopiesPanel';
+import type { ImportInput } from '../sharedProjectImport';
+import SharedProjectsPanel from './SharedProjectsPanel';
 import './SharedTasksPanel.css';
 
-type Props = { database: Firestore; userId: string; userName: string; savedId?: string; onLink: (id: string) => void };
+type Props = { database: Firestore; userId: string; userName: string; savedId?: string; projectSource: ImportInput; onLink: (id: string) => void };
 
-export default function SharedTasksPanel({ database, userId, userName, savedId, onLink }: Props) {
+export default function SharedTasksPanel({ database, userId, userName, savedId, projectSource, onLink }: Props) {
   const spaceId = savedId ?? readSharedSpaceId(localStorage, userId);
   const [space, setSpace] = useState<SharedSpace | null>(null);
   const [tasks, setTasks] = useState<SharedTask[]>([]);
@@ -82,6 +85,8 @@ export default function SharedTasksPanel({ database, userId, userName, savedId, 
         </article>)}</div>
         {history.length > 0 && <details className="shared-history"><summary>Последние события общей сферы ({history.length})</summary>{history.map(item => <p key={item.id}>{item.summary} · ревизия {item.revision}</p>)}</details>}
       </>}
+      {space?.memberIds.length === 2 && <SharedProjectsPanel key={space.id} database={database} spaceId={space.id} userId={userId} tasks={tasks} />}
+      {space?.memberIds.length === 2 && <SharedProjectCopiesPanel key={userId + ':' + space.id} database={database} spaceId={space.id} userId={userId} source={projectSource} />}
       {message && <p className="shared-message" role="status">{message}</p>}
     </section>
   );

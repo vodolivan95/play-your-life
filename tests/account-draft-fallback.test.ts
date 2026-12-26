@@ -317,3 +317,74 @@ test('два разных черновика не создают новую об
     assert.equal(db.values.size, 2);
   } finally { instance.dispose(); }
 });
+
+test('несколько черновиков после холодного офлайн-старта не отправляются при возврате сети', async () => {
+  const s = newAccountGame('draft');
+  const db = store();
+  const cloud = driver(task(s, 'cloud-edit'), 2);
+  let online = false;
+  let writes = 0;
+  const delayed: SaveDriver = {
+    ...cloud.driver,
+    async load() {
+      if (!online) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+      return cloud.driver.load();
+    },
+    async save(state, rev) {
+      writes++;
+      return cloud.driver.save(state, rev);
+    },
+  };
+  for (const [id, savedAt] of [['old', 1], ['new', 2]] as const) {
+    await db.indexed.put(prefix + id, JSON.stringify({
+      userId: 'u1', revision: 1, savedAt, base: s, state: task(s, id),
+    }));
+  }
+  const oldRaw = db.values.get(prefix + 'old');
+  const a = new AccountSave('u1', delayed, rejectLocal, 'first', db.indexed);
+  const b = new AccountSave('u1', delayed, rejectLocal, 'second', db.indexed);
+  try {
+    await a.start();
+    assert.equal(a.current.status, 'conflict');
+    assert.equal(a.current.remote, null);
+    assert.equal(a.current.state?.quests[0]?.id, 'new');
+    assert.equal(a.pending, false);
+    assert.deepEqual(a.alternateDraftBackups.map(copy => copy.state.quests[0]?.id), ['old']);
+    online = true;
+    cloud.connect();
+    await a.flush();
+    await a.synchronize();
+    assert.equal(writes, 0);
+    assert.equal(cloud.row().revision, 2);
+    a.dispose();
+
+    await b.start();
+    assert.equal(b.current.status, 'conflict');
+    assert.deepEqual(b.alternateDraftBackups.map(copy => copy.state.quests[0]?.id), ['old']);
+    assert.equal(writes, 0);
+    assert.equal(db.values.get(prefix + 'old'), oldRaw);
+  } finally { a.dispose(); b.dispose(); }
+});
+
+test('старая локальная копия облачной версии не блокирует обычную отправку свежего черновика', async () => {
+  const base = task(newAccountGame('draft'), 'confirmed');
+  const db = store();
+  const cloud = driver(base, 2);
+  cloud.connect();
+  const next = task(base, 'pending');
+  await db.indexed.put(prefix + 'base', JSON.stringify({
+    userId: 'u1', revision: 2, savedAt: 1, state: base,
+  }));
+  await db.indexed.put(prefix + 'pending', JSON.stringify({
+    userId: 'u1', revision: 2, savedAt: 2, base, state: next,
+  }));
+  const a = new AccountSave('u1', cloud.driver, rejectLocal, 'first', db.indexed);
+  try {
+    await a.start();
+    await settle();
+    assert.equal(a.current.status, 'saved');
+    assert.equal(cloud.row().revision, 3);
+    assert.deepEqual(cloud.row().state.quests.map(q => q.id).sort(), ['confirmed', 'pending']);
+    assert.deepEqual(a.alternateDraftBackups, []);
+  } finally { a.dispose(); }
+});

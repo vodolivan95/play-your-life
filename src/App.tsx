@@ -62,7 +62,7 @@ const OurLife = lazy(() => import('./components/OurLife'));
 import GameArt from './components/GameArt';
 import Avatar from './components/Avatar';
 import DataBackup from './components/DataBackup';
-import SharedTasksPanel from './components/SharedTasksPanel';
+const SharedTasksPanel = lazy(() => import('./components/SharedTasksPanel'));
 import { database } from './firebaseClient';
 import { stateStorageKey, recoveryStorageKey, adoptBackupOwner } from './backup';
 import { SphereProjects } from './components/SphereCity';
@@ -493,9 +493,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   }
   const sphere = spheres.find((s) => s.id === selected);
   const sharedPanel = userId && (
-    <SharedTasksPanel key={userId} database={database} userId={userId} userName={state.profile.name}
-      savedId={state.profile.sharedTaskSpaceId}
-      onLink={id => setState(current => ({ ...current, profile: { ...current.profile, sharedTaskSpaceId: id } }))} />
+    <Suspense fallback={<p role="status">Загружаем совместную сферу…</p>}>
+      <SharedTasksPanel key={userId} database={database} userId={userId} userName={state.profile.name}
+        savedId={state.profile.sharedTaskSpaceId}
+        projectSource={{ goals: state.goals, quests: state.quests }}
+        onLink={id => setState(current => ({ ...current, profile: { ...current.profile, sharedTaskSpaceId: id } }))} />
+    </Suspense>
   );
   function QuestRow({
     quest,

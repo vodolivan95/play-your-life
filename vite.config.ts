@@ -25,6 +25,9 @@ export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
   optimizeDeps: { include: ['nspell'] },
   build: {
+    // Pack the additional project UI without raising the web/Android download budgets.
+    minify: 'terser',
+    terserOptions: { maxWorkers: 2 },
     cssMinify: 'lightningcss',
     // Keep the shaded Android navigation SVGs as cacheable files instead of
     // inlining all twenty icons into the JavaScript entry bundle.

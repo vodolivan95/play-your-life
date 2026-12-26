@@ -341,6 +341,73 @@ service cloud.firestore {
         && (member() || request.resource.data.get('joinCode', '') != '');
       allow delete: if false;
 
+      // Projects use dedicated collections: original personal tasks and old shared-task schemas are unchanged.
+      function pairedProjectMember() {
+        return request.auth != null && memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId))
+          && get(/databases/$(database)/documents/sharedSpaces/$(spaceId)).data.memberIds.size() == 2
+          && get(/databases/$(database)/documents/sharedSpaces/$(spaceId)).data.memberIds.toSet().size() == 2;
+      }
+      function validProjectNode() {
+        return request.resource.data.keys().hasOnly(['name','revision','createdBy','updatedBy','createdAt','updatedAt'])
+          && request.resource.data.keys().hasAll(['name','revision','createdBy','updatedBy','createdAt','updatedAt'])
+          && validName(request.resource.data.name)
+          && request.resource.data.revision is int
+          && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+      }
+      function mayCreateProjectNode() {
+        return validProjectNode() && request.resource.data.revision == 1
+          && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
+      }
+      function mayRenameProjectNode() {
+        return validProjectNode()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','revision','updatedBy','updatedAt'])
+          && request.resource.data.revision == resource.data.revision + 1;
+      }
+      match /projects/{projectId} {
+        allow get, list: if pairedProjectMember();
+        allow create: if pairedProjectMember() && mayCreateProjectNode();
+        allow update: if pairedProjectMember() && mayRenameProjectNode();
+        allow delete: if false;
+
+        match /stages/{stageId} {
+          allow get, list: if pairedProjectMember();
+          allow create: if pairedProjectMember()
+            && exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/projects/$(projectId))
+            && mayCreateProjectNode();
+          allow update: if pairedProjectMember() && mayRenameProjectNode();
+          allow delete: if false;
+        }
+      }
+      match /projectCopies/{copyId} {
+        allow get, list: if pairedProjectMember();
+        allow create: if pairedProjectMember()
+          && copyId.matches('^[0-9a-f]{64}$')
+          && request.resource.data.keys().hasOnly(['name','body','schema','createdBy','createdAt'])
+          && request.resource.data.keys().hasAll(['name','body','schema','createdBy','createdAt'])
+          && request.resource.data.schema == 1
+          && validName(request.resource.data.name)
+          && request.resource.data.body is string && request.resource.data.body.size() <= 12000
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if pairedProjectMember() && resource.data.createdBy == request.auth.uid;
+      }
+      match /taskPlacements/{taskId} {
+        function validPlacement() {
+          let row = request.resource.data;
+          return row.keys().hasOnly(['projectId','stageId','updatedBy','updatedAt'])
+            && row.keys().hasAll(['projectId','stageId','updatedBy','updatedAt'])
+            && row.projectId is string && row.projectId.matches('^[A-Za-z0-9_%().!~*-]+$')
+            && (row.stageId == null || (row.stageId is string && row.stageId.matches('^[A-Za-z0-9_%().!~*-]+$')))
+            && row.updatedBy == request.auth.uid && row.updatedAt == request.time
+            && exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/tasks/$(taskId))
+            && exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/projects/$(row.projectId))
+            && (row.stageId == null || exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/projects/$(row.projectId)/stages/$(row.stageId)));
+        }
+        allow get, list, delete: if pairedProjectMember();
+        allow create, update: if pairedProjectMember() && validPlacement();
+      }
+
       match /tasks/{taskId} {
         function taskMember() { return memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId)); }
         function validTask() {

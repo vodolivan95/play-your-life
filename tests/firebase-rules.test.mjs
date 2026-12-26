@@ -23,6 +23,8 @@ import {
 import { newAccountGame } from "../src/accountGame.ts";
 import { quickPlanningTask, moveTaskToDay, logTaskTime, savePlanningSettings, setTaskDependencies } from '../src/planner.ts';
 import { acceptSharedInvite, createSharedInvite, createSharedSpace, createSharedTask, subscribeSharedTasks, updateSharedTask } from '../src/sharedTasks.ts';
+import { createSharedProjectNode, renameSharedProjectNode, placeSharedTask } from '../src/sharedProjects.ts';
+import { previewAllSharedProjectCopies, publishAllSharedProjectCopies, withdrawSharedProjectCopy } from '../src/sharedProjectCopies.ts';
 import { actualMinutes, moveCount, planningSettings } from '../src/planningData.ts';
 const env = await initializeTestEnvironment({
   projectId: "demo-play-your-life",
@@ -758,6 +760,77 @@ test('оба участника получают одну отметку в ре
     clearTimeout(timer);
     unsubscribe?.();
   }
+});
+
+test('совместные проекты, этапы и размещение задачи доступны ровно участникам пары', async () => {
+  const alice = env.authenticatedContext('pair-alice').firestore();
+  const bob = env.authenticatedContext('pair-bob').firestore();
+  const outsider = env.authenticatedContext('pair-outsider').firestore();
+  const anonymous = env.unauthenticatedContext().firestore();
+  const id = await createSharedSpace(alice, 'pair-alice', 'Двое');
+  await assertFails(createSharedProjectNode(alice, id, 'pair-alice', 'Нужна пара'));
+  const invite = await createSharedInvite(alice, id, 'pair-alice');
+  await acceptSharedInvite(bob, invite, 'pair-bob', 'Боб');
+  const pid = await createSharedProjectNode(alice, id, 'pair-alice', 'Ремонт');
+  const sid = await createSharedProjectNode(bob, id, 'pair-bob', 'Проектирование', pid);
+  const tid = await createSharedTask(alice, id, 'pair-alice', 'Смета');
+  await placeSharedTask(bob, id, 'pair-bob', tid, { projectId: pid, stageId: sid });
+  const path = ['sharedSpaces', id];
+  assert.equal((await getDoc(doc(alice, ...path, 'taskPlacements', tid))).data().stageId, sid);
+  assert.equal((await getDoc(doc(bob, ...path, 'projects', pid))).data().name, 'Ремонт');
+  await renameSharedProjectNode(bob, id, 'pair-bob', { id: pid, name: 'Ремонт', revision: 1 }, 'Новый ремонт');
+  await assert.rejects(renameSharedProjectNode(alice, id, 'pair-alice', { id: pid, name: 'Ремонт', revision: 1 }, 'Устаревшее'));
+  assert.equal((await getDoc(doc(alice, ...path, 'projects', pid))).data().name, 'Новый ремонт');
+  await assertFails(placeSharedTask(bob, id, 'pair-bob', 'personal-task-id', { projectId: pid, stageId: sid }));
+  const other = await createSharedProjectNode(bob, id, 'pair-bob', 'Другой');
+  await assertFails(placeSharedTask(bob, id, 'pair-bob', tid, { projectId: other, stageId: sid }));
+  for (const forbidden of [outsider, anonymous]) {
+    await assertFails(getDocs(collection(forbidden, ...path, 'projects')));
+    await assertFails(getDoc(doc(forbidden, ...path, 'projects', pid, 'stages', sid)));
+    await assertFails(getDoc(doc(forbidden, ...path, 'taskPlacements', tid)));
+    await assertFails(deleteDoc(doc(forbidden, ...path, 'taskPlacements', tid)));
+  }
+  await placeSharedTask(alice, id, 'pair-alice', tid, null);
+  assert.equal((await getDoc(doc(bob, ...path, 'taskPlacements', tid))).exists(), false);
+  assert.equal((await getDoc(doc(bob, ...path, 'tasks', tid))).data().name, 'Смета');
+});
+
+test('копия существующего проекта публикуется раз, видна партнёру и отзывается только автором', async () => {
+  const author = env.authenticatedContext('copy-author').firestore();
+  const partner = env.authenticatedContext('copy-partner').firestore();
+  const outsider = env.authenticatedContext('copy-outsider').firestore();
+  const id = await createSharedSpace(author, 'copy-author', 'Пара копии');
+  const code = await createSharedInvite(author, id, 'copy-author');
+  await acceptSharedInvite(partner, code, 'copy-partner', 'Партнёр');
+  const source = {
+    goals: [
+      { id:'private-id', name:'Общий ремонт', sphere:'together', notes:'не отправлять' },
+      { id:'second-id', name:'Общая мебель', sphere:'together' },
+      { id:'hidden-id', name:'Не показывать', sphere:'health' },
+    ],
+    quests: [
+      { id:'private-task', goalId:'private-id', ownerId:'copy-author', sphere:'together', done:true, name:'Проверить смету', notes:'не отправлять' },
+      { id:'private-other-sphere', goalId:'private-id', ownerId:'copy-author', sphere:'health', done:false, name:'Не показывать' },
+    ],
+  };
+  const approved = previewAllSharedProjectCopies(source, 'copy-author');
+  assert.deepEqual(approved.map(row => row.name), ['Общий ремонт', 'Общая мебель']);
+  await assert.rejects(publishAllSharedProjectCopies(author,id,'copy-author',{...source,goals:source.goals.slice(1)},approved));
+  const copies = collection(partner,'sharedSpaces',id,'projectCopies');
+  assert.equal((await getDocs(copies)).size, 0);
+  const post = () => publishAllSharedProjectCopies(author,id,'copy-author',source,approved);
+  const results = await Promise.all([post(),post()]);
+  assert.deepEqual(results.sort(), [0,2]);
+  const list = await getDocs(copies);
+  assert.equal(list.size,2);
+  const repair = list.docs.find(row => row.data().name === 'Общий ремонт');
+  assert.deepEqual(JSON.parse(repair.data().body), { stages:[], tasks:[{name:'Проверить смету',stage:null,done:true}] });
+  assert.doesNotMatch(JSON.stringify(list.docs.map(row => row.data())), /private-id|private-task|не отправлять|Не показывать/i);
+  const ref = doc(outsider,'sharedSpaces',id,'projectCopies',list.docs[0].id);
+  await assertFails(getDoc(ref));
+  await assertFails(withdrawSharedProjectCopy(partner,id,list.docs[0].id));
+  await withdrawSharedProjectCopy(author,id,list.docs[0].id);
+  assert.equal((await getDocs(copies)).size,1);
 });
 
 test('общая корзина: оба участника могут убрать и вернуть задачи друг друга', async () => {

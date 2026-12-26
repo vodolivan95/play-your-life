@@ -763,9 +763,21 @@ export function completeQuest(state: GameState, id: string): GameState {
     }
   }
   if (quest.repeat && !quest.tickTickRepeatFlag && !questRepeatAncestors(state.quests, quest).some(task => task.tickTickRepeatFlag)) {
-    const { day, startsAt, dueAt } = repeatDates(quest, quest.repeat, today);
-    const repeatId = `pyl-repeat-${hash53(quest.id).toString(36)}-${day}`;
-    if (next.quests.some(task => task.id === repeatId)) return next;
+    const repeatPrefix = `pyl-repeat-${hash53(quest.id).toString(36)}-`;
+    // Один родитель создаёт один следующий экземпляр, даже если устройство
+    // вычислило иной локальный день. Старый экземпляр узнаём только по
+    // точной связи с родителем и по формату ранее созданного ID.
+    const successor = next.quests.some(task => {
+      if (task.repeatParentId !== quest.id || task.ownerId !== quest.ownerId || !task.id.startsWith(repeatPrefix)) return false;
+      return /^(?:\d{4}-\d{2}-\d{2}|next(?:-[1-9]\d*)?)$/.test(task.id.slice(repeatPrefix.length));
+    });
+    if (successor) return next;
+    const used = new Set(next.quests.map(task => task.id));
+    let collision = 0;
+    let repeatId = repeatPrefix + 'next';
+    // Не переименовываем и не затираем другую задачу даже при совпавшем ID.
+    while (used.has(repeatId)) repeatId = `${repeatPrefix}next-${++collision}`;
+    const { startsAt, dueAt } = repeatDates(quest, quest.repeat, today);
     const copy = Object.fromEntries(Object.entries({
       ...quest,
       id: repeatId,
@@ -816,7 +828,7 @@ function repeatDates(quest: Quest, repeat: NonNullable<Quest['repeat']>, today: 
   const anchor = quest.startsAt?.includes('T') ? quest.startsAt : quest.dueAt;
   if (!anchor?.includes('T') || !Number.isFinite(Date.parse(anchor))) {
     const day = nextRepeatDay(quest.dueAt?.slice(0, 10) ?? today, repeat, today);
-    return { day, dueAt: day, startsAt: undefined };
+    return { dueAt: day, startsAt: undefined };
   }
   const clock = new Date(anchor);
   const localDay = dateKey(clock);
@@ -832,21 +844,26 @@ function repeatDates(quest: Quest, repeat: NonNullable<Quest['repeat']>, today: 
     if (value.length === 10) return dateKey(date);
     return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? date.toISOString() : dateKey(date) + value.slice(10);
   };
-  return { day, startsAt: move(quest.startsAt), dueAt: move(quest.dueAt) };
+  return { startsAt: move(quest.startsAt), dueAt: move(quest.dueAt) };
 }
 
 export function nextRepeatDay(base: string, repeat: NonNullable<Quest['repeat']>, today: string): string {
-  const date = new Date(`${base}T12:00:00`);
+  // Это календарные даты, не моменты времени. UTC используется как
+  // нейтральная система счёта; локальный переход DST не меняет день.
+  // Месячное переполнение Date сохраняем без изменения политики.
+  const date = new Date(`${base}T12:00:00Z`);
+  if (!Number.isFinite(date.getTime())) return today;
+  const key = () => date.toISOString().slice(0, 10);
   let guard = 0;
   do {
-    if (repeat === 'monthly') date.setMonth(date.getMonth() + 1);
-    else if (repeat === 'weekly') date.setDate(date.getDate() + 7);
+    if (repeat === 'monthly') date.setUTCMonth(date.getUTCMonth() + 1);
+    else if (repeat === 'weekly') date.setUTCDate(date.getUTCDate() + 7);
     else {
-      date.setDate(date.getDate() + 1);
-      if (repeat === 'weekdays') while (date.getDay() === 0 || date.getDay() === 6) date.setDate(date.getDate() + 1);
+      date.setUTCDate(date.getUTCDate() + 1);
+      if (repeat === 'weekdays') while (date.getUTCDay() === 0 || date.getUTCDay() === 6) date.setUTCDate(date.getUTCDate() + 1);
     }
-  } while (dateKey(date) <= today && ++guard < 400);
-  return dateKey(date);
+  } while (key() <= today && ++guard < 400);
+  return key();
 }
 export function syncGoalTasks(
   state: GameState,

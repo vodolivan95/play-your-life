@@ -20,15 +20,17 @@ try {
   await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
   await page.getByRole('button', { name: 'Сначала посмотреть демо' }).click();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 20000 });
-  const offlineFont = await page.evaluate(async () => {
+  const [offlineFont, offlineTrophy] = await page.evaluate(async () => {
     const key = (await caches.keys()).find(name => name.startsWith('pyl-shell:'));
-    if (!key) return null;
-    const cache = await caches.open(key);
-    return (await cache.keys()).find(request =>
-      /\/assets\/manrope-cyrillic-ext-wght-normal-[\w-]+\.woff2$/.test(new URL(request.url).pathname),
-    )?.url ?? null;
+    if (!key) return [null, null];
+    const keys = await (await caches.open(key)).keys();
+    return [
+      /\/assets\/manrope-cyrillic-ext-wght-normal-[\w-]+\.woff2$/,
+      /\/assets\/stage-trophy-[\w-]+\.svg$/,
+    ].map(pattern => keys.find(request => pattern.test(new URL(request.url).pathname))?.url ?? null);
   });
   assert.ok(offlineFont, 'Вынесенный шрифт предзагрузился в офлайн-оболочку');
+  assert.ok(offlineTrophy, 'SVG награды предзагружен на первом посещении');
   await page.getByRole('button', { name: 'Быстрая задача' }).tap();
   const quick = page.getByRole('dialog', { name: 'Быстрая задача' });
   await quick.getByRole('textbox', { name: 'Название задачи' }).fill('Задача для проверки без сети');
@@ -36,6 +38,7 @@ try {
   await quick.waitFor({ state: 'hidden' });
   await context.setOffline(true);
   assert.ok(await page.evaluate(async url => (await fetch(url)).ok, offlineFont), 'Шрифт отдаётся из кэша без сети');
+  assert.ok(await page.evaluate(async url => (await fetch(url)).ok, offlineTrophy), 'SVG награды доступен офлайн');
   await page.reload();
   const nav = page.getByRole('navigation', { name: 'Быстрый доступ' });
   await nav.getByRole('button', { name: /^Мои задачи/ }).tap();

@@ -1,8 +1,8 @@
 import { useContext } from 'react';
 import type { Quest } from '../game';
 import { TickTickContext } from '../tickTickContext';
-import { addDays, calendarItem, mondayOf, questsForCalendarDay } from '../tasksCalendar';
-import { completedInWeek } from '../taskSummary';
+import { addDays, calendarItem, mondayOf } from '../tasksCalendar';
+import { completedInWeek, matchesTaskStatus } from '../taskSummary';
 import './TasksSummary.css';
 
 export default function TasksSummary({ quests, today }: { quests: Quest[]; today: string }) {
@@ -12,8 +12,8 @@ export default function TasksSummary({ quests, today }: { quests: Quest[]; today
   const day = (q: Quest) => calendarItem(q)?.day;
   const weekEnd = addDays(mondayOf(today), 6);
   const tiles: [string, number, string][] = [
-    ['Сегодня', questsForCalendarDay(open, today).length, 'не выполнено'],
-    ['Просрочено', open.filter((q) => (day(q) ?? '9') < today).length, 'требуют внимания'],
+    ['Сегодня', quests.filter(q => matchesTaskStatus(q, 'today', today)).length, 'не выполнено'],
+    ['Просрочено', quests.filter(q => matchesTaskStatus(q, 'overdue', today)).length, 'требуют внимания'],
     ['На неделе', open.filter((q) => (day(q) ?? '') >= today && (day(q) ?? '') <= weekEnd).length, 'до воскресенья'],
     ['Из TickTick', quests.filter((q) => q.tickTickSharedAt || manager?.connection?.links[q.id]).length, 'в синхронизации'],
     ['Входящие', manager?.incoming.length ?? 0, 'ждут выбора'],

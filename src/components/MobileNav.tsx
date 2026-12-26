@@ -191,7 +191,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
           const label = labelOf(id);
           const badge = id === 'tasks' ? todayTaskCount : 0;
           return (
-            <button key={id} type="button" className="pyl-tab" aria-pressed={editing ? picked === id : undefined} aria-current={!open && page === id ? 'page' : undefined} aria-label={badge > 0 ? `${label}, на сегодня запланировано ${badge}` : label} onClick={() => go(id)}>
+            <button key={id} type="button" className="pyl-tab" aria-pressed={editing ? picked === id : undefined} aria-current={!open && page === id ? 'page' : undefined} aria-label={badge > 0 ? `${label}, на сегодня осталось ${badge}` : label} onClick={() => go(id)}>
               <span className="pyl-tab-icon">
                 {compact ? <AndroidNavIcon id={id} day={day} />
                   : <img className="pyl-tab-art" src={menuIconSrc(id, true)} alt="" width={28} height={28} />}

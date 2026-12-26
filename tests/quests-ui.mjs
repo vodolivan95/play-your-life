@@ -110,7 +110,7 @@ try {
     assert.equal(await homeToday.locator(".quest-row").filter({ hasText: /вчера|завтра|без даты/ }).count(), 0);
     const openTotal = await page.evaluate(() => JSON.parse(localStorage.getItem("play-your-life-v1")).quests.filter((q) => !q.done && !q.wontDo && !q.planning?.archivedAt).length);
     assert.ok(openTotal >= 4);
-    assert.equal(await page.locator(".pyl-nav-count").textContent(), "1", "счётчик меню показывает задачи на сегодня");
+    assert.equal(await page.locator(".pyl-nav-count").textContent(), "1", "счётчик меню показывает открытые задачи на сегодня на сайте и узком экране");
     assert.equal(await page.locator(".dashboard-notifications summary span").textContent(), "1", "счётчик уведомлений не включает просрочку или задачи без даты");
     await openTasks(page, mobile);
     const taskModes = page.locator(".pyl-quest-modes");

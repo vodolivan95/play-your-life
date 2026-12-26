@@ -96,8 +96,9 @@ try {
       assert.ok((await intro.locator('time').innerText()).toLowerCase().includes(new Intl.DateTimeFormat('ru-RU', { weekday: 'long', timeZone: 'Europe/Moscow' }).format(dayAtNoon)));
       await intro.getByRole('button', { name: 'Задачи, выполнено 1 из 2' }).waitFor();
       await intro.getByRole('button', { name: 'Привычки, выполнено 1 из 2' }).waitFor();
-      const tasksTile = nav.getByRole('button', { name: 'Мои задачи, на сегодня запланировано 2', exact: true });
-      assert.equal(await tasksTile.locator('.pyl-tab-badge').innerText(), '2');
+      // Прогресс дня сверху включает обе запланированные задачи; счётчик меню — только открытую.
+      const tasksTile = nav.getByRole('button', { name: 'Мои задачи, на сегодня осталось 1', exact: true });
+      assert.equal(await tasksTile.locator('.pyl-tab-badge').innerText(), '1', 'завершённая и отменённая задачи не входят в счётчик меню');
     }
     if (width === 390) {
       const quote = await intro.locator('p').innerText();
@@ -108,7 +109,7 @@ try {
       await page.clock.setFixedTime(tomorrowAtNoon);
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
       await page.waitForFunction(text => document.querySelector('.home-mobile-intro p')?.textContent !== text, quote);
-      await nav.getByRole('button', { name: 'Мои задачи, на сегодня запланировано 1', exact: true }).waitFor();
+      await nav.getByRole('button', { name: 'Мои задачи, на сегодня осталось 1', exact: true }).waitFor();
       await page.clock.setFixedTime(new Date(tomorrowAtNoon.getTime() + 86400000));
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
       const emptyTasksTile = nav.getByRole('button', { name: 'Мои задачи', exact: true });

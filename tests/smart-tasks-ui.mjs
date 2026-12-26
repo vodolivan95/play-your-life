@@ -66,6 +66,13 @@ try {
     assert.ok(q.startsAt.endsWith('09:15') && q.dueAt.endsWith('11:00'));
     assert.deepEqual(q.details.reminders,[15]);
     await openList();
+    const shortcuts = page.getByRole('group', {name:'Быстрые фильтры'});
+    const unscheduled = shortcuts.getByRole('button', {name:/^Не запланировано/});
+    assert.equal(await unscheduled.locator('b').textContent(),'1');
+    await unscheduled.click();
+    assert.equal(await list.locator('.gtl-row').count(),1);
+    await list.locator('.gtl-row').getByText('Записаться к врачу',{exact:true}).waitFor();
+    await button(shortcuts,'Все').click();
     const filters = list.locator('.smart-list');
     await button(filters,'Фильтры').click();
     await filters.getByLabel('Период').selectOption('week');

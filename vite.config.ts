@@ -11,7 +11,8 @@ export default defineConfig({
     generateBundle(_output, bundle) {
       if (process.env.VITE_ANDROID_APP === 'true') return;
       const assets = Object.keys(bundle).filter(file =>
-        /\.(?:js|css)$/.test(file) || /(?:^|\/)manrope-cyrillic-ext-wght-normal-[\w-]+\.woff2$/.test(file),
+        /\.(?:js|css)$/.test(file) || /(?:^|\/)stage-trophy-[\w-]+\.svg$/.test(file) ||
+        /(?:^|\/)manrope-cyrillic-ext-wght-normal-[\w-]+\.woff2$/.test(file),
       ).sort();
       const version = createHash('sha256').update(assets.join('\n')).update(readFileSync(new URL('./index.html', import.meta.url))).digest('hex').slice(0, 12);
       const source = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8')
@@ -30,7 +31,7 @@ export default defineConfig({
     // The existing Manrope Cyrillic Extended subset belongs in the cached
     // font asset, not as base64 in every download of the main stylesheet.
     assetsInlineLimit: (filePath) =>
-      filePath.includes('/src/assets/android-nav/') ||
+      filePath.includes('/src/assets/android-nav/') || filePath.endsWith('/stage-trophy.svg') ||
       filePath.endsWith('/manrope-cyrillic-ext-wght-normal.woff2') ? false : undefined,
     // Библиотеки — в отдельных файлах: они меняются редко и остаются в кеше браузера после обновлений игры,
     // а скачиваются параллельно с кодом приложения.

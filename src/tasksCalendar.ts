@@ -186,15 +186,18 @@ export type CalendarLinkSnapshot = {
   remote: RemoteTask | null;
 };
 
+/** Точная связь не превращает внешнюю проекцию даты в отдельную карточку. */
+export type CalendarIncomingTask = IncomingTask & { localQuestId?: string };
+
 /** Старая локальная дата не должна занимать ячейку после подтверждённого ответа TickTick. */
 export function reconcileCalendar(
   quests: Quest[],
   links: TickTickConnection['links'],
   snapshot: ReadonlyMap<string, CalendarLinkSnapshot>,
   cached: IncomingTask[] = [],
-) {
+): { local: Quest[]; remote: CalendarIncomingTask[] } {
   const local: Quest[] = [];
-  const remote: IncomingTask[] = [];
+  const remote: CalendarIncomingTask[] = [];
   const shadowed = new Set<string>();
   for (const quest of quests) {
     const link = links[quest.id];
@@ -214,7 +217,7 @@ export function reconcileCalendar(
     if (localDates.startsAt === fields.startsAt && localDates.dueAt === fields.dueAt && quest.done === (task.status === 2)) {
       local.push(quest);
     } else {
-      remote.push({ remote: task, projectId: task.projectId, sphere: quest.sphere });
+      remote.push({ remote: task, projectId: task.projectId, sphere: quest.sphere, localQuestId: quest.id });
     }
   }
   return { local, remote: [...remote, ...cached.filter(item => !shadowed.has(item.remote.id))] };

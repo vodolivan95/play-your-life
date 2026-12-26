@@ -1,5 +1,6 @@
 import { spheres, type Goal, type Quest, type TaskLabel } from './game.ts';
-import { addDays, calendarDay, calendarItem, minutesOf, type CalendarItem } from './tasksCalendar.ts';
+import { addDays, minutesOf, type CalendarItem } from './tasksCalendar.ts';
+import { matchesTaskStatus, taskOverdueDay } from './taskSummary.ts';
 import { reminderPlan } from './taskReminders.ts';
 
 export const emptySearch = {
@@ -71,7 +72,7 @@ export function findEvents(items: CalendarItem[], f: CalendarSearch, ctx: Agenda
       case 'tomorrow': if (a>tomorrow || b<tomorrow) return false; break;
       case 'week': if (a>last || b<today) return false; break;
       case 'past': if (a>=today || b<addDays(today,-7)) return false; break;
-      case 'late': if (b>=today || !activeTask(q)) return false; break;
+      case 'late': if (i.source === 'ticktick' ? b >= today || !activeTask(q) : !matchesTaskStatus(q, 'overdue', today)) return false; break;
       case 'next24': case 'last24': {
         const stamp = q.startsAt?.includes('T') ? q.startsAt : q.dueAt;
         if (!stamp?.includes('T')) return false;
@@ -148,8 +149,6 @@ export function availability(all: CalendarItem[], day: string, prefs: AgendaSett
 }
 export function backlog(quests: Quest[], today: string, late: boolean, query: string) {
   return quests.filter(q=>{
-    if (!activeTask(q) || !normalize(q.name).includes(normalize(query.trim()))) return false;
-    const day = calendarItem(q)?.day;
-    return late ? !!day && day < today : !day;
-  }).sort((a,b)=>rank[priority(a)]-rank[priority(b)] || (calendarDay(a.dueAt)||'').localeCompare(calendarDay(b.dueAt)||''));
+    return matchesTaskStatus(q, late ? 'overdue' : 'undated', today) && normalize(q.name).includes(normalize(query.trim()));
+  }).sort((a,b)=>rank[priority(a)]-rank[priority(b)] || (taskOverdueDay(a)||'').localeCompare(taskOverdueDay(b)||''));
 }

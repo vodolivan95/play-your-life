@@ -1,5 +1,7 @@
 import type { GameState, Goal, GoalStage, Quest, Event } from './game.ts';
 import { planningDay, planningMetrics } from './planningData.ts';
+import { dateKey } from './game.ts';
+import { matchesTaskStatus } from './taskSummary.ts';
 import { dependencyBlockMessage } from './taskDependencies.ts';
 
 export function taskFraction(task: Quest) {
@@ -344,11 +346,9 @@ export function projectControl(
   const today = planningDay(now.toISOString())!;
   const tasks = state.quests.filter((q) => q.goalId === goal.id);
   const open = tasks.filter((q) => !q.done && !q.planning?.archivedAt && !q.wontDo);
-  const doneTasks = tasks.filter((q) => q.done).length;
-  const overdueTasks = open.filter((q) => {
-    const d = planningDay(q.dueAt ?? q.startsAt);
-    return d && d < today;
-  }).length;
+  const localToday = dateKey(now);
+  const doneTasks = tasks.filter(q => matchesTaskStatus(q, 'completed', localToday)).length;
+  const overdueTasks = open.filter(q => matchesTaskStatus(q, 'overdue', localToday)).length;
   const confirmedPostponements = tasks.reduce((sum, q) => sum + (metrics.get(q.id)?.moves ?? 0), 0);
   const history = goalHistory(state, goal);
   const lastActivity = history[0]?.date;

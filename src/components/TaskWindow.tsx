@@ -1,3 +1,6 @@
+import { appendPriorityEdit, applyPriorityEdit, canUndoPriorityEdit, eligibleHistoryTask, historyPriorityLabels, isHistoryPriority, isPriorityHistory,
+  priorityEditCommitted, undoPriorityEdit, visiblePriorityHistory, type PriorityEdit } from '../taskPriorityHistory';
+import { readDeviceSetting, useDeviceSetting } from './useDeviceSetting';
 import { TASK_LABEL_LIMIT, TASK_LABEL_NAME_LIMIT, validTaskLabels } from '../taskLabels';
 import AlarmSettings from './AlarmSettings';
 import { reminderPlan } from '../taskReminders';
@@ -98,6 +101,7 @@ function TaskWindowContent({
   submitLabel,
   notice,
   scopeSphere,
+  ownerId,
   draftLabels,
   onDraftLabels,
   onNewProject,
@@ -155,6 +159,15 @@ function TaskWindowContent({
   const [showMap, setShowMap] = useState(false);
   const [motivationEditing, setMotivationEditing] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const historyKey = 'pyl-task-priority-history-v1:' + (ownerId ?? '');
+  const [history, saveHistory] = useDeviceSetting<PriorityEdit[]>(historyKey, [], isPriorityHistory);
+  const pendingHistory = useRef<PriorityEdit | undefined>(undefined);
+  useEffect(() => {
+    const row = pendingHistory.current;
+    if (!row || !ownerId || draftMode || !priorityEditCommitted(state, ownerId, row)) return;
+    pendingHistory.current = undefined;
+    saveHistory(appendPriorityEdit(readDeviceSetting(historyKey, history, isPriorityHistory), row));
+  }, [state, ownerId, draftMode, history, historyKey, saveHistory]);
   const coverInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -273,6 +286,26 @@ function TaskWindowContent({
       }
     });
     return true;
+  }
+  function changePriority(choice: string) {
+    if (!task || (choice !== 'critical' && !isHistoryPriority(choice))) return;
+    if (ownerId && !draftMode && choice !== 'critical' && eligibleHistoryTask(task, ownerId)) {
+      if (choice === task.priority) return;
+      const row = { id: crypto.randomUUID(), taskId, before: task.priority, after: choice, at: Date.now() };
+      pendingHistory.current = row;
+      onChange(current => applyPriorityEdit(current, ownerId, row));
+      return;
+    }
+    patch(current => ({
+      priority: choice === 'critical' ? 'high' : choice,
+      planning: { ...current.planning, urgent: choice === 'critical' },
+    }));
+  }
+  function reversePriority(row: PriorityEdit) {
+    if (!ownerId || !canUndoPriorityEdit(state, ownerId, row)) return;
+    const id = crypto.randomUUID(), at = Date.now();
+    pendingHistory.current = { id, taskId, before: row.after, after: row.before, at };
+    onChange(current => undoPriorityEdit(current, ownerId, row, id, at));
   }
   function updateDetails(
     p: Partial<TaskDetails> | ((current: TaskDetails) => Partial<TaskDetails>),
@@ -974,18 +1007,7 @@ function TaskWindowContent({
                     ? "critical"
                     : (task.priority ?? "normal")
                 }
-                onChange={(e) =>
-                  patch({
-                    priority:
-                      e.target.value === "critical"
-                        ? "high"
-                        : (e.target.value as Quest["priority"]),
-                    planning: {
-                      ...task.planning,
-                      urgent: e.target.value === "critical",
-                    },
-                  })
-                }
+                onChange={(e) => changePriority(e.target.value)}
               >
                 <option value="low">Низкий</option>
                 <option value="normal">Средний</option>
@@ -993,6 +1015,15 @@ function TaskWindowContent({
                 <option value="critical">Критичный</option>
               </select>
             </label>
+            {ownerId && !draftMode && eligibleHistoryTask(task, ownerId) && <details>
+              <summary>История на этом устройстве</summary>
+              <small>Здесь только изменения обычного приоритета в этой карточке, до 30 дней.</small>
+              {ownerId !== 'local' && <p>Отмена в облачном аккаунте пока недоступна: другая установка могла изменить задачу.</p>}
+              {visiblePriorityHistory(history, taskId, Date.now()).map(row => <p key={row.id}>
+                {historyPriorityLabels[row.before]} → {historyPriorityLabels[row.after]} · {new Date(row.at).toLocaleString('ru-RU')}
+                {canUndoPriorityEdit(state, ownerId, row) && <> <button type="button" onClick={() => reversePriority(row)}>Отменить изменение приоритета</button></>}
+              </p>)}
+            </details>}
             <label>
               <Icon name="statistics" size={35} />
               <span>Сложность</span>
@@ -2034,5 +2065,5 @@ function TaskWindowContent({
 export default function TaskWindow(
   props: Parameters<typeof TaskWindowContent>[0],
 ) {
-  return <TaskWindowContent key={props.taskId} {...props} />;
+  return <TaskWindowContent key={JSON.stringify([props.ownerId, props.taskId])} {...props} />;
 }

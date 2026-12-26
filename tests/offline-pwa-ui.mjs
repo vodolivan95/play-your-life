@@ -20,13 +20,22 @@ try {
   await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
   await page.getByRole('button', { name: 'Сначала посмотреть демо' }).click();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 20000 });
-  assert.ok(await page.evaluate(async () => (await caches.keys()).some(key => key.startsWith('pyl-shell:'))));
+  const offlineFont = await page.evaluate(async () => {
+    const key = (await caches.keys()).find(name => name.startsWith('pyl-shell:'));
+    if (!key) return null;
+    const cache = await caches.open(key);
+    return (await cache.keys()).find(request =>
+      /\/assets\/manrope-cyrillic-ext-wght-normal-[\w-]+\.woff2$/.test(new URL(request.url).pathname),
+    )?.url ?? null;
+  });
+  assert.ok(offlineFont, 'Вынесенный шрифт предзагрузился в офлайн-оболочку');
   await page.getByRole('button', { name: 'Быстрая задача' }).tap();
   const quick = page.getByRole('dialog', { name: 'Быстрая задача' });
   await quick.getByRole('textbox', { name: 'Название задачи' }).fill('Задача для проверки без сети');
   await quick.getByRole('button', { name: 'Сохранить', exact: true }).tap();
   await quick.waitFor({ state: 'hidden' });
   await context.setOffline(true);
+  assert.ok(await page.evaluate(async url => (await fetch(url)).ok, offlineFont), 'Шрифт отдаётся из кэша без сети');
   await page.reload();
   const nav = page.getByRole('navigation', { name: 'Быстрый доступ' });
   await nav.getByRole('button', { name: /^Мои задачи/ }).tap();

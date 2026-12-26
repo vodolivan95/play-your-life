@@ -38,7 +38,7 @@ const LifeCity = lazy(() => import('./components/LifeCity'));
 const OurBackground = lazy(() => import('./components/OurBackground'));
 const TaskAlerts = lazy(() => import('./components/TaskAlerts'));
 const FocusPage = lazy(() => import('./components/FocusPage'));
-const FocusBar = lazy(() => import('./components/FocusBar'));
+const FocusBar = import.meta.env.VITE_ANDROID_APP === 'true' ? lazy(() => import('./components/FocusBar')) : null;
 // Страницы разделов грузятся по требованию: при первом открытии сайта виден
 // только «Главная», остальные разделы не нужны и не должны лежать в главном
 // скрипте. «Главная» (HomeDashboard) намеренно остаётся обычным импортом.
@@ -137,7 +137,7 @@ function Progress({
 type ScrollTarget = { page: string; top: number };
 const taskViews: readonly TaskView[] = ['workspace', 'today', 'inbox', 'list', 'calendar', 'plan'];
 const isTaskView = (value: unknown): value is TaskView => typeof value === 'string' && taskViews.some(view => view === value);
-const isResumePage = (page: string) => (inAndroidApp && (page === 'calendar' || page === 'focus')) || isOurPage(page) || navigation.some(item => item.id === page && !item.ownerOnly);
+const isResumePage = (page: string) => isOurPage(page) || navigation.some(item => item.id === page && !item.ownerOnly);
 const isScrollPositions = (value: unknown): value is Record<string, number> =>
   !!value && typeof value === 'object' && !Array.isArray(value) &&
   Object.entries(value).every(([section, top]) => isResumePage(section) && Number.isFinite(top) && top >= 0);
@@ -355,8 +355,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     setFocusedGoalId(id); setGoalLocation(id ? { goalId: id } : null);
     window.location.hash = id ? goalRoute(id) : 'goals';
   }
+  const [documentHit, setDocumentHit] = useState<(SearchResult & { key: string })>();
   function openSearchResult(result: SearchResult) {
     switch (result.kind) {
+      case 'article':
+      case 'note':
+        navigate(result.kind === 'article' ? 'knowledge' : 'notes');
+        setDocumentHit({ ...result, key: crypto.randomUUID() });
+        return;
       case 'task':
         setPendingTask(result.id);
         navigate('tasks');
@@ -403,6 +409,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     else if (location.hash.startsWith('#our/')) window.history.pushState(null, '', location.pathname + location.search + (id === 'profile' ? '#profile' : id === 'city' ? '#city' : ''));
     else if (id === 'profile') window.history.pushState(null, '', location.pathname + location.search + '#profile');
     else if (readGoalRoute() || readTaskRoute() || location.hash === '#goals' || location.hash === '#profile' || location.hash === '#focus' || location.hash.startsWith('#ticktick=')) window.history.pushState(null, '', location.pathname + location.search + (id === 'city' ? '#city' : ''));
+    setDocumentHit(undefined);
     setGoalLocation(null);
     setPage(id);
     setPendingHabit(undefined);
@@ -467,7 +474,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     maxed: playerMaxed,
     title: levelTitle,
   } = playerProgress(state);
+  function openSharedTasks() {
+    setQuickSphere(null);
+    setSelected('together');
+    setSphereTab('quests');
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.shared-new-task input, .shared-setup button')?.focus());
+  }
   function newQuest() {
+    if (userId && selected === 'together') return openSharedTasks();
     setQuestTemplate(null);
     setQuestSphere(selected || 'english');
     setModal('quest');
@@ -478,6 +492,11 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     setModal(null);
   }
   const sphere = spheres.find((s) => s.id === selected);
+  const sharedPanel = userId && (
+    <SharedTasksPanel key={userId} database={database} userId={userId} userName={state.profile.name}
+      savedId={state.profile.sharedTaskSpaceId}
+      onLink={id => setState(current => ({ ...current, profile: { ...current.profile, sharedTaskSpaceId: id } }))} />
+  );
   function QuestRow({
     quest,
     removable = false,
@@ -567,7 +586,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       >
         <AppSidebar owner={owner} page={page} state={state} questCount={todayTaskCount} onNavigate={navigate} onMode={switchMode} />
         <div className="main-wrap">
-          <header className="topbar"><DashboardHeader state={state} weatherPlace={weatherBelowGreeting ? false : weatherPlace} accountStatus={accountStatus ?? (userId ? undefined : 'На устройстве')} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
+          <header className="topbar"><DashboardHeader ownerId={userId ?? 'local'} state={state} weatherPlace={weatherBelowGreeting ? false : weatherPlace} accountStatus={accountStatus ?? (userId ? undefined : 'На устройстве')} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
           <main
             ref={mainRef}
             className={`screen-${page} ${sphere ? 'screen-sphere-detail' : ''}`}
@@ -633,8 +652,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 notify={notify}
               />
             )}
-            {page === 'home' && <HomeDashboard state={state} ownerId={userId ?? 'local'} onChange={setState} onSphere={(id) => { navigate('spheres'); setSelected(id); }} onQuests={() => { navigate('tasks'); setTaskView('today'); }} onTaskList={() => { navigate('tasks'); setTaskView('list'); }} onIntegration={() => navigate('profile')} onCreate={newQuest} onQuickTask={openQuickTask} mobileWeather={weatherBelowGreeting && weatherPlace ? <LyubertsyWeather key={`${weatherPlace.lat}:${weatherPlace.lon}`} place={weatherPlace} /> : null} onStart={() => setModal('start')} onNavigate={navigate} onOpenTask={id => { navigate('tasks'); setPendingTask(id); }} onOpenHabit={id => { navigate('quests'); setPendingHabit(id); }} renderQuest={q => <QuestRow key={q.id} quest={q} />} />}
-            {page === 'spheres' && !sphere && <SpheresOverview state={state} onSelect={(id) => { setSelected(id); setSphereTab('overview'); window.scrollTo({ top: 0 }); }} onQuick={setQuickSphere} onQuest={(id) => { setQuestTemplate(null); setQuestSphere(id); setModal('quest'); }} onQuests={() => navigate('tasks')} renderQuest={(q) => <QuestRow key={q.id} quest={q} />} onAddRecommendation={(idea) => { setState(current => current.goals.some(g => g.sphere === idea.sphereId && g.name === idea.title && g.current < g.target) ? current : saveGoal(current, { name: idea.title, description: idea.description, sphere: idea.sphereId, target: 100, reward: 100, progressMode: 'tasks' })); notify('Проект добавлен в план. Открой его и добавь этапы и задачи.'); }} />}
+            {page === 'home' && <HomeDashboard state={state} ownerId={userId ?? 'local'} onChange={setState} onSphere={(id) => { navigate('spheres'); setSelected(id); }} onQuests={() => { navigate('tasks'); setTaskView('today'); }} onTaskList={() => { navigate('tasks'); setTaskView('list'); }} onIntegration={() => navigate('profile')} onCreate={newQuest} onQuickTask={openQuickTask} mobileWeather={weatherBelowGreeting && weatherPlace ? <LyubertsyWeather key={`${weatherPlace.lat}:${weatherPlace.lon}`} place={weatherPlace} /> : null} onStart={() => setModal('start')} onNavigate={navigate} onOpenTask={id => { navigate('tasks'); setPendingTask(id); }} onOpenHabit={id => { navigate('quests'); setPendingHabit(id); }} renderQuest={q => <QuestRow key={q.id} quest={q} onOpen={() => setSphereTaskId(q.id)} />} />}
+            {page === 'spheres' && !sphere && <SpheresOverview state={state} onSelect={(id) => { setSelected(id); setSphereTab('overview'); window.scrollTo({ top: 0 }); }} onQuick={setQuickSphere} onQuest={(id) => { if (userId && id === 'together') return openSharedTasks(); setQuestTemplate(null); setQuestSphere(id); setModal('quest'); }} onQuests={() => navigate('tasks')} renderQuest={(q) => <QuestRow key={q.id} quest={q} />} onAddRecommendation={(idea) => { setState(current => current.goals.some(g => g.sphere === idea.sphereId && g.name === idea.title && g.current < g.target) ? current : saveGoal(current, { name: idea.title, description: idea.description, sphere: idea.sphereId, target: 100, reward: 100, progressMode: 'tasks' })); notify('Проект добавлен в план. Открой его и добавь этапы и задачи.'); }} />}
             {sphere && (
               <>
                 <SphereScene
@@ -647,6 +666,9 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   onCity={() => { setCityEnter(sphere.id); navigate('city'); }}
                   onInbox={() => setInboxSphereId(sphere.id)}
                 />
+                {sphere.id === 'together' && (sphereTab === 'overview' || sphereTab === 'quests') && (
+                  sharedPanel || <p className="panel">Войди в аккаунт, чтобы пригласить второго участника и синхронизировать совместные задачи.</p>
+                )}
                 {sphereTab === 'overview' && (
                   <SphereOverview
                     state={state}
@@ -689,10 +711,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   hidden={sphereTab !== 'quests'}
                 >
                   <div className="section-heading">
-                    <h2>Активные задачи</h2>
-                    <button className="text-button" onClick={newQuest}>
-                      + Добавить
-                    </button>
+                    <h2>{sphere.id === 'together' && userId ? 'Личные задачи в этой сфере' : 'Активные задачи'}</h2>
+                    {!(sphere.id === 'together' && userId) && <button className="text-button" onClick={newQuest}>+ Добавить</button>}
                   </div>
                   {active
                     .filter((q) => q.sphere === sphere.id)
@@ -769,12 +789,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             {page === 'future' && <FutureVision state={state} />}
             {page === 'notes' && (
               <Suspense fallback={<p role="status">Загружаем заметки…</p>}>
-                <AllNotes ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} spheres={spheres} notify={notify} />
+                <AllNotes key={documentHit?.key} initialNote={documentHit?.kind === 'note' && documentHit.sphereId ? { sphere: documentHit.sphereId, note: documentHit.id } : null} ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} spheres={spheres} notify={notify} />
               </Suspense>
             )}
             {page === 'knowledge' && (
               <Suspense fallback={<p role="status">Загружаем базу знаний…</p>}>
-                <KnowledgeBase ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} photo={state.profile.photo} spheres={spheres} start="spaces" notify={notify} />
+                <KnowledgeBase ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} photo={state.profile.photo} spheres={spheres} start="spaces" key={documentHit?.key} articleId={documentHit?.kind === 'article' ? documentHit.id : undefined} notify={notify} />
               </Suspense>
             )}
             {page === 'statistics' && (
@@ -792,7 +812,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             {page === 'profile' && (
               <div className="profile-page">
                 {accountTools && <section className="panel profile-account" aria-label="Аккаунт и сохранение">{accountTools}</section>}
-                {userId && <SharedTasksPanel database={database} userId={userId} userName={state.profile.name} />}
+                {sharedPanel}
                 <WeatherSettings place={weatherPlace} onChange={setWeatherPlace} />
                 <section className="panel profile-hero">
                   <span className="player-avatar">
@@ -1003,12 +1023,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   location.hash = goalRoute(goalId, stageId);
                 }} /></Suspense>
             )}
-            {state.focusSession && page !== 'focus' && (
+            {FocusBar && state.focusSession && page !== 'focus' && (
               <Suspense fallback={null}><FocusBar state={state} onChange={setState} onOpen={setSphereTaskId} /></Suspense>
             )}
-            {(page === 'tasks' || (inAndroidApp && page === 'calendar')) && <QuestBoard
+            {(page === 'tasks' || page === 'calendar') && <QuestBoard
               key={page}
-              mode={page === 'calendar' ? 'calendar' : inAndroidApp && taskView === 'calendar' ? 'list' : taskView}
+              mode={page === 'calendar' ? 'calendar' : taskView === 'calendar' ? 'list' : taskView}
               pendingTaskIds={pendingTaskIds}
               onQuickTask={openQuickTask}
               onMode={setTaskView}
@@ -1326,7 +1346,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             id={quickSphere}
             onClose={() => setQuickSphere(null)}
             onOpen={() => { setPage('spheres'); setSelected(quickSphere); setSphereTab('overview'); setQuickSphere(null); window.scrollTo({ top: 0 }); }}
-            onQuest={() => { setQuestTemplate(null); setQuestSphere(quickSphere); setQuickSphere(null); setModal('quest'); }}
+            onQuest={() => { if (userId && quickSphere === 'together') return openSharedTasks(); setQuestTemplate(null); setQuestSphere(quickSphere); setQuickSphere(null); setModal('quest'); }}
             onCity={() => { setCityEnter(quickSphere); setQuickSphere(null); navigate('city'); }}
             onIdea={(name, description) => { setState((current) => current.goals.some((g) => g.sphere === quickSphere && g.name === name) ? current : saveGoal(current, { name, description, sphere: quickSphere, target: 100, reward: 100, progressMode: 'tasks' })); notify('Проект добавлен. Открой его, чтобы настроить этапы и задачи.'); }}
           />

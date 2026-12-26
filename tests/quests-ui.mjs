@@ -117,7 +117,7 @@ try {
     const taskLists = taskModes.getByRole("group", { name: "Списки задач" });
     const presentations = taskModes.getByRole("group", { name: "Представление" });
     assert.equal(await taskLists.getByRole("button").count(), 3);
-    assert.equal(await presentations.getByRole("button").count(), 3);
+    assert.equal(await presentations.getByRole("button").count(), 2);
     assert.equal(await taskLists.getByRole("button", { name: "Мой план", exact: true }).count(), 1);
     const todayTab = page.locator(".pyl-quest-modes").getByRole("button", { name: /Задачи на сегодня/ });
     await todayTab.click();

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameState } from '../game';
 import { dateKey, playerProgress } from '../game';
 import { questsForCalendarDay } from '../tasksCalendar';
-import { searchEverything } from '../globalSearch';
+import { accountStorage } from '../accountStorage';
+import { searchDocuments, searchEverything } from '../globalSearch';
 import type { SearchResult } from '../globalSearch';
 import type { WeatherPlace } from '../liveWeather';
 
@@ -26,7 +27,8 @@ function mskTime(d: Date): string {
   }
 }
 
-export default function DashboardHeader({ state, onProfile, onQuests, onSearchResult, weatherPlace, accountStatus }: {
+export default function DashboardHeader({ ownerId, state, onProfile, onQuests, onSearchResult, weatherPlace, accountStatus }: {
+  ownerId: string;
   state: GameState;
   onProfile: () => void;
   onQuests: () => void;
@@ -50,7 +52,8 @@ export default function DashboardHeader({ state, onProfile, onQuests, onSearchRe
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
   }, []);
   const count = questsForCalendarDay(state.quests, dateKey(now)).filter(q => !q.done).length;
-  const results = useMemo(() => searchEverything(state, query), [state, query]);
+  const docs = useMemo(() => open ? searchDocuments(accountStorage, ownerId) : [], [open, ownerId]);
+  const results = useMemo(() => searchEverything(state, query, 20, docs), [state, query, docs]);
   const player = playerProgress(state);
   // Как в карточке игрока: в личном режиме уровень — каждые 200 XP.
   const personal = state.profile.mode === 'personal';
@@ -84,7 +87,10 @@ export default function DashboardHeader({ state, onProfile, onQuests, onSearchRe
           value={query}
           autoComplete="off"
           onChange={e => { setQuery(e.target.value); setOpen(true); setPicked(0); }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            window.dispatchEvent(new Event('pyl-flush-documents'));
+            setOpen(true);
+          }}
           onKeyDown={e => {
             if (e.key === 'Escape') { setOpen(false); return; }
             if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && results.length) {

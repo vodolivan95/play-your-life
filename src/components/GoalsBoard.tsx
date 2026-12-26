@@ -179,9 +179,6 @@ export default function GoalsBoard({
     const reviewDue = (item: Goal) => !!item.reviewOn && new Date(`${item.reviewOn}T12:00:00`) <= today;
     visibleGoals.sort((a, b) => Number(reviewDue(b)) - Number(reviewDue(a)));
   }
-  const usedSpheres = spheres.filter((sp) =>
-    state.goals.some((g) => g.sphere === sp.id),
-  );
   useEffect(() => {
     // Только горизонтальная прокрутка: не перемещаем страницу при выборе фильтра.
     for (const container of [statusTabsRef.current, sphereChipsRef.current]) {
@@ -192,7 +189,7 @@ export default function GoalsBoard({
       if (button.left < bounds.left) container.scrollLeft += button.left - bounds.left - 4;
       else if (button.right > bounds.right) container.scrollLeft += button.right - bounds.right + 4;
     }
-  }, [goalFilter, sphereFilter, selectedId, usedSpheres.length]);
+  }, [goalFilter, sphereFilter, selectedId]);
   const summary = goalsSummary(state, state.goals);
   const progress = (g: Goal) => Math.round(goalProgressValue(state, g));
   const listHeading =
@@ -536,21 +533,19 @@ export default function GoalsBoard({
                 </button>
               ))}
             </div>
-            {usedSpheres.length > 0 && (
-              <div className={`gl-chips${usedSpheres.length >= 5 ? ' gl-chips-many' : ''}`} ref={sphereChipsRef} role="group" aria-label="Сфера проекта">
-                {[{ id: 'all', name: 'Все сферы' }, ...usedSpheres].map((sp) => (
-                  <button
-                    key={sp.id}
-                    className={sphereFilter === sp.id ? 'selected' : ''}
-                    aria-pressed={sphereFilter === sp.id}
-                    onClick={() => setSphereFilter(sp.id)}
-                  >
-                    <span className="gl-chip-icon" aria-hidden="true">{sp.id === 'all' ? <Icon name="layers" size={18} /> : <GameArt kind={sp.id} />}</span>
-                    {sp.name}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="gl-chips gl-chips-many" ref={sphereChipsRef} role="group" aria-label="Сфера проекта">
+              {[{ id: 'all', name: 'Все сферы' }, ...spheres].map((sp) => (
+                <button
+                  key={sp.id}
+                  className={sphereFilter === sp.id ? 'selected' : ''}
+                  aria-pressed={sphereFilter === sp.id}
+                  onClick={() => setSphereFilter(sp.id)}
+                >
+                  <span className="gl-chip-icon" aria-hidden="true">{sp.id === 'all' ? <Icon name="layers" size={18} /> : <GameArt kind={sp.id} />}</span>
+                  {sp.name}
+                </button>
+              ))}
+            </div>
             <label className="gl-sort">
               <span className="gl-sort-icon"><Icon name="plan" size={18} /></span>
               <span>Порядок</span>

@@ -42,9 +42,14 @@ export function useStoredDoc<T>(key: string, parse: (raw: string | null) => T) {
     };
     const onHide = () => flush();
     window.addEventListener('storage', onStorage);
+    const onVisibility = () => { if (document.hidden) flush(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pyl-flush-documents', onHide);
     window.addEventListener('pagehide', onHide);
     return () => {
       window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pyl-flush-documents', onHide);
       window.removeEventListener('pagehide', onHide);
       flush();
     };

@@ -357,3 +357,7 @@
   .home-today-progress > img { width: 25px; height: 25px; }
 }
 .home-next-context { display: block; opacity: .8; }
+
+.home-today .quest-row { position: relative; }
+.home-today .quest-info-open::after { content: ''; position: absolute; inset: 0; cursor: pointer; }
+.home-today .check-button { position: relative; z-index: 1; }

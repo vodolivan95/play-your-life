@@ -168,3 +168,14 @@ test('сложность остаётся зафиксированной пос�
     assert.equal(before.quests[0].difficulty, 'Medium');
   }
 });
+
+
+test('перенос даты и этапа сохраняет один ID и связь с TickTick', () => {
+  const task = quest({ dueAt: '2026-10-20', tickTickTaskId: 'remote-series-1' });
+  const distinct = quest({ id: 'q2', dueAt: '2026-10-20', tickTickTaskId: 'remote-series-2' });
+  const moved = updateTaskSettings(state([task, distinct]), task.id, { shiftDays: 2, stageId: 's2' }).quests;
+  assert.deepEqual(moved.map(item => [item.id, item.tickTickTaskId, item.stageId, item.dueAt]), [
+    ['q1', 'remote-series-1', 's2', '2026-10-22'],
+    ['q2', 'remote-series-2', 's1', '2026-10-20'],
+  ]);
+});

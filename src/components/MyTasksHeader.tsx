@@ -1,12 +1,13 @@
-type QuickFilter = "today" | "inbox" | "overdue" | "week" | "all";
+import { taskStatusFilters, type TaskStatusFilter } from "../taskSummary";
+
+export type QuickFilter = TaskStatusFilter | "inbox" | "week" | "all";
 
 export default function MyTasksHeader({
   filter,
   onFilter,
   search,
   onSearch,
-  todayCount,
-  overdueCount,
+  counts,
   completedWeek,
   onPlan,
 }: {
@@ -14,15 +15,13 @@ export default function MyTasksHeader({
   onFilter: (value: QuickFilter) => void;
   search: string;
   onSearch: (value: string) => void;
-  todayCount: number;
-  overdueCount: number;
+  counts: Record<TaskStatusFilter, number>;
   completedWeek: number;
   onPlan: () => void;
 }) {
   const filters: Array<[QuickFilter, string]> = [
-    ["today", "Сегодня"],
+    ...taskStatusFilters,
     ["inbox", "Входящие"],
-    ["overdue", "Просрочено"],
     ["week", "Неделя"],
     ["all", "Все"],
   ];
@@ -46,15 +45,14 @@ export default function MyTasksHeader({
           {filters.map(([value, label]) => (
             <button key={value} type="button" className={filter === value ? "is-active" : ""} aria-pressed={filter === value} onClick={() => onFilter(value)}>
               {label}
-              {value === "today" && todayCount ? <b>{todayCount}</b> : null}
-              {value === "overdue" && overdueCount ? <b>{overdueCount}</b> : null}
+              {value in counts && <b>{counts[value as TaskStatusFilter]}</b>}
             </button>
           ))}
         </div>
       </div>
       <div className="my-tasks-overview" aria-label="Обзор задач">
-        <span><b>{todayCount}</b> сегодня</span>
-        <span><b>{overdueCount}</b> просрочено</span>
+        <span><b>{counts.today}</b> сегодня</span>
+        <span><b>{counts.overdue}</b> просрочено</span>
         <span><b>{completedWeek}</b> выполнено за неделю</span>
       </div>
       <div className="my-tasks-legend" aria-label="Легенда задач">

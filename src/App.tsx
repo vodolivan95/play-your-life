@@ -224,7 +224,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   useEffect(() => { if (isResumePage(page)) rememberPage(page, ownerId); }, [page, ownerId]);
   const [goalOrigin, setGoalOrigin] = useState<string | null>(null);
   const [today, setToday] = useState(dateKey);
-  const todayTaskCount = useMemo(() => questsForCalendarDay(state.quests, today, userId ?? 'local').length, [state.quests, today, userId]);
+  const todayTaskCount = useMemo(() => questsForCalendarDay(state.quests, today, userId ?? 'local').filter(q => !q.done).length, [state.quests, today, userId]);
   const tickTickHabits = useTickTickHabits(tickTick, state, setState, userId ?? 'local', today);
   const [focusedGoalId, setFocusedGoalId] = useState<string | null>(() => readGoalRoute()?.goalId ?? null);
   const [goalLocation, setGoalLocation] = useState(readGoalRoute);

@@ -184,6 +184,8 @@ try {
     await button(panel,'Вид списка').tap();
     await button(panel,'По умолчанию').tap();
     await button(panel,'План дня').tap();
+    assert.equal(await button(panel,'Не запланировано').locator('b').textContent(),'1');
+    assert.equal(await panel.locator('.ct-rows>div').filter({hasText:'Урок'}).count(),1);
     await panel.getByLabel('Начало дня').fill('09:00');
     await panel.getByLabel('Конец дня').fill('19:00');
     await snap('planning');
@@ -192,6 +194,11 @@ try {
     await page.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
     await panel.waitFor({state:'detached'});
     assert.equal(await calendar.locator('.cal-task').count(),4);
+    await tools.tap();
+    await button(panel,'План дня').tap();
+    assert.equal(await button(panel,'Не запланировано').locator('b').textContent(),'0');
+    await page.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
+    await panel.waitFor({state:'detached'});
     const slot = await page.evaluate(()=>JSON.parse(localStorage.getItem('play-your-life-v1')).quests.find(t=>t.id==='extra'));
     assert.equal(Date.parse(slot.dueAt)-Date.parse(slot.startsAt),30*60000);
     await page.locator('.toast').waitFor({state:'hidden'});

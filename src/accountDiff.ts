@@ -1,3 +1,4 @@
+import { isAccountSmartLists } from './accountSmartLists.ts';
 import type { GameState } from './game.ts';
 import { canonical } from './stateFingerprint.ts';
 
@@ -10,6 +11,8 @@ export type PendingAccountRecord = { collection: Collection; id: string; label: 
 
 export function pendingAccountRecords(local: GameState, base: GameState): PendingAccountRecord[] {
   return (Object.keys(collections) as Collection[]).flatMap(collection => {
+    if (collection === 'accountSmartListsV1' &&
+      (!isAccountSmartLists(local[collection] ?? []) || !isAccountSmartLists(base[collection] ?? []))) return [];
     const current = new Map((local[collection] ?? []).map(item => [item.id, item as Entry]));
     const previous = new Map((base[collection] ?? []).map(item => [item.id, item as Entry]));
     return [...new Set([...current.keys(), ...previous.keys()])].flatMap(id => {
@@ -23,6 +26,8 @@ export function pendingAccountRecords(local: GameState, base: GameState): Pendin
 }
 
 export function withPendingRecord(base: GameState, local: GameState, record: Pick<PendingAccountRecord, 'collection' | 'id'>): GameState {
+  if (record.collection === 'accountSmartListsV1' &&
+    (!isAccountSmartLists(local[record.collection] ?? []) || !isAccountSmartLists(base[record.collection] ?? []))) return base;
   const current = (local[record.collection] ?? []).find(item => item.id === record.id);
   const previous = base[record.collection] ?? [];
   const rest = previous.filter(item => item.id !== record.id);

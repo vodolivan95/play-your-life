@@ -39,13 +39,15 @@ export function classifyTaskEdits(base: Quest, local: Quest, cloud: Quest): Task
   if (base.id !== local.id || base.id !== cloud.id)
     throw new Error('Для сравнения нужна одна и та же задача.');
   const result: TaskEditDecision[] = [];
+  // «Высокий» + «Срочно» отображается как отдельный критичный приоритет.
+  const urgencyChanged = [local, cloud].some(q => Boolean(q.planning?.urgent) !== Boolean(base.planning?.urgent));
   for (const group of Object.keys(groups) as TaskEditGroup[]) {
     const { fields, independent } = groups[group];
     const localChanged = !matches(fields, base, local), cloudChanged = !matches(fields, base, cloud);
     if (!localChanged && !cloudChanged) continue;
     const source = !localChanged ? 'cloud' : !cloudChanged ? 'local' :
       matches(fields, local, cloud) ? 'equal' : 'conflict';
-    result.push({ group, fields, source, independent });
+    result.push({ group, fields, source, independent: independent && !(group === 'priority' && urgencyChanged) });
   }
   return result;
 }

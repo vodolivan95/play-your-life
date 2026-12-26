@@ -26,7 +26,7 @@ export function registerNotificationWorker() {
 }
 
 /** Показать системное уведомление. hash — раздел игры, который откроется по нажатию (например, «#our/chat»). */
-export async function showSystemNotification(title: string, body: string, hash = '', tag?: string): Promise<boolean> {
+export async function showSystemNotification(title: string, body: string, hash = '', tag?: string, onDirect?: (note: Notification) => void): Promise<boolean> {
   if (inAndroidApp) return androidReminder(title, body, hash, tag);
   if (notificationPermission() !== 'granted') return false;
   const url = new URL(hash || '', location.href).toString();
@@ -35,6 +35,7 @@ export async function showSystemNotification(title: string, body: string, hash =
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
     if (reg) { await reg.showNotification(title, options); return true; }
     const n = new Notification(title, options);
+    onDirect?.(n);
     n.onclick = () => { window.focus(); if (hash) location.hash = hash; n.close(); };
     return true;
   } catch { return false; }

@@ -520,6 +520,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
       userEmail={user.email}
       accountToken={() => user.getIdToken()}
       accountStatus={syncStatus}
+      accountConfirmed={snapshot.status === 'saved'}
       pendingTaskIds={new Set(pendingRecords.filter(record => record.collection === 'quests' && record.action !== 'удаление').map(record => record.id))}
       accountTools={<>{bar}{engine.pending && <details>
         <summary aria-live="polite">Ожидает синхронизации · {pendingRecords.length}</summary>

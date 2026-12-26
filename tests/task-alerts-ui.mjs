@@ -21,6 +21,7 @@ try {
   assert.ok(ready);
   await mkdir('work/task-alerts', { recursive: true });
   browser = await chromium.launch({ executablePath: process.env.LIFEGAME_CHROMIUM_PATH || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  await testRemoteCompletion(browser);
   for (const width of [384, 320, 412, 1280]) {
     const context = await browser.newContext({ viewport: { width, height: width === 320 ? 620 : width === 412 ? 883 : 824 }, isMobile: width < 500, hasTouch: width < 500, timezoneId: 'Europe/Moscow' });
     await context.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
@@ -215,4 +216,114 @@ try {
 } finally {
   await browser?.close();
   server.kill();
+}
+
+async function testRemoteCompletion(browser) {
+  const owner = 'notification-test';
+  const now = new Date('2026-12-22T10:30:01+03:00');
+  const draft = newAccountGame('Проверка');
+  const start = '2026-12-22T07:30:00Z';
+  let seeded = saveCustomQuest(draft, { name: 'Уже выполнена на сайте', sphere: 'career', difficulty: 'Micro', startsAt: start }, owner, 'remote-complete');
+  seeded = saveCustomQuest(seeded, { name: 'Оставить активной', sphere: 'career', difficulty: 'Micro', startsAt: start }, owner, 'still-active');
+  const completed = { ...seeded, quests: seeded.quests.map(task => task.id === 'remote-complete' ? { ...task, done: true } : task) };
+  const makeTag = id => owner + JSON.stringify([id, start, null, 0]);
+  const tag = makeTag('remote-complete');
+  const keep = makeTag('still-active');
+  const obsoleteFromEarlierSession = makeTag('archived-earlier');
+  const unrelated = owner + 'marketing';
+  const otherOwner = 'other-' + tag;
+  for (const serviceWorker of native ? [false] : [true, false]) {
+    const context = await browser.newContext({ timezoneId: 'Europe/Moscow' });
+    await context.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+    try {
+      const page = await context.newPage();
+      await page.clock.install({ time: now });
+      await page.addInitScript(({ seeded, owner, tag, obsoleteFromEarlierSession, unrelated, otherOwner, native, serviceWorker }) => {
+        window.notificationSeed = seeded;
+        window.notificationOwner = owner;
+        window.notificationConfirmed = !serviceWorker;
+        window.closedTags = [];
+        window.shownTags = [];
+        const delivered = new Map();
+        const note = t => ({ tag: t, close() { window.closedTags.push(t); delivered.delete(t); } });
+        for (const t of [obsoleteFromEarlierSession, unrelated, otherOwner]) delivered.set(t, note(t));
+        window.listTags = () => [...delivered.keys()];
+        const registration = {
+          async showNotification(_title, options) {
+            if (options.tag === tag && !window.releaseDelayedNotification)
+              await new Promise(resolve => { window.releaseDelayedNotification = resolve; });
+            delivered.set(options.tag, note(options.tag));
+            window.shownTags.push(options.tag);
+          },
+          async getNotifications() {
+            // Намеренно возвращаем весь список, даже когда передан tag.
+            return [...delivered.values()];
+          },
+        };
+        Object.defineProperty(navigator.serviceWorker, 'getRegistration', { value: async () => serviceWorker ? registration : undefined });
+        window.Notification = class extends EventTarget {
+          static permission = 'granted';
+          constructor(_title, options) {
+            super();
+            this.tag = options.tag;
+            delivered.set(this.tag, this);
+          }
+          close() {
+            window.closedTags.push(this.tag);
+            delivered.delete(this.tag);
+            this.dispatchEvent(new Event('close'));
+          }
+        };
+        if (native) window.addEventListener('load', () => {
+          const channel = new MessageChannel();
+          window.nativeSchedules = [];
+          channel.port1.onmessage = event => {
+            const message = JSON.parse(event.data);
+            if (message.type !== 'alarm-sync') return;
+            window.nativeSchedules.push(message);
+            channel.port1.postMessage(JSON.stringify({ type: 'alarms', owner, active: message.items.map(item => ({ key: item.key, token: item.key })) }));
+          };
+          window.dispatchEvent(new MessageEvent('message', { data: 'pyl-native-v1', ports: [channel.port2] }));
+        });
+      }, { seeded, owner, tag, obsoleteFromEarlierSession, unrelated, otherOwner, native, serviceWorker });
+      await page.goto(url + 'tests/fixtures/task-alert-state.html');
+      await page.waitForFunction(() => !!window.receiveTaskAlertSnapshot);
+      if (native) await page.waitForFunction(() => window.nativeSchedules?.at(-1)?.items.length === 2);
+      else if (serviceWorker) {
+        await page.waitForFunction(keep => window.releaseDelayedNotification && window.listTags().includes(keep), keep);
+        assert.ok((await page.evaluate(() => window.listTags())).includes(obsoleteFromEarlierSession),
+          'Неподтверждённое состояние не отменяет уведомление прошлой сессии');
+        await page.evaluate(() => window.confirmTaskAlertSnapshot());
+        await page.waitForFunction(tag => window.closedTags.includes(tag), obsoleteFromEarlierSession);
+      } else await page.waitForFunction(tags => tags.every(t => window.listTags().includes(t)), [tag, keep]);
+
+      // Имитация снимка облака после восстановления подключения на получателе.
+      await context.setOffline(true);
+      await page.waitForFunction(() => !navigator.onLine);
+      if (native) assert.equal((await page.evaluate(() => window.nativeSchedules.at(-1))).items.length, 2);
+      else assert.ok((await page.evaluate(() => window.listTags())).includes(keep));
+      await context.setOffline(false);
+      await page.waitForFunction(() => navigator.onLine);
+      await page.evaluate(snapshot => window.receiveTaskAlertSnapshot(snapshot), completed);
+      await page.waitForFunction(() => document.querySelector('.pyl-alarm-title')?.textContent === 'Оставить активной');
+      if (native) {
+        await page.waitForFunction(() => window.nativeSchedules.at(-1)?.items.length === 1);
+        assert.equal((await page.evaluate(() => window.nativeSchedules.at(-1))).items[0].taskId, 'still-active');
+        continue;
+      }
+      if (serviceWorker) {
+        // Пока первый системный показ не завершился, снимок снова восстановил ту же задачу.
+        await page.evaluate(snapshot => window.receiveTaskAlertSnapshot(snapshot), seeded);
+        await page.waitForFunction(() => document.querySelector('.pyl-alarm-title')?.textContent === 'Уже выполнена на сайте');
+        await page.evaluate(() => { window.releaseDelayedNotification(); });
+        await page.waitForFunction(tag => window.shownTags.filter(value => value === tag).length >= 2, tag);
+        assert.ok(!(await page.evaluate(() => window.closedTags)).includes(tag));
+        await page.evaluate(snapshot => window.receiveTaskAlertSnapshot(snapshot), completed);
+        await page.waitForFunction(() => document.querySelector('.pyl-alarm-title')?.textContent === 'Оставить активной');
+      }
+      await page.waitForFunction(tag => window.closedTags.includes(tag) && !window.listTags().includes(tag), tag);
+      const left = await page.evaluate(() => window.listTags());
+      assert.ok([keep, unrelated, otherOwner].every(t => left.includes(t)));
+    } finally { await context.close(); }
+  }
 }

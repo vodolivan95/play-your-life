@@ -12,7 +12,7 @@ import Icon from './Icon';
 import './TaskAlerts.css';
 
 type Props = {
-  owner: string; state: GameState; onChange: Dispatch<SetStateAction<GameState>>;
+  owner: string; confirmed?: boolean; state: GameState; onChange: Dispatch<SetStateAction<GameState>>;
   onOpen: (id: string, schedule: boolean) => void; onFinish: (task: Quest) => string | undefined; notify: (message: string) => void;
 };
 
@@ -21,11 +21,13 @@ function readMemory(key: string) {
   catch { return new Map<string, number>(); }
 }
 
-function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
+function useWebAlerts(owner: string, schedule: TaskAlarm[], confirmed: boolean) {
   const storage = 'pyl-task-alerts:' + owner;
   const [active, setActive] = useState<string[]>([]);
   const memory = useRef(new Map<string, number>());
-  const previous = useRef<Set<string> | null>(null);
+  const previous = useRef(new Set<string>());
+  const awaiting = useRef(new Set<string>());
+  const authoritative = useRef(false);
   useEffect(() => {
     if (inAndroidApp) return;
     memory.current = readMemory(storage);
@@ -40,13 +42,18 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   useEffect(() => {
     if (inAndroidApp) return;
     const keys = new Set(schedule.map(alarm => alarm.key));
-    const first = !previous.current;
-    const obsolete = [...new Set([...(previous.current ?? []), ...memory.current.keys()])].filter(key => !keys.has(key));
+    for (const key of previous.current) if (!keys.has(key)) awaiting.current.add(key);
+    const firstConfirmed = confirmed && !authoritative.current;
     previous.current = keys;
-    if (first) void reconcileTaskNotifications(owner, key => previous.current?.has(key) === true);
-    if (obsolete.length) {
-      for (const key of obsolete) void cancelTaskNotification(owner + key);
-      queueMicrotask(() => setActive(items => items.filter(key => previous.current?.has(key))));
+    authoritative.current = confirmed;
+    if (awaiting.current.size) queueMicrotask(() => setActive(items => items.filter(key => previous.current.has(key))));
+    const keep = (key: string) => !authoritative.current || previous.current.has(key);
+    if (firstConfirmed) void reconcileTaskNotifications(owner, keep);
+    for (const key of awaiting.current) {
+      if (keys.has(key)) awaiting.current.delete(key);
+      else if (confirmed) void cancelTaskNotification(owner + key, () => keep(key)).then(closed => {
+        if (closed) awaiting.current.delete(key);
+      });
     }
     function check() {
       const now = Date.now();
@@ -68,7 +75,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
     check();
     window.addEventListener('focus', check);
     return () => { clearInterval(timer); window.removeEventListener('focus', check); };
-  }, [schedule, storage, owner]);
+  }, [schedule, storage, owner, confirmed]);
   function dismiss(key: string, minutes: number) {
     if (minutes) {
       memory.current.set(key, Date.now() + minutes * 60000);
@@ -80,7 +87,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   return { active, dismiss };
 }
 
-export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, notify }: Props) {
+export default function TaskAlerts({ owner, confirmed = true, state, onChange, onFinish, onOpen, notify }: Props) {
   const [zone, setZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   useEffect(() => {
     const refresh = () => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -97,7 +104,7 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
     if (inAndroidApp) syncAndroidAlarms(owner, schedule);
   }, [owner, schedule]);
   const native = useSyncExternalStore(listenAndroidAlarms, androidAlarms);
-  const web = useWebAlerts(owner, schedule);
+  const web = useWebAlerts(owner, schedule, confirmed);
   const handled = useRef(new Set<string>());
   const rows = native?.owner === owner ? native.active : [];
   const visible = schedule.filter(r => inAndroidApp

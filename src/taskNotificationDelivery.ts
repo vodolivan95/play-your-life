@@ -22,16 +22,18 @@ export function showTaskNotification(title: string, body: string, hash: string, 
 
 export function cancelTaskNotification(tag: string, isStillCurrent?: () => boolean) {
   return queue(tag, async () => {
-    if (isStillCurrent?.()) return;
+    if (isStillCurrent?.()) return false;
     const note = direct.get(tag);
     direct.delete(tag);
     try { note?.close(); } catch { /* Уведомление могло исчезнуть само. */ }
-    if (!('serviceWorker' in navigator)) return;
+    if (!('serviceWorker' in navigator)) return true;
     try {
       const registration = await navigator.serviceWorker.getRegistration();
-      for (const item of await registration?.getNotifications({ tag }) ?? [])
-        if (item.tag === tag) item.close();
+      const items = await registration?.getNotifications({ tag });
+      if (isStillCurrent?.()) return false;
+      for (const item of items ?? []) if (item.tag === tag) item.close();
     } catch { /* Браузер мог отозвать доступ к системным уведомлениям. */ }
+    return true;
   });
 }
 

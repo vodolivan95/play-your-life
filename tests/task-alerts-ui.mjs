@@ -241,15 +241,19 @@ async function testRemoteCompletion(browser) {
       await page.addInitScript(({ seeded, owner, tag, obsoleteFromEarlierSession, unrelated, otherOwner, native, serviceWorker }) => {
         window.notificationSeed = seeded;
         window.notificationOwner = owner;
+        window.notificationConfirmed = !serviceWorker;
         window.closedTags = [];
+        window.shownTags = [];
         const delivered = new Map();
         const note = t => ({ tag: t, close() { window.closedTags.push(t); delivered.delete(t); } });
         for (const t of [obsoleteFromEarlierSession, unrelated, otherOwner]) delivered.set(t, note(t));
         window.listTags = () => [...delivered.keys()];
         const registration = {
           async showNotification(_title, options) {
-            if (options.tag === tag) await new Promise(resolve => { window.releaseDelayedNotification = resolve; });
+            if (options.tag === tag && !window.releaseDelayedNotification)
+              await new Promise(resolve => { window.releaseDelayedNotification = resolve; });
             delivered.set(options.tag, note(options.tag));
+            window.shownTags.push(options.tag);
           },
           async getNotifications() {
             // Намеренно возвращаем весь список, даже когда передан tag.
@@ -287,6 +291,9 @@ async function testRemoteCompletion(browser) {
       if (native) await page.waitForFunction(() => window.nativeSchedules?.at(-1)?.items.length === 2);
       else if (serviceWorker) {
         await page.waitForFunction(keep => window.releaseDelayedNotification && window.listTags().includes(keep), keep);
+        assert.ok((await page.evaluate(() => window.listTags())).includes(obsoleteFromEarlierSession),
+          'Неподтверждённое состояние не отменяет уведомление прошлой сессии');
+        await page.evaluate(() => window.confirmTaskAlertSnapshot());
         await page.waitForFunction(tag => window.closedTags.includes(tag), obsoleteFromEarlierSession);
       } else await page.waitForFunction(tags => tags.every(t => window.listTags().includes(t)), [tag, keep]);
 
@@ -304,7 +311,16 @@ async function testRemoteCompletion(browser) {
         assert.equal((await page.evaluate(() => window.nativeSchedules.at(-1))).items[0].taskId, 'still-active');
         continue;
       }
-      if (serviceWorker) await page.evaluate(() => { window.releaseDelayedNotification(); });
+      if (serviceWorker) {
+        // Пока первый системный показ не завершился, снимок снова восстановил ту же задачу.
+        await page.evaluate(snapshot => window.receiveTaskAlertSnapshot(snapshot), seeded);
+        await page.waitForFunction(() => document.querySelector('.pyl-alarm-title')?.textContent === 'Уже выполнена на сайте');
+        await page.evaluate(() => { window.releaseDelayedNotification(); });
+        await page.waitForFunction(tag => window.shownTags.filter(value => value === tag).length >= 2, tag);
+        assert.ok(!(await page.evaluate(() => window.closedTags)).includes(tag));
+        await page.evaluate(snapshot => window.receiveTaskAlertSnapshot(snapshot), completed);
+        await page.waitForFunction(() => document.querySelector('.pyl-alarm-title')?.textContent === 'Оставить активной');
+      }
       await page.waitForFunction(tag => window.closedTags.includes(tag) && !window.listTags().includes(tag), tag);
       const left = await page.evaluate(() => window.listTags());
       assert.ok([keep, unrelated, otherOwner].every(t => left.includes(t)));

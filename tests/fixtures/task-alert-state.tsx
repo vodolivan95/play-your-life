@@ -6,16 +6,20 @@ import type { GameState } from '../../src/game';
 const device = window as Window & {
   notificationOwner: string;
   notificationSeed: GameState;
+  notificationConfirmed: boolean;
+  confirmTaskAlertSnapshot?: () => void;
   receiveTaskAlertSnapshot?: (state: GameState) => void;
 };
 
 function Receiver() {
   const [state, setState] = useState(device.notificationSeed);
+  const [confirmed, setConfirmed] = useState(device.notificationConfirmed);
   useEffect(() => {
     device.receiveTaskAlertSnapshot = setState;
-    return () => { delete device.receiveTaskAlertSnapshot; };
+    device.confirmTaskAlertSnapshot = () => setConfirmed(true);
+    return () => { delete device.receiveTaskAlertSnapshot; delete device.confirmTaskAlertSnapshot; };
   }, []);
-  return <TaskAlerts owner={device.notificationOwner} state={state} onChange={setState} onOpen={() => {}} onFinish={() => undefined} notify={() => {}} />;
+  return <TaskAlerts owner={device.notificationOwner} confirmed={confirmed} state={state} onChange={setState} onOpen={() => {}} onFinish={() => undefined} notify={() => {}} />;
 }
 
 createRoot(document.getElementById('root')!).render(<Receiver />);

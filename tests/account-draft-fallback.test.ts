@@ -26,6 +26,10 @@ function store() {
       if (fail) throw new Error('disk');
       values.set(key, raw);
     },
+    async retireIfUnchanged(key, raw, retired) {
+      if (fail) throw new Error('disk');
+      if (values.get(key) === raw) values.set(key, retired);
+    },
     async removeIfUnchanged(key, raw) {
       if (values.get(key) === raw) values.delete(key);
     },
@@ -180,4 +184,81 @@ test('подтверждение не удаляет резерв, перепи�
     assert.equal(a.current.status, 'saved');
     assert.equal(db.values.get(key), updated);
   } finally { a.dispose(); }
+});
+
+test('старая ветка той же ревизии остаётся в карантине и не подменяет облако при втором запуске', async () => {
+  const s = newAccountGame('draft');
+  const db = store();
+  const confirmed = task(s, 'confirmed');
+  const oldKey = prefix + 'old';
+  const recentKey = prefix + 'most-recent';
+  await db.indexed.put(oldKey, JSON.stringify({ userId: 'u1', revision: 5, savedAt: 1, state: task(s, 'superseded') }));
+  await db.indexed.put(recentKey, JSON.stringify({ userId: 'u1', revision: 5, savedAt: 2, state: confirmed }));
+  const cloud = driver(confirmed, 5);
+  cloud.connect();
+  const a = new AccountSave('u1', cloud.driver, rejectLocal, 'first', db.indexed);
+  const b = new AccountSave('u1', cloud.driver, rejectLocal, 'second', db.indexed);
+  try {
+    await a.start();
+    await settle();
+    assert.equal(db.values.has(recentKey), false);
+    assert.equal(JSON.parse(db.values.get(oldKey)!).retired, true);
+    assert.equal(JSON.parse(db.values.get(oldKey)!).state.quests[0].id, 'superseded');
+    a.dispose();
+    await b.start();
+    await settle();
+    assert.equal(b.current.status, 'saved');
+    assert.equal(cloud.row().revision, 5);
+    assert.equal(cloud.row().state.quests[0].id, 'confirmed');
+  } finally { a.dispose(); b.dispose(); }
+});
+
+test('если запись карантина не проходит, подтверждённый новый черновик закрывает старую ветку', async () => {
+  const s = newAccountGame('draft');
+  const db = store();
+  const confirmed = task(s, 'confirmed');
+  const oldKey = prefix + 'old';
+  const recentKey = prefix + 'most-recent';
+  await db.indexed.put(oldKey, JSON.stringify({ userId: 'u1', revision: 5, savedAt: 1, state: task(s, 'superseded') }));
+  await db.indexed.put(recentKey, JSON.stringify({ userId: 'u1', revision: 5, savedAt: 2, state: confirmed }));
+  db.unavailable();
+  const cloud = driver(confirmed, 5);
+  cloud.connect();
+  for (const writer of ['first', 'second']) {
+    const instance = new AccountSave('u1', cloud.driver, rejectLocal, writer, db.indexed);
+    try {
+      await instance.start();
+      await settle();
+      assert.equal(instance.current.status, 'saved');
+      assert.equal(cloud.row().revision, 5);
+      assert.equal(db.values.has(recentKey), true);
+      assert.equal(db.values.has(oldKey), true);
+    } finally { instance.dispose(); }
+  }
+});
+
+test('карантин не переписывает ветку, которую другая вкладка успела обновить', async () => {
+  const s = newAccountGame('draft');
+  const db = store();
+  const confirmed = task(s, 'confirmed');
+  const oldKey = prefix + 'old';
+  const recentKey = prefix + 'most-recent';
+  const rewritten = JSON.stringify({ userId: 'u1', revision: 5, savedAt: 3, state: task(s, 'new-edit') });
+  await db.indexed.put(oldKey, JSON.stringify({ userId: 'u1', revision: 5, savedAt: 1, state: task(s, 'superseded') }));
+  await db.indexed.put(recentKey, JSON.stringify({ userId: 'u1', revision: 5, savedAt: 2, state: confirmed }));
+  const cloud = driver(confirmed, 5);
+  const adapting = {
+    ...db.indexed,
+    async retireIfUnchanged(key: string, raw: string, retired: string) {
+      await db.indexed.put(key, rewritten);
+      await db.indexed.retireIfUnchanged(key, raw, retired);
+    },
+  };
+  const instance = new AccountSave('u1', cloud.driver, rejectLocal, 'first', adapting);
+  try {
+    await instance.start();
+    await settle();
+    assert.equal(db.values.get(oldKey), rewritten);
+    assert.equal(db.values.has(recentKey), false);
+  } finally { instance.dispose(); }
 });

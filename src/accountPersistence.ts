@@ -6,6 +6,8 @@ import { repairTickTickHistoryDraft } from './ticktickHistoryDraft.ts';
 import { saveError } from './saveError.ts';
 import { canonical, fingerprint } from './stateFingerprint.ts';
 import { mergeStates } from './stateMerge.ts';
+import { compareConfirmedTask } from './taskCloudInspection.ts';
+import type { TaskCloudInspection } from './taskCloudInspection.ts';
 import { validateState } from './stateValidation.ts';
 import { pendingAccountRecords, resolveAccountFields, withPendingRecord } from './accountDiff.ts';
 import type { PendingAccountRecord } from './accountDiff.ts';
@@ -915,6 +917,30 @@ export class AccountSave {
     });
     this.persistDraft();
     await this.flush();
+  }
+  /**
+   * Проверка одной задачи после синхронизации. Сетевой драйвер пока читает весь
+   * аккаунт: здесь сравнивается только выбранная задача, ничего не усыновляется.
+   */
+  async inspectConfirmedTask(id: string): Promise<TaskCloudInspection> {
+    const visible = this.snapshot;
+    const state = visible.state;
+    if (!this.active || visible.status !== 'saved' || this.pending || !state || !this.base)
+      return { status: 'not-ready' };
+
+    const revision = this.revision;
+    const edit = this.edit;
+    const changed = () =>
+      !this.active || this.snapshot !== visible || this.revision !== revision || this.edit !== edit || this.pending;
+
+    let row: SaveRow | null;
+    try {
+      row = await this.driver.load(true);
+    } catch {
+      return { status: changed() ? 'superseded' : 'unavailable' };
+    }
+    if (changed()) return { status: 'superseded' };
+    return compareConfirmedTask(state.quests, row, revision, id);
   }
   dispose() {
     this.active = false;

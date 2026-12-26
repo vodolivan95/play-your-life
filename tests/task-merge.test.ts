@@ -89,3 +89,24 @@ test('смена владельца или привязки TickTick запре�
   }
   assert.throws(() => classifyTaskEdits(base, { ...base, id: 'wrong' }, base), /одна и та же задача/);
 });
+
+test('срочность и приоритет не создают новую критичность из двух правок', () => {
+  const initial: Quest = {...base, priority:'normal', planning:{urgent:false}};
+  const high: Quest = {...initial, priority:'high'};
+  const urgent: Quest = {...initial, planning:{urgent:true}};
+  for (const [device, server] of [[high,urgent],[urgent,high]]) {
+    const { candidate, decisions } = reviewIndependentTaskEdits(initial,device,server);
+    assert.deepEqual(candidate,server);
+    assert.equal(decisions.find(item=>item.group==='priority')?.independent,false);
+    assert.equal(candidate.priority === 'high' && candidate.planning?.urgent === true,false);
+  }
+});
+
+test('без смены срочности независимый приоритет не теряется из-за другого планирования', () => {
+  const initial: Quest = {...base,priority:'normal',planning:{urgent:false}};
+  const local: Quest = {...initial,priority:'high'};
+  const cloud: Quest = {...initial,planning:{urgent:false,needsReview:true}};
+  const { candidate, decisions } = reviewIndependentTaskEdits(initial,local,cloud);
+  assert.deepEqual(candidate,{...cloud,priority:'high'});
+  assert.equal(decisions.find(item=>item.group==='priority')?.independent,true);
+});

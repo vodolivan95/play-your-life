@@ -6,7 +6,7 @@ import FocusGlass from './FocusGlass';
 import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, syncAndroidAlarms } from '../androidBridge';
 import { reminderTime, snoozeChoices, taskSchedule, webAlarmQueue } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
-import { showSystemNotification } from '../systemNotify';
+import { showTaskNotification, cancelTaskNotification, reconcileTaskNotifications } from '../taskNotificationDelivery';
 import { taskRoute } from '../taskRoutes';
 import Icon from './Icon';
 import './TaskAlerts.css';
@@ -25,6 +25,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   const storage = 'pyl-task-alerts:' + owner;
   const [active, setActive] = useState<string[]>([]);
   const memory = useRef(new Map<string, number>());
+  const previous = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (inAndroidApp) return;
     memory.current = readMemory(storage);
@@ -38,6 +39,15 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   }, [storage]);
   useEffect(() => {
     if (inAndroidApp) return;
+    const keys = new Set(schedule.map(alarm => alarm.key));
+    const first = !previous.current;
+    const obsolete = [...new Set([...(previous.current ?? []), ...memory.current.keys()])].filter(key => !keys.has(key));
+    previous.current = keys;
+    if (first) void reconcileTaskNotifications(owner, key => previous.current?.has(key) === true);
+    if (obsolete.length) {
+      for (const key of obsolete) void cancelTaskNotification(owner + key);
+      queueMicrotask(() => setActive(items => items.filter(key => previous.current?.has(key))));
+    }
     function check() {
       const now = Date.now();
       const next = webAlarmQueue(schedule, memory.current, now);
@@ -51,7 +61,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
       setActive(items => [...new Set([...items, ...next.active.map(r => r.key)])]);
       if (document.visibilityState === 'visible') navigator.vibrate?.([220, 100, 300]);
       for (const r of next.active) {
-        void showSystemNotification(r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, r.description].filter(Boolean).join(' · '), '#' + taskRoute(r.taskId), owner + r.key);
+        void showTaskNotification(r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, r.description].filter(Boolean).join(' · '), '#' + taskRoute(r.taskId), owner + r.key);
       }
     }
     const timer = window.setInterval(check, 5000);
@@ -65,10 +75,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
       try { localStorage.setItem(storage, JSON.stringify([...memory.current])); } catch { /* session only */ }
     }
     setActive(items => items.filter(k => k !== key));
-    if ('serviceWorker' in navigator) {
-      void navigator.serviceWorker.getRegistration().then(reg => reg?.getNotifications({ tag: owner + key }))
-        .then(notes => notes?.forEach(note => note.close())).catch(() => undefined);
-    }
+    void cancelTaskNotification(owner + key);
   }
   return { active, dismiss };
 }

@@ -210,6 +210,11 @@ async function scenario(seed: number, mode: Mode) {
   };
   const resolve = async () => {
     if (engine.current.status !== 'conflict') return;
+    if (!engine.current.remote) {
+      // На экране без облачной версии доступны только чтение и скачивание.
+      await engine.synchronize();
+      if (engine.current.status !== 'conflict' || !engine.current.remote) return;
+    }
     if (rng() < 0.5) {
       trace.push('remote');
       await engine.chooseRemote(true);

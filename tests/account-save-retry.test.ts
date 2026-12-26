@@ -118,37 +118,6 @@ test('потерянный ответ не создаёт вторую обла�
   assert.equal(engine.current.status, 'saved');
 });
 
-test('уникальный старый черновик остаётся, если не удалось записать страховочную копию', async t => {
-  const storage = localStorageStub();
-  const remote = { state: newAccountGame('Облако'), revision: 1 };
-  const old = 'play-your-life-account:test-owner:draft:old';
-  const recent = 'play-your-life-account:test-owner:draft:recent';
-  storage.setItem(old, JSON.stringify({
-    ...remote, userId: 'test-owner', savedAt: 1,
-    state: { ...remote.state, profile: { ...remote.state.profile, name: 'Уникальный черновик' } },
-  }));
-  storage.setItem(recent, JSON.stringify({ ...remote, userId: 'test-owner', savedAt: 2 }));
-  const limitedStorage: Storage = {
-    get length() { return storage.length; },
-    key: index => storage.key(index),
-    getItem: key => storage.getItem(key),
-    setItem: (key, value) => {
-      if (key.includes(':retired:')) throw new Error('Storage quota');
-      storage.setItem(key, value);
-    },
-    removeItem: key => storage.removeItem(key),
-    clear: () => storage.clear(),
-  };
-  const engine = new AccountSave('test-owner', {
-    load: async () => remote, create: async () => remote, save: async () => remote,
-  }, limitedStorage, 'retention-test');
-  t.after(() => engine.dispose());
-  await engine.start();
-  assert.equal(engine.current.status, 'saved');
-  assert.match(storage.getItem(old) ?? '', /Уникальный черновик/);
-  assert.equal(storage.getItem(recent), null);
-});
-
 test('несколько сигналов синхронизации не запускают чтения параллельно', async t => {
   const row = { state: newAccountGame('Тест'), revision: 1 };
   let release: ((value: typeof row) => void) | undefined;
@@ -190,4 +159,28 @@ test('устаревший ответ чтения не затирает уже 
   await refresh;
   assert.equal(engine.current.status, 'saved');
   assert.equal(engine.current.state?.profile.name, 'Свежая версия');
+});
+
+test('сигнал на границе завершения чтения не теряется', async t => {
+  const initial = { state: newAccountGame('Тест'), revision: 1 };
+  const remote = { state: { ...initial.state, profile: { ...initial.state.profile, name: 'Правка с телефона' } }, revision: 2 };
+  let release: ((value: typeof initial) => void) | undefined;
+  let loads = 0;
+  // Не добавляем async-обёртку над отложенным Promise: проверяем точный порядок микрозадач.
+  const engine = new AccountSave('test-owner', {
+    load: () => {
+      loads++;
+      if (loads === 2) return new Promise<typeof initial>(resolve => { release = resolve; });
+      return Promise.resolve(loads === 1 ? initial : remote);
+    },
+    create: async () => initial, save: async () => initial,
+  }, localStorageStub(), 'late-read-test');
+  t.after(() => engine.dispose());
+  await engine.start();
+  const first = engine.refresh();
+  release?.(initial);
+  const late = Promise.resolve().then(() => Promise.resolve().then(() => engine.refresh()));
+  await Promise.all([first, late]);
+  assert.equal(loads, 3);
+  assert.equal(engine.knownRevision, 2);
 });

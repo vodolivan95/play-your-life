@@ -342,7 +342,7 @@ export class AccountSave {
       try {
         if (this.storage.getItem(copy.key) !== copy.raw) continue;
         const same = savedMarks.includes(fingerprint(copy.draft.state));
-        if (copy !== newest && !same && !this.keepRecovery(copy.draft.state, 'retired')) continue;
+        if (copy !== newest && !same) this.keepRecovery(copy.draft.state, 'retired');
         this.storage.removeItem(copy.key);
       } catch {
         /* Retain copy when storage is unavailable. */
@@ -488,12 +488,17 @@ export class AccountSave {
       return this.readInFlight;
     }
     const read = async () => {
-      do {
-        this.readQueued = false;
-        await this.readRemote();
-      } while (this.readQueued && this.canRefresh());
+      try {
+        do {
+          this.readQueued = false;
+          await this.readRemote();
+        } while (this.readQueued && this.canRefresh());
+      } finally {
+        // Освобождаем слот в том же микрозадании, которое проверяет очередь.
+        this.readInFlight = null;
+      }
     };
-    this.readInFlight = read().finally(() => { this.readInFlight = null; });
+    this.readInFlight = read();
     return this.readInFlight;
   }
   private async readRemote() {

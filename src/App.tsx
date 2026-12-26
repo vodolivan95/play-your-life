@@ -78,6 +78,7 @@ import TickTickInboxDialog from './components/TickTickInboxDialog';
 import { TickTickContext, TickTickHabitsContext } from './tickTickContext';
 import useTickTickHabits from './useTickTickHabits';
 import { questsForCalendarDay } from './tasksCalendar';
+import { matchesTaskStatus } from './taskSummary';
 import {
   achievements,
   completeQuest,
@@ -92,7 +93,6 @@ import {
   streakRewards,
   removeQuest,
   restoreRemovedQuest,
-  isOverdue,
   hasClockTime,
 } from './game';
 import type { Quest, GameState } from './game';
@@ -483,23 +483,23 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     onOpen?: () => void;
   }) {
     const info = spheres.find((s) => s.id === quest.sphere)!;
+    const boundary = quest.deadlineAt ?? quest.dueAt ?? quest.startsAt;
+    const overdue = matchesTaskStatus(quest, 'overdue', today);
     const taskInfo = <>
       <strong>{quest.name}</strong>
       <TaskLabelBadge labelId={quest.labelId} labels={state.taskLabels} />
       <small>{info.name}</small>
-      {(quest.dueAt || quest.startsAt) && (
+      {boundary && (
         <small
-          className={`quest-deadline ${!quest.done && isOverdue(quest.dueAt) ? 'is-overdue' : ''}`}
+          className={`quest-deadline ${overdue ? 'is-overdue' : ''}`}
         >
-          {!quest.done && isOverdue(quest.dueAt) ? 'Срок прошёл · ' : ''}
+          {overdue ? 'Срок прошёл · ' : ''}
           {new Date(
-            (quest.dueAt ?? quest.startsAt!).length === 10
-              ? `${quest.dueAt ?? quest.startsAt}T12:00:00`
-              : (quest.dueAt ?? quest.startsAt!),
+            boundary.length === 10 ? `${boundary}T12:00:00` : boundary,
           ).toLocaleString('ru-RU', {
             day: 'numeric',
             month: 'short',
-            ...(hasClockTime(quest.dueAt ?? quest.startsAt)
+            ...(hasClockTime(boundary)
               ? { hour: '2-digit', minute: '2-digit' }
               : {}),
           })}

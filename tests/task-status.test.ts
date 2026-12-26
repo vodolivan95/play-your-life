@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Quest } from '../src/game.ts';
+import type { Goal, Quest } from '../src/game.ts';
+import { goalsSummary } from '../src/goalsOverview.ts';
 import { backlog } from '../src/calendarTools.ts';
 import { completedInWeek, matchesTaskStatus, taskStatusFilters } from '../src/taskSummary.ts';
 
@@ -33,4 +34,13 @@ test('единые фильтры учитывают локальную дату
 test('инструмент календаря показывает те же незапланированные и просроченные задачи', () => {
   assert.deepEqual(backlog(fixtures.filter(q => q.id !== 'next-local-day'), today, false, '').map(q => q.id), ['past-deadline-only']);
   assert.deepEqual(backlog(fixtures, today, true, '').map(q => q.id), ['past-deadline-only', 'scheduled-after-deadline']);
+});
+
+
+test('счётчики проекта используют те же статусы, что и список задач', () => {
+  const goal: Goal = { id:'goal', name:'Проект', sphere:'tasks', current:0, target:1, reward:0, rewarded:false, created:today };
+  const quests = fixtures.map(q => ({...q, goalId:goal.id}));
+  const stats = goalsSummary({quests}, [goal], new Date(today + 'T12:00:00'));
+  assert.equal(stats.overdueTasks, quests.filter(q => matchesTaskStatus(q, 'overdue', today)).length);
+  assert.equal(stats.completedTasksTotal, quests.filter(q => matchesTaskStatus(q, 'completed', today)).length);
 });

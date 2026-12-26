@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   createUserWithEmailAndPassword,
@@ -26,6 +26,8 @@ import { newAccountGame } from './accountGame';
 import { backupText, restoreBackup, stateStorageKey } from './backup';
 import type { GameState } from './game';
 import './account.css';
+
+const AccountTaskArchive = lazy(() => import('./components/AccountTaskArchive'));
 
 function AccountBrand() {
   return <div className="account-brand"><BrandLogo size={44} decorative /><span>PLAY YOUR LIFE 2.0</span></div>;
@@ -264,6 +266,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
     engine: AccountSave;
     snapshot: SaveSnapshot;
   } | null>(null);
+  const [showTaskArchive, setShowTaskArchive] = useState(false);
   const [message, setMessage] = useState(''),
     [syncing, setSyncing] = useState(false),
     [leaving, setLeaving] = useState(false),
@@ -396,6 +399,10 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
           Скачать копию
         </button>
       )}
+      {unit?.snapshot.state && <>
+        <button type="button" aria-expanded={showTaskArchive} onClick={() => setShowTaskArchive(open => !open)}>Архив задач</button>
+        {showTaskArchive && <Suspense fallback={<p>Открываем архив…</p>}><AccountTaskArchive key={user.uid} uid={user.uid} /></Suspense>}
+      </>}
       <button disabled={leaving} onClick={() => void logout()}>
         Выйти
       </button>

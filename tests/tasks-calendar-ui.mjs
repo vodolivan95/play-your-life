@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 
-// Календарь на странице «Мои задачи»: виды, разворот дня по числу и прокрутка колесом.
+// Календарь в меню: виды, разворот дня по числу и прокрутка колесом.
 const server = spawn(
   process.execPath,
   ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "5177", "--strictPort"],
@@ -44,13 +44,14 @@ try {
     const today = dateKey(new Date());
     const start = new Date(); start.setHours(17, 0, 0, 0);
     const end = new Date(start); end.setHours(18, 0, 0, 0);
+    // Здесь проверяем геометрию календаря, а напоминания тестируются отдельно.
     s.quests.push(
       { id: "cal-today", name: "Задача TickTick на весь день", sphere: "sport", xp: 20, done: false, difficulty: "Medium", dueAt: today },
-      { id: "cal-timed", name: "Задача TickTick с временем", sphere: "sport", xp: 20, done: false, difficulty: "Medium", startsAt: start.toISOString(), dueAt: end.toISOString() },
+      { id: "cal-timed", name: "Задача TickTick с временем", sphere: "sport", xp: 20, done: false, difficulty: "Medium", startsAt: start.toISOString(), dueAt: end.toISOString(), details: { reminders: [] } },
     );
     const rangeStart = new Date(); rangeStart.setDate(1); rangeStart.setMonth(rangeStart.getMonth() + 1); rangeStart.setDate(8); rangeStart.setHours(9, 15, 0, 0);
     const rangeEnd = new Date(rangeStart); rangeEnd.setDate(rangeStart.getDate() + 2); rangeEnd.setHours(16, 45, 0, 0);
-    s.quests.push({ id: "cal-range", name: "Многодневная задача", sphere: "sport", xp: 20, done: false, difficulty: "Medium", startsAt: rangeStart.toISOString(), dueAt: rangeEnd.toISOString() });
+    s.quests.push({ id: "cal-range", name: "Многодневная задача", sphere: "sport", xp: 20, done: false, difficulty: "Medium", startsAt: rangeStart.toISOString(), dueAt: rangeEnd.toISOString(), details: { reminders: [] } });
     localStorage.setItem("play-your-life-v1", JSON.stringify(s));
   });
   await page.getByRole("button", { name: "Начать без аккаунта" }).click();
@@ -64,7 +65,8 @@ try {
   assert.equal(await gtl.getByRole("button", { name: "TickTick", exact: true }).count(), 1);
   await gtl.getByRole("button", { name: "Игра", exact: true }).click();
   assert.equal(await gtl.getByRole("button", { name: "Игра", exact: true }).getAttribute("aria-pressed"), "true");
-  await page.getByRole("button", { name: "Календарь", exact: true }).click();
+  assert.equal(await page.locator(".pyl-quest-modes").getByText("Календарь").count(), 0);
+  await page.locator(".sidebar").getByRole("button", { name: "Календарь", exact: true }).click();
   const calendar = page.locator(".tcal");
   await calendar.waitFor();
   assert.equal(await calendar.getByRole("button", { name: "Месяц", exact: true }).getAttribute("aria-pressed"), "true");

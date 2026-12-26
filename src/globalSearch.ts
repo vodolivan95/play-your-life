@@ -1,11 +1,14 @@
+import { htmlToText, isAlive, kbStorageKey, parseKnowledgeBase } from './knowledgeBase.ts';
+import { notesStorageKey, parseNotes } from './sphereNotes.ts';
 import type { GameState } from './game.ts';
 import { spheres, achievements } from './game.ts';
 import { goalProgressValue } from './goalWorkspace.ts';
 
-export type SearchResultKind = 'task' | 'goal' | 'sphere' | 'city' | 'achievement';
+export type SearchResultKind = 'task' | 'goal' | 'sphere' | 'city' | 'achievement' | 'article' | 'note';
 
 export type SearchResult = {
   kind: SearchResultKind;
+  sphereId?: string;
   /** Для задачи/проекта — их id. Для сферы/города — id сферы. Для достижения — её название (у достижений нет своего id). */
   id: string;
   title: string;
@@ -19,6 +22,8 @@ const KIND_LABEL: Record<SearchResultKind, string> = {
   sphere: 'Сфера',
   city: 'Город',
   achievement: 'Достижение',
+  article: 'База знаний',
+  note: 'Заметка',
 };
 
 function normalize(value: string): string {
@@ -30,11 +35,40 @@ function matchRank(haystack: string, needle: string): number {
   return normalize(haystack).indexOf(needle);
 }
 
+type DocumentHit = { result: SearchResult; text: string };
+
+/** Индекс открытого поиска строится только по локальным документам текущего владельца. */
+export function searchDocuments(storage: Pick<Storage, 'getItem'>, owner: string): DocumentHit[] {
+  const kb = parseKnowledgeBase(storage.getItem(kbStorageKey(owner)), spheres);
+  const { notes } = parseNotes(storage.getItem(notesStorageKey(owner)));
+  const docs: DocumentHit[] = [];
+  for (const article of kb.articles) {
+    const space = kb.spaces.find(s => s.id === article.spaceId);
+    if (!space || space.archivedAt || !isAlive(article)) continue;
+    docs.push({
+      result: { kind: 'article', id: article.id, title: article.title || 'Без названия',
+        subtitle: KIND_LABEL.article + ' · ' + space.name, icon: article.icon },
+      text: [htmlToText(article.html), ...article.tags].join(' '),
+    });
+  }
+  for (const note of notes) {
+    const sphere = spheres.find(s => s.id === note.sphereId);
+    if (!sphere || note.archived || note.deletedAt) continue;
+    const text = htmlToText(note.html);
+    docs.push({
+      result: { kind: 'note', id: note.id, sphereId: sphere.id, title: note.title || text.slice(0, 80) || 'Без названия',
+        subtitle: KIND_LABEL.note + ' · ' + sphere.name, icon: '📝' },
+      text,
+    });
+  }
+  return docs;
+}
+
 /**
  * Ищет по всему приложению — задачам, проектам, сферам, зданиям в «Городе» и достижениям —
  * простым сравнением подстроки без учёта регистра. Возвращает отсортированный и ограниченный список.
  */
-export function searchEverything(state: GameState, rawQuery: string, limit = 8): SearchResult[] {
+export function searchEverything(state: GameState, rawQuery: string, limit = 8, docs: DocumentHit[] = []): SearchResult[] {
   const query = normalize(rawQuery);
   if (!query) return [];
   const results: { result: SearchResult; rank: number; order: number }[] = [];
@@ -42,6 +76,12 @@ export function searchEverything(state: GameState, rawQuery: string, limit = 8):
 
   function push(result: SearchResult, rank: number) {
     results.push({ result, rank, order: order++ });
+  }
+
+  for (const { result, text } of docs) {
+    const title = matchRank(result.title, query);
+    const body = matchRank(text, query);
+    if (title >= 0 || body >= 0) push(result, title >= 0 ? title : 100 + body);
   }
 
   for (const sphere of spheres) {

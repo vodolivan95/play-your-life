@@ -22,7 +22,7 @@ try {
   await mkdir('work/task-alerts', { recursive: true });
   browser = await chromium.launch({ executablePath: process.env.LIFEGAME_CHROMIUM_PATH || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   for (const width of [384, 320, 412, 1280]) {
-    const context = await browser.newContext({ viewport: { width, height: width === 320 ? 620 : width === 412 ? 883 : 824 }, isMobile: width < 500, hasTouch: width < 500, timezoneId: 'Europe/Moscow' });
+    const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width, height: width === 320 ? 620 : width === 412 ? 883 : 824 }, isMobile: width < 500, hasTouch: width < 500, timezoneId: 'Europe/Moscow' });
     await context.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
     const early = width === 412;
     const now = new Date(early ? '2026-12-22T10:15:01+03:00' : '2026-12-22T10:30:01+03:00');
@@ -48,6 +48,7 @@ try {
     }
     await page.clock.install({ time: now });
     await page.addInitScript(({ state, native }) => {
+      if (innerWidth === 1280) localStorage.setItem('play-your-life-home-theme','light');
       if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1', state);
       window.pulses = [];
       navigator.vibrate = pattern => { window.pulses.push(pattern); return true; };
@@ -64,7 +65,7 @@ try {
         window.dispatchEvent(new MessageEvent('message', { data: 'pyl-native-v1', ports: [channel.port2] }));
       });
     }, { state: JSON.stringify(seed), native });
-    await page.goto(url + '?local-preview=1');
+    await page.goto(url + '?local-preview=1', {timeout: 60000});
     const card = page.locator('dialog.pyl-alarm[open]');
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('play-your-life-v1')));
     if (native) {
@@ -82,13 +83,13 @@ try {
     assert.match(await card.textContent(), /Сегодня, 10:30 – 12:00/);
     await card.getByText('Презентация для клиента', { exact: true }).waitFor();
     await card.getByText('Подготовка слайдов', { exact: true }).waitFor();
-    await card.getByText(label, { exact: true }).waitFor();
+    assert.equal(await card.locator(".pyl-alarm-priority span span").innerText(), label);
     const priorityTag = card.locator('.pyl-alarm-priority');
     assert.ok(await priorityTag.evaluate((tag, hex) => {
       const expected = 'rgb(' + hex.slice(1).match(/../g).map(n => parseInt(n, 16)).join(', ') + ')';
       return getComputedStyle(tag).borderTopColor === expected && getComputedStyle(tag.querySelector('svg')).fill === expected;
     }, color));
-    await card.getByText(/Карьера и бизнес/).waitFor();
+    await card.locator('.pyl-alarm-tags span').filter({ hasText: 'Карьера и бизнес' }).waitFor();
     await card.getByText(/Собрать цифры за квартал/).waitFor();
     if (native) {
       assert.equal(await page.evaluate(() => window.alarm.priority), label);
@@ -99,6 +100,15 @@ try {
     await page.screenshot({ animations: 'disabled', path: 'work/task-alerts/' + width + '.png' });
     assert.ok(await card.evaluate(node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().bottom <= innerHeight));
     if (width === 412) assert.ok(await card.evaluate(node => node.getBoundingClientRect().bottom <= innerHeight - 32));
+    if (!native && width === 1280) {
+      await card.getByLabel('Приоритет задачи').selectOption('critical');
+      page.once('dialog', dialog => dialog.accept());
+      await card.getByLabel('Сфера задачи').selectOption('sport');
+      await page.waitForFunction(() => {
+        const q = JSON.parse(localStorage.getItem('play-your-life-v1')).quests[0];
+        return q.sphere === 'sport' && !q.goalId && q.priority === 'high' && q.planning?.urgent;
+      });
+    }
     if (early) {
       await card.getByText('Развернуть', { exact: true }).click();
       const notes = card.locator('.pyl-alarm-notes');

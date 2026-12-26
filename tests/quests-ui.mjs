@@ -278,6 +278,16 @@ try {
     );
     assert.equal(state.coins, 100);
     assert.equal(state.completed, 1);
+    const target = state.quests.find(q => q.name === "Тестовая задача сегодня");
+    assert.ok(target, "у ссылки есть точный ID задачи");
+    const openedCard = page.locator('.twin[role="dialog"]');
+    await page.evaluate(id => { location.hash = '#/tasks/' + encodeURIComponent(id); }, target.id);
+    await openedCard.waitFor();
+    assert.ok((await openedCard.textContent()).includes(target.name) || await openedCard.locator('input').evaluateAll((fields, name) => fields.some(field => field.value === name), target.name));
+    await page.evaluate(() => { location.hash = '#/tasks/absent-fixture-id'; });
+    await page.getByText('Не удалось открыть задачу по этой ссылке.', { exact:true }).waitFor();
+    await openedCard.waitFor({state:'detached'});
+    await page.getByRole('button', { name:'Понятно', exact:true }).click();
         const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );

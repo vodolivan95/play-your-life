@@ -66,11 +66,14 @@ type Draft = SaveRow & {
   userId: string;
   savedAt: number;
   sent: number[];
+  lineage: string[];
   /** Версия, от которой начались эти правки — нужна для автослияния при восстановлении черновика. */
   base?: GameState;
 };
 type DraftCopy = { draft: Draft; key: string; raw: string; indexed?: true };
 type RecoveryKind = 'recovery' | 'retired';
+const lineageKey = (key: string, row: SaveRow & { savedAt: number }) =>
+  `${key}/${row.savedAt}/${row.revision}/${fingerprint(row.state)}`;
 /**
  * Отпечатки версии: как есть и в виде, в котором её вернёт облако
  * (облако чинит и дополняет игру при чтении, поэтому видимая версия может отличаться).
@@ -97,6 +100,9 @@ export class AccountSave {
   private draftAttempt = 0;
   /** Черновики, найденные при запуске: самый новый первым. После сохранения они убираются. */
   private copies: DraftCopy[] = [];
+  private lineage: string[] = [];
+  private deferredBoot = false;
+  private bootRead: Promise<void> | null = null;
   private revision = 0;
   /** Версия, подтверждённая облаком последней — опорная точка для автослияния при конфликте. */
   private base: GameState | null = null;
@@ -208,6 +214,7 @@ export class AccountSave {
         revision: d.revision,
         savedAt: d.savedAt,
         sent: sent.slice(-SENT_LIMIT),
+        lineage: Array.isArray(d.lineage) ? d.lineage.filter((v: unknown) => typeof v === 'string').slice(0, SENT_LIMIT) : [],
         base,
       };
     } catch {
@@ -255,13 +262,9 @@ export class AccountSave {
     if (!this.snapshot.state) return;
     const attempt = ++this.draftAttempt;
     this.clock = Math.max(this.clock + 1, Date.now());
+    const row = { state: this.snapshot.state, revision: this.revision, savedAt: this.clock };
     const text = JSON.stringify({
-      userId: this.userId,
-      revision: this.revision,
-      state: this.snapshot.state,
-      savedAt: this.clock,
-      sent: this.sent,
-      base: this.base ?? undefined,
+      ...row, userId: this.userId, sent: this.sent, lineage: this.lineage, base: this.base ?? undefined,
     });
     try {
       this.storage.setItem(this.draftKey, text);
@@ -456,6 +459,7 @@ export class AccountSave {
   }
   /** Без местной копии сначала читаем аккаунт. Пустую игру вручную не создаём. */
   async synchronize() {
+    if (this.deferredBoot) return this.resumeDeferredBoot();
     if (!this.active || this.current.status === 'conflict') return;
     if (!this.current.state) {
       if (this.current.status === 'error') await this.start();
@@ -466,34 +470,132 @@ export class AccountSave {
     if (sending && this.current.status === 'saved') await this.refresh();
   }
 
+  private isAncestor(copy: DraftCopy, recovered: Draft) {
+    // Ключ автора уникален для запуска: localStorage и IndexedDB могут
+    // содержать разные последовательные снимки одной открытой вкладки.
+    return copy.key === this.copies[0]?.key || recovered.lineage.includes(lineageKey(copy.key, copy.draft));
+  }
+  private hasOtherDraft(recovered: Draft, remote?: SaveRow | null) {
+    if (this.copies.length < 2) return false;
+    const local = canonical(recovered.state), cloud = remote ? canonical(remote.state) : null;
+    if (local === cloud) return false;
+    const compatible = remote && ((recovered.base && canonical(recovered.base) === cloud) || this.known(remote));
+    return this.copies.slice(1).some(copy => {
+      const content = canonical(copy.draft.state);
+      return content !== local && content !== cloud &&
+        !(compatible && this.isAncestor(copy, recovered));
+    });
+  }
+  private draftConflict(recovered: Draft, remote: SaveRow | null) {
+    if (remote) this.cache(remote);
+    this.dirty = false;
+    this.revision = recovered.revision;
+    this.emit({
+      state: recovered.state, status: 'conflict', remote, localSaved: true,
+      message: 'Найдено несколько разных черновиков. Автоматическая отправка остановлена.',
+    });
+  }
+  private resumeDeferredBoot() {
+    if (this.bootRead) return this.bootRead;
+    if (!this.active || !this.deferredBoot) return Promise.resolve();
+    this.bootRead = (async () => {
+      try {
+        const remote = await this.driver.load(true);
+        if (!this.active || !remote) return;
+        this.deferredBoot = false;
+        const draft = this.copies[0]?.draft;
+        await this.openRemote(remote, draft && this.dirty && this.snapshot.state
+          ? { ...draft, state: this.snapshot.state } : draft ?? null);
+      } catch {
+        /* Живой обмен повторит только чтение при появлении связи. */
+      } finally { this.bootRead = null; }
+    })();
+    return this.bootRead;
+  }
+  private async openRemote(remote: SaveRow, recovered: Draft | null) {
+    if (recovered && this.hasOtherDraft(recovered, remote)) {
+      this.draftConflict(recovered, remote);
+      return;
+    }
+    if (!recovered) {
+      this.adopt(remote);
+      this.emit({
+        state: remote.state,
+        status: 'saved',
+        message: SAVED_TEXT,
+        remote: null,
+      });
+      return;
+    }
+    if (marks(recovered.state).includes(fingerprint(remote.state))) {
+      this.adopt(remote);
+      this.dirty = false;
+      this.finishDraft(remote.state);
+      this.emit({
+        state: remote.state,
+        status: 'saved',
+        remote: null,
+        message: SAVED_TEXT,
+      });
+      return;
+    }
+    this.dirty = true;
+    this.emit({ state: recovered.state, status: 'pending', remote: null, localSaved: true });
+    // Облако изменено другим устройством, только если там лежит не наша запись.
+    if (recovered.revision !== remote.revision && !this.known(remote)) {
+      // Если у черновика сохранилась общая точка отсчёта — пробуем слить правки
+      // обоих устройств автоматически, как при обычном расхождении во время работы.
+      const merged =
+        recovered.base && this.tryAutoMerge(recovered.base, recovered.state, remote);
+      if (merged) {
+        this.adopt(remote);
+        this.dirty = true;
+        this.emit({
+          state: merged,
+          status: 'pending',
+          message: 'Объединяем правки с обоих устройств…',
+        });
+        this.persistDraft();
+        await this.flush();
+        return;
+      }
+      this.cache(remote);
+      this.emit({
+        status: 'conflict',
+        remote,
+        message:
+          'На другом устройстве сохранена более новая версия. Обе копии сохранены.',
+      });
+      return;
+    }
+    this.adopt(remote);
+    this.emit({
+      status: 'pending',
+      message: 'Отправляем сохранённые изменения…',
+    });
+    this.persistDraft();
+    await this.flush();
+  }
   async start(create?: () => GameState) {
     if (!this.active || this.snapshot.state) return;
     const cache = this.readCache();
     const localDrafts = this.readDrafts();
     this.copies = this.indexedDraft ? await this.restoreIndexedDrafts(localDrafts) : localDrafts;
     if (!this.active) return;
-    const recovered = this.copies[0]?.draft ?? null;
-    const recoveredContent = recovered && this.copies.length > 1 ? canonical(recovered.state) : null;
-    const otherContents = recoveredContent === null ? [] : this.copies.slice(1)
-      .map(copy => canonical(copy.draft.state)).filter(content => content !== recoveredContent);
+    const newest = this.copies[0];
+    const recovered = newest?.draft ?? null;
     if (this.snapshot.status === 'error')
       this.emit({ status: 'loading', message: 'Проверяем сохранение в облаке…' });
     this.clock = Math.max(this.clock, recovered?.savedAt ?? 0, cache?.savedAt ?? 0);
     this.sent = recovered ? [...recovered.sent] : [];
+    this.lineage = newest ? [lineageKey(newest.key, newest.draft), ...newest.draft.lineage].slice(0, SENT_LIMIT) : [];
     this.dirty = false;
     try {
       let remote = await this.driver.load(!create);
       if (!this.active) return;
-      const remoteContent = otherContents.length && remote ? canonical(remote.state) : null;
-      if (recovered && recoveredContent !== remoteContent &&
-        otherContents.some(content => content !== remoteContent)) {
-        if (remote) this.cache(remote);
-        this.emit({
-          state: recovered.state,
-          status: 'conflict',
-          remote,
-          message: 'Найдено несколько разных черновиков. Автоматическая отправка остановлена. Сохраните копии перед выбором версии.',
-        });
+      if (!remote && recovered && this.hasOtherDraft(recovered)) {
+        this.deferredBoot = true;
+        this.draftConflict(recovered, null);
         return;
       }
       if (!remote) {
@@ -504,84 +606,28 @@ export class AccountSave {
         }
         remote = await this.driver.create(initial);
       }
-      if (!this.active) return;
-      if (!recovered) {
-        this.adopt(remote);
-        this.emit({
-          state: remote.state,
-          status: 'saved',
-          message: SAVED_TEXT,
-          remote: null,
-        });
-        return;
-      }
-      if (marks(recovered.state).includes(fingerprint(remote.state))) {
-        this.adopt(remote);
-        this.dirty = false;
-        this.finishDraft(remote.state);
-        this.emit({
-          state: remote.state,
-          status: 'saved',
-          remote: null,
-          message: SAVED_TEXT,
-        });
-        return;
-      }
-      this.dirty = true;
-      this.emit({ state: recovered.state, localSaved: true });
-      // Облако изменено другим устройством, только если там лежит не наша запись.
-      if (recovered.revision !== remote.revision && !this.known(remote)) {
-        // Если у черновика сохранилась общая точка отсчёта — пробуем слить правки
-        // обоих устройств автоматически, как при обычном расхождении во время работы.
-        const merged =
-          recovered.base && this.tryAutoMerge(recovered.base, recovered.state, remote);
-        if (merged) {
-          this.adopt(remote);
-          this.dirty = true;
-          this.emit({
-            state: merged,
-            status: 'pending',
-            message: 'Объединяем правки с обоих устройств…',
-          });
-          this.persistDraft();
-          await this.flush();
-          return;
-        }
-        this.cache(remote);
-        this.emit({
-          status: 'conflict',
-          remote,
-          message:
-            'На другом устройстве сохранена более новая версия. Обе копии сохранены.',
-        });
-        return;
-      }
-      this.adopt(remote);
-      this.emit({
-        status: 'pending',
-        message: 'Отправляем сохранённые изменения…',
-      });
-      this.persistDraft();
-      await this.flush();
+      if (this.active) await this.openRemote(remote, recovered);
     } catch (error) {
       if (!this.active) return;
-      if (recovered && otherContents.length) {
-        this.dirty = false;
-        this.revision = recovered.revision;
-        this.emit({
-          state: recovered.state,
-          status: 'conflict',
-          remote: null,
-          localSaved: true,
-          message: 'Найдено несколько разных черновиков, облако недоступно. После подключения нажмите «Повторить загрузку».',
-        });
-        return;
-      }
       const local = recovered ?? cache;
       if (local) {
         this.revision = local.revision;
-        // При повторном офлайн-запуске сохраняем общего предка для следующего слияния.
         this.base = recovered ? recovered.base ?? null : local.state;
+        if (recovered && this.hasOtherDraft(recovered)) {
+          this.deferredBoot = true;
+          // Не выдаём потомков нашего собственного черновика за конфликт
+          // только из-за пропавшей сети. До чтения облака запись всё равно закрыта.
+          const different = this.copies.slice(1).some(copy =>
+            canonical(copy.draft.state) !== canonical(recovered.state) &&
+            !this.isAncestor(copy, recovered),
+          );
+          if (different) this.draftConflict(recovered, null);
+          else {
+            this.dirty = true;
+            this.emit({ state: local.state, status: 'offline', message: saveError(error, true) });
+          }
+          return;
+        }
         this.dirty = !!recovered;
         if (!recovered && cache) this.remember(cache.state);
         this.emit({
@@ -616,6 +662,7 @@ export class AccountSave {
     return this.active && !this.dirty && !this.inFlight && this.snapshot.status !== 'conflict' && !!this.snapshot.state;
   }
   refresh(): Promise<void> {
+    if (this.deferredBoot) return this.resumeDeferredBoot();
     if (!this.canRefresh()) return Promise.resolve();
     if (this.readInFlight) {
       this.readQueued = true;
@@ -682,6 +729,7 @@ export class AccountSave {
     return delay;
   }
   flush(): Promise<void> {
+    if (this.deferredBoot) return this.resumeDeferredBoot();
     clearTimeout(this.timer);
     if (this.inFlight) return this.inFlight;
     if (!this.active || this.snapshot.status === 'conflict')
@@ -695,6 +743,7 @@ export class AccountSave {
   }
 
   retryRecord(record: PendingAccountRecord): Promise<void> {
+    if (this.deferredBoot) return this.resumeDeferredBoot();
     if (this.inFlight) return this.inFlight;
     if (!this.pendingRecords.some(entry => entry.collection === record.collection && entry.id === record.id)) return Promise.resolve();
     clearTimeout(this.timer);
@@ -817,6 +866,7 @@ export class AccountSave {
     if (!this.keepRecovery(this.snapshot.state, 'recovery') && !backupDownloaded)
       throw new Error('Сначала скачайте резервную копию своих изменений.');
     this.sent = [];
+    this.lineage = [];
     this.adopt(remote);
     this.dirty = false;
     this.finishDraft(remote.state);

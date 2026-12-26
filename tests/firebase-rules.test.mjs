@@ -22,7 +22,7 @@ import {
 } from "firebase/firestore";
 import { newAccountGame } from "../src/accountGame.ts";
 import { quickPlanningTask, moveTaskToDay, logTaskTime, savePlanningSettings, setTaskDependencies } from '../src/planner.ts';
-import { acceptSharedInvite, createSharedInvite, createSharedSpace, createSharedTask, updateSharedTask } from '../src/sharedTasks.ts';
+import { acceptSharedInvite, createSharedInvite, createSharedSpace, createSharedTask, subscribeSharedTasks, updateSharedTask } from '../src/sharedTasks.ts';
 import { actualMinutes, moveCount, planningSettings } from '../src/planningData.ts';
 const env = await initializeTestEnvironment({
   projectId: "demo-play-your-life",
@@ -715,4 +715,47 @@ test('только проект «Совместные задачи» досту
   const history = await getDocs(collection(aliceDb, 'sharedSpaces', spaceId, 'history'));
   assert.equal(history.size, 3);
   await assertFails(deleteDoc(doc(aliceDb, 'sharedSpaces', spaceId, 'history', history.docs[0].id)));
+});
+
+
+test('оба участника получают одну отметку в реальном времени, личная сфера не передаётся', async () => {
+  const ownerId = 'shared-live-owner';
+  const guestId = 'shared-live-guest';
+  const owner = env.authenticatedContext(ownerId).firestore();
+  const guest = env.authenticatedContext(guestId).firestore();
+  await assertSucceeds(setDoc(doc(owner, 'players', ownerId), save()));
+  await assertFails(getDoc(doc(guest, 'players', ownerId)));
+  const id = await createSharedSpace(owner, ownerId, 'Тест совместной сферы', 'Владелец');
+  await acceptSharedInvite(guest, await createSharedInvite(owner, id, ownerId), guestId, 'Участник');
+  const taskId = await createSharedTask(owner, id, ownerId, 'Тест обмена');
+  const path = ['sharedSpaces', id, 'tasks', taskId];
+  const before = { id: taskId, ...(await getDoc(doc(owner, ...path))).data() };
+  assert.equal(before.sphere, 'together');
+  const finishedAt = '2026-12-26T15:00:00.000Z';
+  let unsubscribe;
+  let timer;
+  const seen = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('Гость не получил обновление задачи')), 8000);
+    unsubscribe = subscribeSharedTasks(guest, id, tasks => {
+      const match = tasks.find(task => task.id === taskId && task.done);
+      if (match) resolve(match);
+    }, reject);
+  });
+  // Attach the rejection handler immediately even if the send is slower.
+  seen.catch(() => {});
+  try {
+    await updateSharedTask(owner, id, ownerId, before, { done: true, completedAt: finishedAt }, 'Выполнено владельцем');
+    assert.equal((await seen).revision, 2);
+    await updateSharedTask(guest, id, guestId, before, { done: true, completedAt: '2026-12-26T15:00:01.000Z' }, 'Повтор участником');
+    const after = (await getDoc(doc(owner, ...path))).data();
+    assert.equal(after.completedAt, finishedAt);
+    assert.equal(after.revision, 2);
+    const history = await getDocs(collection(guest, 'sharedSpaces', id, 'history'));
+    assert.equal(history.size, 2);
+    assert.ok(history.docs.every(item => item.data().taskId === taskId));
+    await assertFails(getDoc(doc(guest, 'players', ownerId)));
+  } finally {
+    clearTimeout(timer);
+    unsubscribe?.();
+  }
 });

@@ -14,6 +14,8 @@ import { difficulties, spheres } from "../game";
 import type { GameState, Quest, TaskLabel } from "../game";
 import { localFingerprint } from "../ticktick";
 import { TickTickContext } from "../tickTickContext";
+import { TaskCloudStatusContext } from "../taskCloudStatusContext";
+import { taskCloudLabels } from "../taskCloudStatus";
 import { taskRoute } from "../taskRoutes";
 import { addDays, weekdayOf } from '../habitsView';
 import { dependencyBlockers } from '../taskDependencies';
@@ -133,6 +135,7 @@ function TaskWindowContent({
   notify: (s: string) => void;
 }) {
   const tickTick = useContext(TickTickContext);
+  const taskStatuses = useContext(TaskCloudStatusContext);
   const task = state.quests.find((q) => q.id === taskId);
   const taskExists = !!task;
   const [tab, setTab] = useState<(typeof tabs)[number]>(draftMode && inAndroidApp ? "Основные" : "Планирование");
@@ -169,6 +172,7 @@ function TaskWindowContent({
       !!sub.trim() ||
       !!note.trim() ||
       !!tag.trim());
+  const cloudStatus = !draftMode && taskStatuses ? (dirty ? "editing" : taskStatuses.get(taskId)) : undefined;
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
       const unsavedField = Array.from(
@@ -766,7 +770,8 @@ function TaskWindowContent({
             </button>
           </div>
         </div>
-        {pendingSync && <p className="score-note" role="status">На устройстве · ждёт отправки</p>}
+        {cloudStatus ? <p className="score-note" role="status" data-task-cloud-status={cloudStatus}>{taskCloudLabels[cloudStatus]}</p>
+          : pendingSync && <p className="score-note" role="status">На устройстве · ждёт отправки</p>}
         <header className="twin-head">
           {!inAndroidApp && rewardBadge}
           <div className="twin-heading">

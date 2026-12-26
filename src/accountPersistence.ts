@@ -1,4 +1,5 @@
 import type { GameState } from './game.ts';
+import type { TaskCloudEvidence } from './taskCloudStatus.ts';
 import { browserAccountDraftStore } from './accountDraftStore.ts';
 import type { AccountDraftStore } from './accountDraftStore.ts';
 import { restoreBackup } from './backup.ts';
@@ -106,6 +107,7 @@ export class AccountSave {
   private revision = 0;
   /** Версия, подтверждённая облаком последней — опорная точка для автослияния при конфликте. */
   private base: GameState | null = null;
+  private taskEvidence: TaskCloudEvidence = { confirmed: null, sending: null };
   /** Отпечатки версий, про которые известно, что их записали мы (или они были в облаке до наших правок). */
   private sent: number[] = [];
   private dirty = false;
@@ -158,6 +160,10 @@ export class AccountSave {
       this.snapshot.status !== 'conflict' &&
       (this.dirty || this.inFlight !== null)
     );
+  }
+  /** Наблюдение для интерфейса, без чтений/записей и без доверия локальному кэшу. */
+  get taskSyncEvidence(): Readonly<TaskCloudEvidence> {
+    return { ...this.taskEvidence };
   }
   get pendingRecords() {
     return this.pending && this.base && this.snapshot.state ? pendingAccountRecords(this.snapshot.state, this.base) : [];
@@ -315,6 +321,7 @@ export class AccountSave {
   private adopt(row: SaveRow) {
     this.revision = row.revision;
     this.base = row.state;
+    this.taskEvidence.confirmed = row.state.quests;
     this.cache(row);
     this.remember(row.state);
   }
@@ -802,11 +809,13 @@ export class AccountSave {
       // Отпечаток записывается до отправки: потерянный ответ не должен выглядеть как чужая запись.
       this.remember(state);
       this.persistDraft();
+      this.taskEvidence.sending = state.quests;
       this.emit({ status: 'saving', message: 'Сохраняем в аккаунте…' });
       try {
         const row = await this.driver.save(state, revision, (step, committed) =>
           this.progress(step, committed),
         );
+        this.taskEvidence.sending = null;
         if (!this.active) return;
         if (row) {
           confirm(row);
@@ -848,6 +857,7 @@ export class AccountSave {
         this.persistDraft();
         return;
       } catch (error) {
+        this.taskEvidence.sending = null;
         if (this.active) {
           this.persistDraft();
           // При ручной отправке одной записи не расширяем повтор на всю очередь.

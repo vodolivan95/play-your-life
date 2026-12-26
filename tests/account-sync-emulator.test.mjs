@@ -175,3 +175,40 @@ test('умные списки аккаунта доходят в обе стор
     'Android не получил удаление списка');
   assert.equal((await mobile.firestoreDriver.load()).state.quests.length, 0);
 });
+
+test('оба клиента сохраняют одноимённые списки за лимитом и продолжают обмен задачами', { timeout: 60000 }, async t => {
+  const owner = 'two-client-named-filter-conflict';
+  let offline = true;
+  const web = client(t, owner, 'web', { live: false });
+  const filters = accountSmartFilters(initialList, false);
+  await web.engine.start(() => ({ ...newAccountGame('Лимит'), accountSmartListsV1:
+    Array.from({ length: 19 }, (_, i) => ({ id: 'list-' + i, name: 'Список ' + i, filters })) }));
+  const mobile = client(t, owner, 'android', { live: false, wrapDriver: driver => ({
+    ...driver, save: (...args) => offline
+      ? Promise.reject(Object.assign(new Error('Offline test'), { code: 'unavailable' }))
+      : driver.save(...args),
+  }) });
+  await mobile.engine.start();
+  mobile.engine.change(saveAccountSmartList(mobile.engine.current.state, {
+    id: 'phone', name: 'Общий', filters,
+  }, false));
+  await mobile.engine.flush();
+  assert.equal(mobile.engine.current.status, 'offline');
+
+  web.engine.change(saveAccountSmartList(web.engine.current.state, {
+    id: 'web', name: 'ОБЩИЙ', filters,
+  }, false));
+  await web.engine.flush();
+  assert.equal(web.engine.current.status, 'saved');
+  offline = false;
+  mobile.engine.change(add(mobile.engine.current.state, owner, 'Задача продолжает синхронизироваться'));
+  await mobile.engine.flush();
+  await web.engine.flush();
+  assert.equal(mobile.engine.current.status, 'saved');
+  assert.equal(web.engine.current.status, 'saved');
+  const state = web.engine.current.state;
+  assert.equal(state.accountSmartListsV1.length, 21);
+  assert.deepEqual(state.accountSmartListsV1.filter(row => /^(web|phone)$/.test(row.id)).map(row => row.id).sort(), ['phone', 'web']);
+  assert.equal(state.quests.length, 1);
+  assert.equal(state.quests[0].name, 'Задача продолжает синхронизироваться');
+});

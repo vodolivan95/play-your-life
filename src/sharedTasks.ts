@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   doc,
+  deleteField,
   onSnapshot,
   orderBy,
   query,
@@ -111,6 +112,7 @@ export async function acceptSharedInvite(database: Firestore, code: string, user
     const invitation = await transaction.get(inviteRef);
     if (!invitation.exists()) throw new Error('Приглашение не найдено или уже недействительно.');
     const data = invitation.data();
+    if (data.createdBy === userId) throw new Error('Введи код другого пользователя.');
     if (data.usedBy || data.expiresAt?.toMillis?.() < Date.now()) throw new Error('Приглашение уже использовано или просрочено.');
     const target = spaceRef(database, data.spaceId as string);
     const space = await transaction.get(target);
@@ -170,7 +172,7 @@ export async function updateSharedTask(database: Firestore, spaceId: string, use
     if (Number(current.revision) !== task.revision) throw new Error('Задача изменена другим участником. Обновите список и повторите.');
     const next = { ...current, ...patch, updatedBy: userId, revision: task.revision + 1, updatedAt: serverTimestamp() };
     delete (next as Partial<SharedTask>).id;
-    transaction.update(ref, next);
+    transaction.update(ref, next.done ? next : { ...next, completedAt: deleteField() });
     transaction.set(historyRef, {
       taskId: task.id, actorId: userId, action: 'updated', changedFields: Object.keys(patch), summary, revision: task.revision + 1, at: serverTimestamp(),
     });

@@ -94,7 +94,8 @@ test('меню: «Квесты» стали «Привычками», «Мои �
   assert.equal(new Set(ids).size, ids.length, 'id разделов не повторяются');
   assert.equal(navigation.find((item) => item.id === 'quests')?.label, 'Привычки');
   assert.equal(navigation.find((item) => item.id === 'tasks')?.label, 'Мои задачи');
-  assert.equal(ids.indexOf('tasks') + 1, ids.indexOf('focus'));
+  assert.equal(ids.indexOf('tasks') + 1, ids.indexOf('calendar'));
+  assert.equal(ids.indexOf('calendar') + 1, ids.indexOf('focus'));
   assert.equal(ids.indexOf('focus') + 1, ids.indexOf('quests'));
   assert.equal(navigation.some((item) => item.label === 'Квесты'), false);
 });

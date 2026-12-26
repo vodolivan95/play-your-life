@@ -41,7 +41,6 @@ const modes: [TaskView, string][] = [
   ["today", "Задачи на сегодня"],
   ["inbox", "Входящие"],
   ["list", "Список"],
-  ["calendar", "Календарь"],
   ["plan", "План жизни"],
 ];
 
@@ -217,10 +216,10 @@ export default function QuestBoard({
   return (
     <div className="pyl-quest-board">
       {!standalone && <header className="pyl-tasks-head">
-        <details className="my-tasks-legacy-modes" open><summary>Список · режимы и календарь</summary><nav className="pyl-quest-modes" aria-label="Раздел">
+        {mode !== "calendar" && <details className="my-tasks-legacy-modes" open><summary>Список · режимы</summary><nav className="pyl-quest-modes" aria-label="Раздел">
           {[
             { label: 'Списки задач', items: modes.slice(0, 3) },
-            { label: 'Представление', items: modes.slice(3).filter(([id]) => !inAndroidApp || id !== "calendar") },
+            { label: 'Представление', items: modes.slice(3) },
           ].map(group => (
             <div key={group.label} role="group" aria-label={group.label} className="pyl-quest-mode-group">
               {group.items.map(([id, label]) => (
@@ -232,7 +231,7 @@ export default function QuestBoard({
               ))}
             </div>
           ))}
-        </nav></details>
+        </nav></details>}
         {actions}
       </header>}
       {mode === "plan" ? planContent : <>

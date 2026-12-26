@@ -390,6 +390,7 @@ export const avatars = [
   { icon: 'character', name: 'Мой персонаж' },
 ];
 export type PlayerProfile = {
+  sharedTaskSpaceId?: string;
   name: string;
   avatar: string;
   /** Своё фото: маленький квадратный JPEG (data URL), см. projectImage.ts. */

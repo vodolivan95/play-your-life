@@ -175,7 +175,7 @@ try {
         await settle();
       }
       if (label === 'Мои задачи') {
-        for (const tab of ['Список', 'Календарь', 'Входящие', 'План жизни']) await click(page.locator('main'), new RegExp('^' + tab));
+        for (const tab of ['Список', 'Входящие', 'План жизни']) await click(page.locator('main'), new RegExp('^' + tab));
         const plan = page.locator('.life-planner');
         await plan.waitFor();
         assert.equal(await plan.locator('.lpm-card').count(), 4, 'карта, этапы и сводка сфер отображаются');
@@ -211,7 +211,7 @@ try {
           await plan.locator('.plan-scopes').getByRole('button', { name: scope, exact: true }).evaluate((el) => el.click());
           await settle();
         }
-        await click(page.locator('main'), /^Календарь/);
+        await open('Календарь');
         for (const view of ['День', 'Неделя', '2 недели', 'Месяц', 'Неделя']) await click(page.getByRole('group', { name: 'Вид календаря' }), view);
         await click(page.locator('.tcal'), 'Вперёд');
         await click(page.locator('.tcal'), 'Назад');

@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 
-// Календарь на странице «Мои задачи»: виды, разворот дня по числу и прокрутка колесом.
+// Календарь в меню: виды, разворот дня по числу и прокрутка колесом.
 const server = spawn(
   process.execPath,
   ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "5177", "--strictPort"],
@@ -64,7 +64,8 @@ try {
   assert.equal(await gtl.getByRole("button", { name: "TickTick", exact: true }).count(), 1);
   await gtl.getByRole("button", { name: "Игра", exact: true }).click();
   assert.equal(await gtl.getByRole("button", { name: "Игра", exact: true }).getAttribute("aria-pressed"), "true");
-  await page.getByRole("button", { name: "Календарь", exact: true }).click();
+  assert.equal(await page.locator(".pyl-quest-modes").getByText("Календарь").count(), 0);
+  await page.locator(".sidebar").getByRole("button", { name: "Календарь", exact: true }).click();
   const calendar = page.locator(".tcal");
   await calendar.waitFor();
   assert.equal(await calendar.getByRole("button", { name: "Месяц", exact: true }).getAttribute("aria-pressed"), "true");

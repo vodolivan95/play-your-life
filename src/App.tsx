@@ -427,6 +427,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         (taskDialog ?? window).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         return;
       }
+      const closeCalendarTools = document.querySelector<HTMLButtonElement>('.ct-panel > button:last-child');
+      if (closeCalendarTools) {
+        event.preventDefault();
+        closeCalendarTools.click();
+        return;
+      }
       if (readGoalRoute() || readTaskRoute()) return;
       const prev = sectionHistory.current.pop();
       if (prev) { event.preventDefault(); navigate(prev, true, false); }

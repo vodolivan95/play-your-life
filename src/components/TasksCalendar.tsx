@@ -5,6 +5,7 @@ import CalendarTools, { type Schedule } from './CalendarTools';
 import { agendaDefaults, emptySearch, findEvents, isAgendaSettings } from '../calendarTools';
 import type { Goal, Quest, TaskLabel } from '../game';
 import {
+  calendarDay,
   calendarDays,
   mergeCalendarItems,
   calendarSegmentsForDay,
@@ -161,7 +162,20 @@ export default function TasksCalendar({
   const [overDay, setOverDay] = useState('');
   const [resize, setResize] = useState<{ id: string; day: string; edge: 'start' | 'end'; colTop: number; start: string; end: string } | null>(null);
   const suppressClick = useRef(false);
-  const all = useMemo(() => mergeCalendarItems(quests, incoming), [quests, incoming]);
+  const all = useMemo(() => {
+    const entries = mergeCalendarItems(quests, incoming);
+    if (import.meta.env.VITE_ANDROID_APP === 'true' && standalone) {
+      // Для истории без расписания используем местный день закрытия только в представлении.
+      const linked = new Set(entries.map(item => item.remoteId).filter(Boolean));
+      for (const quest of quests) {
+        if (!quest.done || quest.wontDo || quest.planning?.archivedAt || quest.startsAt || quest.dueAt ||
+            (quest.tickTickTaskId && linked.has(quest.tickTickTaskId))) continue;
+        const day = calendarDay(quest.completedAt);
+        if (day) entries.push({ quest, day });
+      }
+    }
+    return entries;
+  }, [quests, incoming, standalone]);
   const context = { goals, labels, pending:pendingTaskIds };
   const [tools, setTools] = useState(false);
   const [search, setSearch] = useState(emptySearch);

@@ -30,6 +30,8 @@ try {
       id:'test-'+i,name,sphere,dueAt:'2026-12-'+d+'T'+h,xp:5,difficulty:'Simple',done:false,
     }));
     game.quests.push({id:'extra',name:'Урок',sphere:'english',xp:5,difficulty:'Simple',done:false,estimateMinutes:30,priority:'high'});
+    game.quests.push({id:'closed',name:'Без плана',sphere:'english',xp:5,difficulty:'Simple',
+      done:true,completedAt:'2026-12-11T22:30:00.000Z'});
     game.quests[1].notes='Разбор графиков';
     // Прошлая плановая дата не отменяет явно заданный будущий дедлайн.
     game.quests[3].deadlineAt='2026-12-26';
@@ -123,6 +125,17 @@ try {
     await snap('default-month');
     const dayButton=d=>calendar.locator('[data-day="2026-12-'+d+'"] .tcal-num');
     const dayPanel=calendar.locator('.month-day');
+    const history=calendar.locator('[data-day="2026-12-12"] .tcal-chip.is-done');
+    assert.equal(await history.count(),1);
+    assert.ok((await history.innerText()).includes('Без плана'));
+    assert.equal(await history.evaluate(el=>el.draggable),false);
+    assert.ok(await history.evaluate(el=>getComputedStyle(el,'::before').content.includes('✓')));
+    await dayButton(12).tap();
+    await page.waitForTimeout(380);
+    await dayPanel.locator('s').filter({hasText:'Без плана'}).waitFor();
+    assert.ok(await button(dayPanel,'Выполнено · Без плана').isDisabled());
+    await dayButton(12).tap();
+    await page.waitForTimeout(380);
     const startY=(await dayButton(20).boundingBox()).y;
     await dayButton(20).tap();
     await page.waitForTimeout(380);
@@ -247,6 +260,7 @@ try {
     await button(calendar,'Выполнить · Английский').tap();
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('play-your-life-v1')).quests[0].done);
     await button(page.locator('.pyl-celebration'),'Продолжить →').tap();
+    await button(calendar,'Выполнено · Английский').waitFor();
     await nav.getByRole('button',{name:/^Мои задачи/}).tap();
     await page.locator('.gtl-smart').waitFor();
     const mobile=page.locator('.mt-root');

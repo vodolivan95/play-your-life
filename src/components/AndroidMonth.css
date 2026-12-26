@@ -78,3 +78,10 @@
 @media (prefers-reduced-motion:reduce) {
   .cal-standalone .cal-mode-month :is(.tcal-cell,.month-day) { transition:none }
 }
+
+/* Сохраняем перечёркивание и цвет сферы, а галочка различима даже в короткой ячейке. */
+.cal-standalone .cal-mode-month .tcal-grid .tcal-chip.is-done { opacity:.82 }
+.cal-standalone .cal-mode-month .tcal-chip.is-done::before {
+  content:'✓'; display:inline-block; margin-right:2px; font-weight:800;
+}
+.month-day .month-check:disabled span { background:var(--c); color:white; font-weight:800 }

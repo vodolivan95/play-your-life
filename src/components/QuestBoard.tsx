@@ -325,9 +325,14 @@ export default function QuestBoard({
           onCreate={(day, start, end) => onCreate({ startsAt: `${day}T${start}`, dueAt: `${day}T${end}` })}
           incoming={calendarEntries}
           onOpenIncoming={(remoteId) => {
-            const incomingTask = manager?.incoming.find((task) => task.remote.id === remoteId);
             const item = calendarEntries.find((task) => task.remote.id === remoteId);
-            if (item) setCalendarTask({ item, canAccept: Boolean(incomingTask) });
+            if (!item) return;
+            if (item.localQuestId) {
+              setOpenTask(item.localQuestId);
+              return;
+            }
+            const incomingTask = manager?.incoming.find((task) => task.remote.id === remoteId);
+            setCalendarTask({ item, canAccept: Boolean(incomingTask) });
           }}
           onOpen={(q) => setOpenTask(q.id)}
           onMove={(q, days) => {

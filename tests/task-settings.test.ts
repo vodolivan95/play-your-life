@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dueFor, duePreset, taskContribution, updateTaskSettings } from '../src/taskSettings.ts';
 import type { GameState, Quest } from '../src/game.ts';
+import { backlog } from '../src/calendarTools.ts';
 import { initialState } from '../src/game.ts';
 
 const quest = (over: Partial<Quest>): Quest => ({
@@ -178,4 +179,17 @@ test('перенос даты и этапа сохраняет один ID и с
     ['q1', 'remote-series-1', 's2', '2026-10-22'],
     ['q2', 'remote-series-2', 's1', '2026-10-20'],
   ]);
+});
+
+
+test('новый дедлайн снимает просрочку без переноса расписания или создания задачи', () => {
+  const lateOnly = quest({ deadlineAt:'2026-03-28' });
+  const planned = quest({ id:'q2', deadlineAt:'2026-03-28', dueAt:'2026-03-31' });
+  const today = '2026-03-29';
+  const original = state([lateOnly, planned]);
+  assert.deepEqual(backlog(original.quests, today, true, '').map(q => q.id), ['q1','q2']);
+  const edited = updateTaskSettings(updateTaskSettings(original, 'q1', {deadlineAt:'2026-03-30'}), 'q2', {deadlineAt:'2026-03-30'});
+  assert.deepEqual(backlog(edited.quests, today, true, ''), []);
+  assert.deepEqual(backlog(edited.quests, today, false, '').map(q => q.id), ['q1']);
+  assert.deepEqual(edited.quests.map(q => [q.id, q.dueAt]), [['q1', undefined], ['q2','2026-03-31']]);
 });

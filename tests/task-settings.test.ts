@@ -188,7 +188,7 @@ test('новый дедлайн снимает просрочку без пер�
   const today = '2026-03-29';
   const original = state([lateOnly, planned]);
   assert.deepEqual(backlog(original.quests, today, true, '').map(q => q.id), ['q1','q2']);
-  const edited = updateTaskSettings(updateTaskSettings(original, 'q1', {deadlineAt:'2026-03-30'}), 'q2', {deadlineAt:'2026-03-30'});
+  const edited = updateTaskSettings(updateTaskSettings(original, 'q1', {deadlineAt:'2026-03-30'}), 'q2', {deadlineAt:'2026-04-01'});
   assert.deepEqual(backlog(edited.quests, today, true, ''), []);
   assert.deepEqual(backlog(edited.quests, today, false, '').map(q => q.id), ['q1']);
   assert.deepEqual(edited.quests.map(q => [q.id, q.dueAt]), [['q1', undefined], ['q2','2026-03-31']]);

@@ -10,7 +10,9 @@ export default defineConfig({
     apply: 'build',
     generateBundle(_output, bundle) {
       if (process.env.VITE_ANDROID_APP === 'true') return;
-      const assets = Object.keys(bundle).filter(file => /\.(?:js|css)$/.test(file)).sort();
+      const assets = Object.keys(bundle).filter(file =>
+        /\.(?:js|css)$/.test(file) || /(?:^|\/)manrope-cyrillic-ext-wght-normal-[\w-]+\.woff2$/.test(file),
+      ).sort();
       const version = createHash('sha256').update(assets.join('\n')).update(readFileSync(new URL('./index.html', import.meta.url))).digest('hex').slice(0, 12);
       const source = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8')
         .replace('/* @shell-version */ null', JSON.stringify(version))
@@ -25,7 +27,11 @@ export default defineConfig({
     cssMinify: 'lightningcss',
     // Keep the shaded Android navigation SVGs as cacheable files instead of
     // inlining all twenty icons into the JavaScript entry bundle.
-    assetsInlineLimit: (filePath) => filePath.includes('/src/assets/android-nav/') ? false : undefined,
+    // The existing Manrope Cyrillic Extended subset belongs in the cached
+    // font asset, not as base64 in every download of the main stylesheet.
+    assetsInlineLimit: (filePath) =>
+      filePath.includes('/src/assets/android-nav/') ||
+      filePath.endsWith('/manrope-cyrillic-ext-wght-normal.woff2') ? false : undefined,
     // Библиотеки — в отдельных файлах: они меняются редко и остаются в кеше браузера после обновлений игры,
     // а скачиваются параллельно с кодом приложения.
     rollupOptions: {

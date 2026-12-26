@@ -1,23 +1,19 @@
 import { useEffect, useState } from 'react';
 import SharedProjectCard from './SharedProjectCard';
 import type { Firestore } from 'firebase/firestore';
-import { previewSharedProjectImport } from '../sharedProjectImport';
 import type { ImportInput } from '../sharedProjectImport';
 import type { SharedProjectCopy } from '../sharedProjectCopyPayload';
-import { encodeSharedProjectCopy } from '../sharedProjectCopyPayload';
-import { publishSharedProjectCopy, subscribeSharedProjectCopies, withdrawSharedProjectCopy } from '../sharedProjectCopies';
+import { previewAllSharedProjectCopies, publishAllSharedProjectCopies, subscribeSharedProjectCopies, withdrawSharedProjectCopy } from '../sharedProjectCopies';
 
 export default function SharedProjectCopiesPanel({ database, spaceId, userId, source }: {
   database: Firestore; spaceId: string; userId: string; source: ImportInput;
 }) {
   type Rows = Parameters<Parameters<typeof subscribeSharedProjectCopies>[2]>[0];
   const [rows, setRows] = useState<Rows>([]);
-  const [chosen, setChosen] = useState('');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
-  const [preview, setPreview] = useState<{ id: string; name: string; body: string }>();
-  const eligible = source.goals.filter(goal => goal.sphere === 'together');
-  const current = chosen ? previewSharedProjectImport(source, userId, chosen) : null;
+  const [preview, setPreview] = useState<ReturnType<typeof previewAllSharedProjectCopies>>([]);
+  const count = source.goals.filter(goal => goal.sphere === 'together').length;
 
   useEffect(() => subscribeSharedProjectCopies(database, spaceId, setRows,
     () => setMessage('Не получилось загрузить опубликованные проекты.')), [database, spaceId]);
@@ -25,26 +21,26 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
   return <section aria-label="Проекты из совместной сферы">
     <h3>Проекты из совместной сферы</h3>
     <p>Партнёр увидит опубликованную копию. Правки исходного проекта и перенос в другую сферу не меняют копию: доступ можно отозвать здесь.</p>
-    {eligible.length > 0 && <label>Проект <select value={chosen} disabled={pending} onChange={event => {
-      setChosen(event.target.value); setPreview(undefined); setMessage('');
-    }}>
-      <option value="">Выбери проект</option>
-      {eligible.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-    </select></label>}{' '}
-    {current && <button type="button" className="secondary-button" disabled={pending} onClick={() => {
-      try { setPreview({ id: current.sourceId, name: current.name, body: encodeSharedProjectCopy(current) }); setMessage(''); }
-      catch (error) { setMessage(error instanceof Error ? error.message : 'Не удалось подготовить копию.'); }
-    }}>Предварительный просмотр</button>}
-    {preview && <PublicationPreview name={preview.name} body={preview.body} disabled={pending} publish={async () => {
-      setPending(true);
-      try {
-        const result = await publishSharedProjectCopy(database, spaceId, userId, source, preview.id, preview.name, preview.body);
-        setMessage(result === 'published' ? 'Партнёр может открыть проект.' : 'Копия уже опубликована. Она не была перезаписана.');
-        setPreview(undefined);
-      } catch (error) {
-        setMessage(error instanceof Error ? error.message : 'Копия не опубликована. Повтори попытку.');
-      } finally { setPending(false); }
-    }} />}
+    {count > 0 && <button type="button" className="secondary-button" disabled={pending} onClick={() => {
+      try { setPreview(previewAllSharedProjectCopies(source, userId)); setMessage(''); }
+      catch (error) { setPreview([]); setMessage(error instanceof Error ? error.message : 'Не удалось подготовить проекты.'); }
+    }}>Открыть доступ ко всем проектам ({count})</button>}
+    {preview.length > 0 && <div>
+      <p>Партнёр увидит только названия проектов, этапов, задач и отметки выполнения. Исходные данные не изменятся.</p>
+      {preview.map(({ id, name, body }) => <details key={id}><summary>{name}</summary>
+        <SnapshotContents {...JSON.parse(body) as Content} />
+      </details>)}
+      <button type="button" className="primary-button" disabled={pending} onClick={async () => {
+        setPending(true);
+        try {
+          const published = await publishAllSharedProjectCopies(database, spaceId, userId, source, preview);
+          setMessage(published ? 'Партнёр может открыть проекты из списка.' : 'Эти копии уже доступны партнёру.');
+          setPreview([]);
+        } catch (error) {
+          setMessage(error instanceof Error ? error.message : 'Не удалось открыть доступ. Повтори попытку.');
+        } finally { setPending(false); }
+      }}>Подтвердить доступ ({preview.length})</button>
+    </div>}
     <div className="gl-list shared-project-cards">{rows.map(row => <SharedProjectCard key={row.id} name={row.name}
       done={row.tasks.filter(task => task.done).length} total={row.tasks.length} kind="copy">
       <SnapshotContents stages={row.stages} tasks={row.tasks} />
@@ -76,14 +72,3 @@ function SnapshotContents({ stages, tasks }: Pick<Content, 'stages' | 'tasks'>) 
   ))}</div>;
 }
 
-function PublicationPreview({ name, body, publish, disabled }: { name: string; body: string; publish: () => Promise<void>; disabled: boolean }) {
-  // Produced synchronously by the bounded encoder; no untrusted network payload here.
-  const snapshot = JSON.parse(body) as Content;
-  return <div><h4>{name}</h4>
-    <p>Партнёр увидит названия проекта и этапов, названия задач и отметки выполнения. Исходные данные не изменятся.</p>
-    <SnapshotContents stages={snapshot.stages} tasks={snapshot.tasks} />
-    <button type="button" className="primary-button" disabled={disabled} onClick={() => void publish()}>
-      {disabled ? 'Публикуется…' : 'Опубликовать копию для партнёра'}
-    </button>
-  </div>;
-}

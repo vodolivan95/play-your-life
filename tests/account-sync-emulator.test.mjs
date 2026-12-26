@@ -245,7 +245,8 @@ test('чек-лист: совместные отметки не платят а�
   assert.equal(checked.quests[0].done, false);
   assert.equal(checked.xp, 0);
   assert.equal(checked.coins, 0);
-  assert.equal(checked.coinTransactions.length, 0);
+  assert.equal((checked.coinTransactions ?? []).length, 0);
+  assert.equal(checked.events.filter(event => event.kind === 'quest' && event.sourceId === id).length, 0);
 
   dropAcknowledgement = true;
   android.engine.change(completeQuest(android.engine.current.state, id));
@@ -258,6 +259,14 @@ test('чек-лист: совместные отметки не платят а�
   assert.equal(web.engine.current.state.quests[0].done, true);
   assert.equal(confirmed.coins, 20);
   assert.equal(confirmed.coinTransactions.length, 1);
+  const [payment] = confirmed.coinTransactions;
+  assert.deepEqual(
+    { id: payment.transactionId, sourceId: payment.sourceId, type: payment.type, amount: payment.amount },
+    { id: `quest:${id}`, sourceId: id, type: 'QUEST_REWARD', amount: 20 },
+  );
+  assert.equal(confirmed.events.filter(event => event.kind === 'quest' && event.sourceId === id).length, 1);
+  assert.equal(confirmed.quests[0].rewardClaimed, true);
   assert.equal(confirmed.completed, 1);
+  assert.equal(dropAcknowledgement, false, 'Ответ на успешное сохранение действительно был потерян');
   assert.equal(completedWrites, 1);
 });

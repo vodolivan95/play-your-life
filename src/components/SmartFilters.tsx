@@ -2,7 +2,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react';
 import { spheres, type GameState, type Quest } from '../game';
 import { initialList, isPresets, type SmartList } from '../smartTasks';
 import { useDeviceSetting } from './useDeviceSetting';
-import { accountSmartFilters, removeAccountSmartList, saveAccountSmartList, SMART_PRESET_LIMIT, smartListNameKey } from '../accountSmartLists';
+import { accountSmartFilters, isAccountSmartLists, removeAccountSmartList, saveAccountSmartList, SMART_PRESET_LIMIT, smartListNameKey } from '../accountSmartLists';
 import './SmartFilters.css';
 
 export default function SmartFilters({ ownerId, state, shown, value, change, changeState }: {
@@ -12,8 +12,19 @@ export default function SmartFilters({ ownerId, state, shown, value, change, cha
   const [stored, save] = useDeviceSetting('pyl-smart-lists-v1:' + ownerId, [], isPresets);
   const device = stored.map(p => ({ ...p, id: undefined, filters: { ...initialList, ...p.filters } }));
   const signedIn = ownerId !== 'local' && state.profile.mode === 'personal';
-  const account = signedIn ? state.accountSmartListsV1 ?? [] : [];
-  const presets = [...device, ...account];
+  const rows = state.accountSmartListsV1 ?? [];
+  const readable = isAccountSmartLists(rows);
+  const account = signedIn && readable ? rows : [];
+  const [offset, setOffset] = useState(0);
+  const start = Math.min(offset, Math.floor(Math.max(0, account.length - 1) / SMART_PRESET_LIMIT) * SMART_PRESET_LIMIT);
+  const presets = [...device, ...account.slice(start, start + SMART_PRESET_LIMIT)];
+  const names = new Map<string, string[]>();
+  for (const row of account) {
+    const key = smartListNameKey(row.name);
+    if (!names.has(key)) names.set(key, []);
+    names.get(key)!.push(row.id);
+  }
+  for (const ids of names.values()) ids.sort();
   const [editing, setEditing] = useState<{ id?: string; name: string }>();
   const [includeQuery, setIncludeQuery] = useState(false);
   const [name, setName] = useState('');
@@ -45,7 +56,7 @@ export default function SmartFilters({ ownerId, state, shown, value, change, cha
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Фильтры{active.length ? ' · ' + active.length : ''}</button>
     </div>
     {!!presets.length && <div className="smart-tags">{presets.map(p => {
-      const sameName = p.id ? account.filter(row => smartListNameKey(row.name) === smartListNameKey(p.name)).map(row => row.id).sort() : [];
+      const sameName = p.id ? (names.get(smartListNameKey(p.name)) ?? []) : [];
       const label = p.id && sameName.length > 1 ? p.name + ' · ' + (sameName.indexOf(p.id) + 1) : p.name;
       return <div key={p.id ?? 'device:' + p.name}><button type="button" aria-label={p.id ? label + " · аккаунт" : undefined} aria-pressed={JSON.stringify(apply(p)) === JSON.stringify(value)} onClick={() => change(apply(p))}>{label}</button>
         {p.id && <small>Аккаунт</small>}
@@ -60,6 +71,11 @@ export default function SmartFilters({ ownerId, state, shown, value, change, cha
             if (editing?.id === p.id && editing?.name === p.name) clearEditor();
           }
         }}>×</button>}</div>; })}</div>}
+    {signedIn && !readable && <small>Формат списков аккаунта не поддерживается. Задачи и списки устройства доступны.</small>}
+    {account.length > SMART_PRESET_LIMIT && <div className="smart-tags">
+      <button type="button" disabled={start === 0} onClick={() => setOffset(Math.max(0, start - SMART_PRESET_LIMIT))}>Предыдущие списки</button>
+      <button type="button" disabled={start + SMART_PRESET_LIMIT >= account.length} onClick={() => setOffset(start + SMART_PRESET_LIMIT)}>Следующие списки</button>
+    </div>}
     {open && <>
       <div className="smart-grid">
         {select('period', 'Период', [['','Все даты'],['today','Сегодня'],['tomorrow','Завтра'],['week','Ближайшие 7 дней'],['custom','Свои даты'],['late','До сегодняшнего дня'],['none','Без даты']])}
@@ -107,7 +123,7 @@ export default function SmartFilters({ ownerId, state, shown, value, change, cha
         <input aria-label="Название умного списка" placeholder="Например, До обеда" maxLength={32} value={name} onChange={e => setName(e.target.value)} />
         <div className="smart-tags">
         {!editing?.id && <button type="submit" value="device" disabled={!clean || deviceExists || deviceFull}>{editing ? 'Обновить' : 'Сохранить'}</button>}
-        {signedIn && <button type="submit" value="account" disabled={!clean || accountExists || accountFull}>{editing?.id ? 'Обновить в аккаунте' : editing ? 'Сохранить копию в аккаунте' : 'Сохранить в аккаунте'}</button>}
+        {signedIn && readable && <button type="submit" value="account" disabled={!clean || accountExists || accountFull}>{editing?.id ? 'Обновить в аккаунте' : editing ? 'Сохранить копию в аккаунте' : 'Сохранить в аккаунте'}</button>}
         </div>
       </form>
       {!editing?.id && (deviceExists || deviceFull) && <small>{deviceExists ? 'На устройстве уже есть список с таким названием.' : 'На устройстве уже сохранено 20 списков.'}</small>}

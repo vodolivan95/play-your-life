@@ -130,7 +130,8 @@ try {
       await page.locator('main.screen-goals').waitFor();
 
       await nav.getByRole('button', { name: /^Мои задачи/ }).tap();
-      const calendar = page.locator('.pyl-quest-modes').getByRole('button', { name: 'Календарь', exact: true });
+      await nav.getByRole('button', { name: 'Ещё', exact: true }).tap();
+      const calendar = page.locator('.pyl-more').getByRole('button', { name: 'Календарь', exact: true });
       await calendar.tap();
       const backDate = page.locator('.tcal-nav').getByRole('button', { name: 'Назад', exact: true });
       const backDateBox = await backDate.boundingBox();
@@ -140,11 +141,10 @@ try {
       await page.locator('.pyl-more').getByRole('button', { name: 'Привычки', exact: true }).tap();
       await page.locator('.hb-page').waitFor();
       await nav.getByRole('button', { name: /^Мои задачи/ }).tap();
-      assert.equal(await calendar.getAttribute('aria-pressed'), 'true');
+      await page.locator('main.screen-tasks .pyl-quest-modes').waitFor();
       await page.reload();
       await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
-      await calendar.waitFor();
-      assert.equal(await calendar.getAttribute('aria-pressed'), 'true');
+      await page.locator('main.screen-tasks .pyl-quest-modes').waitFor();
       await nav.getByRole('button', { name: 'Финансы', exact: true }).tap();
       await page.getByRole('tab', { name: 'Платежи', exact: true, selected: true }).waitFor();
       await page.evaluate(() => window.scrollTo({ top: 150, behavior: 'instant' }));

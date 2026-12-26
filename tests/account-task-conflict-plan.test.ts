@@ -6,7 +6,7 @@ import { planAccountTaskConflict } from '../src/accountTaskConflictPlan.ts';
 import type { Quest } from '../src/game.ts';
 
 const task = (id: string, patch: Partial<Quest> = {}): Quest =>
-  ({ id, name: id, done: false, sphere:'health', xp: 20, difficulty:'Medium', sourceType:'USER_CREATED', ...patch });
+  ({ id, name: id, done: false, sphere:'health', xp: 20, difficulty:'Medium', sourceType:'USER_CREATED', ownerId:'owner', rewardCoins:0, ...patch });
 const state = (quests: Quest[]) => ({ ...newAccountGame('Черновик'), quests });
 const base = { revision: 1, state: state([task('held'), task('safe')]) };
 const changed = (a: Partial<Quest>, b: Partial<Quest>, from = base.state) => ({

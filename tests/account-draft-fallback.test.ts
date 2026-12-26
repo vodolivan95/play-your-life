@@ -269,8 +269,8 @@ test('квота не удаляет уникальный старый черн�
   const confirmed = task(s, 'confirmed');
   const oldKey = prefix + 'old';
   const recentKey = prefix + 'most-recent';
-  const olderRaw = JSON.stringify({ userId: 'u1', revision: 1, savedAt: 1, state: task(s, 'unique-old') });
-  const ownRaw = JSON.stringify({ userId: 'u1', revision: 1, savedAt: 2, state: confirmed });
+  const olderRaw = JSON.stringify({ userId: 'u1', revision: 1, savedAt: 1, base: s, state: task(s, 'unique-old') });
+  const ownRaw = JSON.stringify({ userId: 'u1', revision: 1, savedAt: 2, base: s, state: confirmed });
   await db.indexed.put(oldKey, olderRaw);
   await db.indexed.put(recentKey, ownRaw);
   db.unavailable(); // Запись/карантин отклонены, но удаление по-прежнему возможно.

@@ -59,7 +59,7 @@ const memory = (items = new Map<string,string>()): Storage => ({
 });
 
 test('AccountSave читает сервер заново, не отправляет черновик и отменяет устаревший результат', async () => {
-  let load = async (_direct?: boolean): Promise<SaveRow | null> => base;
+  let load: (direct?: boolean) => Promise<SaveRow | null> = async () => base;
   let writes = 0;
   let release: (_: SaveRow) => void = () => undefined;
   const storage = memory();

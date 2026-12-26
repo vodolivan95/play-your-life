@@ -144,10 +144,10 @@ export default function QuestBoard({
       document.removeEventListener("visibilitychange", read);
     };
   }, [mode, connected]);
-  const calendar = mode === "calendar" && connected && manager?.connection
-    ? reconcileCalendar(quests, manager.connection.links, manager.linkedCalendar)
+  const calendar = mode === "calendar" && (connected || cachedCalendar) && manager
+    ? reconcileCalendar(quests, manager.connection?.links ?? {}, connected ? manager.linkedCalendar : new Map(), manager.calendarTasks)
     : { local: quests, remote: [] };
-  const calendarEntries = connected || cachedCalendar ? [...calendar.remote, ...(manager?.calendarTasks ?? [])] : [];
+  const calendarEntries = calendar.remote;
   function apply(action: (s: GameState) => GameState, message: string) {
     onChange(action(state));
     notify(message);

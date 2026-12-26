@@ -3,12 +3,14 @@ import {
   collection,
   doc,
   deleteField,
+  limit,
   onSnapshot,
   orderBy,
   query,
   runTransaction,
   serverTimestamp,
   setDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import type { Firestore, Unsubscribe } from 'firebase/firestore';
 
@@ -100,7 +102,7 @@ export async function createSharedInvite(database: Firestore, spaceId: string, u
   const code = randomCode();
   const invite = doc(database, 'sharedSpaceInvites', code);
   const now = serverTimestamp();
-  await setDoc(invite, { spaceId, createdBy: userId, createdAt: now, expiresAt: new Date(Date.now() + 7 * 86400000) });
+  await setDoc(invite, { spaceId, createdBy: userId, createdAt: now, expiresAt: new Date(Date.now() + 7 * 86400000 - 10 * 60000) });
   return code;
 }
 
@@ -145,20 +147,24 @@ export function subscribeSharedTasks(database: Firestore, spaceId: string, onTas
   return onSnapshot(tasks, snapshot => onTasks(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as SharedTask)), error => onError(error));
 }
 export function subscribeSharedHistory(database: Firestore, spaceId: string, onHistory: (history: SharedHistory[]) => void, onError: (error: Error) => void): Unsubscribe {
-  const history = query(collection(database, 'sharedSpaces', spaceId, 'history'), orderBy('at', 'desc'));
+  const history = query(collection(database, 'sharedSpaces', spaceId, 'history'), orderBy('at', 'desc'), limit(20));
   return onSnapshot(history, snapshot => onHistory(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as SharedHistory)), error => onError(error));
 }
 
 export async function createSharedTask(database: Firestore, spaceId: string, userId: string, name: string) {
   const ref = doc(collection(database, 'sharedSpaces', spaceId, 'tasks'));
+  const title = cleanName(name);
+  const historyRef = doc(collection(database, 'sharedSpaces', spaceId, 'history'));
   const now = serverTimestamp();
-  await setDoc(ref, {
-    name: cleanName(name), sphere: 'together', done: false, subtasks: [], revision: 1,
+  const batch = writeBatch(database);
+  batch.set(ref, {
+    name: title, sphere: 'together', done: false, subtasks: [], revision: 1,
     archived: false, updatedBy: userId, updatedAt: now,
   });
-  await addDoc(collection(database, 'sharedSpaces', spaceId, 'history'), {
-    taskId: ref.id, actorId: userId, action: 'created', changedFields: ['name'], summary: `Создана задача «${cleanName(name)}»`, revision: 1, at: now,
+  batch.set(historyRef, {
+    taskId: ref.id, actorId: userId, action: 'created', changedFields: ['name'], summary: `Создана задача «${title}»`, revision: 1, at: now,
   });
+  await batch.commit();
   return ref.id;
 }
 
@@ -169,6 +175,11 @@ export async function updateSharedTask(database: Firestore, spaceId: string, use
     const currentSnapshot = await transaction.get(ref);
     if (!currentSnapshot.exists()) throw new Error('Общая задача удалена другим участником.');
     const current = currentSnapshot.data() as SharedTask;
+    const completionOnly = typeof patch.done === 'boolean'
+      && Object.keys(patch).every(key => key === 'done' || key === 'completedAt');
+    // Two clients can confirm the same checkbox before either sees the other's update.
+    // The second confirmation must not change completion time, revision or history.
+    if (completionOnly && current.done === patch.done && current.archived === task.archived) return;
     if (Number(current.revision) !== task.revision) throw new Error('Задача изменена другим участником. Обновите список и повторите.');
     const next = { ...current, ...patch, updatedBy: userId, revision: task.revision + 1, updatedAt: serverTimestamp() };
     delete (next as Partial<SharedTask>).id;

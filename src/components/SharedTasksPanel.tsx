@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Firestore } from 'firebase/firestore';
 import {
   acceptSharedInvite,
@@ -25,6 +25,7 @@ export default function SharedTasksPanel({ database, userId, userName, savedId, 
   const [history, setHistory] = useState<SharedHistory[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const actionInFlight = useRef(false);
   const [myCode, setMyCode] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [invite, setInvite] = useState('');
@@ -40,9 +41,11 @@ export default function SharedTasksPanel({ database, userId, userName, savedId, 
     return () => { unsubSpace(); unsubTasks(); unsubHistory(); };
   }, [database, spaceId]);
   async function run(action: () => Promise<void>, success: string) {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setBusy(true); setMessage('');
     try { await action(); setMessage(success); } catch (error) { setMessage(error instanceof Error ? error.message : 'Не удалось выполнить действие.'); }
-    finally { setBusy(false); }
+    finally { actionInFlight.current = false; setBusy(false); }
   }
   function remember(id: string) { rememberSharedSpaceId(localStorage, userId, id); onLink(id); }
   return (
@@ -58,7 +61,7 @@ export default function SharedTasksPanel({ database, userId, userName, savedId, 
           const id = spaceId ?? await createSharedSpace(database, userId, 'Совместные задачи', userName);
           remember(id);
           setMyCode(await createSharedInvite(database, id, userId));
-        }, 'Код действует 7 дней. Передай его только второму участнику.')}>Создать код приглашения</button>
+        }, 'Код действует до 7 дней. Передай его только второму участнику.')}>Создать код приглашения</button>
         {myCode && <p className="shared-invite">Твой код <strong>{myCode}</strong></p>}
         {(!spaceId || (loaded && !tasks.length)) && <>
           <div className="shared-divider">или</div>
@@ -71,13 +74,13 @@ export default function SharedTasksPanel({ database, userId, userName, savedId, 
         </>}
       </div>}
       {space && <>
-        <div className="shared-new-task"><input aria-label="Название общей задачи" placeholder="Новая общая задача" value={taskName} maxLength={120} onChange={event => setTaskName(event.target.value)} /><button type="button" className="primary-button" disabled={busy || !taskName.trim()} onClick={() => void run(async () => { await createSharedTask(database, space.id, userId, taskName); setTaskName(''); }, 'Задача добавлена.')}>Добавить</button></div>
+        <div className="shared-new-task"><input aria-label="Название общей задачи" placeholder="Новая общая задача" value={taskName} maxLength={120} onChange={event => setTaskName(event.target.value)} /><button type="button" className="primary-button" disabled={busy || !taskName.trim()} onClick={() => void run(async () => { await createSharedTask(database, space.id, userId, taskName); setTaskName(current => current === taskName ? '' : current); }, 'Задача добавлена.')}>Добавить</button></div>
         <div className="shared-task-list">{tasks.filter(task => !task.archived).map(task => <article className={task.done ? 'shared-task is-done' : 'shared-task'} key={task.id}>
           <label><input type="checkbox" checked={task.done} disabled={busy} onChange={() => void run(() => updateSharedTask(database, space.id, userId, task, { done: !task.done, completedAt: !task.done ? new Date().toISOString() : undefined }, task.done ? 'Снята отметка выполнения' : 'Задача выполнена'), 'Изменение синхронизировано.')} /><strong>{task.name}</strong></label>
           <small>Изменено участником · ревизия {task.revision}</small>
-          <div className="shared-comment"><input aria-label={`Комментарий к ${task.name}`} placeholder="Комментарий" value={comment[task.id] ?? ''} onChange={event => setComment(current => ({ ...current, [task.id]: event.target.value }))} /><button type="button" disabled={busy || !comment[task.id]?.trim()} onClick={() => void run(async () => { await addSharedComment(database, space.id, task.id, userId, comment[task.id]); setComment(current => ({ ...current, [task.id]: '' })); }, 'Комментарий отправлен.')}>Добавить</button></div>
+          <div className="shared-comment"><input aria-label={`Комментарий к ${task.name}`} placeholder="Комментарий" value={comment[task.id] ?? ''} onChange={event => setComment(current => ({ ...current, [task.id]: event.target.value }))} /><button type="button" disabled={busy || !comment[task.id]?.trim()} onClick={() => void run(async () => { await addSharedComment(database, space.id, task.id, userId, comment[task.id]); setComment(current => current[task.id] === comment[task.id] ? { ...current, [task.id]: '' } : current); }, 'Комментарий отправлен.')}>Добавить</button></div>
         </article>)}</div>
-        {history.length > 0 && <details className="shared-history"><summary>История общей сферы ({history.length})</summary>{history.slice(0, 20).map(item => <p key={item.id}>{item.summary} · ревизия {item.revision}</p>)}</details>}
+        {history.length > 0 && <details className="shared-history"><summary>Последние события общей сферы ({history.length})</summary>{history.map(item => <p key={item.id}>{item.summary} · ревизия {item.revision}</p>)}</details>}
       </>}
       {message && <p className="shared-message" role="status">{message}</p>}
     </section>

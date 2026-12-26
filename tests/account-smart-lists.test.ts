@@ -34,7 +34,7 @@ test('старое состояние не мигрируется принуди
   assert.equal(removeAccountSmartList(rename, 'missing'), rename);
   const duplicate = saveAccountSmartList(rename, { ...rename.accountSmartListsV1![0], id: 'other', name: 'НА ВЫХОДНЫЕ' }, false);
   assert.equal(duplicate, rename);
-  assert.equal(isAccountSmartLists([{ ...rename.accountSmartListsV1![0], filters: { ...rename.accountSmartListsV1![0].filters, flat: true } }]), false);
+  assert.equal(isAccountSmartLists([{ ...rename.accountSmartListsV1![0], filters: { ...rename.accountSmartListsV1![0].filters, source: false } }]), false);
 });
 
 test('отдельно добавленные списки сливаются по устойчивым ID без изменения задач', () => {
@@ -44,4 +44,27 @@ test('отдельно добавленные списки сливаются п
   const merged = mergeStates(base, mobile, web);
   assert.deepEqual(merged.accountSmartListsV1?.map(row => row.id).sort(), ['phone', 'web']);
   assert.deepEqual(merged.quests, base.quests);
+});
+
+test('конкурентные одинаковые имена и превышение локального лимита не портят аккаунт', () => {
+  const baseline = newAccountGame('Лимит');
+  const filters = accountSmartFilters(initialList, false);
+  const base = { ...baseline, accountSmartListsV1: Array.from({ length: 19 }, (_, i) => ({ id: 'list-' + i, name: 'Список ' + i, filters })) };
+  const mobile = saveAccountSmartList(base, { id: 'phone', name: 'Одинаковый', filters }, false);
+  const web = saveAccountSmartList(base, { id: 'web', name: 'ОДИНАКОВЫЙ', filters }, false);
+  const merged = mergeStates(base, mobile, web);
+  assert.equal(restoreBackup(backupText(merged)).accountSmartListsV1?.length, 21);
+  assert.equal(saveAccountSmartList(merged, { id: 'next', name: 'Новый', filters }, false), merged);
+  assert.equal(saveAccountSmartList(merged, { ...merged.accountSmartListsV1!.find(row => row.id === 'phone')!, filters: { ...filters, period: 'today' } }, true).accountSmartListsV1?.find(row => row.id === 'phone')?.filters.period, 'today');
+});
+
+test('незнакомые будущие поля сохраняются в аккаунте и не влияют на применяемые фильтры', () => {
+  const filters = { ...accountSmartFilters(initialList, false), futureFlag: true, query: 'вчера', flat: true };
+  const row = { id: 'future', name: 'Будущее', filters, futureOption: true };
+  const base = restoreBackup(backupText({ ...newAccountGame('Флаги'), accountSmartListsV1: [row] }));
+  assert.deepEqual(base.accountSmartListsV1?.[0], row);
+  const updated = saveAccountSmartList(base, { id: row.id, name: row.name, filters: accountSmartFilters(initialList, false) }, true);
+  assert.deepEqual(updated.accountSmartListsV1?.[0], { ...row, filters: { ...accountSmartFilters(initialList, false), futureFlag: true, flat: true } });
+  assert.equal(Object.hasOwn(accountSmartFilters(filters, true), 'futureFlag'), false);
+  assert.equal(Object.hasOwn(accountSmartFilters(filters, true), 'flat'), false);
 });

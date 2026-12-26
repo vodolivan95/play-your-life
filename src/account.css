@@ -153,9 +153,4 @@ button:disabled {
 }
 
 .account-sync-diagnostics { flex: 1 1 100%; }
-.account-sync-diagnostics summary { cursor: pointer; }
-.account-sync-diagnostics dl { margin: 8px 0; }
-.account-sync-diagnostics dl > div { display: flex; flex-wrap: wrap; gap: 0 8px; margin-block: 4px; }
-.account-sync-diagnostics dt { font-weight: 600; }
-.account-sync-diagnostics dd { margin: 0; }
-.account-sync-diagnostics textarea { display: block; box-sizing: border-box; width: 100%; resize: vertical; font: inherit; }
+.account-sync-diagnostics pre { white-space: pre-wrap; font: inherit; user-select: text; }

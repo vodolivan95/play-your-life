@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { syncDiagnosticReport, syncDiagnosticRows } from '../src/syncDiagnostics.ts';
+import { syncDiagnosticReport } from '../src/syncDiagnostics.ts';
 import type { SyncDiagnosticInput } from '../src/syncDiagnostics.ts';
 
 const sample: SyncDiagnosticInput = {
@@ -20,10 +20,10 @@ test('diagnostic report uses only allow-listed fields even if caller adds person
 });
 
 test('diagnostics distinguish local offline, cloud errors, initial load and conflict', () => {
-  const state = (overrides: Partial<SyncDiagnosticInput>) => Object.fromEntries(syncDiagnosticRows({ ...sample, ...overrides }));
+  const state = (overrides: Partial<SyncDiagnosticInput>) => Object.fromEntries(syncDiagnosticReport({ ...sample, ...overrides }).split('\n').map(line => line.split(/: (.*)/, 2)));
   assert.equal(state({ online: false })['Состояние обмена'], 'Устройство не в сети');
   assert.equal(state({ online: true })['Состояние обмена'], 'Не удалось обменяться с облаком');
-  assert.equal(state({ status: 'error' })['Состояние обмена'], 'Не удалось загрузить данные из облака');
+  assert.equal(state({ status: 'error' })['Состояние обмена'], 'Ошибка загрузки из облака');
   assert.equal(state({ status: 'loading', revision: 0 })['Известная ревизия'], 'Неизвестна');
   assert.equal(state({ status: 'conflict', online: false, remoteRevision: 43 })['Состояние обмена'], 'Конфликт версий');
   assert.equal(state({ status: 'conflict', remoteRevision: 43 })['Облачная ревизия при конфликте'], '№43');

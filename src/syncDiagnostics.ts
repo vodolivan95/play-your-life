@@ -11,47 +11,26 @@ export type SyncDiagnosticInput = {
   localSaved: boolean;
 };
 
-const statusLabel = (status: SaveStatus, online: boolean) => {
-  if (status === 'conflict') return 'Конфликт версий';
-  if (!online) return 'Устройство не в сети';
-  switch (status) {
-    case 'saved': return 'Обмен подтверждён';
-    case 'pending': return 'Ожидает отправки';
-    case 'saving': return 'Идёт отправка';
-    case 'offline': return 'Не удалось обменяться с облаком';
-    case 'error': return 'Не удалось загрузить данные из облака';
-    default: return 'Подключение к аккаунту';
-  }
+const labels: Record<SaveStatus, string> = {
+  conflict: 'Конфликт версий',
+  loading: 'Подключение',
+  pending: 'Ожидает отправки',
+  saving: 'Идёт отправка',
+  saved: 'Обмен подтверждён',
+  offline: 'Не удалось обменяться с облаком',
+  error: 'Ошибка загрузки из облака',
 };
 
-function revisionLabel(value: number | undefined) {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? `№${value}` : 'Неизвестна';
-}
+const revision = (n = 0) => Number.isSafeInteger(n) && n > 0 ? `№${n}` : 'Неизвестна';
 
-function successLabel(value: number | undefined, utc: boolean) {
-  if (typeof value !== 'number' || value <= 0) return 'Не зафиксирован в этой вкладке';
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return 'Не зафиксирован в этой вкладке';
-  return utc ? date.toISOString() : date.toLocaleString('ru-RU');
-}
-
-/** Только технические поля: без почты, задач, ID аккаунта, ошибок SDK и токенов. */
-export function syncDiagnosticRows(input: SyncDiagnosticInput, utc = false): [string, string][] {
-  const rows: [string, string][] = [
-    ['Клиент', input.client === 'android' ? 'Android' : 'Сайт'],
-    ['Сеть', input.online ? 'Устройство в сети' : 'Устройство не в сети'],
-    ['Состояние обмена', statusLabel(input.status, input.online)],
-    ['Известная ревизия', revisionLabel(input.revision)],
-  ];
-  if (input.status === 'conflict') rows.push(['Облачная ревизия при конфликте', revisionLabel(input.remoteRevision)]);
-  rows.push(
-    ['Ожидают отправки', typeof input.queued === 'number' && Number.isSafeInteger(input.queued) && input.queued >= 0 ? String(input.queued) : 'Не подсчитаны'],
-    ['Последний успешный обмен', successLabel(input.lastSuccessfulAt, utc)],
-    ['Локальный черновик', input.localSaved ? 'Нет предупреждения о записи' : 'Не удалось сохранить; скачайте копию перед закрытием'],
-  );
-  return rows;
-}
-
-export function syncDiagnosticReport(input: SyncDiagnosticInput) {
-  return ['Play Your Life — диагностика синхронизации', ...syncDiagnosticRows(input, true).map(([field, value]) => `${field}: ${value}`)].join('\n');
+/** Явный список технических полей; данные аккаунта в отчёт не передаются. */
+export function syncDiagnosticReport(i: SyncDiagnosticInput) {
+  const d = new Date(i.lastSuccessfulAt ?? 0);
+  return `Клиент: ${i.client === 'android' ? 'Android' : 'Сайт'}
+Сеть: ${i.online ? 'В сети' : 'Устройство не в сети'}
+Состояние обмена: ${i.online || i.status === 'conflict' ? labels[i.status] : 'Устройство не в сети'}
+Известная ревизия: ${revision(i.revision)}${i.status === 'conflict' ? '\nОблачная ревизия при конфликте: ' + revision(i.remoteRevision) : ''}
+Ожидают отправки: ${Number.isSafeInteger(i.queued) ? i.queued : 'Не подсчитаны'}
+Последний успешный обмен: ${d.getTime() > 0 ? d.toISOString() : 'Не зафиксирован'}
+Локальный черновик: ${i.localSaved ? 'Без предупреждений' : 'Не удалось сохранить; скачайте копию'}`;
 }

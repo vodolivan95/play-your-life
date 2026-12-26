@@ -1,47 +1,28 @@
 import { useState, useSyncExternalStore } from 'react';
-import { syncDiagnosticReport, syncDiagnosticRows } from '../syncDiagnostics';
+import { syncDiagnosticReport } from '../syncDiagnostics';
 import type { SyncDiagnosticInput } from '../syncDiagnostics';
 
+const events = ['online', 'offline'];
 function listenNetwork(change: () => void) {
-  window.addEventListener('online', change);
-  window.addEventListener('offline', change);
-  return () => {
-    window.removeEventListener('online', change);
-    window.removeEventListener('offline', change);
-  };
+  events.forEach(event => window.addEventListener(event, change));
+  return () => events.forEach(event => window.removeEventListener(event, change));
 }
-const getOnline = () => navigator.onLine;
 
 export default function SyncDiagnostics(props: Omit<SyncDiagnosticInput, 'online'>) {
-  const online = useSyncExternalStore(listenNetwork, getOnline);
-  const input = { ...props, online };
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'manual'>('idle');
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(syncDiagnosticReport(input));
-      setCopyState('copied');
-    } catch {
-      setCopyState('manual');
-    }
-  }
-
-  return (
-    <details className="account-sync-diagnostics" onToggle={event => {
-      if (!event.currentTarget.open) setCopyState('idle');
-    }}>
-      <summary>Диагностика синхронизации</summary>
-      <dl>
-        {syncDiagnosticRows(input).map(([name, value]) => (
-          <div key={name}><dt>{name}</dt><dd>{value}</dd></div>
-        ))}
-      </dl>
-      <button type="button" onClick={() => void copy()}>Скопировать технические сведения</button>
-      {copyState === 'copied' && <p role="status">Скопировано. Почта и данные задач не включены.</p>}
-      {copyState === 'manual' && <>
-        <p role="status">Автокопирование недоступно. Скопируй текст из поля.</p>
-        <textarea readOnly aria-label="Технические сведения о синхронизации" rows={8} value={syncDiagnosticReport(input)} />
-      </>}
-    </details>
-  );
+  const online = useSyncExternalStore(listenNetwork, () => navigator.onLine);
+  const report = syncDiagnosticReport({ ...props, online });
+  const [notice, setNotice] = useState('');
+  return <details className="account-sync-diagnostics" onToggle={() => setNotice('')}>
+    <summary>Диагностика синхронизации</summary>
+    <pre tabIndex={0}>{report}</pre>
+    <button type="button" onClick={async () => {
+      try {
+        await navigator.clipboard.writeText(report);
+        setNotice('Скопировано');
+      } catch {
+        setNotice('Скопируй текст вручную');
+      }
+    }}>Скопировать технические сведения</button>
+    <span role="status">{notice}</span>
+  </details>;
 }

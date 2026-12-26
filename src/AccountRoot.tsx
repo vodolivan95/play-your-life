@@ -16,6 +16,7 @@ import { isTaskReviewMode } from './taskReviewMode';
 import BrandLogo from './components/BrandLogo';
 import GuestTransfer from './components/GuestTransfer';
 import AccountConflictFields from './components/AccountConflictFields';
+import SyncDiagnostics from './components/SyncDiagnostics';
 import { auth, database } from './firebaseClient';
 import { firebaseSave } from './firebaseSave';
 import { AccountSave } from './accountPersistence';
@@ -306,6 +307,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
     );
     const timer = setInterval(sync, 60000);
     window.addEventListener('online', sync);
+    window.addEventListener('focus', sync);
     window.addEventListener('pyl-app-resume', sync);
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', visibility);
@@ -313,6 +315,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
       live();
       clearInterval(timer);
       window.removeEventListener('online', sync);
+      window.removeEventListener('focus', sync);
       window.removeEventListener('pyl-app-resume', sync);
       window.removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', visibility);
@@ -346,6 +349,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
       setLeaving(false);
     }
   }
+  const pendingRecords = unit?.engine.pendingRecords ?? [];
   const bar = (
     <div className="account-bar">
       <span>{user.email}</span>
@@ -384,6 +388,15 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
         Выйти
       </button>
       {message && <strong role="alert">{message}</strong>}
+      {unit && <SyncDiagnostics
+        client={import.meta.env.VITE_ANDROID_APP === 'true' ? 'android' : 'web'}
+        status={unit.snapshot.status}
+        revision={unit.engine.knownRevision}
+        remoteRevision={unit.snapshot.remote?.revision}
+        queued={unit.snapshot.status === 'conflict' ? undefined : pendingRecords.length}
+        lastSuccessfulAt={unit.snapshot.syncedAt}
+        localSaved={unit.snapshot.localSaved}
+      />}
       {unit && !unit.snapshot.localSaved && (
         <strong role="alert">
           Браузер не сохраняет изменения. Дождитесь облачного сохранения или
@@ -487,7 +500,6 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
     <GuestTransfer device={deviceGame} cloud={snapshot.state!} ownerId={user.uid} onImport={next => engine.change(next)} onClose={onDismissTransfer} />
   </section></div>;
   const syncStatus = snapshot.status === 'saved' ? 'Сохранено в аккаунте' : snapshot.status === 'saving' || snapshot.status === 'pending' ? 'Отправляется' : 'На устройстве';
-  const pendingRecords = engine.pendingRecords;
   return (
     <App
       state={snapshot.state!}

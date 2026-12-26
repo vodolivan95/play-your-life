@@ -187,16 +187,26 @@ export type CalendarLinkSnapshot = {
 };
 
 /** Старая локальная дата не должна занимать ячейку после подтверждённого ответа TickTick. */
-export function reconcileCalendar(quests: Quest[], links: TickTickConnection['links'], snapshot: Map<string, CalendarLinkSnapshot>) {
+export function reconcileCalendar(
+  quests: Quest[],
+  links: TickTickConnection['links'],
+  snapshot: ReadonlyMap<string, CalendarLinkSnapshot>,
+  cached: IncomingTask[] = [],
+) {
   const local: Quest[] = [];
   const remote: IncomingTask[] = [];
+  const shadowed = new Set<string>();
   for (const quest of quests) {
     const link = links[quest.id];
+    const remoteId = link?.remoteId ?? quest.tickTickTaskId;
     const record = link && snapshot.get(link.remoteId);
     if (!record || record.localStart !== quest.startsAt || record.localDue !== quest.dueAt || record.localDone !== quest.done) {
       local.push(quest);
+      if (remoteId && calendarItem(quest)) shadowed.add(remoteId);
       continue;
     }
+    // Подтверждённое снятие даты или удаление тоже перекрывает старый кэш.
+    shadowed.add(link.remoteId);
     const task = record.remote;
     if (!task || (task.status ?? 0) < 0) continue;
     const fields = remoteFields(task);
@@ -207,7 +217,7 @@ export function reconcileCalendar(quests: Quest[], links: TickTickConnection['li
       remote.push({ remote: task, projectId: task.projectId, sphere: quest.sphere });
     }
   }
-  return { local, remote };
+  return { local, remote: [...remote, ...cached.filter(item => !shadowed.has(item.remote.id))] };
 }
 
 /** Датированные входящие TickTick как read-only записи календаря; связанные задачи сюда не дублируются. */

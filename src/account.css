@@ -151,3 +151,6 @@ button:disabled {
   .account-login > p { margin-block: 0 8px; line-height: 1.4; }
   .account-login form { gap: 10px; margin-block-start: 10px; }
 }
+
+.account-sync-diagnostics { flex: 1 1 100%; }
+.account-sync-diagnostics pre { white-space: pre-wrap; font: inherit; user-select: text; }

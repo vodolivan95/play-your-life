@@ -12,6 +12,7 @@ import {
   mondayOf,
   nextItem,
   questsForCalendarDay,
+  reconcileCalendar,
   shiftAnchor,
   tickTickCalendarItems,
   weekLoad,
@@ -259,4 +260,36 @@ test('календарь: подтверждённая внешняя дата �
   ];
   const items = mergeCalendarItems([], incoming);
   assert.deepEqual(items.map(x => [x.remoteId, x.day]), [['moved', '2026-12-10']]);
+});
+
+
+test('календарь: при получении облачной связи пересчитывает снимок без скрытия отдельного повторения', () => {
+  const local = quest({ id: 'local', dueAt: '2026-12-10', done: true });
+  const remote = { id: 'linked', projectId: 'p', title: local.name, dueDate: '2026-12-09', status: 2 };
+  const cached = [
+    { projectId: 'p', sphere: 'health' as const, remote },
+    { projectId: 'p', sphere: 'health' as const, remote: { ...remote, id: 'next-occurrence' } },
+  ];
+  const before = reconcileCalendar([], {}, new Map(), cached);
+  assert.equal(mergeCalendarItems(before.local, before.remote).length, 2);
+  const links = { local: { remoteId: 'linked', local: '', remote: '' } };
+  const after = reconcileCalendar([local], links, new Map(), cached);
+  assert.deepEqual(mergeCalendarItems(after.local, after.remote).map(x => [x.quest.id, x.day]), [
+    ['local', '2026-12-10'], ['ticktick:next-occurrence', '2026-12-09'],
+  ]);
+  assert.equal(cached.length, 2);
+});
+
+test('календарь: подтверждённое снятие даты или удаление не возвращает строку из кэша', () => {
+  const local = quest({ id: 'local', dueAt: '2026-12-09' });
+  const remote = { id: 'linked', projectId: 'p', title: local.name, dueDate: local.dueAt, status: 2 };
+  const cached = [{ projectId: 'p', sphere: 'health' as const, remote }];
+  const links = { local: { remoteId: 'linked', local: '', remote: '' } };
+  for (const confirmed of [null, { ...remote, dueDate: undefined }]) {
+    const snapshot = new Map([['linked', { localDue: local.dueAt, localDone: local.done, remote: confirmed }]]);
+    const hidden = reconcileCalendar([local], links, snapshot, cached);
+    assert.deepEqual(mergeCalendarItems(hidden.local, hidden.remote), []);
+    const moved = reconcileCalendar([{ ...local, dueAt: '2026-12-10' }], links, snapshot, cached);
+    assert.deepEqual(mergeCalendarItems(moved.local, moved.remote).map(x => x.day), ['2026-12-10']);
+  }
 });

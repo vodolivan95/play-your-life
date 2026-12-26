@@ -19,7 +19,7 @@ export default function MyTasksHeader({
   completedWeek: number;
   onPlan: () => void;
 }) {
-  const filters: Array<[QuickFilter, string]> = [
+  const filters: readonly (readonly [QuickFilter, string])[] = [
     ...taskStatusFilters,
     ["inbox", "Входящие"],
     ["week", "Неделя"],

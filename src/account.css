@@ -151,3 +151,11 @@ button:disabled {
   .account-login > p { margin-block: 0 8px; line-height: 1.4; }
   .account-login form { gap: 10px; margin-block-start: 10px; }
 }
+
+.account-sync-diagnostics { flex: 1 1 100%; }
+.account-sync-diagnostics summary { cursor: pointer; }
+.account-sync-diagnostics dl { margin: 8px 0; }
+.account-sync-diagnostics dl > div { display: flex; flex-wrap: wrap; gap: 0 8px; margin-block: 4px; }
+.account-sync-diagnostics dt { font-weight: 600; }
+.account-sync-diagnostics dd { margin: 0; }
+.account-sync-diagnostics textarea { display: block; box-sizing: border-box; width: 100%; resize: vertical; font: inherit; }

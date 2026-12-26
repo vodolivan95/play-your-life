@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, DragEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { spheres } from '../game';
 import CalendarTools, { type Schedule } from './CalendarTools';
@@ -174,7 +174,8 @@ export default function TasksCalendar({
     trigger.current?.focus({preventScroll:true});
     trigger.current?.closest('.cal-top')?.scrollIntoView({block:'nearest'});
   };
-  useEffect(()=>{
+  // Install native Back handling before the newly rendered tool panel is interactive.
+  useLayoutEffect(()=>{
     if (!tools) return;
     const dismiss = (e:Event)=>{
       if ((e instanceof KeyboardEvent && e.key!=='Escape') || document.querySelector('.twin,.cal-popover,.pyl-more,[aria-modal=true]')) return;

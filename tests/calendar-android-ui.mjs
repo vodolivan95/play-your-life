@@ -166,6 +166,12 @@ try {
     const tools = button(calendar,'Поиск и план дня');
     await tools.tap();
     const panel = calendar.locator('.ct-panel');
+    const backFromTools = async () => {
+      assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('pyl-android-back',{cancelable:true}))),true,'нативный Back обработан календарём');
+      await panel.waitFor({state:'detached'});
+      assert.equal(await nav.locator('[aria-current=page] > span:last-child').innerText(),'Календарь','Back закрывает панель, а не страницу календаря');
+      assert.equal(await calendar.locator('.cal-switch').getAttribute('aria-label'),'Вид календаря · Список');
+    };
     await panel.getByLabel('Поиск по календарю').fill('графиков');
     assert.equal(await panel.locator('.ct-rows>div').count(),1);
     await panel.locator('summary').tap();
@@ -191,14 +197,12 @@ try {
     await snap('planning');
     await button(panel,'В свободное время · Урок').tap();
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('play-your-life-v1')).quests.find(t=>t.id==='extra')?.startsAt);
-    await page.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
-    await panel.waitFor({state:'detached'});
+    await backFromTools();
     assert.equal(await calendar.locator('.cal-task').count(),4);
     await tools.tap();
     await button(panel,'План дня').tap();
     assert.equal(await button(panel,'Не запланировано').locator('b').textContent(),'0');
-    await page.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
-    await panel.waitFor({state:'detached'});
+    await backFromTools();
     const slot = await page.evaluate(()=>JSON.parse(localStorage.getItem('play-your-life-v1')).quests.find(t=>t.id==='extra'));
     assert.equal(Date.parse(slot.dueAt)-Date.parse(slot.startsAt),30*60000);
     await page.locator('.toast').waitFor({state:'hidden'});
@@ -249,6 +253,8 @@ try {
     await page.locator('.hb-page').waitFor();
     await button(nav,'Календарь').tap();
     await calendar.locator('.cal-agenda').waitFor();
+    assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('pyl-android-back',{cancelable:true}))),true);
+    await page.locator('.hb-page').waitFor();
     assert.deepEqual(errors,[]);
     console.log('Android calendar views OK',width);
     await page.close();

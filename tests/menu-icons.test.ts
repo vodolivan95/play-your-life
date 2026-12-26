@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { menuIconSrc, type LiquidIconId } from '../src/menuIcons.ts';
 
 const ids: LiquidIconId[] = ['home', 'budget', 'quests', 'spheres', 'tree', 'achievements', 'future', 'shop', 'city', 'psychology', 'statistics', 'knowledge', 'notes', 'profile', 'theme', 'tasks', 'calendar', 'goals', 'focus', 'more', 'plan', 'monthly', 'ourChat', 'ourCalendar', 'ourPlaces', 'ourMeetings'];
@@ -24,4 +25,12 @@ test('Liquid Color: все разделы имеют плитку и тот же
     assert.ok(!tile.includes('undefined'), id);
   }
   assert.notEqual(menuIconSrc('home'), menuIconSrc('budget'));
+});
+
+test('байты значков совпадают с 0.99.27 для всех ID, компактного режима и резервного значка', () => {
+  const values = [...ids, 'unknown-example' as LiquidIconId].flatMap(id => [
+    menuIconSrc(id), menuIconSrc(id, true),
+  ]);
+  assert.equal(createHash('sha256').update(JSON.stringify(values)).digest('hex'),
+    '79d335e1312d41b7007bfd8c3beef4009bcec57895625fed0e061376d2e66375');
 });

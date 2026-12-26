@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, Dispatch, SetStateAction } from 'react';
+import { spheres } from '../game';
+import { updateTaskSettings, type TaskPatch } from '../taskSettings';
 import type { GameState, Quest } from '../game';
 import ReminderFocus from './ReminderFocus';
 import FocusGlass from './FocusGlass';
@@ -136,7 +138,18 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
 
   const alarm = visible[0];
   if (!alarm) return null;
-  return <AlertCard key={alarm.key} alarm={alarm} count={visible.length}
+  const task = state.quests.find(q => q.id === alarm.taskId);
+  if (!task) return null;
+  function edit(patch: TaskPatch) {
+    try {
+      const next = updateTaskSettings(state, task!.id, patch);
+      onChange(next);
+      setFailure(undefined);
+    } catch (error) {
+      setFailure({ key: alarm.key, message: (error as Error).message });
+    }
+  }
+  return <AlertCard task={task} edit={edit} key={alarm.key} alarm={alarm} count={visible.length}
     error={failure?.key === alarm.key ? failure.message : undefined} act={action => {
     if (action === 'focus') { setFocusKey(alarm.key); return; }
     const reason = typeof action === 'string' && execute(alarm, action);
@@ -170,7 +183,8 @@ function AlarmDescription({ text }: { text: string }) {
   </>;
 }
 
-function AlertCard({ alarm, count, act, error }: {
+function AlertCard({ alarm, count, act, error, task, edit }: {
+  task: Quest; edit: (patch: TaskPatch) => void;
   alarm: TaskAlarm; count: number; error?: string; act: (action: 'open' | 'plan' | 'focus' | 'finish' | number) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -190,22 +204,31 @@ function AlertCard({ alarm, count, act, error }: {
     <div className="pyl-alarm-content">
     <button className="pyl-alarm-title" id="pyl-alarm-title" onClick={() => act('open')}>{alarm.name}</button>
     {alarm.description && <AlarmDescription text={alarm.description} />}
-    <dl className="pyl-alarm-tags">
-      <div><dt>{alarm.sphereIcon === '💼'
-        ? <svg width="23" height="23" viewBox="0 0 24 24" fill="#2789eb" stroke="#7adeff" strokeWidth="1.6" aria-hidden="true">
-            <path d="M8 7V4Q8 3 10 3H14Q16 3 16 4V7M2 10Q2 7 5 7H19Q22 7 22 10V18Q22 21 19 21H5Q2 21 2 18ZM2 12H22M12 12V15"/>
-          </svg>
-        : <i aria-hidden="true">{alarm.sphereIcon}</i>}Сфера</dt><dd>{alarm.sphere}</dd></div>
-      <div className="pyl-alarm-priority" style={{ '--accent': alarm.priorityColor } as CSSProperties}>
-        <dt><Icon name="flag" size={23} />Приоритет</dt><dd>{alarm.priority}</dd>
-      </div>
-      {alarm.project && <div>
-        <dt><svg width="23" height="23" viewBox="0 0 24 24" fill="#268cea" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-          <path d="M2 7a2 2 0 0 1 2-2h6l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20"/>
-        </svg>Проект</dt><dd>{alarm.project}</dd>
-      </div>}
-      {alarm.stage && <div><dt><Icon name="layers" size={23} />Этап</dt><dd>{alarm.stage}</dd></div>}
-    </dl>
+    <div className="pyl-alarm-tags">
+      <label>
+        <span aria-hidden="true">{alarm.sphereIcon}</span><span>{alarm.sphere}</span>
+        <select aria-label="Сфера задачи" value={task.sphere} onChange={event => {
+          const sphere = event.target.value;
+          if (task.goalId && !window.confirm('Смена сферы отвяжет задачу от проекта и этапа. Продолжить?')) return;
+          edit({ sphere, goalId: null });
+        }}>
+          {spheres.map(area => <option key={area.id} value={area.id}>{area.name}</option>)}
+        </select>
+      </label>
+      <label className="pyl-alarm-priority" style={{ '--accent': alarm.priorityColor } as CSSProperties}>
+        <Icon name="flag" size={19} /><span><span>{alarm.priority}</span> приоритет</span>
+        <select aria-label="Приоритет задачи" value={task.priority === 'high' && task.planning?.urgent ? 'critical' : task.priority ?? 'normal'}
+          onChange={event => {
+            const value = event.target.value;
+            edit({ priority: value === 'critical' ? 'high' : value as Quest['priority'],
+              planning: { ...task.planning, urgent: value === 'critical' } });
+          }}>
+          <option value="low">Низкий</option><option value="normal">Средний</option>
+          <option value="high">Высокий</option><option value="critical">Критичный</option>
+        </select>
+      </label>
+    </div>
+    {alarm.project && <div className="pyl-alarm-project"><span>{alarm.project}</span>{alarm.stage && <> · <span>{alarm.stage}</span></>}</div>}
     {count > 1 && <div className="pyl-alarm-count">Ещё напоминаний · {count - 1}</div>}
     {error && <p role="alert">{error}</p>}
     </div>
@@ -213,9 +236,9 @@ function AlertCard({ alarm, count, act, error }: {
       <button onClick={() => setChoose(false)}>← Назад</button>
       {snoozeChoices.map(n => <button key={n} onClick={() => act(n)}>{n} мин</button>)}
     </div> : <div className="pyl-alarm-actions">
-      <button onClick={() => setChoose(true)}><Icon name="clock" size={34} />Отсрочка</button>
-      <button onClick={() => act('focus')}><FocusGlass size={48} />Фокус</button>
-      <button onClick={() => act('finish')}><Icon name="check" size={32} />Завершить</button>
+      <button onClick={() => setChoose(true)}><Icon name="clock" size={22} />Отсрочка</button>
+      <button onClick={() => act('focus')}><FocusGlass size={27} />Фокус</button>
+      <button onClick={() => act('finish')}><Icon name="check" size={22} />Завершить</button>
     </div>}
   </dialog>;
 }

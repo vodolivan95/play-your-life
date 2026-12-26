@@ -467,6 +467,8 @@ export function validateState(value: unknown): asserts value is SavedState {
     value.profile !== undefined &&
     (!record(value.profile) ||
       !text(value.profile.name) ||
+      (value.profile.sharedTaskSpaceId !== undefined &&
+        (typeof value.profile.sharedTaskSpaceId !== 'string' || !/^shared_[^/]{1,160}$/.test(value.profile.sharedTaskSpaceId))) ||
       !(value.profile.name as string).trim() ||
       !['character', '🧑🏻‍🚀', '👩🏻‍🚀', '🦊', '🐼', '🦁', '🦉'].includes(
         value.profile.avatar as string,

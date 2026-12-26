@@ -709,3 +709,56 @@ test('только проект «Совместные задачи» досту
   assert.equal(history.size, 2);
   await assertFails(deleteDoc(doc(aliceDb, 'sharedSpaces', spaceId, 'history', history.docs[0].id)));
 });
+
+test("теневой append-only hint изолирован: старый драйвер не видит его и остаётся единственным источником снимка", async () => {
+  const disposable = readFileSync("firestore.rules", "utf8").replace(
+    "match /players/{userId} {",
+    `match /players/{userId} {
+      match /taskShadow/{id} {
+        allow get: if request.auth != null && request.auth.uid == userId;
+        allow create: if request.auth != null && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(['from','to','operationId','count'])
+          && request.resource.data.keys().hasAll(['from','to','operationId','count'])
+          && request.resource.data.operationId == id
+          && request.resource.data.from is int && request.resource.data.from >= 1
+          && request.resource.data.to is int && request.resource.data.to == request.resource.data.from + 1
+          && request.resource.data.count is int && request.resource.data.count >= 0 && request.resource.data.count <= 50
+          && get(/databases/$(database)/documents/players/$(userId)).data.revision == request.resource.data.to;
+        allow list, update, delete: if false;
+      }`,
+  );
+  // Emulator-only rules; the checked-in/deployed rules above do not acquire a new collection.
+  const exp = await initializeTestEnvironment({ projectId:"demo-play-your-life-shadow", firestore:{rules:disposable} });
+  try {
+    await exp.clearFirestore();
+    const db = exp.authenticatedContext("alice").firestore(), other = exp.authenticatedContext("bob").firestore(),
+      own = doc(db,"players","alice");
+    const legacy = firebaseSave(db,"alice");
+    const game = saveCustomQuest(newAccountGame("Алиса"),
+      {name:"Первая версия",sphere:"health",difficulty:"Medium",rewardCoins:0},"alice");
+    const start = await legacy.create(game);
+    const next = await legacy.save({...start.state, quests:start.state.quests.map(q => ({...q, name:"Вторая версия"}))},start.revision);
+    assert.ok(next);
+    const ref = doc(db,"players","alice","taskShadow","s2"),
+      hint = {from:next.revision-1,to:next.revision,operationId:"s2",count:0};
+    await assertSucceeds(setDoc(ref,hint));
+    await assertSucceeds(getDoc(ref));
+    await assertFails(setDoc(ref,hint)); // retry obtains existing exact row; no second side effect
+    await assertFails(updateDoc(ref,{count:2}));
+    await assertFails(deleteDoc(ref));
+    await assertFails(getDoc(doc(other,"players","alice","taskShadow","s2")));
+    await assertFails(setDoc(doc(other,"players","alice","taskShadow","foreign"),{...hint,operationId:"foreign"}));
+    await assertFails(setDoc(doc(db,"players","alice","taskShadow","bad"),{...hint,operationId:"bad",notes:"not allowed"}));
+    await assertFails(updateDoc(own,{taskShadowCursor:"unexpected",revision:next.revision+1,updatedAt:serverTimestamp()}));
+    const after = await legacy.save({...next.state,quests:next.state.quests.map(q => ({...q,name:"Третья версия"}))},next.revision);
+    assert.ok(after);
+    assert.equal(after.revision,next.revision+1);
+    const readBack = await legacy.load(true);
+    assert.equal(readBack.revision,after.revision);
+    assert.equal(readBack.state.quests[0].name,"Третья версия");
+    assert.deepEqual((await getDoc(ref)).data(),hint);
+    await assertFails(setDoc(doc(db,"players","alice","taskShadow","stale"),{...hint,operationId:"stale"}));
+    // With no new hint after the old-client write, the full snapshot is still required.
+    assert.equal(hint.to < after.revision,true);
+  } finally { await exp.cleanup(); }
+});

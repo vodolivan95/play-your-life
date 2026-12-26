@@ -33,7 +33,7 @@ export default function AndroidTimeline({p,day,items,now,jump}:{
         <time>{time(h*60)}</time>
         {free.has(h*60) && <button aria-label={'Добавить задачу в '+time(h*60)} onClick={()=>{
           try {p.onCreate(interval(day,h*60,h*60+60));} catch(e){p.notify((e as Error).message);}
-        }}>＋ Свободно 1 ч</button>}
+        }}><Icon name="plus" size={18}/> Свободно 1 ч</button>}
       </div>)}
       {blocks.map(({item,lane,lanes})=>{
         const q=item.quest;

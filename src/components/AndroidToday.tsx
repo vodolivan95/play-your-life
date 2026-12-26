@@ -64,7 +64,7 @@ export default function AndroidToday({p}:{p:TaskProps}) {
     {calendar ? <>
       <AndroidTimeline p={p} day={day} items={items} now={day===p.today?now:-1} jump={jump}/>
       {items.some(i=>!i.start) && <Group title="Без времени">{items.filter(i=>!i.start).map(row)}</Group>}
-      <button className="mt-secondary" onClick={()=>p.onCreate({dueAt:day})}>＋ Задача на этот день</button>
+      <button className="mt-secondary" onClick={()=>p.onCreate({dueAt:day})}><Icon name="plus" size={18}/> Задача на этот день</button>
     </> : <>
       <div className="mt-quick mt-flex">
         <button aria-label="Новая задача" onClick={()=>p.onCreate({dueAt:day})}><Icon name="plus"/></button>

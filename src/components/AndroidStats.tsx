@@ -87,7 +87,7 @@ export default function AndroidStats({p}:{p:TaskProps}) {
         <span>Выполнено<strong>{completed.length} из {list.length}</strong><small>{!list.length?'Нет задач за период':!diff?'Как в прошлом периоде':'На '+Math.abs(diff)+(diff>0?' больше':' меньше')+(unit===1?', чем неделю назад':', чем ранее')}</small></span>
       </button>
       <div className="mt-duo"><button onClick={()=>open(1)}><Icon name="clock" size={18}/> В плане <b>{planned.length}</b></button>
-        <button onClick={()=>open(2)}><span className="mt-red">ⓘ</span> Просрочено <b>{late.length}</b></button></div>
+        <button onClick={()=>open(2)}><span className="mt-red"><Icon name="info" size={18}/></span> Просрочено <b>{late.length}</b></button></div>
     </div>
     <div className="mt-duo mt-awards">
       <button className="mt-card" onClick={()=>open(3)}><i>🔥</i><span><b>{pluralDays(series)}</b><small>Без пропусков</small></span></button>
@@ -102,7 +102,7 @@ export default function AndroidStats({p}:{p:TaskProps}) {
       <button aria-pressed={projects} onClick={()=>setProjects(true)}>Проекты</button></div>
       {projects && <small>Общий прогресс за всё время</small>}
       {rows.map((g,i)=><button key={g.id} className="mt-flex" onClick={()=>open(5+buckets.length+i)}>
-        <span>{g.icon} {g.name}</span><b>{done(g.tasks).length} из {g.tasks.length}</b><Icon name="arrow" size={16}/></button>)}
+        <span><i aria-hidden="true">{g.icon}</i>{g.name}</span><b>{done(g.tasks).length} из {g.tasks.length}</b><Icon name="arrow" size={16}/></button>)}
       {!rows.length && <p className="mt-note">Нет данных для отображения.</p>}
     </div>
     <select aria-label="Сфера статистики" value={scope} onChange={e=>setScope(e.target.value)}>

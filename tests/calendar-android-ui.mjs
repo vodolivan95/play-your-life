@@ -258,6 +258,11 @@ try {
       assert.ok(await tabs.evaluateAll(items=>items.every(el=>el.clientWidth+1>=el.scrollWidth)),name+' tabs '+width);
       await snap('tasks-'+name);
     }
+    assert.ok(await mobile.locator('.mt-progress').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Подпись прогресса '+width);
+    assert.ok(await mobile.locator('.mt-entry').evaluateAll(entries=>entries.length>0 && entries.every(el=>{
+      const time=el.querySelector('time');
+      return time && Math.abs(el.getBoundingClientRect().right-time.getBoundingClientRect().right)<2;
+    })),'Выравнивание времени '+width);
     await button(mobile,'Календарь').tap();
     await mobile.locator('.mt-viewport').waitFor();
     assert.ok(await mobile.locator('.mt-event').count()>0);

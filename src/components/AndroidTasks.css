@@ -26,14 +26,14 @@
   --mt-text:#f9fbff; --mt-secondary:#b7cce9; --mt-line:#36557e; --mt-panel:#101f3e;
   --mt-accent:#50d9ff; --mt-red:#ff8c8a; --mt-warm:#ffcd62; --mt-green:#6ce7b6;
 }
-.mt-root :is(.mt-flex,.mt-tabs,.mt-segment,.mt-duo,.mt-row,.mt-event,.mt-chips,.mt-assign,.mt-breakdown,.mt-bars,.mt-hour) button:not(.primary-button),
-.mt-root button:is(.mt-secondary,.mt-link,.mt-fab,.mt-group,.mt-entry,.mt-primary) {
+.mt-root :where(.mt-flex,.mt-tabs,.mt-segment,.mt-duo,.mt-row,.mt-event,.mt-chips,.mt-assign,.mt-breakdown,.mt-bars,.mt-hour) button:where(:not(.primary-button)),
+.mt-root button:where(.mt-secondary,.mt-link,.mt-fab,.mt-group,.mt-entry,.mt-primary,.mt-result) {
   margin:0; padding:0; font:inherit; border:0; background:none; color:inherit; box-shadow:none;
   min-width:0; display:flex; align-items:center; justify-content:center; gap:5px; cursor:pointer;
   -webkit-tap-highlight-color:transparent;
 }
 .mt-root button:active {filter:brightness(.86)}
-.mt-root :is(.mt-flex,.mt-chips,.mt-duo,.mt-assign) :is(select,input:not([type=checkbox])),
+.mt-root :where(.mt-flex,.mt-chips,.mt-duo,.mt-assign) :where(select,input:not([type=checkbox])),
 .mt-root [aria-label="Сфера статистики"] {
   min-width:0; width:auto; min-height:38px; max-width:100%; margin:0; color:var(--mt-text);
   background:var(--mt-panel); border:1px solid var(--mt-line);border-radius:10px;font:inherit;padding:5px;
@@ -62,19 +62,22 @@
   box-shadow:inset 0 1px 1px #8cf6ff,0 2px 9px #007bff20!important;
 }
 .mt-root .mt-date {gap:0;margin:3px 0 7px;font-size:clamp(13px,3.55vw,16px);font-weight:750}
-.mt-root .mt-date button {min-height:38px;min-width:30px}
+.mt-root .mt-date button {min-height:38px;min-width:32px}
+.mt-root .mt-date button[aria-label$="период"] {font-size:1.55em}
+.mt-root .mt-date button[title] {max-width:48%}
 .mt-root .mt-date label {position:relative;overflow:hidden;padding:7px 0}
 .mt-root .mt-date label:first-letter,.mt-bars button:first-letter {text-transform:uppercase}
 .mt-root .mt-date input {position:absolute;inset:0;opacity:0;width:100%!important}
 .mt-root .mt-date input::-webkit-calendar-picker-indicator {position:absolute;inset:0;width:100%;height:100%}
-.mt-root .mt-date :last-child:not(svg,option,input,path) {margin-left:auto}
+.mt-root .mt-date > :last-child {margin-left:auto}
 .mt-root .mt-date select {max-width:31%;font-weight:600}
 .mt-root .mt-date button:last-child {color:var(--mt-secondary);font-weight:600}
 .mt-root progress {width:100%;height:10px;border:none;border-radius:9px;overflow:hidden;appearance:none}
 .mt-root progress::-webkit-progress-bar {background:var(--mt-line)}
 .mt-root progress::-webkit-progress-value {background:linear-gradient(90deg,#35bbff,#1691ff);border-radius:9px}
 .mt-root .mt-progress {gap:14px;color:var(--mt-secondary);margin:7px 3px 14px;font-size:.93em;font-variant-numeric:tabular-nums}
-.mt-progress span {white-space:nowrap}
+.mt-progress progress {flex:1;width:0}
+.mt-progress span {white-space:nowrap;flex:none}
 .mt-quick,.mt-search {border:1px solid #618ac1;border-radius:11px;background:var(--mt-panel);padding:0 6px;min-height:43px}
 .mt-root .mt-quick button,.mt-root .mt-search button {width:36px;min-height:42px}
 .mt-root .mt-quick button:first-child {color:var(--mt-accent)}
@@ -168,15 +171,19 @@
 .mt-now:before {content:'';position:absolute;left:-4px;top:-4px;width:7px;height:7px;border-radius:50%;background:#fe445a}
 .mt-viewport+.mt-secondary {margin:10px auto}
 .mt-root .mt-summary {padding:10px 12px 0;border-color:#3581cd;background:linear-gradient(145deg,#168fff38,transparent),var(--mt-panel)}
-.mt-root .mt-summary .mt-result {width:100%;text-align:left;gap:7%;padding:5px 0 12px;font-weight:700}
-.mt-result>span:last-child {width:50%}
+.mt-root .mt-summary .mt-result {width:100%;text-align:left;justify-content:space-evenly;gap:4%;padding:5px 0 12px;font-weight:700}
+.mt-result>span:last-child {width:55%;border-left:1px solid var(--mt-line);padding-left:5%}
+.mt-result small {font-size:.82em}
+.mt-root .mt-summary .mt-duo button+button {border-left:1px solid var(--mt-line);border-radius:0}
+.mt-root .mt-summary .mt-duo button {gap:4px;flex-wrap:wrap}
+.mt-root .mt-summary .mt-red {display:flex}
 .mt-result strong {display:block;font-size:2em;line-height:1.4}
 .mt-result small {color:var(--mt-green)}
-.mt-ring {width:34%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+.mt-ring {width:34%;box-shadow:0 0 16px #10bdff36;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
 .mt-ring b {width:83%;height:83%;border-radius:50%;background:var(--mt-panel);display:grid;place-items:center;font-size:1.6em}
 .mt-root .mt-summary .mt-duo {border-top:1px solid var(--mt-line);padding:4px 0;margin:0;font-size:.86em}
 .mt-root .mt-summary .mt-duo b {font-size:1.35em}
-.mt-root .mt-awards button {background:var(--mt-panel);border:1px solid var(--mt-line);min-height:66px;gap:8px;text-align:left}
+.mt-root .mt-awards button {border-radius:14px;min-height:66px;gap:8px;text-align:left}
 .mt-awards i {font-size:1.9em;font-style:normal}
 .mt-awards b {font-size:1.3em}
 .mt-chart,.mt-breakdown {padding:10px 12px;margin:12px 0}
@@ -188,9 +195,11 @@
 .mt-root .mt-breakdown>div button {padding:5px 0 9px;color:var(--mt-secondary)}
 .mt-root .mt-breakdown [aria-pressed=true] {border-bottom:3px solid var(--mt-accent);color:var(--mt-text);font-weight:800;border-radius:0}
 .mt-root .mt-breakdown>button {width:100%;min-height:43px;text-align:left;justify-content:flex-start}
+.mt-breakdown>button i {font-style:normal;margin-right:8px}
 .mt-breakdown>button b {margin-left:auto;white-space:nowrap;font-size:.88em}
 @media(max-width:365px) {
   .mt-root .mt-tabs button {gap:2px}
+  .mt-root .mt-tabs button:has(span) {font-size:clamp(10.5px,3.2vw,12px)}
   .mt-tabs span {padding:2px 4px}
   .mt-root .mt-chips {gap:3px}
   .mt-root .mt-row {padding-right:6px}
@@ -201,4 +210,8 @@
   .mt-root .mt-date button {min-width:23px}
   .mt-root .mt-event.narrow :is(.mt-grip,.mt-resize) {width:17px}
   .mt-root .mt-event.narrow .mt-event-label {padding:0 2px}
+  .mt-root .mt-summary .mt-duo {font-size:.78em}
+  .mt-root .mt-awards button {gap:4px}
+  .mt-root .mt-bars {gap:3px}
+  .mt-root .mt-bars button {font-size:.74em}
 }

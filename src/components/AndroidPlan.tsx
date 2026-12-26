@@ -57,7 +57,7 @@ export default function AndroidPlan({p}:{p:TaskProps}) {
     </Group>
     <div className="mt-flex mt-group"><b>Остальные задачи</b><button aria-label="Сначала длинные задачи" aria-pressed={sort} onClick={()=>setSort(!sort)}>⇅</button></div>
     <div className="mt-card">{active.length>main.length?active.filter(q=>!main.includes(q)).map(row):<p className="mt-note">Других открытых задач нет.</p>}</div>
-    <div className="mt-duo"><button className="mt-secondary" onClick={()=>p.onCreate({dueAt:day})}>＋ Задача</button>
+    <div className="mt-duo"><button className="mt-secondary" onClick={()=>p.onCreate({dueAt:day})}><Icon name="plus" size={18}/> Задача</button>
     <button className="mt-primary" onClick={()=>setView('week')}><Icon name="calendar" size={18}/>План на неделю</button></div>
     <button className="mt-link" onClick={()=>setView('tools')}>Все инструменты планирования</button>
   </section>;

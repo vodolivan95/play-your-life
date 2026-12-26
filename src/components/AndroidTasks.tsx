@@ -42,7 +42,7 @@ export default function AndroidTasks(p:TaskProps & {
       </button>
     </div>
     {tools && <div className="mt-duo">
-      <button className="mt-secondary" onClick={()=>{showTools(false);p.onCreate();}}>＋ Новая задача</button>
+      <button className="mt-secondary" onClick={()=>{showTools(false);p.onCreate();}}><Icon name="plus" size={18}/> Новая задача</button>
       <button className="mt-secondary" onClick={()=>{showTools(false);p.onQuickTask();}}>Быстрая задача</button>
     </div>}
     <nav className="mt-tabs" aria-label="Разделы задач">{tabs.map(([id,label])=>{

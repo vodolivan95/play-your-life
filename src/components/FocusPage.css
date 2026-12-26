@@ -386,7 +386,7 @@
 :root[data-theme='light'] .glass-focus {
   --gf-border: #9bb8e2;
   --gf-muted: #49658d;
-  color: #183765;
+  color: #132e52;
 }
 :root[data-theme='light'] .app-shell.pyl-shell .main-wrap > main.screen-focus { background: transparent; }
 :root[data-theme='light'] .glass-focus .gf-card,
@@ -425,4 +425,4 @@
 :root[data-theme='light'] .glass-focus .gf-dial circle:first-of-type { stroke: #7699d1; }
 :root[data-theme='light'] .glass-focus .gf-dial circle:nth-of-type(2) { stroke: #9ab5e0; }
 :root[data-theme='light'] .glass-focus .gf-dial:after { background: #fff; box-shadow: 0 0 7px #5b8fe8; }
-:root[data-theme='light'] .glass-focus .gf-task-heading label { color: #183765; }
+:root[data-theme='light'] .glass-focus .gf-task-heading label { color: #132e52; }

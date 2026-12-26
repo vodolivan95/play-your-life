@@ -1,3 +1,4 @@
+import { parseQuickTask } from '../src/quickTask.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dayItems, freeHours, interval, rangeLabel, adjustTime } from '../src/androidDay.ts';
@@ -26,4 +27,25 @@ test('Ночной интервал и защита от устаревшей п
   state.quests=[{...task,done:true}];
   assert.throws(()=>adjustTime(state,'local',task,day,700,780),/изменилась/);
   assert.throws(()=>interval(day,780,760));
+});
+
+test('Диктовка и ввод без даты учитывают выбранный день, явная дата важнее',()=>{
+  const now=new Date(2026,11,24,10);
+  assert.equal(parseQuickTask('Звонок 10:00–11:00',now,[],day).startsAt,day+'T10:00');
+  assert.equal(parseQuickTask('Звонок завтра в 10:00',now,[],day).dueAt,'2026-12-25T10:00');
+});
+test('Перенос сохраняет одиночное время, изменение длительности создаёт интервал',()=>{
+  const state=newAccountGame('Проверка');
+  const q={...task,startsAt:undefined};
+  state.quests=[q];
+  const next=adjustTime(state,'local',q,day,855,915);
+  assert.equal(next.quests[0].startsAt,undefined);
+  assert.equal(rangeLabel(dayItems(next.quests,day)[0]),'14:15');
+  assert.throws(()=>adjustTime(next,'local',q,day,840,870,true),/изменилась/);
+  const expanded=adjustTime(next,'local',next.quests[0],day,855,930,true);
+  assert.equal(rangeLabel(dayItems(expanded.quests,day)[0]),'14:15–15:30');
+  const midnight={...task,...interval(day,1380,1440)};
+  assert.equal(dayItems([midnight],'2026-12-27').length,0);
+  state.quests=[midnight];
+  assert.equal(rangeLabel(dayItems(adjustTime(state,'local',midnight,day,1380,1425,true).quests,day)[0]),'23:00–23:45');
 });

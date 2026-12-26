@@ -31,7 +31,7 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
   const input = useRef<HTMLTextAreaElement>(null);
   const [literal, setLiteral] = useState(false);
   const [now, setNow] = useState(() => new Date());
-  const parsed = parseQuickTask(name, now, labels);
+  const parsed = parseQuickTask(name, now, labels, defaultDay);
   const detected = parsed.name !== name.trim();
   const value = literal ? { name: name.trim() } : parsed;
   const task = defaultDay && !value.dueAt && !value.startsAt ? {...value, dueAt: defaultDay} : value;
@@ -59,7 +59,7 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
         const stepsKey = 'pyl-quick-steps:' + ownerId;
         try {
           // A newer draft may already exist in another tab.
-          if ((localStorage.getItem(titleKey) ?? '""') !== JSON.stringify(name) ||
+          if ((localStorage.getItem(titleKey) ?? '""') !== JSON.stringify(savedName) ||
               (localStorage.getItem(stepsKey) ?? '""') !== JSON.stringify(steps)) return;
           localStorage.removeItem(titleKey);
           localStorage.removeItem(stepsKey);

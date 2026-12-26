@@ -6,7 +6,7 @@ import type { TaskView } from './QuestBoard';
 
 export type TaskProps = {
   state: GameState; ownerId: string; quests: Quest[]; today: string;
-  onChange: Dispatch<SetStateAction<GameState>>; onCreate: (initial?: Partial<Quest>) => void;
+  onChange: Dispatch<SetStateAction<GameState>>; onCreate: (initial?: Partial<Quest>, clearDraft?:()=>void) => void;
   onOpen: (id: string) => void; toggle: (q: Quest) => void;
   pendingTaskIds?: ReadonlySet<string>; notify: (message: string) => void;
   onMode: (id: TaskView) => void;

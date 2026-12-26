@@ -1,6 +1,6 @@
 import { useContext, useState, type ReactNode } from 'react';
 import { TickTickContext } from '../tickTickContext';
-import { matchesTaskStatus } from '../taskSummary';
+import { dayItems } from '../androidDay';
 import type { TaskView } from './QuestBoard';
 import type { TaskProps } from './AndroidTaskParts';
 import AndroidToday from './AndroidToday';
@@ -21,7 +21,7 @@ export default function AndroidTasks(p:TaskProps & {
   const manager=useContext(TickTickContext);
   const [tools,showTools]=useState(false);
   const [search,find]=useState(false);
-  const today=p.quests.filter(q=>matchesTaskStatus(q,'today',p.today)).length;
+  const today=dayItems(p.quests,p.today).filter(i=>!i.quest.done).length;
   const count=(view:string)=>view==='today'?today:view==='inbox' && connected?manager?.incoming.length:0;
   function choose(view:TaskView){
     showTools(false);find(false);p.onMode(view);

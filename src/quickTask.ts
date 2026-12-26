@@ -12,7 +12,7 @@ const local = (d: Date) => dateKey(d) + 'T' + two(d.getHours()) + ':' + two(d.ge
 const minutes = (m: RegExpExecArray) => Number(m[1]) * (m[2].toLowerCase().startsWith('ч') ? 60 : 1);
 
 // Only consume unambiguous, whitespace-delimited tokens. Never discard an entire title.
-export function parseQuickTask(raw: string, now: Date, labels: TaskLabel[] = []): QuickInput {
+export function parseQuickTask(raw: string, now: Date, labels: TaskLabel[] = [], defaultDay?:string): QuickInput {
   const literal = { name: raw.trim() };
   let text = literal.name.replace(/\s+/gu, ' ');
   const task: QuickInput = { name: '' };
@@ -69,6 +69,7 @@ export function parseQuickTask(raw: string, now: Date, labels: TaskLabel[] = [])
     day = year + suffix;
     if (year < 1000 || dateKey(parseDay(day)) !== day) return literal;
   }
+  if (!day && !after && defaultDay) day=defaultDay;
   if (!day && task.repeat === 'weekdays' && [0, 6].includes(now.getDay())) day = addDays(today, now.getDay() ? 2 : 1);
   if (after) {
     if (!minutes(after) || minutes(after) > 43200) return literal;

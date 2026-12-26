@@ -262,6 +262,23 @@ try {
     await mobile.locator('.mt-viewport').waitFor();
     assert.ok(await mobile.locator('.mt-event').count()>0);
     await snap('tasks-timeline');
+    if(width===412) {
+      const resizeOrMove = async (label,dy) => {
+        const grip=button(mobile,label);
+        await grip.scrollIntoViewIfNeeded();
+        const box=await grip.boundingBox();
+        assert.ok(box);
+        const x=box.x+box.width/2,y=box.y+box.height/2;
+        await page.mouse.move(x,y);
+        await page.mouse.down();
+        await page.mouse.move(x,y+dy,{steps:5});
+        await page.mouse.up();
+      };
+      await resizeOrMove('Перенести: Подготовить отчёт',14);
+      await mobile.locator('.mt-event-label').filter({hasText:'Подготовить отчёт'}).getByText('11:45',{exact:true}).waitFor();
+      await resizeOrMove('Изменить длительность: Подготовить отчёт',14);
+      await mobile.locator('.mt-event-label').filter({hasText:'Подготовить отчёт'}).getByText('11:45–13:00',{exact:true}).waitFor();
+    }
     await tabs.nth(3).tap();
     await tabs.nth(1).tap();
     await mobile.locator('.mt-viewport').waitFor();

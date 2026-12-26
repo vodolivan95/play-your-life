@@ -70,7 +70,7 @@ export default function AndroidStats({p}:{p:TaskProps}) {
     <div className="mt-flex mt-date">
       <button aria-label="Предыдущий период" onClick={()=>shift(-1)}>‹</button>
       <button onClick={()=>setRange(bounds(p.today,unit===5?1:unit))} title="Текущий период">
-        {start===end?short(start):start.slice(0,7)===end.slice(0,7)?Number(start.slice(8))+'–'+short(end):short(start)+' – '+short(end)}
+        {unit===4?start.slice(0,4):start===end?short(start):start.slice(0,7)===end.slice(0,7)?Number(start.slice(8))+'–'+short(end):short(start)+' – '+short(end)}
       </button>
       <button aria-label="Следующий период" onClick={()=>shift(1)}>›</button>
       <select aria-label="Период статистики" value={unit} onChange={e=>{
@@ -84,7 +84,7 @@ export default function AndroidStats({p}:{p:TaskProps}) {
     <div className="mt-card mt-summary">
       <button className="mt-flex mt-result" onClick={()=>open(0)}>
         <span className="mt-ring" style={{background:'conic-gradient(#4aedff, #0d9aff '+percent+'%,var(--mt-line) 0)'}}><b>{list.length?percent+'%':'—'}</b></span>
-        <span>Выполнено<strong>{completed.length} из {list.length}</strong><small>{!list.length?'Нет задач за период':!diff?'Как в прошлом периоде':'На '+Math.abs(diff)+(diff>0?' больше':' меньше')+' за период'}</small></span>
+        <span>Выполнено<strong>{completed.length} из {list.length}</strong><small>{!list.length?'Нет задач за период':!diff?'Как в прошлом периоде':'На '+Math.abs(diff)+(diff>0?' больше':' меньше')+(unit===1?', чем неделю назад':', чем ранее')}</small></span>
       </button>
       <div className="mt-duo"><button onClick={()=>open(1)}><Icon name="clock" size={18}/> В плане <b>{planned.length}</b></button>
         <button onClick={()=>open(2)}><span className="mt-red">ⓘ</span> Просрочено <b>{late.length}</b></button></div>
@@ -102,7 +102,7 @@ export default function AndroidStats({p}:{p:TaskProps}) {
       <button aria-pressed={projects} onClick={()=>setProjects(true)}>Проекты</button></div>
       {projects && <small>Общий прогресс за всё время</small>}
       {rows.map((g,i)=><button key={g.id} className="mt-flex" onClick={()=>open(5+buckets.length+i)}>
-        <span>{g.icon}　{g.name}</span><b>{done(g.tasks).length} из {g.tasks.length}</b><Icon name="arrow" size={16}/></button>)}
+        <span>{g.icon} {g.name}</span><b>{done(g.tasks).length} из {g.tasks.length}</b><Icon name="arrow" size={16}/></button>)}
       {!rows.length && <p className="mt-note">Нет данных для отображения.</p>}
     </div>
     <select aria-label="Сфера статистики" value={scope} onChange={e=>setScope(e.target.value)}>

@@ -66,7 +66,7 @@ export default function QuestBoard({
   onChange: Dispatch<SetStateAction<GameState>>;
   ownerId: string;
   today: string;
-  onCreate: (q?: Partial<Quest>) => void;
+  onCreate: (q?: Partial<Quest>, clearDraft?:()=>void) => void;
   onQuickTask: () => void;
   notify: (s: string, action?: { label: string; run: () => void }) => void;
   /** Задача, которую нужно открыть сразу (например, с кнопки «Показать задачу» на главной). */

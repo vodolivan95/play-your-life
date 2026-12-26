@@ -199,5 +199,6 @@
   .mt-root .mt-duo {gap:5px}
   .mt-root .mt-date {font-size:12px}
   .mt-root .mt-date button {min-width:23px}
-  .mt-root .mt-event.narrow .mt-grip {display:none}
+  .mt-root .mt-event.narrow :is(.mt-grip,.mt-resize) {width:17px}
+  .mt-root .mt-event.narrow .mt-event-label {padding:0 2px}
 }

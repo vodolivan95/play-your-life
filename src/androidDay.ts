@@ -16,7 +16,7 @@ export function dayItems(tasks: Quest[], day: string) {
     const single = !q.startsAt?.includes('T') || !q.dueAt?.includes('T') || q.startsAt === q.dueAt;
     if (single && item.start) return {...item, end:time(Math.min(1440, minutesOf(item.start) + (q.estimateMinutes || 60)))};
     return item;
-  }).sort((a,b) => (a.start ?? '99').localeCompare(b.start ?? '99'));
+  }).filter(item => item.spanPart !== 'end' || item.end !== '00:00').sort((a,b) => (a.start ?? '99').localeCompare(b.start ?? '99'));
 }
 export type DayItem = ReturnType<typeof dayItems>[number];
 export function rangeLabel(item: DayItem) {
@@ -40,10 +40,18 @@ export function interval(day: string, start: number, end: number) {
   })) throw new Error('Такого времени нет в выбранном часовом поясе.');
   return {startsAt, dueAt};
 }
-export function adjustTime(state: GameState, owner: string, q: Quest, day: string, start: number, end: number) {
+export function endsAtMidnight(q: Quest, day: string) {
+  const item=calendarItem(q);
+  return item?.spanStartDay===day && item.spanEndDay===addDays(day,1) && item.spanEndTime==='00:00' && !!item.spanStartTime;
+}
+export function adjustTime(state: GameState, owner: string, q: Quest, day: string, start: number, end: number, resize=false) {
   const current = state.quests.find(t => t.id === q.id);
   if (!current || (current.ownerId && current.ownerId !== owner) || current.done || current.wontDo ||
       current.planning?.archivedAt || current.startsAt !== q.startsAt || current.dueAt !== q.dueAt ||
-      calendarItem(current)?.spanStartDay) throw new Error('Задача изменилась. Проверь расписание.');
-  return updateTaskSettings(state, q.id, interval(day, start, end));
+      (calendarItem(current)?.spanStartDay && !endsAtMidnight(current,day))) throw new Error('Задача изменилась. Проверь расписание.');
+  const patch=interval(day,start,end);
+  if (!resize && !q.startsAt?.includes('T')) return updateTaskSettings(state,q.id,{dueAt:patch.startsAt});
+  if (!resize && !q.dueAt?.includes('T')) return updateTaskSettings(state,q.id,{startsAt:patch.startsAt});
+  if (!resize && q.startsAt===q.dueAt) return updateTaskSettings(state,q.id,{...patch,dueAt:patch.startsAt});
+  return updateTaskSettings(state, q.id, patch);
 }

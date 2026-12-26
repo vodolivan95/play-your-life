@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { spheres } from '../game';
 import { minutesOf, timedColumnsForDay } from '../tasksCalendar';
-import { adjustTime, freeHours, interval, rangeLabel, time, type DayItem } from '../androidDay';
+import { adjustTime, endsAtMidnight, freeHours, interval, rangeLabel, time, type DayItem } from '../androidDay';
 import type { TaskProps } from './AndroidTaskParts';
 import Icon from './Icon';
 
-type Drag = {id:string; pointer:number; y:number; start:number; end:number; resize:boolean; delta:number};
+type Drag = {original:DayItem['quest']; day:string; pointer:number; y:number; start:number; end:number; resize:boolean; delta:number};
 const hour = 56;
 const px = (m:number)=>m*hour/60;
 
@@ -31,12 +31,14 @@ export default function AndroidTimeline({p,day,items,now,jump}:{
     <div className="mt-hours" style={{height:hour*24+32}}>
       {Array.from({length:24},(_,h)=><div className="mt-hour" key={h} style={{height:hour}}>
         <time>{time(h*60)}</time>
-        {free.has(h*60) && <button aria-label={'Добавить задачу в '+time(h*60)} onClick={()=>p.onCreate(interval(day,h*60,h*60+60))}>＋ Свободно 1 ч</button>}
+        {free.has(h*60) && <button aria-label={'Добавить задачу в '+time(h*60)} onClick={()=>{
+          try {p.onCreate(interval(day,h*60,h*60+60));} catch(e){p.notify((e as Error).message);}
+        }}>＋ Свободно 1 ч</button>}
       </div>)}
       {blocks.map(({item,lane,lanes})=>{
         const q=item.quest;
         const a=minutesOf(item.start!), b=minutesOf(item.end!);
-        const moving=drag?.id===q.id ? drag : undefined;
+        const moving=drag?.original.id===q.id && drag.day===day ? drag : undefined;
         const start=a+(moving && !moving.resize ? moving.delta : 0), end=b+(moving?.delta ?? 0);
         const color=q.done?'#829bba':now>=a && now<b?'#ffc759':spheres.find(s=>s.id===q.sphere)?.color ?? '#3bbcff';
         function handle(resize:boolean) {
@@ -46,7 +48,7 @@ export default function AndroidTimeline({p,day,items,now,jump}:{
             onPointerDown={e=>{
               if (!e.isPrimary || e.button!==0) return;
               e.currentTarget.setPointerCapture(e.pointerId);
-              setDrag({id:q.id,pointer:e.pointerId,y:e.clientY,start:a,end:b,delta:0,resize});
+              setDrag({original:q,day,pointer:e.pointerId,y:e.clientY,start:a,end:b,delta:0,resize});
             }}
             onPointerMove={e=>{if(moving?.pointer===e.pointerId) setDrag({...moving,delta:offset(e,moving)});}}
             onPointerCancel={()=>setDrag(undefined)}
@@ -56,7 +58,7 @@ export default function AndroidTimeline({p,day,items,now,jump}:{
               const delta=offset(e,moving);
               setDrag(undefined);
               if (!delta) return;
-              const apply=(s:typeof p.state)=>adjustTime(s,p.ownerId,q,day,resize?a:a+delta,b+delta);
+              const apply=(s:typeof p.state)=>adjustTime(s,p.ownerId,moving.original,moving.day,resize?moving.start:moving.start+delta,moving.end+delta,resize);
               try {
                 apply(p.state);
                 p.onChange(s=>{
@@ -65,7 +67,7 @@ export default function AndroidTimeline({p,day,items,now,jump}:{
               } catch (error) {p.notify((error as Error).message);}
             }}>{resize?'═':'⠿'}</button>;
         }
-        const editable=!q.done && !item.spanPart && lanes<=2;
+        const editable=!q.done && (!item.spanPart || endsAtMidnight(q,day)) && lanes<=2;
         return <div key={q.id} className={'mt-event'+(moving?' moving':'')+(lanes>1?' narrow':'')+(end-start<50?' short':'')}
           style={{top:px(start),height:Math.max(32,px(end-start)-3),left:lane*100/lanes+'%',width:100/lanes+'%',borderLeftColor:color,background:'linear-gradient('+color+'30,'+color+'18),var(--mt-panel)'}}>
           {editable && handle(false)}

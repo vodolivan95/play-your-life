@@ -1039,7 +1039,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               ownerId={userId ?? 'local'}
               today={today}
               notify={notify}
-              onCreate={q => { setQuestTemplate(q ?? null); setQuestSphere(q?.sphere ?? 'health'); setModal('quest'); }}
+              onCreate={(q, clearDraft) => {
+                if (q && clearDraft) quickDraft.current = {task:q, clear:clearDraft};
+                setQuestTemplate(q ?? null);
+                setQuestSphere(q?.sphere ?? (clearDraft?'tasks':'health'));
+                setModal('quest');
+              }}
               planContent={<LifePlanner
                 state={state}
                 onChange={setState}

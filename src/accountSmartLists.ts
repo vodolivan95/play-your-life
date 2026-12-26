@@ -42,6 +42,7 @@ export function accountSmartFilters(value: AccountSmartFilters, includeQuery: bo
 
 export function saveAccountSmartList(state: GameState, preset: AccountSmartList, editing: boolean): GameState {
   const prior = state.accountSmartListsV1 ?? [];
+  if (!isAccountSmartLists(prior)) return state;
   if (editing !== prior.some(item => item.id === preset.id)) return state;
   const before = prior.find(item => item.id === preset.id);
   if (!before && prior.length >= SMART_PRESET_LIMIT) return state;
@@ -58,5 +59,5 @@ export function saveAccountSmartList(state: GameState, preset: AccountSmartList,
 
 export function removeAccountSmartList(state: GameState, id: string): GameState {
   const prior = state.accountSmartListsV1;
-  return prior?.some(item => item.id === id) ? { ...state, accountSmartListsV1: prior.filter(item => item.id !== id) } : state;
+  return isAccountSmartLists(prior) && prior.some(item => item.id === id) ? { ...state, accountSmartListsV1: prior.filter(item => item.id !== id) } : state;
 }

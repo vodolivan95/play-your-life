@@ -77,7 +77,7 @@ import TickTickConnection from './components/TickTickConnection';
 import TickTickInboxDialog from './components/TickTickInboxDialog';
 import { TickTickContext, TickTickHabitsContext } from './tickTickContext';
 import useTickTickHabits from './useTickTickHabits';
-import { openTaskCount, questsForCalendarDay } from './tasksCalendar';
+import { questsForCalendarDay } from './tasksCalendar';
 import {
   achievements,
   completeQuest,
@@ -540,7 +540,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       </div>
     );
   }
-  const taskBadge = openTaskCount(state.quests) + tickTick.incoming.length;
   const [shortLandscape, setShortLandscape] = useState(() => window.matchMedia(compactLandscape).matches);
   useEffect(() => {
     const query = window.matchMedia(compactLandscape);
@@ -561,7 +560,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       <div
         className={`app-shell pyl-shell app-page-${page} ${modal === 'quest' ? 'quest-dialog-open' : ''}`}
       >
-        <AppSidebar owner={owner} page={page} state={state} questCount={taskBadge} onNavigate={navigate} onMode={switchMode} />
+        <AppSidebar owner={owner} page={page} state={state} questCount={todayTaskCount} onNavigate={navigate} onMode={switchMode} />
         <div className="main-wrap">
           <header className="topbar"><DashboardHeader state={state} weatherPlace={weatherBelowGreeting ? false : weatherPlace} accountStatus={accountStatus ?? (userId ? undefined : 'На устройстве')} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
           <main
@@ -922,8 +921,8 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                               <button key={id} className="profile-quick-tile" onClick={() => navigate(n.id)}>
                                 <Icon name={n.icon} />
                                 <span>{n.label}</span>
-                                {id === 'tasks' && taskBadge > 0 && (
-                                  <span className="profile-quick-badge">{taskBadge}</span>
+                                {id === 'tasks' && todayTaskCount > 0 && (
+                                  <span className="profile-quick-badge">{todayTaskCount}</span>
                                 )}
                               </button>
                             );

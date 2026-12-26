@@ -138,7 +138,15 @@ public final class MainActivity extends Activity {
         setContentView(content);
         content.requestApplyInsets();
         String path = saved == null ? null : saved.getString("page");
-        pendingShare = saved == null ? readShare(getIntent()) : saved.getBundle("share");
+        Intent launch = getIntent();
+        if (saved != null) pendingShare = saved.getBundle("share");
+        if (Intent.ACTION_VIEW.equals(launch.getAction())) {
+            // External views carry navigation only; never feed their extras into other handlers.
+            String taskRoute = saved == null ? TaskLinkRoute.fromViewData(launch.getDataString()) : null;
+            web.loadUrl(taskRoute != null ? HOME + taskRoute : path != null && isApp(Uri.parse(path)) ? path : HOME);
+            return;
+        }
+        pendingShare = saved == null ? readShare(launch) : pendingShare;
         if (saved == null) new TaskScheduler(this).accept(getIntent());
         String route = reminderRoute(getIntent());
         if (route == null && "quick-add".equals(getIntent().getStringExtra("pyl_widget_action"))) route = "#tasks";
@@ -164,6 +172,21 @@ public final class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+            String taskRoute = TaskLinkRoute.fromViewData(intent.getDataString());
+            if (taskRoute != null) {
+                // Keep only the validated action/data for instance restoration.
+                setIntent(new Intent(Intent.ACTION_VIEW).setData(intent.getData()));
+                String target = HOME + taskRoute;
+                if (target.equals(web.getUrl())) {
+                    // A second explicit tap must reopen a card even if its hash did not change.
+                    web.evaluateJavascript("window.dispatchEvent(new Event('hashchange'))", null);
+                } else {
+                    web.loadUrl(target);
+                }
+            }
+            return;
+        }
         setIntent(intent);
         new TaskScheduler(this).accept(intent);
         Bundle share = readShare(intent);

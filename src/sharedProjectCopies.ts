@@ -58,23 +58,5 @@ export async function publishAllSharedProjectCopies(
   });
 }
 
-/** State is re-projected and must still match exactly what the user approved. */
-export async function publishSharedProjectCopy(
-  db: Firestore, spaceId: string, owner: string, state: ImportInput, projectId: string, approvedName: string, approvedBody: string,
-) {
-  const preview = previewSharedProjectImport(state, owner, projectId);
-  if (!preview || preview.name !== approvedName || encodeSharedProjectCopy(preview) !== approvedBody)
-    throw new Error('Проект изменился. Открой предварительный просмотр снова.');
-  const ref = doc(copies(db, spaceId), await sharedProjectCopyId(preview.sourceKey));
-  return runTransaction(db, async tx => {
-    const current = await tx.get(ref);
-    if (current.exists()) {
-      if (current.data().createdBy !== owner) throw new Error('Эта запись принадлежит другому участнику.');
-      return 'already-shared' as const;
-    }
-    tx.set(ref, { name: preview.name, body: approvedBody, schema: 1, createdBy: owner, createdAt: serverTimestamp() });
-    return 'published' as const;
-  });
-}
 export const withdrawSharedProjectCopy = (db: Firestore, spaceId: string, id: string) =>
   deleteDoc(doc(copies(db, spaceId), id));

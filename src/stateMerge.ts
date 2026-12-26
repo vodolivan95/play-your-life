@@ -87,9 +87,18 @@ function mergeKeyedArray(
   const baseMap = byKey(base),
     localMap = byKey(local),
     remoteMap = byKey(remote);
+  // При правке названия, отметке или удалении сами по себе исходные
+  // позиции не считаются изменёнными. Учитываем только порядок общих ID.
+  const reordered = (side: typeof baseMap) => {
+    const original = [...baseMap.keys()].filter(id => side.has(id));
+    const current = [...side.keys()].filter(id => baseMap.has(id));
+    return original.some((id, index) => current[index] !== id);
+  };
+  const remoteOrder = path.length === 3 && path[0] === 'quests' && path[2] === 'subtasks' &&
+    !reordered(localMap) && reordered(remoteMap);
   const order: string[] = [];
   const seen = new Set<string>();
-  for (const item of [...local, ...remote]) {
+  for (const item of remoteOrder ? [...remote, ...local] : [...local, ...remote]) {
     const id = item[key] as string;
     if (!seen.has(id)) {
       seen.add(id);
@@ -174,6 +183,15 @@ function mergeObject(
       hasRemote = k in remote,
       hasBase = k in baseObj;
     if (!hasLocal && !hasRemote) continue;
+    if (path.length === 2 && path[0] === 'quests' && k === 'subtasks' &&
+        [inBase, inLocal, inRemote].every(value => value === undefined || Array.isArray(value))) {
+      // Редактор удаляет поле для пустого списка. Здесь это те же
+      // удаления по ID, а не замена всего массива чужой копией.
+      const checklist = mergeArray(inBase, Array.isArray(inLocal) ? inLocal : [],
+        Array.isArray(inRemote) ? inRemote : [], [...path, k]);
+      if (checklist.length) result[k] = checklist;
+      continue;
+    }
     if (!hasLocal || !hasRemote) {
       if (!hasBase) {
         // Новое поле только с одной стороны.

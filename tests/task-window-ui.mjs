@@ -432,6 +432,7 @@ try {
     await dialog.getByLabel("Статус", { exact: true }).inputValue(),
     "doing",
   );
+  await dialog.getByText("Все пункты отмечены. Нажми «Выполнить», чтобы завершить задачу.", { exact: true }).waitFor();
   await dialog.getByRole("button", { name: "Выполнить", exact: true }).click();
   await p.reload();
   assert.equal(

@@ -17,6 +17,7 @@ import type { Habit } from "../personalQuests";
 import { pluralDays } from "../goalsOverview";
 import { completedInWeek, matchesTaskStatus } from "../taskSummary";
 import type { QuickFilter } from "./MyTasksHeader";
+import { findRoutedTask } from "../taskRoutes";
 import { updateTaskSettings } from "../taskSettings";
 import QuestWizard from "./QuestWizard";
 import GoalTaskList from "./GoalTaskList";
@@ -83,7 +84,7 @@ export default function QuestBoard({
       habit?: Habit;
       habitMode: boolean;
     } | null>(null),
-    [openTask, setOpenTask] = useState<string | null>(initialTaskId),
+    [openTask, setOpenTask] = useState<string | null>(null),
     [progress, setProgress] = useState<Quest | null>(null),
     [progressValue, setProgressValue] = useState(0),
     [celebrate, setCelebrate] = useState(''),
@@ -91,10 +92,19 @@ export default function QuestBoard({
   const [calendarTask, setCalendarTask] = useState<{ item: IncomingTask; canAccept: boolean } | null>(null);
   const [myTasksFilter, setMyTasksFilter] = useState<QuickFilter>("all");
   const [myTasksSearch, setMyTasksSearch] = useState("");
+  const [unavailableTask, setUnavailableTask] = useState(false);
+  const routedTaskId = initialTaskId ? findRoutedTask(state.quests, initialTaskId, ownerId)?.id ?? null : null;
   useEffect(() => {
     if (!initialTaskId) return;
-    queueMicrotask(() => { setOpenTask(initialTaskId); onInitialTaskOpened?.(); });
-  }, [initialTaskId, onInitialTaskOpened]);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setOpenTask(routedTaskId);
+      setUnavailableTask(!routedTaskId);
+      onInitialTaskOpened?.();
+    });
+    return () => { cancelled = true; };
+  }, [initialTaskId, onInitialTaskOpened, routedTaskId]);
   const quests = state.quests.filter((q) => (!q.ownerId || q.ownerId === ownerId) && !q.planning?.archivedAt);
   const counts = {
     today: quests.filter(q => matchesTaskStatus(q, 'today', today)).length,
@@ -241,6 +251,10 @@ export default function QuestBoard({
         </nav></details>
         {actions}
       </header>}
+      {unavailableTask && <div className="pyl-tasks-empty">
+        <p role="status">Не удалось открыть задачу по этой ссылке.</p>
+        <button type="button" className="text-button" onClick={() => setUnavailableTask(false)}>Понятно</button>
+      </div>}
       {mode === "plan" ? planContent : <>
       {mode === "list" && <MyTasksHeader filter={myTasksFilter} onFilter={setMyTasksFilter} search={myTasksSearch} onSearch={setMyTasksSearch} counts={counts} completedWeek={completedWeek} onPlan={() => onMode("plan")} />}
       {(mode === "list" || mode === "inbox") && <TasksSummary quests={quests} today={today} />}
@@ -385,7 +399,7 @@ export default function QuestBoard({
           } : undefined}
         />
       )}
-      {openTask && (
+      {openTask && (!initialTaskId || routedTaskId) && findRoutedTask(state.quests, openTask, ownerId) && (
         <TaskWindow
           key={openTask}
           onOpenRelated={setOpenTask}

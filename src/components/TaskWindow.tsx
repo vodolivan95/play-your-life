@@ -15,7 +15,7 @@ import type { GameState, Quest, TaskLabel } from "../game";
 import { localFingerprint } from "../ticktick";
 import { TickTickContext } from "../tickTickContext";
 import { matchesTaskStatus } from "../taskSummary";
-import { taskRoute } from "../taskRoutes";
+import { taskRoute, taskShareUrl } from "../taskRoutes";
 import { addDays, weekdayOf } from '../habitsView';
 import { dependencyBlockers } from '../taskDependencies';
 import { goalRoute } from '../goalRoutes';
@@ -325,7 +325,9 @@ function TaskWindowContent({
     if (!dirty || window.confirm('Перейти без сохранения текста?')) { onClose(); onAdvanced(task!); }
   }
   async function copyLink() {
-    const link = `${location.origin}${location.pathname}${location.search}#${taskRoute(task!.id)}`;
+    const link = inAndroidApp
+      ? `${location.origin}${location.pathname}${location.search}#${taskRoute(task!.id)}`
+      : taskShareUrl(task!.id, location.origin, import.meta.env.BASE_URL);
     try {
       await navigator.clipboard.writeText(link);
       notify("Ссылка скопирована");

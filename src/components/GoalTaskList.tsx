@@ -18,8 +18,8 @@ import { initialList, smartTasks, deadlineText, type SmartList } from '../smartT
 const filters = [['all', 'Все'], ['game', 'Игра'], ['ticktick', 'TickTick']] as const;
 const short = (day?: string) => (day ? new Date(`${day.slice(0, 10)}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : 'без срока');
 
-export default function GoalTaskList({ ownerId, state, quests, today, pendingTaskIds, statusFilter, onOpen, onChange }: { ownerId: string; state: GameState; quests: Quest[]; today: string; pendingTaskIds?: ReadonlySet<string>; statusFilter?: TaskStatusFilter; onOpen: (id: string) => void; onChange: Dispatch<SetStateAction<GameState>> }) {
-  const [options, setOptions] = useState(initialList);
+export default function GoalTaskList({ initialOptions = initialList, ownerId, state, quests, today, pendingTaskIds, statusFilter, onOpen, onChange }: { initialOptions?: SmartList; ownerId: string; state: GameState; quests: Quest[]; today: string; pendingTaskIds?: ReadonlySet<string>; statusFilter?: TaskStatusFilter; onOpen: (id: string) => void; onChange: Dispatch<SetStateAction<GameState>> }) {
+  const [options, setOptions] = useState(initialOptions);
   const [grouping, setGrouping] = useState<'project' | 'none' | 'sphere' | 'priority' | 'deadline' | 'source'>('project');
   const { source: filter, completed: showDone, sort } = options;
   const [picked, setPicked] = useState<string[] | null>(null);

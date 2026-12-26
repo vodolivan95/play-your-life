@@ -48,11 +48,14 @@ export default function AndroidList({p,search}:{p:TaskProps; search:boolean}) {
     return parseDay(day).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:day.slice(0,4)!==today.slice(0,4)?'numeric':undefined});
   }
   if(advanced) return <><button className="mt-secondary" onClick={()=>setAdvanced(false)}>‹ К списку</button>
-    <GoalTaskList {...p} quests={filter==='all'?smartTasks(quests,state,{...options,completed:true},today):shown} statusFilter={filter==='completed'?'completed':undefined}/></>;
+    <GoalTaskList {...p} quests={filter==='completed'?quests.filter(q=>q.done):quests}
+      initialOptions={{...options,project:filter==='loose'?'-':'',
+        period:filter==='today'||filter==='week'?filter:filter==='overdue'?'late':filter==='undated'?'none':''}}
+      statusFilter={filter==='completed'?'completed':undefined}/></>;
   return <section className="gtl-smart mt-list" aria-label="Список задач">
     <div className="mt-search mt-flex">
       <Icon name="search" size={20}/>
-      <input type="search" autoFocus={search} placeholder="Найти задачу" value={options.query} aria-label="Найти задачу"
+      <input type="search" maxLength={100} autoFocus={search} placeholder="Найти задачу" value={options.query} aria-label="Найти задачу"
         onChange={e=>{setOptions({...options,query:e.target.value});setPicked(undefined);}}/>
       <button aria-label="Фильтры" onClick={()=>setAdvanced(true)}><Icon name="settings"/></button>
     </div>

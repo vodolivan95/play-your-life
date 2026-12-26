@@ -251,6 +251,15 @@ try {
     const tabs=mobile.locator('.mt-tabs button');
     assert.equal(await tabs.count(),6);
     await snap('tasks-list');
+    if(width===412) {
+      await mobile.getByLabel('Найти задачу',{exact:true}).fill('Тренировка');
+      await button(mobile,'Фильтры').tap();
+      const query=mobile.getByLabel('Поиск по задачам и чек-листам',{exact:true});
+      assert.equal(await query.inputValue(),'Тренировка');
+      await query.fill('');
+      await mobile.locator('.gtl-row').filter({hasText:'Подготовить отчёт'}).first().waitFor({state:'attached'});
+      await button(mobile,'‹ К списку').tap();
+    }
     for (const [index,target,name] of [[0,'.mt-budget','plan'],[2,'.mt-note','inbox'],[4,'.life-planner','life'],[5,'.mt-summary','stats'],[1,'.mt-quick','today']]) {
       await tabs.nth(index).tap();
       await mobile.locator(target).first().waitFor();

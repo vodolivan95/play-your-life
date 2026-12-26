@@ -70,6 +70,18 @@ function download(state: GameState, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+function AlternateDraftDownloads({ engine }: { engine: AccountSave }) {
+  const others = engine.alternateDraftBackups;
+  if (!others.length) return null;
+  return <details>
+    <summary>Другие локальные черновики</summary>
+    {others.map(({ state, revision, savedAt }, index) => (
+      <button key={index} className="secondary-button" type="button" onClick={() =>
+        download(state, `play-your-life-local-draft-${index + 2}.json`)
+      }>Скачать черновик №{index + 2} · ревизия {revision} · {new Date(savedAt).toLocaleString('ru-RU')}</button>
+    ))}
+  </details>;
+}
 const deviceGameSession = 'pyl-device-game';
 function rememberDeviceGame(enabled: boolean) {
   try { sessionStorage.setItem(deviceGameSession, enabled ? '1' : '0'); } catch { /* Режим остаётся доступным в открытой вкладке. */ }
@@ -450,6 +462,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
           >
             Скачать версию устройства
           </button>
+          <AlternateDraftDownloads engine={engine} />
           {snapshot.remote && (
             <>
               <AccountConflictFields local={snapshot.state!} cloud={snapshot.remote.state} onApply={fields => engine.chooseFields(fields)} />

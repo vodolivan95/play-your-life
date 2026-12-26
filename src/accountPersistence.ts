@@ -1,8 +1,10 @@
 import type { GameState } from './game.ts';
+import { browserAccountDraftStore } from './accountDraftStore.ts';
+import type { AccountDraftStore } from './accountDraftStore.ts';
 import { restoreBackup } from './backup.ts';
 import { repairTickTickHistoryDraft } from './ticktickHistoryDraft.ts';
 import { saveError } from './saveError.ts';
-import { fingerprint } from './stateFingerprint.ts';
+import { canonical, fingerprint } from './stateFingerprint.ts';
 import { mergeStates } from './stateMerge.ts';
 import { validateState } from './stateValidation.ts';
 import { pendingAccountRecords, resolveAccountFields, withPendingRecord } from './accountDiff.ts';
@@ -67,7 +69,7 @@ type Draft = SaveRow & {
   /** Версия, от которой начались эти правки — нужна для автослияния при восстановлении черновика. */
   base?: GameState;
 };
-type DraftCopy = { draft: Draft; key: string; raw: string };
+type DraftCopy = { draft: Draft; key: string; raw: string; indexed?: true };
 type RecoveryKind = 'recovery' | 'retired';
 /**
  * Отпечатки версии: как есть и в виде, в котором её вернёт облако
@@ -88,6 +90,11 @@ export class AccountSave {
   private userId: string;
   private cacheKey: string;
   private draftKey: string;
+  private draftPrefix: string;
+  private indexedDraft: AccountDraftStore | undefined;
+  private indexedDraftRaw: string | undefined;
+  private indexedDraftQueue = Promise.resolve();
+  private draftAttempt = 0;
   /** Черновики, найденные при запуске: самый новый первым. После сохранения они убираются. */
   private copies: DraftCopy[] = [];
   private revision = 0;
@@ -121,12 +128,15 @@ export class AccountSave {
     driver: SaveDriver,
     storage: Storage,
     writerId = crypto.randomUUID(),
+    indexedDraft = browserAccountDraftStore,
   ) {
     this.userId = userId;
     this.driver = driver;
     this.storage = storage;
     this.cacheKey = `play-your-life-account:${userId}:cache`;
-    this.draftKey = `play-your-life-account:${userId}:draft:${writerId}`;
+    this.draftPrefix = `play-your-life-account:${userId}:draft:`;
+    this.draftKey = this.draftPrefix + writerId;
+    this.indexedDraft = indexedDraft;
   }
   get current() {
     return this.snapshot;
@@ -146,6 +156,19 @@ export class AccountSave {
   get pendingRecords() {
     return this.pending && this.base && this.snapshot.state ? pendingAccountRecords(this.snapshot.state, this.base) : [];
   }
+  /** Другие активные локальные ветки: только для явной выгрузки на устройстве. */
+  get alternateDraftBackups() {
+    const current = this.snapshot.state;
+    if (this.snapshot.status !== 'conflict' || !current) return [];
+    const seen = new Set([canonical(current)]);
+    return this.copies.flatMap(({ draft }) => {
+      const content = canonical(draft.state);
+      if (seen.has(content)) return [];
+      seen.add(content);
+      const { state, revision, savedAt } = draft;
+      return [{ state, revision, savedAt }];
+    });
+  }
   subscribe(listener: (snapshot: SaveSnapshot) => void) {
     this.listeners.add(listener);
     return () => {
@@ -161,7 +184,7 @@ export class AccountSave {
       if (!raw) return null;
       const d = JSON.parse(raw);
       if (
-        d.userId !== this.userId ||
+        d.userId !== this.userId || d.retired === true ||
         !Number.isInteger(d.revision) ||
         d.revision < 1 ||
         !Number.isFinite(d.savedAt)
@@ -204,7 +227,7 @@ export class AccountSave {
     try {
       for (let i = 0; i < this.storage.length; i++) {
         const key = this.storage.key(i);
-        if (!key?.startsWith(`play-your-life-account:${this.userId}:draft:`))
+        if (!key?.startsWith(this.draftPrefix))
           continue;
         const raw = this.storage.getItem(key),
           draft = this.decode(raw);
@@ -215,8 +238,22 @@ export class AccountSave {
     }
     return copies.sort((a, b) => b.draft.savedAt - a.draft.savedAt);
   }
+  private async restoreIndexedDrafts(copies: DraftCopy[]) {
+    try {
+      const rows = await this.indexedDraft?.read(this.draftPrefix);
+      for (const { key, raw } of rows ?? []) {
+        if (!key.startsWith(this.draftPrefix)) continue;
+        const draft = this.decode(raw);
+        if (draft) copies.push({ draft, key, raw, indexed: true });
+      }
+    } catch {
+      /* Недоступный резерв не мешает использовать localStorage или облако. */
+    }
+    return copies.sort((a, b) => b.draft.savedAt - a.draft.savedAt);
+  }
   private persistDraft() {
     if (!this.snapshot.state) return;
+    const attempt = ++this.draftAttempt;
     this.clock = Math.max(this.clock + 1, Date.now());
     const text = JSON.stringify({
       userId: this.userId,
@@ -239,6 +276,14 @@ export class AccountSave {
       this.emit({ localSaved: true });
     } catch {
       this.emit({ localSaved: false });
+      if (!this.indexedDraft) return;
+      const write = this.indexedDraft.put(this.draftKey, text).then(() => true, () => false);
+      this.indexedDraftQueue = Promise.all([this.indexedDraftQueue, write]).then(([, stored]) => {
+        if (!stored) return; // Оба хранилища недоступны; не скрываем предупреждение.
+        this.indexedDraftRaw = text;
+        if (this.active && this.draftAttempt === attempt)
+          this.emit({ localSaved: true });
+      });
     }
   }
   private cache(row: SaveRow) {
@@ -323,30 +368,91 @@ export class AccountSave {
     }
     return true;
   }
-  /**
-   * Версия подтверждена облаком: черновики больше не нужны. Более старые черновики
-   * других вкладок не пропадают молча, а уходят в страховочные копии.
-   */
-  private finishDraft(saved: GameState | null) {
+  /** Старая ветка остаётся копией для восстановления, но больше не может отправиться автоматически. */
+  private retireDraft(copy: DraftCopy) {
+    // Без базы и отпечатков запись короче, чем действующий черновик. Сами данные
+    // пользователя сохраняем из исходной записи без повторной миграции.
+    const { userId, revision, savedAt, state } = JSON.parse(copy.raw);
+    return JSON.stringify({ userId, revision, savedAt, state, retired: true });
+  }
+  private readLocalDraftRaw(key: string) {
+    try { return this.storage.getItem(key); }
+    catch { return null; }
+  }
+  private removeLocalDraft(key: string, raw: string) {
     try {
-      this.storage.removeItem(this.draftKey);
-    } catch {
-      /* Confirmed data also remains in the cloud. */
-    }
+      if (this.storage.getItem(key) === raw) this.storage.removeItem(key);
+      return true;
+    } catch { return false; }
+  }
+  /** Сначала гасим старые ветки, затем убираем подтверждённый новый черновик. */
+  private finishDraft(saved: GameState | null) {
+    ++this.draftAttempt;
+    const indexed = this.indexedDraft;
+    const ownLocal = this.readLocalDraftRaw(this.draftKey);
     const [newest, ...older] = this.copies;
     this.copies = [];
-    const savedMarks = saved ? marks(saved) : [];
-    for (const copy of [newest, ...older]) {
-      if (!copy) continue;
+    const savedContent = saved ? canonical(saved) : null;
+    const failed: DraftCopy[] = [];
+    const actions: Array<() => Promise<void>> = [];
+    for (const copy of older) {
+      const same = savedContent === canonical(copy.draft.state);
+      if (copy.indexed) {
+        if (!indexed) continue;
+        actions.push(async () => {
+          try {
+            if (same) await indexed.removeIfUnchanged(copy.key, copy.raw);
+            else await indexed.retireIfUnchanged(copy.key, copy.raw, this.retireDraft(copy));
+          } catch { failed.push(copy); }
+        });
+        continue;
+      }
+      try { if (this.storage.getItem(copy.key) !== copy.raw) continue; }
+      catch { failed.push(copy); continue; }
+      if ((same || this.keepRecovery(copy.draft.state, 'retired')) && this.removeLocalDraft(copy.key, copy.raw)) continue;
+      const retired = this.retireDraft(copy);
       try {
-        if (this.storage.getItem(copy.key) !== copy.raw) continue;
-        const same = savedMarks.includes(fingerprint(copy.draft.state));
-        if (copy !== newest && !same) this.keepRecovery(copy.draft.state, 'retired');
-        this.storage.removeItem(copy.key);
+        if (this.storage.getItem(copy.key) === copy.raw) this.storage.setItem(copy.key, retired);
       } catch {
-        /* Retain copy when storage is unavailable. */
+        if (!indexed) { failed.push(copy); continue; }
+        actions.push(async () => {
+          try {
+            await indexed.put(`${this.cacheKey}:retired-indexed:${copy.draft.savedAt}:${copy.key.slice(this.draftPrefix.length)}`, retired);
+            if (!this.removeLocalDraft(copy.key, copy.raw)) failed.push(copy);
+          } catch { failed.push(copy); }
+        });
       }
     }
+    const keepUnretired = () => {
+      if (!failed.length) return false;
+      // Без долговечного карантина не оставляем старую ветку единственной
+      // активной. Сохраняем обе исходные копии до явного восстановления.
+      for (const copy of [newest, ...failed])
+        if (copy && !this.copies.includes(copy)) this.copies.push(copy);
+      return true;
+    };
+    const finishLocal = () => {
+      if (newest && !newest.indexed) this.removeLocalDraft(newest.key, newest.raw);
+      if (ownLocal !== null) this.removeLocalDraft(this.draftKey, ownLocal);
+    };
+    if (!indexed) {
+      if (!keepUnretired()) finishLocal();
+      return;
+    }
+    // Записи IndexedDB подтверждаются асинхронно. Новая правка может появиться
+    // до конца очистки, поэтому каждое удаление сравнивает прочитанный снимок.
+    this.indexedDraftQueue = this.indexedDraftQueue.then(async () => {
+      const ownIndexed = this.indexedDraftRaw;
+      for (const action of actions) await action();
+      if (keepUnretired()) return;
+      finishLocal();
+      if (newest?.indexed)
+        await indexed.removeIfUnchanged(newest.key, newest.raw).catch(() => undefined);
+      if (ownIndexed !== undefined) {
+        await indexed.removeIfUnchanged(this.draftKey, ownIndexed).catch(() => undefined);
+        if (this.indexedDraftRaw === ownIndexed) this.indexedDraftRaw = undefined;
+      }
+    });
   }
   /** Без местной копии сначала читаем аккаунт. Пустую игру вручную не создаём. */
   async synchronize() {
@@ -363,8 +469,13 @@ export class AccountSave {
   async start(create?: () => GameState) {
     if (!this.active || this.snapshot.state) return;
     const cache = this.readCache();
-    this.copies = this.readDrafts();
+    const localDrafts = this.readDrafts();
+    this.copies = this.indexedDraft ? await this.restoreIndexedDrafts(localDrafts) : localDrafts;
+    if (!this.active) return;
     const recovered = this.copies[0]?.draft ?? null;
+    const recoveredContent = recovered && this.copies.length > 1 ? canonical(recovered.state) : null;
+    const otherContents = recoveredContent === null ? [] : this.copies.slice(1)
+      .map(copy => canonical(copy.draft.state)).filter(content => content !== recoveredContent);
     if (this.snapshot.status === 'error')
       this.emit({ status: 'loading', message: 'Проверяем сохранение в облаке…' });
     this.clock = Math.max(this.clock, recovered?.savedAt ?? 0, cache?.savedAt ?? 0);
@@ -373,6 +484,18 @@ export class AccountSave {
     try {
       let remote = await this.driver.load(!create);
       if (!this.active) return;
+      const remoteContent = otherContents.length && remote ? canonical(remote.state) : null;
+      if (recovered && recoveredContent !== remoteContent &&
+        otherContents.some(content => content !== remoteContent)) {
+        if (remote) this.cache(remote);
+        this.emit({
+          state: recovered.state,
+          status: 'conflict',
+          remote,
+          message: 'Найдено несколько разных черновиков. Автоматическая отправка остановлена. Сохраните копии перед выбором версии.',
+        });
+        return;
+      }
       if (!remote) {
         const initial = recovered?.state ?? cache?.state ?? create?.();
         if (!initial || (!create && !recovered)) {
@@ -442,6 +565,18 @@ export class AccountSave {
       await this.flush();
     } catch (error) {
       if (!this.active) return;
+      if (recovered && otherContents.length) {
+        this.dirty = false;
+        this.revision = recovered.revision;
+        this.emit({
+          state: recovered.state,
+          status: 'conflict',
+          remote: null,
+          localSaved: true,
+          message: 'Найдено несколько разных черновиков, облако недоступно. После подключения нажмите «Повторить загрузку».',
+        });
+        return;
+      }
       const local = recovered ?? cache;
       if (local) {
         this.revision = local.revision;
@@ -584,7 +719,7 @@ export class AccountSave {
       this.dirty = false;
       this.retryDelay = SAVE_RETRY_MIN_MS;
       this.finishDraft(row.state);
-      this.emit({ status: 'saved', message: SAVED_TEXT, remote: null });
+      this.emit({ status: 'saved', message: SAVED_TEXT, remote: null, localSaved: true });
     } else this.persistDraft();
   }
   private async run(record?: PendingAccountRecord) {

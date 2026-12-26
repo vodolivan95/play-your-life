@@ -354,6 +354,7 @@ test('несколько черновиков после холодного оф
     cloud.connect();
     await a.flush();
     await a.synchronize();
+    assert.equal(a.current.remote?.revision, 2);
     assert.equal(writes, 0);
     assert.equal(cloud.row().revision, 2);
     a.dispose();

@@ -3,18 +3,16 @@ import { addDays, calendarDay, calendarItem } from './tasksCalendar.ts';
 import { reminderPlan } from './taskReminders.ts';
 import { pluralDays } from './goalsOverview.ts';
 
-const extraFilters = { pinned: false, workflow: '', blocked: '', time: '', deadlineRange: '', stage: '', review: false, from: '', to: '' };
-export const initialList = {
-  source: 'all', sort: 'pinned', completed: false, query: '', period: '', sphere: '', project: '', label: '',
-  priority: '', length: '', reminder: '', repeating: false, checklist: false, deadline: false, flat: false, ...extraFilters,
-};
+import { accountSmartFilterDefaults, extraSmartFilters } from './accountSmartLists.ts';
+
+export const initialList = { ...accountSmartFilterDefaults, sort: 'pinned', query: '', flat: false };
 export type SmartList = typeof initialList;
 export type Preset = { name: string; filters: SmartList };
 export function isPresets(value: unknown): value is Preset[] {
   return Array.isArray(value) && value.length <= 20 && value.every(p =>
     typeof p?.name === 'string' && p.name.trim().length && p.name.length <= 32 &&
     Object.entries(initialList).every(([key, v]) =>
-      (Object.hasOwn(extraFilters, key) && p.filters?.[key] === undefined) ||
+      (Object.hasOwn(extraSmartFilters, key) && p.filters?.[key] === undefined) ||
       (typeof p.filters?.[key] === typeof v && (typeof v !== 'string' || p.filters[key].length <= 256))));
 }
 

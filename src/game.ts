@@ -331,6 +331,8 @@ export type MonthReflection = {
 };
 export type GameState = {
   planningSettings?: import('./planningData.ts').PlanningSettings;
+  /** Только явно сохранённые в аккаунте умные списки; настройки текущего просмотра локальны. */
+  accountSmartListsV1?: import('./accountSmartLists.ts').AccountSmartList[];
   /** Текущая сессия таймера фокуса (ТЗ «Этап 4.1»). Одно поле — одна активная сессия на игрока. См. focusSessions.ts. */
   focusSession?: import('./planningData.ts').ActiveFocusSession;
   /** Мастер недельного обзора (ТЗ «Этап 3», раздел 5): сохранённые итоги по неделям, ключ — понедельник 'YYYY-MM-DD'. */

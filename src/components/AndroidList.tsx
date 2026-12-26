@@ -48,9 +48,11 @@ export default function AndroidList({p,search}:{p:TaskProps; search:boolean}) {
     return parseDay(day).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:day.slice(0,4)!==today.slice(0,4)?'numeric':undefined});
   }
   if(advanced) return <><button className="mt-secondary" onClick={()=>setAdvanced(false)}>‹ К списку</button>
-    <GoalTaskList {...p} quests={filter==='completed'?quests.filter(q=>q.done):quests}
+    {(filter==='overdue'||filter==='completed') && <button className="mt-link" onClick={()=>change('all')}>
+      {filter==='overdue'?'Просрочено':'Выполнено'} · Сбросить ×</button>}
+    <GoalTaskList key={filter} {...p} quests={filter==='completed'||filter==='overdue'?quests.filter(q=>matchesTaskStatus(q,filter,today)):quests}
       initialOptions={{...options,project:filter==='loose'?'-':'',
-        period:filter==='today'||filter==='week'?filter:filter==='overdue'?'late':filter==='undated'?'none':''}}
+        period:filter==='today'||filter==='week'?filter:filter==='undated'?'none':''}}
       statusFilter={filter==='completed'?'completed':undefined}/></>;
   return <section className="gtl-smart mt-list" aria-label="Список задач">
     <div className="mt-search mt-flex">

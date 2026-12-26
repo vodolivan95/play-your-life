@@ -31,6 +31,8 @@ try {
     }));
     game.quests.push({id:'extra',name:'Урок',sphere:'english',xp:5,difficulty:'Simple',done:false,estimateMinutes:30,priority:'high'});
     game.quests[1].notes='Разбор графиков';
+    // Прошлая плановая дата не отменяет явно заданный будущий дедлайн.
+    game.quests[3].deadlineAt='2026-12-26';
     await page.addInitScript(({game,width})=>{
       localStorage.setItem('play-your-life-v1',JSON.stringify(game));
       localStorage.setItem('pyl-task-view:local','"calendar"');
@@ -258,6 +260,15 @@ try {
       assert.equal(await query.inputValue(),'Тренировка');
       await query.fill('');
       await mobile.locator('.gtl-row').filter({hasText:'Подготовить отчёт'}).first().waitFor({state:'attached'});
+      await button(mobile,'‹ К списку').tap();
+      await mobile.getByLabel('Найти задачу',{exact:true}).fill('');
+      await mobile.locator('.mt-chips button').filter({hasText:'Просрочено'}).tap();
+      assert.equal(await mobile.locator('.mt-entry').filter({hasText:'Бассейн'}).count(),0);
+      await button(mobile,'Фильтры').tap();
+      await mobile.locator('.gtl-row').filter({hasText:'Чтение'}).first().waitFor({state:'attached'});
+      assert.equal(await mobile.locator('.gtl-row').filter({hasText:'Бассейн'}).count(),0);
+      await button(mobile,'Просрочено · Сбросить ×').tap();
+      await mobile.locator('.gtl-row').filter({hasText:'Бассейн'}).first().waitFor({state:'attached'});
       await button(mobile,'‹ К списку').tap();
     }
     for (const [index,target,name] of [[0,'.mt-budget','plan'],[2,'.mt-note','inbox'],[4,'.life-planner','life'],[5,'.mt-summary','stats'],[1,'.mt-quick','today']]) {

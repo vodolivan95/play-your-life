@@ -40,3 +40,7 @@
   .gtl-smart .quick-task-actions label { display:grid; min-width:0; max-width:100% }
   .gtl-smart .quick-task-actions input { max-width:100%; min-width:0 }
 }
+
+.smart-save { display:grid; gap:8px }
+.smart-query-choice { display:flex; align-items:center; gap:8px }
+.smart-query-choice input { min-height:0 }

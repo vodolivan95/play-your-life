@@ -11,7 +11,7 @@ const device = window as Window & {
   receiveTaskAlertSnapshot?: (state: GameState) => void;
 };
 
-function Receiver() {
+export function Receiver() {
   const [state, setState] = useState(device.notificationSeed);
   const [confirmed, setConfirmed] = useState(device.notificationConfirmed);
   useEffect(() => {

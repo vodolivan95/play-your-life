@@ -1242,7 +1242,14 @@ function TaskWindowContent({
                       </button>
                     </form>
                   ))}
-                <small className="twin-checklist-hint">Все пункты выполнены — задача завершена. Пункты не создают отдельных задач.{draftMode && " Отмечать пункты можно после сохранения."}</small>
+                <small className="twin-checklist-hint">{
+                  draftMode ? "Отмечать пункты можно после сохранения."
+                    : !task.done && task.subtasks?.length && task.subtasks.every(item => item.done)
+                      ? onComplete
+                        ? "Все пункты отмечены. Нажми «Выполнить», чтобы завершить задачу."
+                        : "Все пункты отмечены, задача ещё не завершена."
+                      : "Пункты не создают отдельных задач."
+                }</small>
               </section>
               <section className="twin-card twin-mobile-planning" style={inAndroidApp ? { display: tab === "Планирование" ? "block" : "none" } : undefined}>
                 <h3>

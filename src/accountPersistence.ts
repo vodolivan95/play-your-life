@@ -145,6 +145,19 @@ export class AccountSave {
   get pendingRecords() {
     return this.pending && this.base && this.snapshot.state ? pendingAccountRecords(this.snapshot.state, this.base) : [];
   }
+  /** Другие активные локальные ветки: только для явной выгрузки на устройстве. */
+  get alternateDraftBackups() {
+    const current = this.snapshot.state;
+    if (this.snapshot.status !== 'conflict' || !current) return [];
+    const seen = new Set([canonical(current)]);
+    return this.copies.flatMap(({ draft }) => {
+      const content = canonical(draft.state);
+      if (seen.has(content)) return [];
+      seen.add(content);
+      const { state, revision, savedAt } = draft;
+      return [{ state, revision, savedAt }];
+    });
+  }
   subscribe(listener: (snapshot: SaveSnapshot) => void) {
     this.listeners.add(listener);
     return () => {
@@ -449,6 +462,9 @@ export class AccountSave {
     this.copies = this.indexedDraft ? await this.restoreIndexedDrafts(localDrafts) : localDrafts;
     if (!this.active) return;
     const recovered = this.copies[0]?.draft ?? null;
+    const recoveredContent = recovered && this.copies.length > 1 ? canonical(recovered.state) : null;
+    const otherContents = recoveredContent === null ? [] : this.copies.slice(1)
+      .map(copy => canonical(copy.draft.state)).filter(content => content !== recoveredContent);
     if (this.snapshot.status === 'error')
       this.emit({ status: 'loading', message: 'Проверяем сохранение в облаке…' });
     this.clock = Math.max(this.clock, recovered?.savedAt ?? 0, cache?.savedAt ?? 0);
@@ -457,10 +473,9 @@ export class AccountSave {
     try {
       let remote = await this.driver.load(!create);
       if (!this.active) return;
-      const recoveredContent = recovered && this.copies.length > 1 ? canonical(recovered.state) : null;
-      if (recovered && recoveredContent !== null &&
-        (!remote || canonical(remote.state) !== recoveredContent) &&
-        this.copies.slice(1).some(copy => canonical(copy.draft.state) !== recoveredContent)) {
+      const remoteContent = otherContents.length && remote ? canonical(remote.state) : null;
+      if (recovered && recoveredContent !== remoteContent &&
+        otherContents.some(content => content !== remoteContent)) {
         if (remote) this.cache(remote);
         this.emit({
           state: recovered.state,
@@ -539,6 +554,18 @@ export class AccountSave {
       await this.flush();
     } catch (error) {
       if (!this.active) return;
+      if (recovered && otherContents.length) {
+        this.dirty = false;
+        this.revision = recovered.revision;
+        this.emit({
+          state: recovered.state,
+          status: 'conflict',
+          remote: null,
+          localSaved: true,
+          message: 'Найдено несколько разных черновиков, облако недоступно. После подключения нажмите «Повторить загрузку».',
+        });
+        return;
+      }
       const local = recovered ?? cache;
       if (local) {
         this.revision = local.revision;

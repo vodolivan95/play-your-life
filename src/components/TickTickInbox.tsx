@@ -11,7 +11,8 @@ import type { IncomingChoice, IncomingFilter, IncomingScope, IncomingTask } from
 
 const pageSize = 20;
 
-export function IncomingTaskEditor({ item, state, onChange, scope, onClose, onAccept }: {
+export function IncomingTaskEditor({ initialStage, item, state, onChange, scope, onClose, onAccept }: {
+  initialStage?: string;
   item: IncomingTask;
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
@@ -21,7 +22,7 @@ export function IncomingTaskEditor({ item, state, onChange, scope, onClose, onAc
 }) {
   const sphere = scope?.sphereId ?? item.sphere;
   const goal = goalsForSphere(state, sphere).find(g => g.id === (scope?.goalId ?? item.goalId));
-  const stage = openStages(goal).find(s => s.id === scope?.stageId);
+  const stage = openStages(goal).find(s => s.id === (scope?.stageId??initialStage));
   return <TaskCreationForm state={state} onGlobalChange={onChange} scopeSphere={scope?.sphereId}
       initial={{ ...remoteFields(item.remote), name: item.remote.title.slice(0, 100), sphere, difficulty: 'Medium', goalId: goal?.id, stageId: stage?.id, tickTickSharedAt: new Date().toISOString() }}
       taskLabels={state.taskLabels ?? []} submitLabel="Принять в игру" onClose={onClose} onSave={async (task, labels) => {
@@ -29,8 +30,8 @@ export function IncomingTaskEditor({ item, state, onChange, scope, onClose, onAc
       }} />;
 }
 
-function Row({ item, state, onChange, busy, listName, scope, candidates, onAccept, onDismiss, onDelete }: {
-  item: IncomingTask; state: GameState; onChange: Dispatch<SetStateAction<GameState>>; busy: boolean;
+function Row({ compact, item, state, onChange, busy, listName, scope, candidates, onAccept, onDismiss, onDelete }: {
+  compact?:boolean; item: IncomingTask; state: GameState; onChange: Dispatch<SetStateAction<GameState>>; busy: boolean;
   listName: string; scope?: IncomingScope;
   candidates: Quest[];
   onAccept: (choice: IncomingChoice) => Promise<string>; onDismiss: () => Promise<void>; onDelete: () => Promise<void>;
@@ -38,6 +39,13 @@ function Row({ item, state, onChange, busy, listName, scope, candidates, onAccep
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState('');
+  const [expanded,expand]=useState(false);
+  const [sphere,setSphere]=useState(item.sphereAssigned===false?'':item.sphere);
+  const [goalId,setGoal]=useState(item.goalId??'');
+  const [stageId,setStage]=useState('');
+  const goals=compact && expanded ? goalsForSphere(state,sphere) : [];
+  const goal=goals.find(g=>g.id===goalId);
+  const stages=openStages(goal);
   async function run(action: () => Promise<unknown>) {
     try { setError(''); await action(); } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось выполнить действие.'); }
   }
@@ -49,7 +57,17 @@ function Row({ item, state, onChange, busy, listName, scope, candidates, onAccep
         {item.goalId && <span className="ticktick-pill">{state.goals.find(g => g.id === item.goalId)?.name}</span>}
         <span className="ticktick-pill">{formatIncomingDate(item.remote.dueDate) || 'Без срока'}</span></div>
     </div>
-    {candidates.length > 0 && <div className="quick-task-actions">
+    {compact && expanded && <div className="mt-assign">
+      <label>Сфера<select value={sphere} onChange={e=>{setSphere(e.target.value);setGoal('');setStage('');}}>
+        <option value="">Выбери сферу</option>{spheres.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <label>Проект<select disabled={!sphere} value={goal?.id??''} onChange={e=>{setGoal(e.target.value);setStage('');}}>
+        <option value="">Без проекта</option>{goals.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+      <label>Этап<select disabled={!goal} value={stageId} onChange={e=>setStage(e.target.value)}>
+        <option value="">Без этапа</option>{stages.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <button className="mt-primary" disabled={busy || !sphere || (!!goalId && !goal) || (!!stageId && !stages.some(s=>s.id===stageId))}
+        onClick={()=>void run(()=>onAccept({sphere,goalId,stageId:stageId||undefined}))}>✓ Принять в игру</button>
+    </div>}
+    {candidates.length > 0 && (!compact || expanded || item.possibleDuplicate) && <div className="quick-task-actions">
       <label>Возможный дубль <select value={selected} onChange={event => setSelected(event.target.value)}>
         <option value="">Выбрать задачу из игры</option>
         {candidates.map(task => <option key={task.id} value={task.id}>{task.name} · {state.goals.find(goal => goal.id === task.goalId)?.name ?? 'Без проекта'} · {task.dueAt?.slice(0, 10) ?? 'Без даты'}</option>)}
@@ -60,17 +78,18 @@ function Row({ item, state, onChange, busy, listName, scope, candidates, onAccep
       }}>Связать с существующей</button>
     </div>}
     <div className="ticktick-inbox-actions">
-      <button className="ticktick-sort-button" disabled={busy} onClick={() => setOpen(true)}>Разобрать</button>
+      {compact && <button className="ticktick-sort-button" disabled={busy} aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?'Свернуть':'Разобрать'}</button>}
+      {(!compact || expanded) && <button className="ticktick-sort-button" disabled={busy} onClick={() => setOpen(true)}>{compact?'Все поля':'Разобрать'}</button>}
       <button className="text-button" disabled={busy} onClick={() => void run(onDismiss)}>Пропустить</button>
-      <button className="text-button danger" disabled={busy} onClick={() => {
+      {(!compact || expanded) && <button className="text-button danger" disabled={busy} onClick={() => {
         if (window.confirm(`Удалить задачу «${item.remote.title}»? Она пропадёт и из TickTick.`)) void run(onDelete);
-      }}>Удалить</button>
+      }}>Удалить</button>}
     </div>
-    {open && <IncomingTaskEditor item={item} state={state} onChange={onChange} scope={scope} onClose={() => setOpen(false)} onAccept={onAccept} />}
+    {open && <IncomingTaskEditor item={compact?{...item,sphere:sphere||item.sphere,goalId:goal?.id}:item} initialStage={compact?stageId:undefined} state={state} onChange={onChange} scope={scope} onClose={() => setOpen(false)} onAccept={onAccept} />}
     {error && <p className="transfer-message" role="alert">{error}</p>}
   </li>;
 }
-export default function TickTickInbox({ state, onChange, scope }: { state: GameState; onChange: Dispatch<SetStateAction<GameState>>; scope?: IncomingScope }) {
+export default function TickTickInbox({ state, onChange, scope, compact }: { compact?:boolean; state: GameState; onChange: Dispatch<SetStateAction<GameState>>; scope?: IncomingScope }) {
   const manager = useContext(TickTickContext);
   const [shown, setShown] = useState(pageSize);
   const [filter, setFilter] = useState<IncomingFilter>('all');
@@ -104,6 +123,7 @@ export default function TickTickInbox({ state, onChange, scope }: { state: GameS
       </div>
       <button className="ticktick-refresh" disabled={manager.busy || manager.offline} onClick={() => void manager.refreshAll()}>{manager.inboxBusy ? 'Проверяем…' : 'Обновить'}</button>
     </div>
+    {compact && (manager.offline || manager.dirty) && <p role="status">{manager.offline?'Нет подключения':'Дождись сохранения изменений'}</p>}
     {!scope && <button className="secondary-button" disabled={manager.busy || manager.offline || manager.dirty}
       onClick={() => void manager.recover()}>Загрузить открытые и завершённые с 1 октября 2026</button>}
     {!scope && manager.recoveryReport && <p role="status">{manager.recoveryReport}</p>}
@@ -111,7 +131,7 @@ export default function TickTickInbox({ state, onChange, scope }: { state: GameS
     {!mapped && <p className="empty">Сопоставь эту сферу со списком в настройках TickTick ниже и сохрани настройки.</p>}
     {mapped && !items.length && !manager.inboxError && <p className="empty">{manager.inboxBusy ? 'Загружаем входящие…' : filter !== 'all' ? 'По этому фильтру задач нет.' : scope ? 'Новых задач в списке этой сферы нет.' : 'Новых задач в сопоставленных списках нет.'}</p>}
       {items.length > 0 && <ul className="ticktick-inbox-list">
-      {visibleItems.map((item) => <Row key={`${scope?.sphereId ?? ''}:${scope?.goalId ?? ''}:${scope?.stageId ?? ''}:${item.remote.id}`} item={item} state={state} onChange={onChange} busy={manager.busy} scope={scope}
+      {visibleItems.map((item) => <Row compact={compact} key={`${scope?.sphereId ?? ''}:${scope?.goalId ?? ''}:${scope?.stageId ?? ''}:${item.remote.id}`} item={item} state={state} onChange={onChange} busy={manager.busy || !!(compact && (manager.offline || manager.dirty))} scope={scope}
         candidates={state.quests.filter(task => canLinkIncomingTask(task, connection, item))}
         listName={names.get(item.projectId) ?? 'без названия'}
         onAccept={async (choice) => { const message = await manager.acceptIncoming(item.remote.id, choice); setNotice(message); return message; }}

@@ -12,14 +12,19 @@ function stamp(value: string) {
   return day.split('-').reverse().join('.') + (time ? ' в ' + time : '');
 }
 
-export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onClose }: {
+export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onClose, spoken, defaultDay }: {
+  spoken?: string;
+  defaultDay?: string;
   ownerId: string;
   labels?: TaskLabel[];
   onSave: (task: QuickInput, again: boolean) => void;
   onAdvanced: (task: QuickInput, clear: () => void) => void;
   onClose: () => void;
 }) {
-  const [name, setName] = useDeviceSetting(`pyl-quick-task:${ownerId}`, '', isDraftName);
+  const [savedName, saveName] = useDeviceSetting(`pyl-quick-task:${ownerId}`, '', isDraftName);
+  const [voice, setVoice] = useState(spoken);
+  const name = voice ? [savedName, voice].filter(Boolean).join(' ').slice(0,100) : savedName;
+  function setName(next:string) { setVoice(undefined); saveName(next); }
   const [steps, setSteps] = useDeviceSetting('pyl-quick-steps:' + ownerId, '', (v): v is string => typeof v === 'string' && v.length <= 4000);
   const items = steps.split(/\r?\n/).map(s => s.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, '')).filter(Boolean);
   const invalid = items.length > 30 || items.some(s => s.length > 100);
@@ -28,7 +33,8 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
   const [now, setNow] = useState(() => new Date());
   const parsed = parseQuickTask(name, now, labels);
   const detected = parsed.name !== name.trim();
-  const task = literal ? { name: name.trim() } : parsed;
+  const value = literal ? { name: name.trim() } : parsed;
+  const task = defaultDay && !value.dueAt && !value.startsAt ? {...value, dueAt: defaultDay} : value;
   const advance = task.details?.reminders?.[0];
   const preview = [
     task.dueAt && (task.startsAt ? stamp(task.startsAt) + ' – ' +

@@ -35,9 +35,10 @@ import "./TasksAside.css";
 import MyTasksHeader from "./MyTasksHeader";
 import "./MyTasksHeader.css";
 
+const AndroidTasks = import.meta.env.VITE_ANDROID_APP === 'true' ? lazy(() => import('./AndroidTasks')) : null;
 const PlanningWorkspace = lazy(() => import("./PlanningWorkspace"));
 
-export type TaskView = "workspace" | "today" | "inbox" | "list" | "calendar" | "plan";
+export type TaskView = "workspace" | "today" | "inbox" | "list" | "calendar" | "plan" | "stats";
 const modes: [TaskView, string][] = [
   ["workspace", "Мой план"],
   ["today", "Задачи на сегодня"],
@@ -221,6 +222,18 @@ export default function QuestBoard({
   const standalone = inAndroidApp && mode === "calendar";
   return (
     <div className="pyl-quest-board">
+      {AndroidTasks && mode !== 'calendar' ? (
+        <Suspense fallback={<p role="status">Загрузка задач…</p>}>
+          <AndroidTasks key={ownerId} {...{state, ownerId, quests, today, onChange, onCreate, onQuickTask,
+            notify, pendingTaskIds, planContent, mode, onMode, connected}} onOpen={setOpenTask}
+            toggle={q => {
+              if (q.done) apply(s => reopenQuest(s, q.id), 'Отметка снята. Награда сохранена.');
+              else if ((q.targetValue ?? 1) > 1) startProgress(q);
+              else finish(q, 1);
+            }}
+          />
+        </Suspense>
+      ) : <>
       {!standalone && <header className="pyl-tasks-head">
         {mode !== "calendar" && <details className="my-tasks-legacy-modes" open><summary>Список · режимы</summary><nav className="pyl-quest-modes" aria-label="Раздел">
           {[
@@ -358,6 +371,7 @@ export default function QuestBoard({
       </div>
       {mode !== "workspace" && !standalone && <TasksAside state={state} quests={quests} today={today} />}
       </div>
+      </>}
       </>}
       {form && (
         <QuestWizard state={state}

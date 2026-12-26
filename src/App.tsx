@@ -135,7 +135,7 @@ function Progress({
 }
 
 type ScrollTarget = { page: string; top: number };
-const taskViews: readonly TaskView[] = ['workspace', 'today', 'inbox', 'list', 'calendar', 'plan'];
+const taskViews: readonly TaskView[] = ['workspace', 'today', 'inbox', 'list', 'calendar', 'plan', ...(inAndroidApp ? ['stats' as const] : [])];
 const isTaskView = (value: unknown): value is TaskView => typeof value === 'string' && taskViews.some(view => view === value);
 const isResumePage = (page: string) => isOurPage(page) || navigation.some(item => item.id === page && !item.ownerOnly);
 const isScrollPositions = (value: unknown): value is Record<string, number> =>

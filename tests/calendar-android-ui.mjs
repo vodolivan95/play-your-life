@@ -247,6 +247,26 @@ try {
     await button(page.locator('.pyl-celebration'),'Продолжить →').tap();
     await nav.getByRole('button',{name:/^Мои задачи/}).tap();
     await page.locator('.gtl-smart').waitFor();
+    const mobile=page.locator('.mt-root');
+    const tabs=mobile.locator('.mt-tabs button');
+    assert.equal(await tabs.count(),6);
+    await snap('tasks-list');
+    for (const [index,target,name] of [[0,'.mt-budget','plan'],[2,'.mt-note','inbox'],[4,'.life-planner','life'],[5,'.mt-summary','stats'],[1,'.mt-quick','today']]) {
+      await tabs.nth(index).tap();
+      await mobile.locator(target).first().waitFor();
+      assert.equal(await tabs.nth(index).getAttribute('aria-pressed'),'true');
+      assert.ok(await tabs.evaluateAll(items=>items.every(el=>el.clientWidth+1>=el.scrollWidth)),name+' tabs '+width);
+      await snap('tasks-'+name);
+    }
+    await button(mobile,'Календарь').tap();
+    await mobile.locator('.mt-viewport').waitFor();
+    assert.ok(await mobile.locator('.mt-event').count()>0);
+    await snap('tasks-timeline');
+    await tabs.nth(3).tap();
+    await tabs.nth(1).tap();
+    await mobile.locator('.mt-viewport').waitFor();
+    await button(mobile,'Лента').tap();
+    await tabs.nth(3).tap();
     assert.equal(await button(page.locator('.pyl-quest-modes'),'Календарь').count(),0);
     await button(nav,'Ещё').tap();
     await button(page.locator('.pyl-more-grid'),'Привычки').tap();

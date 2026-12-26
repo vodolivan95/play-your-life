@@ -42,6 +42,8 @@ public final class MainActivity extends Activity {
     private static final int NOTIFICATION_PERMISSION = 2;
     private static final int PICK_MATERIAL = 3;
     private static final int SAVE_MATERIAL = 4;
+    private static final int TASK_DICTATION = 5;
+    private String dictationToken;
     private ValueCallback<Uri[]> pendingFile;
     private ByteArrayOutputStream material;
     private String materialName;
@@ -276,6 +278,17 @@ public final class MainActivity extends Activity {
         try {
             JSONObject message = new JSONObject(data);
             switch (message.optString("type")) {
+                case "task-dictation" -> {
+                    if (dictationToken != null) return;
+                    dictationToken = clip(message.getString("token"), 64);
+                    Intent speech = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Название задачи");
+                    try { startActivityForResult(speech, TASK_DICTATION); }
+                    catch (ActivityNotFoundException | SecurityException error) { finishDictation("", true); }
+                }
                 case "share-accepted" -> pendingShare = null;
                 case "request-permission" -> {
                     if (Build.VERSION.SDK_INT >= 33 && !ReminderReceiver.permitted(this))
@@ -375,8 +388,22 @@ public final class MainActivity extends Activity {
         if (code == NOTIFICATION_PERMISSION) deliverPermission(false);
     }
 
+    private void finishDictation(String text, boolean unavailable) {
+        if (dictationToken == null) return;
+        String token = dictationToken;
+        dictationToken = null;
+        if (nativePort != null) nativePort.postMessage(new WebMessage("{\"type\":\"task-dictation\",\"token\":"
+            + JSONObject.quote(token) + ",\"text\":" + JSONObject.quote(text) + ",\"unavailable\":" + unavailable + "}"));
+    }
+
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == TASK_DICTATION) {
+            var results = result == RESULT_OK && data != null
+                ? data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS) : null;
+            finishDictation(results == null || results.isEmpty() ? "" : results.get(0), false);
+            return;
+        }
         if (code == PICK_MATERIAL) { finishPicker(result == RESULT_OK ? data : null); return; }
         if (code == SAVE_MATERIAL) { saveMaterial(result == RESULT_OK && data != null ? data.getData() : null); return; }
         if (code != EXPORT_DOCUMENT) return;

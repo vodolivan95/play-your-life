@@ -1,4 +1,5 @@
 import type { GameState } from './game.ts';
+import type { ConflictPreviewInput, TaskConflictPlan } from './accountTaskConflictPlan.ts';
 import { browserAccountDraftStore } from './accountDraftStore.ts';
 import type { AccountDraftStore } from './accountDraftStore.ts';
 import { restoreBackup } from './backup.ts';
@@ -106,6 +107,7 @@ export class AccountSave {
   private revision = 0;
   /** Версия, подтверждённая облаком последней — опорная точка для автослияния при конфликте. */
   private base: GameState | null = null;
+  private confirmedBaseRevision: number | null = null;
   /** Отпечатки версий, про которые известно, что их записали мы (или они были в облаке до наших правок). */
   private sent: number[] = [];
   private dirty = false;
@@ -315,6 +317,7 @@ export class AccountSave {
   private adopt(row: SaveRow) {
     this.revision = row.revision;
     this.base = row.state;
+    this.confirmedBaseRevision = row.revision;
     this.cache(row);
     this.remember(row.state);
   }
@@ -468,6 +471,20 @@ export class AccountSave {
     const sending = this.dirty || !!this.inFlight;
     await this.flush();
     if (sending && this.current.status === 'saved') await this.refresh();
+  }
+
+  /** Opt-in preview only: caller supplies a planner; cannot start a send. */
+  async previewTaskConflict(plan: (input: ConflictPreviewInput) => TaskConflictPlan) {
+    const { state: local, localSaved } = this.snapshot;
+    const base = this.base, revision = this.revision, edit = this.edit;
+    if (!this.active || !local || !base || !localSaved || !this.dirty || this.inFlight ||
+        this.confirmedBaseRevision !== revision || this.deferredBoot || this.copies.length > 1) return null;
+    let cloud: SaveRow | null;
+    try { cloud = await this.driver.load(true); } catch { return null; }
+    if (!cloud || !this.active || this.edit !== edit || this.snapshot.state !== local ||
+        this.revision !== revision || this.base !== base || !this.snapshot.localSaved ||
+        !this.dirty || this.inFlight || this.deferredBoot) return null;
+    return plan(structuredClone({ base: { state: base, revision }, local, cloud }));
   }
 
   private isAncestor(copy: DraftCopy, recovered: Draft) {
@@ -906,6 +923,7 @@ export class AccountSave {
     // следующем конфликте, хотя игрок уже явно отказался от этой версии). Опорная
     // точка — само сохраняемое сейчас состояние устройства.
     this.base = state;
+    this.confirmedBaseRevision = null;
     this.dirty = true;
     this.emit({
       state,

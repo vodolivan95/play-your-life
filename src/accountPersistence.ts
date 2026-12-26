@@ -4,7 +4,7 @@ import type { AccountDraftStore } from './accountDraftStore.ts';
 import { restoreBackup } from './backup.ts';
 import { repairTickTickHistoryDraft } from './ticktickHistoryDraft.ts';
 import { saveError } from './saveError.ts';
-import { fingerprint } from './stateFingerprint.ts';
+import { canonical, fingerprint } from './stateFingerprint.ts';
 import { mergeStates } from './stateMerge.ts';
 import { validateState } from './stateValidation.ts';
 import { pendingAccountRecords, resolveAccountFields, withPendingRecord } from './accountDiff.ts';
@@ -368,15 +368,11 @@ export class AccountSave {
     const ownLocal = this.readLocalDraftRaw(this.draftKey);
     const [newest, ...older] = this.copies;
     this.copies = [];
-    const savedMarks = saved ? marks(saved) : [];
-    const isConfirmed = (raw: string | null | undefined) => {
-      const draft = this.decode(raw ?? null);
-      return !!draft && savedMarks.includes(fingerprint(draft.state));
-    };
+    const savedContent = saved ? canonical(saved) : null;
     const failed: DraftCopy[] = [];
     const actions: Array<() => Promise<void>> = [];
     for (const copy of older) {
-      const same = savedMarks.includes(fingerprint(copy.draft.state));
+      const same = savedContent === canonical(copy.draft.state);
       if (copy.indexed) {
         if (!indexed) continue;
         actions.push(async () => {
@@ -403,16 +399,20 @@ export class AccountSave {
         });
       }
     }
-    const finishLocal = (keepNewest: boolean, keepOwnLocal: boolean) => {
-      if (!keepNewest && newest && !newest.indexed) this.removeLocalDraft(newest.key, newest.raw);
-      if (!keepOwnLocal && ownLocal !== null) this.removeLocalDraft(this.draftKey, ownLocal);
+    const keepUnretired = () => {
+      if (!failed.length) return false;
+      // Без долговечного карантина не оставляем старую ветку единственной
+      // активной. Сохраняем обе исходные копии до явного восстановления.
+      for (const copy of [newest, ...failed])
+        if (copy && !this.copies.includes(copy)) this.copies.push(copy);
+      return true;
+    };
+    const finishLocal = () => {
+      if (newest && !newest.indexed) this.removeLocalDraft(newest.key, newest.raw);
+      if (ownLocal !== null) this.removeLocalDraft(this.draftKey, ownLocal);
     };
     if (!indexed) {
-      const keepNewest = failed.length > 0 && !!newest && isConfirmed(newest.raw);
-      const keepOwnLocal = failed.length > 0 && isConfirmed(ownLocal);
-      if (!keepNewest && !keepOwnLocal)
-        for (const copy of failed) this.removeLocalDraft(copy.key, copy.raw);
-      finishLocal(keepNewest, keepOwnLocal);
+      if (!keepUnretired()) finishLocal();
       return;
     }
     // Записи IndexedDB подтверждаются асинхронно. Новая правка может появиться
@@ -420,19 +420,11 @@ export class AccountSave {
     this.indexedDraftQueue = this.indexedDraftQueue.then(async () => {
       const ownIndexed = this.indexedDraftRaw;
       for (const action of actions) await action();
-      const keepNewest = failed.length > 0 && !!newest && isConfirmed(newest.raw);
-      const keepOwnLocal = failed.length > 0 && isConfirmed(ownLocal);
-      const keepOwnIndexed = failed.length > 0 && isConfirmed(ownIndexed);
-      if (!keepNewest && !keepOwnLocal && !keepOwnIndexed) {
-        for (const copy of failed) {
-          if (copy.indexed) await indexed.removeIfUnchanged(copy.key, copy.raw).catch(() => undefined);
-          else this.removeLocalDraft(copy.key, copy.raw);
-        }
-      }
-      finishLocal(keepNewest, keepOwnLocal);
-      if (!keepNewest && newest?.indexed)
+      if (keepUnretired()) return;
+      finishLocal();
+      if (newest?.indexed)
         await indexed.removeIfUnchanged(newest.key, newest.raw).catch(() => undefined);
-      if (!keepOwnIndexed && ownIndexed !== undefined) {
+      if (ownIndexed !== undefined) {
         await indexed.removeIfUnchanged(this.draftKey, ownIndexed).catch(() => undefined);
         if (this.indexedDraftRaw === ownIndexed) this.indexedDraftRaw = undefined;
       }
@@ -465,6 +457,19 @@ export class AccountSave {
     try {
       let remote = await this.driver.load(!create);
       if (!this.active) return;
+      const recoveredContent = recovered && this.copies.length > 1 ? canonical(recovered.state) : null;
+      if (recovered && recoveredContent !== null &&
+        (!remote || canonical(remote.state) !== recoveredContent) &&
+        this.copies.slice(1).some(copy => canonical(copy.draft.state) !== recoveredContent)) {
+        if (remote) this.cache(remote);
+        this.emit({
+          state: recovered.state,
+          status: 'conflict',
+          remote,
+          message: 'Найдено несколько разных черновиков. Автоматическая отправка остановлена. Сохраните копии перед выбором версии.',
+        });
+        return;
+      }
       if (!remote) {
         const initial = recovered?.state ?? cache?.state ?? create?.();
         if (!initial || (!create && !recovered)) {

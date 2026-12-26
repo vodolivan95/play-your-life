@@ -30,12 +30,13 @@ export function IncomingTaskEditor({ initialStage, item, state, onChange, scope,
       }} />;
 }
 
-function Row({ compact, item, state, onChange, busy, listName, scope, candidates, onAccept, onDismiss, onDelete }: {
+function Row({ compact: requestedCompact, item, state, onChange, busy, listName, scope, candidates, onAccept, onDismiss, onDelete }: {
   compact?:boolean; item: IncomingTask; state: GameState; onChange: Dispatch<SetStateAction<GameState>>; busy: boolean;
   listName: string; scope?: IncomingScope;
   candidates: Quest[];
   onAccept: (choice: IncomingChoice) => Promise<string>; onDismiss: () => Promise<void>; onDelete: () => Promise<void>;
 }) {
+  const compact = import.meta.env.VITE_ANDROID_APP === 'true' && requestedCompact;
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState('');
@@ -89,7 +90,8 @@ function Row({ compact, item, state, onChange, busy, listName, scope, candidates
     {error && <p className="transfer-message" role="alert">{error}</p>}
   </li>;
 }
-export default function TickTickInbox({ state, onChange, scope, compact }: { compact?:boolean; state: GameState; onChange: Dispatch<SetStateAction<GameState>>; scope?: IncomingScope }) {
+export default function TickTickInbox({ state, onChange, scope, compact: requestedCompact }: { compact?:boolean; state: GameState; onChange: Dispatch<SetStateAction<GameState>>; scope?: IncomingScope }) {
+  const compact = import.meta.env.VITE_ANDROID_APP === 'true' && requestedCompact;
   const manager = useContext(TickTickContext);
   const [shown, setShown] = useState(pageSize);
   const [filter, setFilter] = useState<IncomingFilter>('all');

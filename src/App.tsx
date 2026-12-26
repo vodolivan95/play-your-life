@@ -1167,6 +1167,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         {inboxSphereId && <TickTickInboxDialog state={state} onChange={setState} scope={{ sphereId: inboxSphereId }} onClose={() => setInboxSphereId(null)} />}
         {sphereTaskId && (
           <TaskWindow
+            ownerId={ownerId}
             taskId={sphereTaskId}
             revealDates={planTaskId === sphereTaskId}
             pendingSync={pendingTaskIds?.has(sphereTaskId)}

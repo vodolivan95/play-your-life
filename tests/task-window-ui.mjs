@@ -517,6 +517,44 @@ createRoot(document.getElementById('root')!).render(<Case/>);
   );
   await remoteContext.close();
   await Promise.all([rm(fixtureBase + ".html"), rm(fixtureBase + ".tsx")]);
+  const historyFixture = 'work/task-window/priority-history';
+  await writeFile(historyFixture + '.html',
+    '<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module" src="/work/task-window/priority-history.tsx"></script>');
+  await writeFile(historyFixture + '.tsx', `
+import React, {useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import TaskWindow from '../../src/components/TaskWindow';
+import {newAccountGame} from '../../src/accountGame';
+import {saveCustomQuest} from '../../src/personalQuests';
+const owner = new URLSearchParams(location.search).get('owner') || 'local';
+const original = saveCustomQuest(newAccountGame('Проверка'), { name: 'Пилот', sphere: 'sport', difficulty: 'Medium', rewardCoins: 20 }, owner);
+const task = {...original.quests[0], tickTickSync: false as const};
+function Case(){const [s,set]=useState({...original,quests:[task]});return <TaskWindow ownerId={owner} state={s} taskId={task.id} today="2026-11-11" onChange={set} onClose={()=>{}} notify={()=>{}}/>}
+createRoot(document.getElementById('root')!).render(<Case/>);
+`);
+  try {
+    const historyContext = await browser.newContext();
+    const priorityPage = await historyContext.newPage();
+    for (const owner of ['local', 'account-fixture']) {
+      await priorityPage.goto(`${origin}/${historyFixture}.html?owner=${owner}`);
+      const priority = priorityPage.getByLabel('Приоритет задачи');
+      await priority.selectOption('high');
+      await priorityPage.getByText('История на этом устройстве', {exact:true}).click();
+      await priorityPage.getByText(/Средний → Высокий/).waitFor();
+      const undo = priorityPage.getByRole('button', {name:'Отменить изменение приоритета'});
+      if (owner === 'local') {
+        await undo.click();
+        await priorityPage.getByText(/Высокий → Средний/).waitFor();
+        assert.equal(await priority.inputValue(), 'normal');
+      } else {
+        assert.equal(await undo.count(), 0);
+        await priorityPage.getByText(/Отмена в облачном аккаунте пока недоступна/).waitFor();
+      }
+    }
+    await historyContext.close();
+  } finally {
+    await Promise.all([rm(historyFixture + '.html'), rm(historyFixture + '.tsx')]);
+  }
 } finally {
   await browser.close();
   server?.kill();

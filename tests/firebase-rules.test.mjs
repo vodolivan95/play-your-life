@@ -759,3 +759,30 @@ test('оба участника получают одну отметку в ре
     unsubscribe?.();
   }
 });
+
+test('общая корзина: оба участника могут убрать и вернуть задачи друг друга', async () => {
+  const ownerId = 'trash-owner';
+  const guestId = 'trash-guest';
+  const outsiderId = 'trash-outsider';
+  const owner = env.authenticatedContext(ownerId).firestore();
+  const guest = env.authenticatedContext(guestId).firestore();
+  const outsider = env.authenticatedContext(outsiderId).firestore();
+  const spaceId = await createSharedSpace(owner, ownerId, 'Тест корзины', 'Владелец');
+  await acceptSharedInvite(guest, await createSharedInvite(owner, spaceId, ownerId), guestId, 'Участник');
+  for (const [author, authorId, partner, partnerId] of [[owner, ownerId, guest, guestId], [guest, guestId, owner, ownerId]]) {
+    const taskId = await createSharedTask(author, spaceId, authorId, 'Общая задача');
+    const path = ['sharedSpaces', spaceId, 'tasks', taskId];
+    const original = { id: taskId, ...(await getDoc(doc(partner, ...path))).data() };
+    await assertFails(updateSharedTask(outsider, spaceId, outsiderId, original, { archived: true }, 'Попытка убрать'));
+    await assertSucceeds(updateSharedTask(partner, spaceId, partnerId, original, { archived: true }, 'В корзину'));
+    const archived = { id: taskId, ...(await getDoc(doc(author, ...path))).data() };
+    assert.equal(archived.archived, true);
+    assert.equal(archived.updatedBy, partnerId);
+    await assertFails(deleteDoc(doc(partner, ...path)));
+    await assertSucceeds(updateSharedTask(author, spaceId, authorId, archived, { archived: false }, 'Восстановлено'));
+    const restored = (await getDoc(doc(partner, ...path))).data();
+    assert.equal(restored.archived, false);
+    assert.equal(restored.name, original.name);
+    assert.equal(restored.revision, original.revision + 2);
+  }
+});

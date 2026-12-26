@@ -47,6 +47,12 @@ export default function SharedTasksPanel({ database, userId, userName, savedId, 
     try { await action(); setMessage(success); } catch (error) { setMessage(error instanceof Error ? error.message : 'Не удалось выполнить действие.'); }
     finally { actionInFlight.current = false; setBusy(false); }
   }
+  const archived = tasks.filter(task => task.archived);
+  function toggleArchive(task: SharedTask) {
+    if (!space || space.memberIds.length !== 2) return;
+    const label = task.archived ? 'Задача восстановлена' : 'Задача перемещена в общую корзину';
+    void run(() => updateSharedTask(database, space.id, userId, task, { archived: !task.archived }, label), `${label}.`);
+  }
   function remember(id: string) { rememberSharedSpaceId(localStorage, userId, id); onLink(id); }
   return (
     <section className="panel shared-tasks-panel" aria-label="Совместные задачи">
@@ -78,8 +84,16 @@ export default function SharedTasksPanel({ database, userId, userName, savedId, 
         <div className="shared-task-list">{tasks.filter(task => !task.archived).map(task => <article className={task.done ? 'shared-task is-done' : 'shared-task'} key={task.id}>
           <label><input type="checkbox" checked={task.done} disabled={busy} onChange={() => void run(() => updateSharedTask(database, space.id, userId, task, { done: !task.done, completedAt: !task.done ? new Date().toISOString() : undefined }, task.done ? 'Снята отметка выполнения' : 'Задача выполнена'), 'Изменение синхронизировано.')} /><strong>{task.name}</strong></label>
           <small>Изменено участником · ревизия {task.revision}</small>
+          {space.memberIds.length === 2 && <button type="button" className="secondary-button" disabled={busy} aria-label={`В корзину: ${task.name}`} onClick={() => toggleArchive(task)}>В корзину</button>}
           <div className="shared-comment"><input aria-label={`Комментарий к ${task.name}`} placeholder="Комментарий" value={comment[task.id] ?? ''} onChange={event => setComment(current => ({ ...current, [task.id]: event.target.value }))} /><button type="button" disabled={busy || !comment[task.id]?.trim()} onClick={() => void run(async () => { await addSharedComment(database, space.id, task.id, userId, comment[task.id]); setComment(current => current[task.id] === comment[task.id] ? { ...current, [task.id]: '' } : current); }, 'Комментарий отправлен.')}>Добавить</button></div>
         </article>)}</div>
+        {space.memberIds.length === 2 && archived.length > 0 && <details className="shared-history">
+          <summary>Общая корзина ({archived.length})</summary>
+          {archived.map(task => <div className="shared-task" key={task.id}>
+            <strong>{task.name}</strong>
+            <button type="button" className="secondary-button" disabled={busy} aria-label={`Восстановить: ${task.name}`} onClick={() => toggleArchive(task)}>Восстановить</button>
+          </div>)}
+        </details>}
         {history.length > 0 && <details className="shared-history"><summary>Последние события общей сферы ({history.length})</summary>{history.map(item => <p key={item.id}>{item.summary} · ревизия {item.revision}</p>)}</details>}
       </>}
       {message && <p className="shared-message" role="status">{message}</p>}

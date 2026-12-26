@@ -107,6 +107,8 @@ export class AccountSave {
   private retryDelay = SAVE_RETRY_MIN_MS;
   private active = true;
   private inFlight: Promise<void> | null = null;
+  private readInFlight: Promise<void> | null = null;
+  private readQueued = false;
   private snapshot: SaveSnapshot = {
     state: null,
     status: 'loading',
@@ -476,19 +478,31 @@ export class AccountSave {
     );
     this.timer = setTimeout(() => void this.flush(), wait);
   }
-  async refresh() {
-    if (
-      !this.active ||
-      this.dirty ||
-      this.inFlight ||
-      this.snapshot.status === 'conflict' ||
-      !this.snapshot.state
-    )
-      return;
+  private canRefresh() {
+    return this.active && !this.dirty && !this.inFlight && this.snapshot.status !== 'conflict' && !!this.snapshot.state;
+  }
+  refresh(): Promise<void> {
+    if (!this.canRefresh()) return Promise.resolve();
+    if (this.readInFlight) {
+      this.readQueued = true;
+      return this.readInFlight;
+    }
+    const read = async () => {
+      do {
+        this.readQueued = false;
+        await this.readRemote();
+      } while (this.readQueued && this.canRefresh());
+    };
+    this.readInFlight = read().finally(() => { this.readInFlight = null; });
+    return this.readInFlight;
+  }
+  private async readRemote() {
+    const requestedRevision = this.revision;
     try {
       const row = await this.driver.load();
-      if (!this.active || this.dirty || this.inFlight) return;
+      if (!this.canRefresh()) return;
       if (!row) {
+        if (this.revision !== requestedRevision) return;
         this.emit({
           status: 'error',
           message:
@@ -497,6 +511,7 @@ export class AccountSave {
         return;
       }
       if (row.revision < this.revision) {
+        if (this.revision !== requestedRevision) return;
         this.emit({ status: 'error', message: 'В облаке более старая версия. Скачайте копию с устройства.' });
         return;
       }
@@ -509,7 +524,7 @@ export class AccountSave {
         });
       } else this.emit({ status: 'saved', message: SAVED_TEXT });
     } catch (error) {
-      if (this.active && !this.dirty && !this.inFlight)
+      if (this.canRefresh() && this.revision === requestedRevision)
         this.emit({ status: 'offline', message: saveError(error, false) });
     }
   }

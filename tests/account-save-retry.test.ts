@@ -148,3 +148,46 @@ test('уникальный старый черновик остаётся, ес�
   assert.match(storage.getItem(old) ?? '', /Уникальный черновик/);
   assert.equal(storage.getItem(recent), null);
 });
+
+test('несколько сигналов синхронизации не запускают чтения параллельно', async t => {
+  const row = { state: newAccountGame('Тест'), revision: 1 };
+  let release: ((value: typeof row) => void) | undefined;
+  let loads = 0;
+  const engine = new AccountSave('test-owner', {
+    load: async () => {
+      loads++;
+      return loads === 2 ? new Promise<typeof row>(resolve => { release = resolve; }) : row;
+    },
+    create: async () => row, save: async () => row,
+  }, localStorageStub(), 'read-test');
+  t.after(() => engine.dispose());
+  await engine.start();
+  const refresh = engine.refresh();
+  assert.equal(engine.refresh(), refresh);
+  assert.equal(engine.refresh(), refresh);
+  assert.equal(loads, 2);
+  release?.(row);
+  await refresh;
+  assert.equal(loads, 3);
+});
+
+test('устаревший ответ чтения не затирает уже подтверждённую запись', async t => {
+  const row = { state: newAccountGame('Тест'), revision: 1 };
+  let release: ((value: typeof row) => void) | undefined;
+  let loads = 0;
+  const engine = new AccountSave('test-owner', {
+    load: async () => ++loads === 2 ? new Promise<typeof row>(resolve => { release = resolve; }) : row,
+    create: async () => row,
+    save: async state => ({ state, revision: 2 }),
+  }, localStorageStub(), 'stale-read-test');
+  t.after(() => engine.dispose());
+  await engine.start();
+  const refresh = engine.refresh();
+  engine.change({ ...row.state, profile: { ...row.state.profile, name: 'Свежая версия' } });
+  await engine.flush();
+  assert.equal(engine.knownRevision, 2);
+  release?.(row);
+  await refresh;
+  assert.equal(engine.current.status, 'saved');
+  assert.equal(engine.current.state?.profile.name, 'Свежая версия');
+});

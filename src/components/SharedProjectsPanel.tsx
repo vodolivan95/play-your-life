@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import SharedProjectCard from './SharedProjectCard';
 import type { FormEvent } from 'react';
 import type { Firestore } from 'firebase/firestore';
 import type { SharedTask } from '../sharedTasks';
@@ -37,7 +38,7 @@ export default function SharedProjectsPanel({ database, spaceId, userId, tasks }
   const [selectedId, select] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const project = projects.find(item => item.id === selectedId) ?? projects[0];
+  const project = projects.find(item => item.id === selectedId);
   const active = tasks.filter(task => !task.archived);
 
   useEffect(() => {
@@ -62,14 +63,16 @@ export default function SharedProjectsPanel({ database, spaceId, userId, tasks }
     <NodeEditor label="Название нового общего проекта" busy={busy} save={name => run(async () => {
       select(await createSharedProjectNode(database, spaceId, userId, name));
     })} />
-    {project && <>
-      <label>Совместный проект <select value={project.id} onChange={event => select(event.target.value)}>
-        {projects.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-      </select></label>
-      <NodeEditor key={project.id + ':' + project.revision} node={project} label="Название проекта" busy={busy}
-        save={name => run(() => renameSharedProjectNode(database, spaceId, userId, project, name))} />
-      <ProjectStages key={project.id} {...{ database, spaceId, userId, project, relations, busy, run }} tasks={active} />
-    </>}
+    <div className="gl-list shared-project-cards">{projects.map(row => {
+      const inProject = new Set(relations.filter(relation => relation.projectId === row.id).map(relation => relation.taskId));
+      const projectTasks = active.filter(task => inProject.has(task.id));
+      return <SharedProjectCard key={row.id} name={row.name} done={projectTasks.filter(task => task.done).length} total={projectTasks.length}
+        kind="editable" open={project?.id === row.id} onOpen={() => select(project?.id === row.id ? '' : row.id)}>
+        <NodeEditor key={row.id + ':' + row.revision} node={row} label="Название проекта" busy={busy}
+          save={name => run(() => renameSharedProjectNode(database, spaceId, userId, row, name))} />
+        <ProjectStages {...{ database, spaceId, userId, relations, busy, run }} project={row} tasks={active} />
+      </SharedProjectCard>;
+    })}</div>
     <Alert message={message} />
   </details>;
 }
@@ -91,22 +94,34 @@ function ProjectStages({ database, spaceId, userId, tasks, project, relations, b
   const unassigned = tasks.filter(task => !assignment.has(task.id));
   const move = (id: string, stage: string | null) =>
     run(() => placeSharedTask(database, spaceId, userId, id, { projectId: project.id, stageId: stage }));
-  return <div>
+  return <div className="gw-workspace">
     <h3>Этапы и задачи проекта</h3>
     <NodeEditor label="Название нового этапа" busy={busy}
       save={name => run(() => createSharedProjectNode(database, spaceId, userId, name, project.id))} />
-    {stages.map(stage => <NodeEditor key={stage.id + ':' + stage.revision} label={'Название этапа «' + stage.name + '»'}
-      node={stage} busy={busy} save={name => run(() => renameSharedProjectNode(database, spaceId, userId, stage, name, project.id))} />)}
-    {assigned.length ? <ul>{assigned.map(task => <li key={task.id}>
-      <span>{task.done ? '✓ ' : ''}{task.name}</span>{' '}
-      <label>Этап <select aria-label={'Этап задачи «' + task.name + '»'} value={assignment.get(task.id)?.stageId ?? ''} disabled={busy}
-        onChange={event => void move(task.id, event.target.value || null)}>
-        <option value="">Без этапа</option>
-        {stages.map(stage => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
-      </select></label>{' '}
-      <button type="button" className="text-button" disabled={busy}
-        onClick={() => void run(() => placeSharedTask(database, spaceId, userId, task.id, null))}>Убрать из проекта</button>
-    </li>)}</ul> : <p>Задач в этом проекте пока нет.</p>}
+    <div className="gw-roadmap">{[...stages, null].map((stage, index) => {
+      const rows = assigned.filter(task => (assignment.get(task.id)?.stageId ?? null) === (stage?.id ?? null));
+      if (!stage && !rows.length) return null;
+      return <section key={stage?.id ?? 'unassigned'} className="gw-roadmap-stage">
+        <span className="gw-stage-marker" aria-hidden="true">{stage ? index + 1 : '·'}</span>
+        <div className="gw-stage-row">{stage
+          ? <NodeEditor key={stage.revision} label={'Название этапа «' + stage.name + '»'} node={stage} busy={busy}
+            save={name => run(() => renameSharedProjectNode(database, spaceId, userId, stage, name, project.id))} />
+          : <strong className="gw-stage-title">Без этапа</strong>}</div>
+        {rows.length > 0 && <ul className="gw-stage-tasks shared-project-stage-tasks">{rows.map(task => <li key={task.id}
+          className={`gw-task shared-project-assignment${task.done ? ' gw-task-done' : ''}`}>
+          <span className="gw-task-check" aria-label={task.done ? 'Выполнена' : 'Открыта'}>{task.done ? '✓' : ''}</span>
+          <span className="gw-task-name"><strong>{task.name}</strong></span>
+          <div className="shared-project-row-controls"><label>Этап <select aria-label={'Этап задачи «' + task.name + '»'}
+            value={assignment.get(task.id)?.stageId ?? ''} disabled={busy} onChange={event => void move(task.id, event.target.value || null)}>
+            <option value="">Без этапа</option>
+            {stages.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>
+          <button type="button" className="text-button" disabled={busy}
+            onClick={() => void run(() => placeSharedTask(database, spaceId, userId, task.id, null))}>Убрать из проекта</button></div>
+        </li>)}</ul>}
+      </section>;
+    })}</div>
+    {!assigned.length && <p>Задач в этом проекте пока нет.</p>}
     {!!unassigned.length && <form onSubmit={event => {
       event.preventDefault();
       if (!unassigned.some(task => task.id === taskId) || busy) return;

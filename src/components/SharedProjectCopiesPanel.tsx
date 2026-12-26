@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import SharedProjectCard from './SharedProjectCard';
 import type { Firestore } from 'firebase/firestore';
 import { previewSharedProjectImport } from '../sharedProjectImport';
 import type { ImportInput } from '../sharedProjectImport';
@@ -44,7 +45,8 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
         setMessage(error instanceof Error ? error.message : 'Копия не опубликована. Повтори попытку.');
       } finally { setPending(false); }
     }} />}
-    {rows.map(row => <details key={row.id}><summary>{row.name} · общая копия</summary>
+    <div className="gl-list shared-project-cards">{rows.map(row => <SharedProjectCard key={row.id} name={row.name}
+      done={row.tasks.filter(task => task.done).length} total={row.tasks.length} kind="copy">
       <SnapshotContents stages={row.stages} tasks={row.tasks} />
       {row.createdBy === userId && <button type="button" className="secondary-button" disabled={pending} onClick={async () => {
         if (!window.confirm('Отозвать доступ к копии проекта? Исходный проект останется.')) return;
@@ -53,7 +55,7 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
         catch { setMessage('Не удалось отозвать доступ. Повтори попытку.'); }
         finally { setPending(false); }
       }}>Отозвать доступ</button>}
-    </details>)}
+    </SharedProjectCard>)}</div>
     {message && <p role="status">{message}</p>}
   </section>;
 }
@@ -61,11 +63,17 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
 type Content = SharedProjectCopy;
 function SnapshotContents({ stages, tasks }: Pick<Content, 'stages' | 'tasks'>) {
   const format = (stage: number | null) => tasks.filter(task => task.stage === stage);
-  return <>{[...stages.map((name, i) => ({ name, index: i })), { name: 'Без этапа', index: null }].map(group => (
-    <div key={group.index ?? 'none'}><strong>{group.name}</strong>
-      <ul>{format(group.index).map((task, i) => <li key={i}>{task.done ? '✓ ' : ''}{task.name}</li>)}</ul>
-    </div>
-  ))}</>;
+  return <div className="gw-roadmap">{[...stages.map((name, i) => ({ name, index: i })), { name: 'Без этапа', index: null }].filter(group =>
+    group.index !== null || format(null).length > 0).map(group => (
+    <section className="gw-roadmap-stage" key={group.index ?? 'none'}>
+      <span className="gw-stage-marker" aria-hidden="true">{group.index === null ? '·' : group.index + 1}</span>
+      <div className="gw-stage-row"><strong className="gw-stage-title">{group.name}</strong></div>
+      <ul className="gw-stage-tasks shared-project-stage-tasks">{format(group.index).map((task, i) => <li className={`gw-task${task.done ? ' gw-task-done' : ''}`} key={i}>
+        <span className="gw-task-check" aria-label={task.done ? 'Выполнена' : 'Открыта'}>{task.done ? '✓' : ''}</span>
+        <span className="gw-task-name"><strong>{task.name}</strong></span>
+      </li>)}</ul>
+    </section>
+  ))}</div>;
 }
 
 function PublicationPreview({ name, body, publish, disabled }: { name: string; body: string; publish: () => Promise<void>; disabled: boolean }) {

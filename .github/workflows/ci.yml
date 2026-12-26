@@ -64,6 +64,13 @@ jobs:
           VITE_TICKTICK_BRIDGE_URL: ${{ vars.VITE_TICKTICK_BRIDGE_URL }}
           VITE_ZENMONEY_BRIDGE_URL: ${{ vars.VITE_ZENMONEY_BRIDGE_URL }}
         run: npm run build:android
+      - name: Verify Android task link route grammar
+        run: |
+          set -euo pipefail
+          classes="$(mktemp -d)"
+          trap 'rm -rf "$classes"' EXIT
+          javac -d "$classes" android/app/src/main/java/life/playyourlife/android/TaskLinkRoute.java tests/native/TaskLinkRouteCheck.java
+          java -cp "$classes" life.playyourlife.android.TaskLinkRouteCheck
       - name: Verify preview APK metadata
         run: |
           set -euo pipefail

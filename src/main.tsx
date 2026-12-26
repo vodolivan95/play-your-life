@@ -2,6 +2,7 @@ import '@fontsource-variable/manrope';
 import { StrictMode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import AccountRoot from './AccountRoot';
+import AndroidTaskLink from './components/AndroidTaskLink';
 import ErrorBoundary from './components/ErrorBoundary';
 import { preloadCityAssets } from './cityLive/preload';
 import { enableNativeSpellcheck } from './spellcheck';
@@ -17,7 +18,7 @@ registerNotificationWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {new URLSearchParams(location.search).get('room-demo') === 'sport' ? <Suspense fallback={<p>Загружаем 3D-спортзал…</p>}><SportRoomDemo /></Suspense> : <ErrorBoundary scope="app"><AccountRoot /></ErrorBoundary>}
+    {new URLSearchParams(location.search).get('room-demo') === 'sport' ? <Suspense fallback={<p>Загружаем 3D-спортзал…</p>}><SportRoomDemo /></Suspense> : <ErrorBoundary scope="app"><AndroidTaskLink /><AccountRoot /></ErrorBoundary>}
   </StrictMode>,
 );
 

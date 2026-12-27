@@ -15,11 +15,17 @@ export function publish(uid: string, meta: Meta) {
   return runTransaction(database, async tx => {
     const old = (await tx.get(ref)).data() as Meta | undefined;
     if (current() !== uid) throw new DriveError(401, signedOut);
+    if (old?.itemId && !meta.itemId && old.checksum === meta.checksum) return;
     if (old && (old.checksum !== meta.checksum || (old.itemId && old.itemId !== meta.itemId)))
       throw new DriveError(409, 'Для вложения уже есть другая версия. Локальная копия сохранена.');
-    if (old?.status === 'archived' || (old && old.status === meta.status && old.eTag === meta.eTag)) return;
+    if (old?.status === 'archived' || (old && old.status === meta.status && old.eTag === meta.eTag && old.sphere === meta.sphere)) return;
     tx.set(ref, meta);
   });
+}
+export async function reader(uid: string, session: Session, signal: AbortSignal) {
+  const graph = new OneDrive(uid, session, current, signal);
+  await graph.probe();
+  return graph;
 }
 export async function prepare(uid: string, session: Session, spheres: Sphere[], signal: AbortSignal) {
   const graph = new OneDrive(uid, session, current, signal);

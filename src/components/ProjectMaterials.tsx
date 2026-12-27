@@ -60,7 +60,7 @@ export default function ProjectMaterials({ state, goal, ownerId, onChange, notif
   }
   async function download(m: ProjectMaterial) {
     try {
-      if (!tracked(m.id)) {
+      if (!tracked(m.id) && !await files.hasLocal(m.id)) {
         const old = await materialFile(ownerId, goal.id, m.id, 'get');
         if (!old) return notify('Для переноса откройте файл на устройстве, где он был добавлен.');
         await files.add({ kind: 'project', key: goal.id, sphere: goal.sphere },

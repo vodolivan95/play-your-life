@@ -139,7 +139,7 @@ export class OneDrive {
         row = await this.item(path);
       }
     }
-    if (!row.folder || (id && row.id !== id)) throw conflict();
+    if (!row.folder || (id && row.id !== id) || (!id && row.name !== name)) throw conflict();
     return this.child(row, parent);
   }
   async prepare(bindings: Binding[]) {
@@ -186,10 +186,11 @@ export class OneDrive {
         eTag: row.eTag, status: copy ? 'conflict' : 'synced' };
     } catch (error) {
       if (copy || !(error instanceof DriveError) || ![409, 412].includes(error.status)) throw error;
-      if (error.status === 409 && error.message !== conflict().message) {
+      if (error.status === 409) {
         // Другой клиент мог выиграть гонку PUT. Сначала сверяем появившийся файл.
         const existing = await this.find(path);
-        if (existing?.file && existing.size === meta.size && (!meta.eTag || meta.eTag === existing.eTag)) {
+        if (existing) this.child(existing, folder);
+        if (existing?.file && existing.eTag && existing.size === meta.size && (!meta.eTag || meta.eTag === existing.eTag)) {
           const data = await (await this.request(itemPath(existing.id) + '/content')).arrayBuffer();
           if (await checksum(data) === meta.checksum)
             return { ...meta, itemId: existing.id, path: this.child(existing, folder).path, driveId: this.drive, eTag: existing.eTag, status: 'synced' };

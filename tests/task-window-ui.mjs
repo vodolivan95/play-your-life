@@ -494,8 +494,9 @@ try {
 import React, {useState,useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import TaskWindow from '../../src/components/TaskWindow';
+import {FileProvider} from '../../src/components/AttachmentFiles';
 import {initialState} from '../../src/game';
-function Case(){const [s,set]=useState(initialState);useEffect(()=>{const timer=setTimeout(()=>set(v=>({...v,quests:[]})),1000);return()=>clearTimeout(timer)},[]);return <TaskWindow state={s} taskId="english-1" today="2026-11-11" onChange={set} onClose={()=>{}} notify={()=>{}}/>}
+function Case(){const [s,set]=useState(initialState);useEffect(()=>{const timer=setTimeout(()=>set(v=>({...v,quests:[]})),1000);return()=>clearTimeout(timer)},[]);return <FileProvider uid="local" state={s}><TaskWindow state={s} taskId="english-1" today="2026-11-11" onChange={set} onClose={()=>{}} notify={()=>{}}/></FileProvider>}
 createRoot(document.getElementById('root')!).render(<Case/>);
 `,
   );

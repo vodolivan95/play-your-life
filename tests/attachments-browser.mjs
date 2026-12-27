@@ -7,7 +7,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   await page.route('**/*', route => {
-    const path = new URL(route.request().url).pathname;
+    const path = new URL(route.request().url()).pathname;
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html>' });
     if (!['/drive.ts','/queue.ts'].includes(path)) return route.abort();
     return route.fulfill({ contentType: 'text/javascript', body:

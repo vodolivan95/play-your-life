@@ -121,7 +121,8 @@ export type Sync = {
   publish: (meta: Meta) => Promise<void>;
 };
 // Загрузка и подтверждение Firestore разделены. Если второе прервалось, повторяется только оно.
-export async function drain(store: Store, owner: string, sync: Sync, signal: AbortSignal, online: boolean, now = Date.now()) {
+export async function drain(store: Store, owner: string, sync: Sync, signal: AbortSignal, online: boolean, clock?: number) {
+  const now = clock ?? Date.now();
   if (!online || owner === 'local') return;
   for (let job of await store.jobs(owner)) {
     if (signal.aborted) return;
@@ -144,7 +145,7 @@ export async function drain(store: Store, owner: string, sync: Sync, signal: Abo
       if (!signal.aborted) await store.change(job);
     } catch (error) {
       if (signal.aborted) return;
-      const next = failed(job, error, now);
+      const next = failed(job, error, clock ?? Date.now());
       await store.change(job, next);
       if (error instanceof DriveError && [401, 403, 429].includes(error.status)) {
         // Общий предел Graph относится ко всей очереди пользователя.
@@ -159,7 +160,7 @@ export async function drain(store: Store, owner: string, sync: Sync, signal: Abo
   }
 }
 export function describe(job?: Job, meta?: Meta) {
-  if (job?.phase === 'cancelled') return 'Загрузка отменена';
+  if (job?.phase === 'cancelled' || (!job && meta?.status === 'cancelled')) return 'Загрузка отменена';
   if (!job && meta?.itemId) return meta.status === 'conflict' ? 'Копия в конфликтах' :
     meta.status === 'archived' ? 'В архиве' : 'В OneDrive';
   return 'Ожидает загрузки' + (job?.error ? ' · ' + (job.phase === 'login' ? signedOut : job.error) : '');

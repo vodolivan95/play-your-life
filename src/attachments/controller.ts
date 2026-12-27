@@ -4,7 +4,7 @@ import { androidSaveMaterial, inAndroidApp } from '../androidBridge.ts';
 import { cache, describe, drain, isRef, retry, stage, type Job } from './queue.ts';
 import { DriveError, noAccess, signedOut, type Meta, type Session, type Target } from './drive.ts';
 import { configured, connect } from './session.ts';
-import { prepare, publish, watch } from './cloud.ts';
+import { prepare, publish, reader, watch } from './cloud.ts';
 
 const unavailable = 'В этой сборке нет подключения Microsoft. ' + noAccess;
 type Snapshot = { jobs: Job[]; remote: Meta[]; message: string };
@@ -20,6 +20,8 @@ export class Attachments {
   private targets = new Map<string, Target>();
   private running = false;
   private requested = false;
+  private announced = new Map<string, string>();
+  private metadataRetry = 0;
   private probe = false;
   constructor(uid: string) { this.uid = uid; }
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
@@ -110,7 +112,10 @@ export class Attachments {
     for (const job of jobs) {
       signal.throwIfAborted();
       const target = this.targets.get(job.meta.id);
-      if (target && job.phase === 'draft')
+      if (target && job.phase !== 'draft' && !job.meta.itemId && job.meta.sphere !== target.sphere) {
+        await cache.change(job, { ...job, meta: { ...job.meta, ...target } });
+        this.announced.delete(job.meta.id);
+      } else if (target && job.phase === 'draft')
         await cache.change(job, retry({ ...job, meta: { ...job.meta, ...target } }));
       else if (!target && ['task', 'project'].includes(job.meta.kind) && job.phase !== 'draft' && job.phase !== 'cancelled')
         await cache.change(job, { ...job, phase: 'cancelled' });
@@ -119,6 +124,24 @@ export class Attachments {
     signal.throwIfAborted();
     this.update({ jobs });
     if (uid === 'local' || !navigator.onLine) return;
+    // Отказ Graph не скрывает ожидающий файл на втором устройстве.
+    if (this.metadataRetry <= Date.now()) {
+      this.metadataRetry = 0;
+      for (const job of jobs) {
+        signal.throwIfAborted();
+        const meta = job.meta;
+        const status = job.phase === 'cancelled' ? 'cancelled' : 'pending';
+        if (job.phase === 'draft' || meta.itemId || this.announced.get(meta.id) === status) continue;
+        try {
+          await publish(uid, { ...meta, status });
+          this.announced.set(meta.id, status);
+        } catch {
+          this.metadataRetry = Date.now() + 60000;
+          this.update({ message: 'Не удалось сохранить статус в Firestore. Файл остаётся на устройстве.' });
+          break;
+        }
+      }
+    }
     let ready: ReturnType<typeof prepare> | undefined;
     const disk = () => {
       if (!this.session) throw new DriveError(configured ? 401 : 403, configured ? signedOut : unavailable);
@@ -140,16 +163,21 @@ export class Attachments {
     jobs = await cache.jobs(uid);
     this.update({ jobs });
     const next = jobs.filter(j => j.phase === 'retry').map(j => j.next);
+    if (this.metadataRetry) next.push(this.metadataRetry);
     if (next.length) this.timer = window.setTimeout(this.wake, Math.max(100, Math.min(2147483647, Math.min(...next) - Date.now())));
   }
+  async hasLocal(id: string) {
+    return (await cache.jobs(this.uid)).some(row => row.meta.id === id);
+  }
   async read(id: string) {
+    if (!this.uid) throw new Error('Не выбран владелец файлов.');
     const blob = await cache.read(this.uid, id);
     this.lifetime.signal.throwIfAborted();
     if (blob) return blob;
     const meta = this.value.remote.find(m => m.id === id);
     if (!meta?.itemId) throw new Error('Файл ожидает загрузки на исходном устройстве.');
     if (!this.session) throw new Error(configured ? signedOut : unavailable);
-    const { graph } = await prepare(this.uid, this.session, spheres, this.lifetime.signal);
+    const graph = await reader(this.uid, this.session, this.lifetime.signal);
     return graph.download(meta);
   }
   async download(id: string, name: string) {
@@ -161,10 +189,10 @@ export class Attachments {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 }
-export const AttachmentContext = createContext<Attachments | null>(null);
+// Изолированные редакторы без провайдера не имеют доступа даже к гостевому хранилищу.
+export const AttachmentContext = createContext(new Attachments(''));
 export function useAttachments() {
   const files = useContext(AttachmentContext);
-  if (!files) throw new Error('Не выбран владелец файлов.');
   const state = useSyncExternalStore(files.subscribe, files.snapshot);
   function status(id: string) {
     return describe(state.jobs.find(j => j.meta.id === id), state.remote.find(m => m.id === id));

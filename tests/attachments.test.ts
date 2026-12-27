@@ -53,84 +53,146 @@ test('11 сфер, системные каталоги, стабильные н�
   assert.equal(next[12].number, 13);
   assert.deepEqual(planFolders(rows, spheres)[0], rows[0]);
 });
-test('корневая папка вне AppFolder, 404, 403, другой uid и расширенный токен исключают запись', async t => {
+test('только согласованный Files.ReadWrite, точное имя, свой диск и существующая папка', async t => {
+  assert.equal(scope, 'Files.ReadWrite');
   const requests: string[] = [];
   let status = 200;
+  const root = { id: 'root', name: rootName, parentReference: { driveId: 'disk' }, folder: {} };
+  let override: object = {};
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     requests.push(url);
     assert(!init.method);
     assert.equal(decodeURIComponent(url), 'https://graph.microsoft.com/v1.0/me/drive/root:/' + rootName);
-    return Response.json({ id: 'root', name: rootName, parentReference: { driveId: 'disk' }, folder: {} }, { status });
+    assert.equal(init.redirect, 'error');
+    return Response.json({ ...root, ...override }, { status });
   });
-  for (status of [200, 403, 404]) {
+  assert.equal((await drive().probe()).root.id, 'root');
+  for (override of [{ name: '01. АРХИВ' }, { folder: null }, { remoteItem: {} }, { deleted: {} }, { parentReference: {} }])
+    await assert.rejects(drive().probe(), { status: 403 });
+  for (status of [403, 404]) {
     const disk = drive();
     await assert.rejects(disk.probe(), { status: 403 });
     await assert.rejects(disk.prepare([]), { status: 403 });
   }
   await assert.rejects(drive('b').probe(), { status: 401 });
-  const wide = new OneDrive('a', { ...auth, token: async () => ({ accessToken: 'test', scopes: [scope, 'Files.ReadWrite'] }) }, () => 'a', signal());
-  await assert.rejects(wide.probe(), { status: 403 });
-  assert.equal(requests.length, 3);
+  for (const scopes of [[], ['Files.ReadWrite.AppFolder'], ['Files.ReadWrite.All'], [scope, 'Sites.ReadWrite.All'], [scope, 'Files.Read.All']]) {
+    const disk = new OneDrive('a', { ...auth, token: async () => ({ accessToken: 'test', scopes }) }, () => 'a', signal());
+    await assert.rejects(disk.probe(), { status: 403 });
+  }
+  assert.equal(requests.length, 8);
 });
-test('повторная синхронизация не плодит папки и файлы, при 412 отправляется копия, архив не затронут', async t => {
-  const ids = new Map<string, Record<string, unknown>>();
-  const byName = new Map<string, Record<string, unknown>>();
-  let posts = 0, puts = 0;
-  let reject = false;
-  const missing = () => new Response(null, { status: 404 });
-  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+test('смена владельца между получением токена и запросом прерывает вход', async t => {
+  let user = 'a';
+  t.mock.method(globalThis, 'fetch', () => assert.fail());
+  const disk = new OneDrive('a', { ...auth, token: async () => { user = 'b'; return auth.token(); } }, () => user, signal());
+  await assert.rejects(disk.probe(), { status: 401 });
+});
+function mockDrive() {
+  const root = 'root:/' + rootName;
+  const rows = new Map<string, Record<string, unknown>>([[root, { id: 'r', name: rootName, folder: {}, parentReference: { driveId: 'disk' } }]]);
+  const counts = { posts: 0, puts: 0, moves: 0, downloads: 0 };
+  const ops = { reject: false };
+  const link = 'https://files.test/presigned';
+  async function fetch(url: string, init: RequestInit) {
+    if (url === link) {
+      assert(!new Headers(init.headers).has('Authorization'));
+      assert.equal(init.credentials, 'omit');
+      counts.downloads++;
+      return new Response('hello');
+    }
+    assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer test');
+    assert(url.startsWith('https://graph.microsoft.com/v1.0/me/drive/'));
     const path = decodeURIComponent(new URL(url).pathname.split('/drive/')[1]);
     assert(!path.includes('01. АРХИВ'));
-    if (path === 'root:/' + rootName)
-      return Response.json({ id: 'r', name: rootName, folder: {}, specialFolder: { name: 'approot' }, parentReference: { driveId: 'disk' } });
-    const parent = path.split('/')[1].replace(/:$/, '');
-    const parentReference = { id: parent, driveId: 'disk' };
+    if (init.method === 'PATCH') {
+      assert.equal(new Headers(init.headers).get('If-Match'), 'A');
+      const [old, item] = [...rows].find(([, v]) => 'items/' + v.id === path)!;
+      const { parentReference } = JSON.parse(String(init.body));
+      const [into] = [...rows].find(([, v]) => v.id === parentReference.id)!;
+      assert(into.endsWith('/_Система/' + system[3]));
+      const moved = { ...item, eTag: 'B', parentReference: { ...parentReference, driveId: 'disk' } };
+      rows.delete(old);
+      rows.set(into + '/' + item.name, moved);
+      counts.moves++;
+      return Response.json(moved);
+    }
+    assert(path === root || path === root + ':/children' || path.startsWith(root + '/'));
     if (init.method === 'POST') {
       const body = JSON.parse(String(init.body));
       assert.equal(body['@microsoft.graph.conflictBehavior'], 'fail');
-      const id = 'folder' + ++posts;
-      const row = { id, name: body.name, folder: {}, parentReference };
-      byName.set('items/' + parent + ':/' + body.name, row);
-      ids.set(id, row);
+      const parent = path.split(':/children')[0];
+      const id = 'folder' + ++counts.posts;
+      const row = { id, name: body.name, folder: {}, parentReference: { id: rows.get(parent)!.id, driveId: 'disk' } };
+      rows.set(parent + '/' + body.name, row);
       return Response.json(row);
     }
     if (init.method === 'PUT') {
       assert.equal(new Headers(init.headers).get('If-None-Match'), '*');
-      if (reject) { reject = false; return new Response(null, { status: 412 }); }
+      if (ops.reject) { ops.reject = false; return new Response(null, { status: 412 }); }
       const key = path.split(':/content')[0];
-      const row = { name: key.split('/').at(-1), id: 'item' + ++puts, size: 5, file: {}, eTag: 'A', parentReference };
-      byName.set(key, row); ids.set(row.id, row);
+      const parent = key.slice(0, key.lastIndexOf('/'));
+      const row = { name: key.split('/').at(-1), id: 'item' + ++counts.puts, size: 5, file: {}, eTag: 'A',
+        '@microsoft.graph.downloadUrl': link, parentReference: { id: rows.get(parent)!.id, driveId: 'disk' } };
+      rows.set(key, row);
       return Response.json(row);
     }
-    if (init.method === 'PATCH') {
-      assert.equal(new Headers(init.headers).get('If-Match'), 'A');
-      const { parentReference } = JSON.parse(String(init.body));
-      return Response.json({ ...ids.get(parent), eTag: 'B', parentReference: { ...parentReference, driveId: 'disk' } });
-    }
     assert(!init.method);
-    if (path.endsWith('/content')) return new Response('hello');
-    const row = path.includes(':/') ? byName.get(path) : ids.get(parent);
-    return row ? Response.json(row) : missing();
-  });
+    const row = rows.get(path);
+    return row ? Response.json(row) : new Response(null, { status: 404 });
+  }
+  return { rows, counts, ops, root, fetch };
+}
+test('повтор без дублей, чтение через временную ссылку без токена, 412 и идемпотентный перенос', async t => {
+  const { counts, ops, fetch } = mockDrive();
+  t.mock.method(globalThis, 'fetch', fetch);
   const api = drive();
   await api.probe();
   const plan = planFolders([], spheres);
   const folders = await api.prepare(plan);
-  await api.prepare(plan);
-  assert.equal(posts, 16);
+  await api.prepare(plan.map(b => ({ ...b, folderId: folders.get(b.id)!.id })));
+  assert.equal(counts.posts, 16);
   const { meta } = await pending(memory());
   const first = await api.upload(meta, file, folders);
   assert.equal(first.status, 'synced');
+  assert.equal((await api.download(first)).size, 5);
+  assert(!JSON.stringify(first).includes('presigned'));
   assert.deepEqual(await api.upload(meta, file, folders), first);
-  assert.equal(puts, 1);
+  assert.equal(counts.puts, 1);
   const mismatch = await api.upload({ ...first, eTag: 'OTHER' }, file, folders);
   assert.match(mismatch.path, /_Система\/Конфликты синхронизации/);
   assert.equal(mismatch.status, 'conflict');
-  reject = true;
+  ops.reject = true;
   const conflict = await api.upload({ ...meta, id: 'another' }, file, folders);
   assert.equal(conflict.status, 'conflict');
-  assert.equal(puts, 3);
-  assert.equal((await api.archive(first, folders.get('health')!.id, folders.get(system[3])!)).status, 'archived');
+  assert.equal(counts.puts, 3);
+  const archive = () => api.archive(first, folders.get('health')!.id, folders.get(system[3])!);
+  const moved = await archive();
+  assert.equal(moved.status, 'archived');
+  assert.deepEqual(await archive(), moved);
+  assert.equal(counts.moves, 1);
+});
+test('метаданные не могут выбрать чужую папку, сменить корень или перенести чужой файл', async t => {
+  const { rows, counts, root, fetch } = mockDrive();
+  t.mock.method(globalThis, 'fetch', fetch);
+  const api = drive();
+  await api.probe();
+  const plan = planFolders([], spheres);
+  await assert.rejects(api.prepare([{ ...plan[0], name: '01 ../01. АРХИВ' }]), { status: 403 });
+  assert.equal(counts.posts, 0);
+  const folders = await api.prepare(plan);
+  const { meta } = await pending(memory());
+  const saved = await api.upload(meta, file, folders);
+  for (const patch of [{ itemId: '..' }, { path: '/01. АРХИВ/id-doc.txt' }, { path: '/' + rootName + '/../id-doc.txt' },
+    { driveId: 'other' }, { id: '../x' }, { eTag: 'old' }]) await assert.rejects(api.download({ ...saved, ...patch }));
+  await assert.rejects(api.archive(saved, 'foreign', folders.get(system[3])!));
+  await assert.rejects(api.archive(saved, folders.get('health')!.id, folders.get('sport')!));
+  await assert.rejects(api.upload(meta, file, new Map([['health', { id: 'x', path: '/01. АРХИВ' }]])));
+  rows.get(root + '/01 Здоровье')!.remoteItem = {};
+  await assert.rejects(api.download(saved));
+  await assert.rejects(api.upload(meta, file, folders));
+  rows.get(root)!.id = 'another-root';
+  await assert.rejects(api.upload(meta, file, folders), { status: 403 });
+  assert.deepEqual(counts, { posts: 16, puts: 1, moves: 0, downloads: 0 });
 });
 test('ключ AES-GCM и дополнительная аутентификация привязаны к владельцу и вложению', async () => {
   const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt','decrypt']);

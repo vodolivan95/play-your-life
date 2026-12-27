@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Attachments, AttachmentContext, useAttachments } from '../attachments/controller';
 import { prefix } from '../attachments/queue';
 import { configured } from '../attachments/session';
-import { noAccess } from '../attachments/drive';
+import { unavailable } from '../attachments/drive';
 import type { GameState } from '../game';
 
 export function FileProvider({ uid, state, children }: { uid: string; state: GameState; children: ReactNode }) {
@@ -13,7 +13,7 @@ export function FileProvider({ uid, state, children }: { uid: string; state: Gam
 }
 
 export function FileImage({ url, alt }: { url: string; alt: string }) {
-  const { files, remote } = useAttachments();
+  const { files, remote, generation } = useAttachments();
   const [photo, setPhoto] = useState({ url: '', src: '' });
   const ready = remote.find(m => prefix + m.id === url)?.itemId;
   useEffect(() => {
@@ -26,7 +26,7 @@ export function FileImage({ url, alt }: { url: string; alt: string }) {
       setPhoto({ url, src });
     }).catch(() => { /* Оставляем доступной кнопку загрузки и статус. */ });
     return () => { active = false; if (src) URL.revokeObjectURL(src); };
-  }, [files, url, ready]);
+  }, [files, url, ready, generation]);
   const src = url.startsWith(prefix) ? photo.url === url ? photo.src : '' : url;
   return src ? <img src={src} alt={alt} /> : <span>{alt} · На исходном устройстве</span>;
 }
@@ -48,11 +48,12 @@ export function FileAction({ id, name }: { id: string; name: string }) {
 }
 
 export function StoragePanel() {
-  const { files, jobs, message } = useAttachments();
+  const { files, jobs, message, connecting } = useAttachments();
   return <details className="panel"><summary>Вложения · OneDrive · На устройстве {jobs.length}</summary>
     {files.uid !== 'local' ? <>
-      <p role="status">{message || (configured ? 'Разрешена только папка приложения Microsoft.' : noAccess)}</p>
-      {configured && <button type="button" className="secondary-button" onClick={() => void files.login()}>Войти в Microsoft и проверить папку</button>}
+      {configured && <p>Microsoft запросит право читать, создавать, изменять и удалять файлы на всём OneDrive (Files.ReadWrite). Play Your Life работает только внутри «01. PLAY YOUR LIFE» в корне. После входа приложение проверит папку, создаст недостающие подпапки и отправит ожидающие файлы.</p>}
+      <p role="status">{message || (!configured && unavailable)}</p>
+      {configured && <button type="button" className="secondary-button" disabled={connecting} onClick={() => void files.login()}>Войти в Microsoft и подключить OneDrive</button>}
     </> : <p>Гостевые файлы доступны только на этом устройстве.</p>}
     <p>До завершения загрузки сохраните данные приложения и браузера.</p>
     {jobs.map(job => <div key={job.meta.id}>

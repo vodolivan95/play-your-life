@@ -16,8 +16,8 @@ for apk in "$previous" "$candidate"; do
 done
 "$tools/aapt" dump badging "$previous" > "$RUNNER_TEMP/before.txt"
 "$tools/aapt" dump badging "$candidate" > "$RUNNER_TEMP/after.txt"
-grep -F "package: name='$package' versionCode='99029' versionName='0.99.29'" "$RUNNER_TEMP/before.txt"
-grep -F "package: name='$package' versionCode='99031' versionName='0.99.31'" "$RUNNER_TEMP/after.txt"
+grep -F "package: name='$package' versionCode='99031' versionName='0.99.31'" "$RUNNER_TEMP/before.txt"
+grep -F "package: name='$package' versionCode='99032' versionName='0.99.32'" "$RUNNER_TEMP/after.txt"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 export ANDROID_SERIAL=emulator-5554
 # avdmanager and the emulator can use different default directories on hosted runners.
@@ -56,7 +56,7 @@ adb shell wm dismiss-keyguard
 adb shell input keyevent KEYCODE_HOME
 
 adb install "$previous"
-adb shell dumpsys package "$package" | grep -F 'versionCode=99029'
-adb install -r "$candidate"
 adb shell dumpsys package "$package" | grep -F 'versionCode=99031'
-printf 'PASS %s 99029 -> 99031, release SHA-256 %s\n' "$package" "$expected"
+adb install -r "$candidate"
+adb shell dumpsys package "$package" | grep -F 'versionCode=99032'
+printf 'PASS %s 99031 -> 99032, release SHA-256 %s\n' "$package" "$expected"

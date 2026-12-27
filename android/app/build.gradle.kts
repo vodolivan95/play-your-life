@@ -10,6 +10,8 @@ val tickTickBridge = providers.environmentVariable("VITE_TICKTICK_BRIDGE_URL").o
 require(tickTickBridge.isEmpty() || tickTickBridge.matches(Regex("https://[a-zA-Z0-9.-]+"))) { "Укажите HTTPS-адрес Worker без пути." }
 val zenMoneyBridge = providers.environmentVariable("VITE_ZENMONEY_BRIDGE_URL").orElse("").get()
 require(zenMoneyBridge.isEmpty() || zenMoneyBridge.matches(Regex("https://[a-zA-Z0-9.-]+"))) { "Укажите HTTPS-адрес подключения Дзен-мани без пути." }
+val oneDriveClient = providers.environmentVariable("VITE_ONEDRIVE_CLIENT_ID").orElse("").get()
+require(oneDriveClient.isEmpty() || oneDriveClient.matches(Regex("[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"))) { "Проверьте Application (client) ID Microsoft." }
 val signingVariableNames = listOf("PYL_RELEASE_KEYSTORE", "PYL_RELEASE_STORE_PASSWORD", "PYL_RELEASE_KEY_ALIAS", "PYL_RELEASE_KEY_PASSWORD")
 val releaseSigning = signingVariableNames.associateWith { providers.environmentVariable(it).orNull }
 val hasReleaseSigning = releaseSigning.values.all { !it.isNullOrBlank() }
@@ -28,6 +30,7 @@ android {
         targetSdk = 35
         versionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
         versionName = projectVersion
+        buildConfigField("String", "ONEDRIVE_CLIENT", "\"$oneDriveClient\"")
         buildConfigField("String", "TICKTICK_BRIDGE", "\"$tickTickBridge\"")
         buildConfigField("String", "ZENMONEY_BRIDGE", "\"$zenMoneyBridge\"")
     }

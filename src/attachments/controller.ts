@@ -2,17 +2,16 @@ import { createContext, useContext, useSyncExternalStore } from 'react';
 import { spheres, type GameState } from '../game.ts';
 import { androidSaveMaterial, inAndroidApp } from '../androidBridge.ts';
 import { cache, describe, drain, isRef, retry, stage, type Job } from './queue.ts';
-import { DriveError, noAccess, signedOut, type Meta, type Session, type Target } from './drive.ts';
+import { DriveError, unavailable, signedOut, type Meta, type Session, type Target } from './drive.ts';
 import { configured, connect } from './session.ts';
 import { prepare, publish, reader, watch } from './cloud.ts';
 
-const unavailable = 'В этой сборке нет подключения Microsoft. ' + noAccess;
-type Snapshot = { jobs: Job[]; remote: Meta[]; message: string };
+type Snapshot = { jobs: Job[]; remote: Meta[]; message: string; connecting: boolean; generation: number };
 
 export class Attachments {
   readonly uid: string;
   private listeners = new Set<() => void>();
-  private value: Snapshot = { jobs: [], remote: [], message: '' };
+  private value: Snapshot = { jobs: [], remote: [], message: '', connecting: false, generation: 0 };
   private lifetime = new AbortController();
   private operation?: AbortController;
   private timer?: number;
@@ -72,15 +71,24 @@ export class Attachments {
   }
   private report = (error: unknown) => this.update({ message: error instanceof Error ? error.message : 'Хранилище недоступно.' });
   async login() {
+    if (this.value.connecting) return;
+    this.update({ connecting: true, message: 'Ожидаем вход в Microsoft…' });
     try {
       if (!configured) { this.update({ message: unavailable }); return; }
-      this.session = await connect(this.uid, this.lifetime.signal);
       this.operation?.abort();
+      this.session = undefined;
+      const signal = this.lifetime.signal;
+      const session = await connect(this.uid, signal);
+      signal.throwIfAborted();
+      this.operation?.abort();
+      this.session = session;
+      this.update({ generation: this.value.generation + 1, message: 'Проверяем папку OneDrive…' });
       for (const job of await cache.jobs(this.uid))
         if (job.phase === 'login' || job.phase === 'denied') await cache.change(job, retry(job));
       this.probe = true;
       this.wake();
     } catch (e) { this.report(e); }
+    finally { this.update({ connecting: false }); }
   }
   async control(id: string, action: 'cancel' | 'retry' | 'discard') {
     try {

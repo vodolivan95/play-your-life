@@ -1,14 +1,15 @@
-import { DriveError, noAccess, scope, signedOut, type Session } from './drive.ts';
+import { androidOneDrive, inAndroidApp, type DriveToken } from '../androidBridge.ts';
+import { checkScope, DriveError, noAccess, scope, signedOut, type Session } from './drive.ts';
 
 // В памяти вкладки. Не читаем кэш Microsoft другой программы, не сохраняем код или токен.
 const client = import.meta.env.VITE_ONEDRIVE_CLIENT_ID as string | undefined;
-export const configured = !!client && /^[0-9a-f-]{36}$/i.test(client);
+export const configured = !!client && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(client) &&
+  client.toLowerCase() !== '74658136-14ec-4630-ad9b-26e160ff0fc6';
 const base = 'https://login.microsoftonline.com/consumers/oauth2/v2.0/';
 const encode = (data: Uint8Array) => btoa(String.fromCharCode(...data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const random = () => encode(crypto.getRandomValues(new Uint8Array(32)));
 
-export async function connect(uid: string, signal: AbortSignal): Promise<Session> {
-  if (!configured || !client || uid === 'local') throw new DriveError(403, noAccess);
+async function browserLogin(client: string, signal: AbortSignal): Promise<DriveToken> {
   const redirect = new URL(import.meta.env.BASE_URL + 'onedrive-return.html', location.origin);
   const popup = window.open('about:blank', '_blank', 'popup,width=540,height=720');
   if (!popup) throw new Error('Разрешите окно входа Microsoft.');
@@ -37,11 +38,20 @@ export async function connect(uid: string, signal: AbortSignal): Promise<Session
     popup.location.replace(base + 'authorize?' + new URLSearchParams({ ...common, response_type: 'code',
       response_mode: 'fragment', state, code_challenge_method: 'S256', code_challenge: challenge, prompt: 'select_account' }));
   });
-  const result = await fetch(base + 'token', { method: 'POST', signal, credentials: 'omit', cache: 'no-store',
+  const result = await fetch(base + 'token', { method: 'POST', signal, credentials: 'omit', cache: 'no-store', redirect: 'error',
     body: new URLSearchParams({ ...common, grant_type: 'authorization_code', code, code_verifier: verifier }) });
   if (!result.ok) throw new DriveError(401, signedOut);
-  const data = await result.json();
+  return result.json();
+}
+
+export async function connect(uid: string, signal: AbortSignal): Promise<Session> {
+  if (!configured || !client || !uid || uid === 'local') throw new DriveError(403, noAccess);
+  signal.throwIfAborted();
+  const data = await (inAndroidApp ? androidOneDrive(signal) : browserLogin(client, signal));
+  signal.throwIfAborted();
+  if (!data?.access_token || typeof data.access_token !== 'string') throw new DriveError(401, signedOut);
   const scopes = String(data.scope || '').split(/\s+/).map(value => value.replace(/^https:\/\/graph\.microsoft\.com\//i, ''));
+  checkScope(scopes);
   const expires = Date.now() + (Number(data.expires_in) - 30) * 1000;
   return { uid, async token(refresh) {
     if (signal.aborted || refresh || !(Date.now() < expires)) throw new DriveError(401, signedOut);

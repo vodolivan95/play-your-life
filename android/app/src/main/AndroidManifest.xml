@@ -30,6 +30,15 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <activity android:name=".OneDriveReturn" android:exported="true" android:noHistory="true"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="life.playyourlife.android" android:host="oauth" android:path="/onedrive" />
+            </intent-filter>
+        </activity>
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".TaskAlarmReceiver" android:exported="false">
             <intent-filter>

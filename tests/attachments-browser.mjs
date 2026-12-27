@@ -6,8 +6,46 @@ import { chromium } from 'playwright';
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
-  await page.route('**/*', route => {
-    const path = new URL(route.request().url()).pathname;
+  let android = false;
+  const client = '12345678-4321-4321-4321-123456789012';
+  const context = page.context();
+  let challenge = '', exchanged = false;
+  await context.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    if (url.origin === 'https://login.microsoftonline.com') {
+      const expected = 'https://graph.microsoft.com/Files.ReadWrite';
+      if (path === '/consumers/oauth2/v2.0/authorize') {
+        const query = url.searchParams;
+        assert.equal(query.get('client_id'), client);
+        assert.equal(query.get('scope'), expected);
+        assert.equal(query.get('code_challenge_method'), 'S256');
+        assert.equal(query.get('redirect_uri'), 'https://files.test/onedrive-return.html');
+        challenge = query.get('code_challenge');
+        const target = query.get('redirect_uri') + '#code=test-one-time&state=' + query.get('state');
+        return route.fulfill({ contentType: 'text/html', body: '<script>location.replace(' + JSON.stringify(target) + ')</script>' });
+      }
+      if (path === '/consumers/oauth2/v2.0/token' && request.method() === 'POST') {
+        const params = new URLSearchParams(request.postData());
+        assert.equal(params.get('scope'), expected);
+        assert.equal(params.get('code'), 'test-one-time');
+        assert(!params.has('client_secret'));
+        const bytes = new TextEncoder().encode(params.get('code_verifier'));
+        assert.equal(Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('base64url'), challenge);
+        exchanged = true;
+        return route.fulfill({ headers: { 'Access-Control-Allow-Origin': 'https://files.test' },
+          json: { access_token: 'fixture', scope: expected, expires_in: 3600 } });
+      }
+    }
+    if (url.origin !== 'https://files.test') return route.abort();
+    if (path === '/onedrive-return.html') return route.fulfill({ contentType: 'text/html', body: readFileSync('public/onedrive-return.html', 'utf8') });
+    if (path === '/session.ts' || path === '/androidBridge.ts') {
+      const name = path === '/session.ts' ? 'src/attachments/session.ts' : 'src/androidBridge.ts';
+      const env = JSON.stringify({ VITE_ONEDRIVE_CLIENT_ID: client, VITE_ANDROID_APP: String(android), BASE_URL: '/' });
+      const body = stripTypeScriptTypes(readFileSync(name, 'utf8')).replaceAll('import.meta.env', '(' + env + ')');
+      return route.fulfill({ contentType: 'text/javascript', body });
+    }
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html>' });
     if (!['/drive.ts','/queue.ts'].includes(path)) return route.abort();
     return route.fulfill({ contentType: 'text/javascript', body:
@@ -48,4 +86,37 @@ try {
   assert.equal(result.left, 0);
   assert.equal(result.bytes, false);
   assert(!JSON.stringify(result.publish).includes('secret body'));
+  const webLogin = await page.evaluate(async () => {
+    const { connect } = await import('/session.ts');
+    const control = new AbortController();
+    const account = await connect('alice', control.signal);
+    const token = await account.token(false);
+    control.abort();
+    const rejected = await account.token(false).then(() => false, e => e.status === 401);
+    return { scopes: token.scopes, rejected, local: localStorage.length, session: sessionStorage.length };
+  });
+  assert(exchanged);
+  assert.deepEqual(webLogin, { scopes: ['Files.ReadWrite'], rejected: true, local: 0, session: 0 });
+  android = true;
+  await page.reload();
+  const nativeLogin = await page.evaluate(async () => {
+    const { connect } = await import('/session.ts');
+    const channel = new MessageChannel();
+    window.dispatchEvent(new MessageEvent('message', { source: null, data: 'pyl-native-v1', ports: [channel.port1] }));
+    const events = [];
+    channel.port2.onmessage = event => {
+      const { type, token } = JSON.parse(event.data);
+      events.push(type);
+      const reply = (id, scope) => channel.port2.postMessage(JSON.stringify({ type: 'onedrive-result', token: id,
+        result: { access_token: 'fixture', scope, expires_in: 3600 } }));
+      reply('wrong', 'Files.ReadWrite.All');
+      reply(token, events.length === 1 ? 'Files.ReadWrite' : 'Files.ReadWrite.AppFolder');
+    };
+    const signal = new AbortController().signal;
+    const account = await connect('alice', signal);
+    const token = await account.token(false);
+    const denied = await connect('alice', signal).then(() => false, e => e.status === 403);
+    return { events, scopes: token.scopes, denied, local: localStorage.length, session: sessionStorage.length };
+  });
+  assert.deepEqual(nativeLogin, { events: ['onedrive-start', 'onedrive-start'], scopes: ['Files.ReadWrite'], denied: true, local: 0, session: 0 });
 } finally { await browser.close(); }

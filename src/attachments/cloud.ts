@@ -1,4 +1,4 @@
-import { collection, doc, getDocsFromServer, onSnapshot, runTransaction } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocsFromServer, onSnapshot, runTransaction } from 'firebase/firestore';
 import { auth, database } from '../firebaseClient.ts';
 import { DriveError, noAccess, OneDrive, planFolders, signedOut, system } from './drive.ts';
 import type { Binding, Meta, Session, Sphere } from './drive.ts';
@@ -24,7 +24,10 @@ export function publish(uid: string, meta: Meta) {
 }
 export async function reader(uid: string, session: Session, signal: AbortSignal) {
   const graph = new OneDrive(uid, session, current, signal);
-  await graph.probe();
+  const { root, driveId } = await graph.probe();
+  const catalog = (await getDocFromServer(doc(database, 'players', uid, 'attachmentSettings', 'catalog'))).data();
+  signal.throwIfAborted();
+  if (current() !== uid || catalog?.rootId !== root.id || catalog.driveId !== driveId) throw new DriveError(403, noAccess);
   return graph;
 }
 export async function prepare(uid: string, session: Session, spheres: Sphere[], signal: AbortSignal) {

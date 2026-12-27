@@ -1,6 +1,7 @@
 export const rootName = '01. PLAY YOUR LIFE';
-export const scope = 'Files.ReadWrite.AppFolder';
-export const noAccess = 'OneDrive ограничен папкой приложения. Нет подтверждённого доступа к «01. PLAY YOUR LIFE» в корне. Файлы остаются на устройстве. Права и папки не изменены.';
+export const scope = 'Files.ReadWrite';
+export const noAccess = 'Проверьте вход в связанный аккаунт Microsoft и доступ к папке «01. PLAY YOUR LIFE» в корне OneDrive. Файлы остаются на устройстве.';
+export const unavailable = 'Подключение Microsoft для этой сборки ещё не настроено. Файлы остаются на устройстве.';
 export const signedOut = 'Для загрузки войдите в связанный аккаунт Microsoft повторно.';
 export const system = ['Резервные копии', 'Экспорт', 'Входящие материалы', 'Конфликты синхронизации'];
 export const defaults = [
@@ -55,17 +56,40 @@ export function planFolders(previous: Binding[], spheres: Sphere[]): Binding[] {
 
 type Item = {
   id: string; name: string; eTag: string; size: number; folder?: object; file?: object; remoteItem?: object;
-  specialFolder?: { name?: string }; parentReference: { driveId: string; id: string };
+  deleted?: object; '@microsoft.graph.downloadUrl'?: string; parentReference: { driveId: string; id: string };
 };
 export type Session = { uid: string; token: (refresh: boolean) => Promise<{ accessToken: string; scopes: string[] }> };
 const part = encodeURIComponent;
-const itemPath = (id: string) => '/items/' + part(id);
-const byName = (folder: Folder, name: string) => itemPath(folder.id) + ':/' + part(name);
+const rootPath = '/root:/' + part(rootName);
+const denied = () => new DriveError(403, noAccess);
+function segment(name: string) {
+  if (!name || name === '.' || name === '..' || /[\\/:|\p{Cc}]/u.test(name) || /[. ]$/.test(name)) throw denied();
+  return part(name);
+}
+function byName(folder: Folder, name: string) {
+  const [, root, ...parts] = folder.path.split('/');
+  if (root !== rootName || !folder.path.startsWith('/')) throw denied();
+  return rootPath + '/' + [...parts, name].map(segment).join('/');
+}
+function filename(meta: Meta) {
+  if (!/^[\w-]{1,100}$/.test(meta.id)) throw denied();
+  return meta.id + '-' + safeName(meta.name);
+}
+function sphereName(name: string) {
+  if (!/^\d{2,} \S/.test(name)) throw denied();
+  segment(name);
+}
+export function checkScope(scopes: string[]) {
+  const files = scopes.map(s => s.toLowerCase()).filter(s => /^(files|sites)\./.test(s));
+  if (!files.includes('files.readwrite') || files.some(s => s !== 'files.readwrite' && s !== 'files.readwrite.appfolder'))
+    throw new DriveError(403, 'Для работы с корневой папкой требуется разрешение Microsoft Files.ReadWrite. Проверьте согласие и войдите повторно.');
+}
 const conflictKey = '@microsoft.graph.conflictBehavior';
 const conflict = () => new DriveError(409, 'Объект изменён или занят. Оригинал сохранён.');
 export class OneDrive {
   private root?: Folder;
   private drive = '';
+  private known = new Map<string, string>();
   private uid: string;
   private session: Session;
   private signal: AbortSignal;
@@ -83,14 +107,16 @@ export class OneDrive {
   }
   private async request(path: string, init: RequestInit = {}, refresh = false): Promise<Response> {
     this.check();
-    if (!this.root && (init.method || path !== '/root:/' + part(rootName))) throw new DriveError(403, noAccess);
+    // Только путь от выбранного корня. Единственный запрос по ID — условный перенос проверенного файла.
+    if (!this.root && (init.method || path !== rootPath)) throw denied();
+    if (path !== rootPath && path !== rootPath + ':/children' && !path.startsWith(rootPath + '/') && !(init.method === 'PATCH' && path.startsWith('/items/')))
+      throw denied();
     const auth = await this.session.token(refresh);
     this.check();
-    if (!auth.accessToken || !auth.scopes.some(s => s.toLowerCase() === scope.toLowerCase()) ||
-        auth.scopes.some(s => /^(files|sites)\./i.test(s) && s.toLowerCase() !== scope.toLowerCase()))
-      throw new DriveError(403, noAccess);
+    if (!auth.accessToken) throw denied();
+    checkScope(auth.scopes);
     const response = await fetch('https://graph.microsoft.com/v1.0/me/drive' + path, {
-      ...init, signal: this.signal, cache: 'no-store', credentials: 'omit',
+      ...init, signal: this.signal, cache: 'no-store', credentials: 'omit', redirect: 'error',
       headers: { ...init.headers, Authorization: 'Bearer ' + auth.accessToken },
     });
     this.check();
@@ -104,46 +130,64 @@ export class OneDrive {
     return (await this.request(path, method ? { method, headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(data) } : {})).json();
   }
-  // Никакого GET special/approot: первое обращение туда способно создать другую папку.
-  async probe() {
-    this.root = undefined;
+  private async rootItem() {
     try {
-      const row = await this.item('/root:/' + part(rootName));
-      if (!row.id || !row.folder || row.remoteItem || row.name !== rootName || !row.parentReference?.driveId ||
-          row.specialFolder?.name?.toLowerCase() !== 'approot') throw new DriveError(403, noAccess);
-      this.drive = row.parentReference.driveId;
-      this.root = { id: row.id, path: '/' + rootName };
-      return { root: this.root, driveId: this.drive };
+      const row = await this.item(rootPath);
+      if (!row.id || !row.folder || row.file || row.remoteItem || row.deleted ||
+          row.name !== rootName || !row.parentReference?.driveId) throw denied();
+      return row;
     } catch (error) {
-      if (error instanceof DriveError && [403, 404].includes(error.status)) throw new DriveError(403, noAccess);
+      if (error instanceof DriveError && error.status === 404)
+        throw new DriveError(403, 'В корне OneDrive не найдена «01. PLAY YOUR LIFE». Проверьте аккаунт и имя папки. Новая папка не создавалась.');
       throw error;
     }
+  }
+  async probe() {
+    this.root = undefined;
+    this.known.clear();
+    const row = await this.rootItem();
+    this.drive = row.parentReference.driveId;
+    this.root = { id: row.id, path: '/' + rootName };
+    return { root: { ...this.root }, driveId: this.drive };
+  }
+  private async verifyRoot() {
+    const row = await this.rootItem();
+    if (row.id !== this.root?.id || row.parentReference.driveId !== this.drive) throw denied();
   }
   private async find(path: string) {
     try { return await this.item(path); }
     catch (error) { if (error instanceof DriveError && error.status === 404) return; throw error; }
   }
   private child(row: Item, parent: Folder) {
-    if (!row.id || row.remoteItem || row.parentReference?.driveId !== this.drive || row.parentReference.id !== parent.id)
+    if (!row.id || row.deleted || row.remoteItem || row.parentReference?.driveId !== this.drive || row.parentReference.id !== parent.id)
       throw conflict();
     return { id: row.id, path: parent.path + '/' + row.name };
   }
-  private async folder(parent: Folder, name: string, id = ''): Promise<Folder> {
+  private async folder(parent: Folder, name: string, id = '', create = true): Promise<Folder> {
     const path = byName(parent, name);
-    let row = await this.find(id ? itemPath(id) : path);
-    if (!row && id) throw conflict();
+    let row = await this.find(path);
+    if (!row && (id || !create)) throw conflict();
     if (!row) {
-      try { row = await this.item(itemPath(parent.id) + '/children', 'POST', { name, folder: {}, [conflictKey]: 'fail' }); }
+      await this.verifyRoot();
+      try { row = await this.item(path.slice(0, path.lastIndexOf('/')) + ':/children', 'POST', { name, folder: {}, [conflictKey]: 'fail' }); }
       catch (error) {
         if (!(error instanceof DriveError) || error.status !== 409) throw error;
         row = await this.item(path);
       }
     }
-    if (!row.folder || (id && row.id !== id) || (!id && row.name !== name)) throw conflict();
-    return this.child(row, parent);
+    if (!row.folder || row.file || (id && row.id !== id) || row.name !== name) throw conflict();
+    const child = this.child(row, parent);
+    const known = this.known.get(child.path);
+    if (known && known !== child.id) throw denied();
+    this.known.set(child.path, child.id);
+    return child;
   }
   async prepare(bindings: Binding[]) {
     if (!this.root) throw new DriveError(403, noAccess);
+    for (const binding of bindings) {
+      sphereName(binding.name);
+      if (!binding.name.startsWith(String(binding.number).padStart(2, '0') + ' ') || system.includes(binding.id)) throw denied();
+    }
     const base = await this.folder(this.root, '_Система');
     const folders = new Map<string, Folder>();
     for (const name of system) folders.set(name, await this.folder(base, name));
@@ -152,13 +196,56 @@ export class OneDrive {
     }
     return folders;
   }
+  // Всегда заново разрешаем путь. Не передаём Graph идентификаторы из кэша или Firestore вслепую.
+  private async resolve(path: string) {
+    if (!this.root) throw denied();
+    const parts = path.split('/');
+    if (parts[0] !== '' || parts[1] !== rootName) throw denied();
+    if (parts.length === 3) sphereName(parts[2]);
+    else if (parts.length !== 4 || parts[2] !== '_Система' || !system.includes(parts[3])) throw denied();
+    await this.verifyRoot();
+    let folder = this.root;
+    for (const name of parts.slice(2)) folder = await this.folder(folder, name, '', false);
+    return folder;
+  }
+  private async verifyFolder(folder: Folder) {
+    if (!folder?.id || this.known.get(folder.path) !== folder.id || (await this.resolve(folder.path)).id !== folder.id)
+      throw denied();
+  }
+  private async content(row: Item, parent: Folder, meta: Meta) {
+    this.child(row, parent);
+    if (!row.file || row.folder || row.name !== filename(meta) || !row.eTag || row.size !== meta.size) throw conflict();
+    // Graph /content возвращает 302 после CORS preflight. Временный URL берём только из ответа Graph.
+    const link = row['@microsoft.graph.downloadUrl'];
+    if (!link || new URL(link).protocol !== 'https:') throw conflict();
+    this.check();
+    const result = await fetch(link, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: this.signal });
+    if (!result.ok) throw new DriveError(result.status, 'Не удалось скачать файл из OneDrive.', retryAfter(result.headers.get('Retry-After')));
+    const data = await result.arrayBuffer();
+    this.check();
+    if (data.byteLength !== meta.size || await checksum(data) !== meta.checksum) throw conflict();
+    return data;
+  }
+  private async locate(meta: Meta, from?: string, fallback?: Folder) {
+    if (!this.root || this.drive !== meta.driveId || !meta.itemId || !meta.eTag) throw denied();
+    const name = filename(meta);
+    if (!meta.path.endsWith('/' + name)) throw denied();
+    let folder = await this.resolve(meta.path.slice(0, -name.length - 1));
+    if (from && folder.id !== from) throw denied();
+    let row = await this.find(byName(folder, name));
+    if (!row && fallback) {
+      folder = fallback;
+      row = await this.find(byName(folder, name));
+    }
+    if (!row || row.id !== meta.itemId || row.name !== name || !row.file || row.folder || row.size !== meta.size || !row.eTag)
+      throw conflict();
+    this.child(row, folder);
+    if (folder !== fallback && row.eTag !== meta.eTag) throw conflict();
+    return { row, folder };
+  }
   async download(meta: Meta) {
-    if (!this.root || this.drive !== meta.driveId || !meta.itemId) throw new DriveError(403, noAccess);
-    const row = await this.item(itemPath(meta.itemId));
-    if (row.eTag !== meta.eTag || row.size !== meta.size || !row.file) throw conflict();
-    const data = await (await this.request(itemPath(row.id) + '/content')).arrayBuffer();
-    if (await checksum(data) !== meta.checksum) throw conflict();
-    return new Blob([data], { type: meta.mime });
+    const { row, folder } = await this.locate(meta);
+    return new Blob([await this.content(row, folder, meta)], { type: meta.mime });
   }
   // Повтор после потери ответа сверяет содержимое, не заменяя существующий объект.
   async upload(meta: Meta, blob: Blob, folders: Map<string, Folder>, copy = false): Promise<Meta> {
@@ -166,22 +253,22 @@ export class OneDrive {
     const folder = folders.get(copy ? system[3] : meta.sphere === 'tasks' ? system[2] : meta.sphere);
     if (!folder && !copy) return this.upload(meta, blob, folders, true);
     if (!folder) throw conflict();
-    const name = meta.id + '-' + safeName(meta.name);
+    await this.verifyFolder(folder);
+    const name = filename(meta);
     const path = byName(folder, name);
     try {
       let row = await this.find(path);
       if (row) {
         this.child(row, folder);
         if (!row.file || row.size !== meta.size || (meta.eTag && !copy && row.eTag !== meta.eTag)) throw conflict();
-        const data = await (await this.request(itemPath(row.id) + '/content')).arrayBuffer();
-        if (await checksum(data) !== meta.checksum) throw conflict();
+        await this.content(row, folder, meta);
       } else {
         if (meta.itemId && !copy) throw conflict();
         row = await (await this.request(path + ':/content?@microsoft.graph.conflictBehavior=fail', {
           method: 'PUT', headers: { 'If-None-Match': '*', 'Content-Type': 'application/octet-stream' }, body: blob,
         })).json() as Item;
       }
-      if (!row.file || !row.eTag || row.size !== meta.size) throw conflict();
+      if (!row.file || row.name !== name || !row.eTag || row.size !== meta.size) throw conflict();
       return { ...meta, itemId: row.id, path: this.child(row, folder).path, driveId: this.drive,
         eTag: row.eTag, status: copy ? 'conflict' : 'synced' };
     } catch (error) {
@@ -191,22 +278,25 @@ export class OneDrive {
         const existing = await this.find(path);
         if (existing) this.child(existing, folder);
         if (existing?.file && existing.eTag && existing.size === meta.size && (!meta.eTag || meta.eTag === existing.eTag)) {
-          const data = await (await this.request(itemPath(existing.id) + '/content')).arrayBuffer();
-          if (await checksum(data) === meta.checksum)
+          try {
+            await this.content(existing, folder, meta);
             return { ...meta, itemId: existing.id, path: this.child(existing, folder).path, driveId: this.drive, eTag: existing.eTag, status: 'synced' };
+          } catch (e) { if (!(e instanceof DriveError) || e.status !== 409) throw e; }
         }
       }
       return this.upload(meta, blob, folders, true);
     }
   }
   async archive(meta: Meta, from: string, to: Folder): Promise<Meta> {
-    if (!this.root || this.drive !== meta.driveId || !meta.eTag || !meta.itemId) throw new DriveError(403, noAccess);
-    let row = await this.item(itemPath(meta.itemId));
-    if (!row.file || row.remoteItem || row.parentReference.driveId !== this.drive || !row.name.startsWith(meta.id + '-')) throw conflict();
-    if (row.parentReference.id !== to.id) {
-      if (row.parentReference.id !== from || row.eTag !== meta.eTag) throw conflict();
-      row = await this.item(itemPath(row.id), 'PATCH', { parentReference: { id: to.id }, [conflictKey]: 'fail' }, { 'If-Match': meta.eTag });
+    if (!from || to?.path !== '/' + rootName + '/_Система/' + system[3]) throw denied();
+    await this.verifyFolder(to);
+    const source = await this.locate(meta, from, to);
+    let { row } = source;
+    if (source.folder !== to) {
+      row = await this.item('/items/' + segment(row.id), 'PATCH',
+        { parentReference: { id: to.id }, [conflictKey]: 'fail' }, { 'If-Match': meta.eTag });
     }
+    if (row.id !== meta.itemId || row.name !== filename(meta) || !row.file || !row.eTag) throw conflict();
     return { ...meta, status: 'archived', eTag: row.eTag, path: this.child(row, to).path };
   }
 }

@@ -1,25 +1,25 @@
 import { menuIconSrc, type MenuIconId } from '../menuIcons';
 
-import homeIcon from '../assets/android-nav/home.svg?url';
-import budgetIcon from '../assets/android-nav/budget.svg?url';
-import questsIcon from '../assets/android-nav/quests.svg?url';
-import spheresIcon from '../assets/android-nav/spheres.svg?url';
-import treeIcon from '../assets/android-nav/tree.svg?url';
-import achievementsIcon from '../assets/android-nav/achievements.svg?url';
-import futureIcon from '../assets/android-nav/future.svg?url';
-import shopIcon from '../assets/android-nav/shop.svg?url';
-import cityIcon from '../assets/android-nav/city.svg?url';
-import psychologyIcon from '../assets/android-nav/psychology.svg?url';
-import statisticsIcon from '../assets/android-nav/statistics.svg?url';
-import knowledgeIcon from '../assets/android-nav/knowledge.svg?url';
-import notesIcon from '../assets/android-nav/notes.svg?url';
-import profileIcon from '../assets/android-nav/profile.svg?url';
-import tasksIcon from '../assets/android-nav/tasks.svg?url';
-import calendarIcon from '../assets/android-nav/calendar.svg?url';
-import goalsIcon from '../assets/android-nav/goals.svg?url';
-import focusIcon from '../assets/android-nav/focus.svg?url';
-import moreIcon from '../assets/android-nav/more.svg?url';
-import themeIcon from '../assets/android-nav/theme.svg?url';
+import homeIcon from '../assets/android-nav/home.webp?url';
+import budgetIcon from '../assets/android-nav/budget.webp?url';
+import questsIcon from '../assets/android-nav/quests.webp?url';
+import spheresIcon from '../assets/android-nav/spheres.webp?url';
+import treeIcon from '../assets/android-nav/tree.webp?url';
+import achievementsIcon from '../assets/android-nav/achievements.webp?url';
+import futureIcon from '../assets/android-nav/future.webp?url';
+import shopIcon from '../assets/android-nav/shop.webp?url';
+import cityIcon from '../assets/android-nav/city.webp?url';
+import psychologyIcon from '../assets/android-nav/psychology.webp?url';
+import statisticsIcon from '../assets/android-nav/statistics.webp?url';
+import knowledgeIcon from '../assets/android-nav/knowledge.webp?url';
+import notesIcon from '../assets/android-nav/notes.webp?url';
+import profileIcon from '../assets/android-nav/profile.webp?url';
+import tasksIcon from '../assets/android-nav/tasks.webp?url';
+import calendarIcon from '../assets/android-nav/calendar.webp?url';
+import goalsIcon from '../assets/android-nav/goals.webp?url';
+import focusIcon from '../assets/android-nav/focus.webp?url';
+import moreIcon from '../assets/android-nav/more.webp?url';
+import themeIcon from '../assets/android-nav/theme.webp?url';
 
 export type AndroidSection = MenuIconId | 'calendar' | 'focus';
 

@@ -1,3 +1,4 @@
+import { FileProvider, SphereFiles, StoragePanel } from './components/AttachmentFiles';
 import { inAndroidApp, takeAndroidShare } from './androidBridge';
 import { changeJournal, journalDate } from './changeJournal';
 import TaskReminders from './components/TaskReminders';
@@ -580,6 +581,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const [quickScope,setQuickScope] = useState<Pick<Quest,'sphere'|'goalId'|'stageId'>>();
   const openQuickTask = () => { setQuickScope(undefined); setModal('quick-task'); };
   return (
+    <FileProvider key={ownerId} uid={ownerId} state={state}>
     <TickTickContext.Provider value={tickTick}>
       <TickTickHabitsContext.Provider value={tickTickHabits}>
       <StagePromptContext.Provider value={stagePrompts.open}>
@@ -669,6 +671,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   onCity={() => { setCityEnter(sphere.id); navigate('city'); }}
                   onInbox={() => setInboxSphereId(sphere.id)}
                 />
+                {sphereTab === 'overview' && <SphereFiles sphere={sphere.id} />}
                 {sphere.id === 'together' && (sphereTab === 'overview' || sphereTab === 'quests') && (
                   sharedPanel || <p className="panel">Войди в аккаунт, чтобы пригласить второго участника и синхронизировать совместные задачи.</p>
                 )}
@@ -814,6 +817,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             )}
             {page === 'profile' && (
               <div className="profile-page">
+                <StoragePanel />
                 {accountTools && <section className="panel profile-account" aria-label="Аккаунт и сохранение">{accountTools}</section>}
                 {sharedPanel}
                 <WeatherSettings place={weatherPlace} onChange={setWeatherPlace} />
@@ -1383,5 +1387,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       </StagePromptContext.Provider>
       </TickTickHabitsContext.Provider>
     </TickTickContext.Provider>
+    </FileProvider>
   );
 }

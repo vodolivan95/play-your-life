@@ -29,12 +29,13 @@ import {
 } from "../taskSettings";
 import type { TaskPatch } from "../taskSettings";
 import { inspectQuestPhoto } from "../questPhoto";
-import { readProjectImage } from "../projectImage";
+import { useAttachments } from '../attachments/controller';
+import { isRef, prefix } from '../attachments/queue';
+import { FileAction, FileImage } from './AttachmentFiles';
 import { inAndroidApp } from "../androidBridge";
 import {
   firstDescriptionImage,
   safeWebUrl,
-  safeEmbeddedFile,
   taskGoalForecast,
   yandexRoute,
 } from "../taskDetails";
@@ -134,6 +135,7 @@ function TaskWindowContent({
   notify: (s: string) => void;
 }) {
   const tickTick = useContext(TickTickContext);
+  const { files } = useAttachments();
   const task = state.quests.find((q) => q.id === taskId);
   const taskExists = !!task;
   const [tab, setTab] = useState<(typeof tabs)[number]>(draftMode && inAndroidApp ? "Основные" : "Планирование");
@@ -216,7 +218,7 @@ function TaskWindowContent({
   const cover =
     task.coverImage ??
     (!details.coverHidden
-      ? (tickTickImage ?? attachments.find((a) => a.type === "photo")?.url)
+      ? (attachments.find(a => a.id === details.coverAttachmentId && a.type === 'photo')?.url ?? tickTickImage ?? attachments.find((a) => a.type === "photo")?.url)
       : undefined);
   const coverChoices = [
     ...new Set(
@@ -234,10 +236,12 @@ function TaskWindowContent({
           ? 0
           : coverChoices.length - 1
         : (index + direction + coverChoices.length) % coverChoices.length;
-    patch({
-      coverImage: coverChoices[next],
-      details: { ...details, coverHidden: false },
-    });
+    chooseCover(coverChoices[next]);
+  }
+  function chooseCover(url: string) {
+    const ref = url.startsWith(prefix);
+    patch({ coverImage: ref ? null : url,
+      details: { ...details, coverHidden: false, coverAttachmentId: ref ? url.slice(prefix.length) : undefined } });
   }
   const route = yandexRoute(details);
   const workflow =
@@ -407,53 +411,25 @@ function TaskWindowContent({
       ],
     });
   }
-  async function upload(file: File | undefined, cover: boolean) {
-    if (!file || busy) return;
+  async function upload(file: File | undefined, cover: boolean, photo = true) {
+    if (!file || busy || !task) return;
+    if (attachments.length >= 10) return notify('До 10 вложений в задаче.');
     setBusy(true);
     try {
-      await inspectQuestPhoto(file);
-      const url = await readProjectImage(file, true);
-      if (cover)
-        patch((current) => ({
-          coverImage: url,
-          details: { ...current.details, coverHidden: false },
-        }));
-      else {
-        const attachment = {
-          id: crypto.randomUUID(),
-          name: file.name,
-          url,
-          type: "photo" as const,
-          size: Math.floor(url.length * 0.75),
-        };
-        updateDetails((current) => {
-          const latest = current.attachments ?? [];
-          if (
-            latest.reduce((sum, a) => sum + a.url.length, url.length) > 350000
-          )
-            throw new Error(
-              "Превышен общий размер фотографий задачи. Удалите одно из фото и повторите загрузку.",
-            );
-          return { attachments: [...latest, attachment] };
-        });
+      if (photo) {
+        await inspectQuestPhoto(file);
+        const src = URL.createObjectURL(file);
+        try { const image = new Image(); image.src = src; await image.decode(); }
+        finally { URL.revokeObjectURL(src); }
       }
-    } catch (e) {
-      notify((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function uploadFile(file?: File) {
-    if (!file || busy) return;
-    if (file.size > 250000) { notify('Для файла больше 250 КБ добавьте ссылку на него.'); return; }
-    setBusy(true);
-    try {
-      const url = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader(); reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error('Не удалось прочитать файл.')); reader.readAsDataURL(file);
-      });
-      if (!safeEmbeddedFile(url)) throw new Error('Поддерживаются PDF, TXT, DOCX, XLSX и MP4 до 250 КБ; для других файлов добавьте ссылку.');
-      updateDetails(current => ({ attachments: [...(current.attachments ?? []), { id: crypto.randomUUID(), name: file.name, url, size: file.size, type: 'file' }] }));
+      const ref = await files.add({ kind: 'task', key: taskId, sphere: task.sphere }, file);
+      const attachment = { ...ref, type: photo ? 'photo' as const : 'file' as const };
+      const saved = patch(current => ({
+        ...(cover ? { coverImage: null } : {}),
+        details: { ...current.details, attachments: [...(current.details?.attachments ?? []), attachment],
+          ...(cover ? { coverHidden: false, coverAttachmentId: ref.id } : {}) },
+      }));
+      if (!saved) await files.control(ref.id, 'discard');
     } catch (e) { notify((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -510,7 +486,7 @@ function TaskWindowContent({
                 aria-label="Открыть обложку"
                 onClick={() => setPreview(cover)}
               >
-                <img src={cover} alt="Обложка задачи" />
+                <FileImage url={cover} alt="Обложка задачи" />
               </button>
             ) : (
               <div className="twin-cover-empty">
@@ -563,7 +539,7 @@ function TaskWindowContent({
                     onClick={() => {
                       patch({
                         coverImage: null,
-                        details: { ...details, coverHidden: true },
+                        details: { ...details, coverHidden: true, coverAttachmentId: undefined },
                       });
                       setCoverMenu(false);
                     }}
@@ -576,7 +552,7 @@ function TaskWindowContent({
                   onClick={() => {
                     patch({
                       coverImage: null,
-                      details: { ...details, coverHidden: false },
+                      details: { ...details, coverHidden: false, coverAttachmentId: undefined },
                     });
                     setCoverMenu(false);
                   }}
@@ -1632,7 +1608,7 @@ function TaskWindowContent({
               </section>
               <div className="twin-mobile-people" style={inAndroidApp ? { display: tab === "Участники" ? "block" : "none" } : undefined}><TaskPeople details={details} locked={locked || busy} onUpdate={updateDetails} notify={notify} /></div>
               <section className="twin-card twin-mobile-links" style={inAndroidApp ? { display: tab === "Участники" ? "block" : "none" } : undefined}><h3>Ссылки и материалы</h3>
-                {attachments.filter(a => a.type !== 'photo').map(a => <p key={a.id}><a href={a.url} download={a.url.startsWith("data:") ? a.name : undefined} target="_blank" rel="noopener noreferrer">{a.name}{a.url.startsWith("data:") ? " · Скачать" : " ↗"}</a></p>)}
+                {attachments.filter(a => a.type !== 'photo').map(a => isRef(a.url, a.id) ? <div key={a.id}>{a.name}<FileAction id={a.id} name={a.name} /></div> : <p key={a.id}><a href={a.url} download={a.url.startsWith("data:") ? a.name : undefined} target="_blank" rel="noopener noreferrer">{a.name}{a.url.startsWith("data:") ? " · Скачать" : " ↗"}</a></p>)}
                 <button type="button" disabled={locked} onClick={addLink}>＋ Добавить ссылку</button>
               </section>
               {draftMode && <section className="twin-card twin-mobile-reward" style={inAndroidApp ? { display: tab === "Награда" ? "block" : "none" } : undefined}><h3>Награда и метка</h3>
@@ -1756,7 +1732,7 @@ function TaskWindowContent({
                           aria-label={`Просмотреть ${a.name}`}
                           onClick={() => setPreview(a.url)}
                         >
-                          <img src={a.url} alt={a.name} loading="lazy" />
+                          <FileImage url={a.url} alt={a.name} />
                         </button>
                       )}
                       <strong>{a.name}</strong>
@@ -1768,7 +1744,8 @@ function TaskWindowContent({
                           ? ` · ${Math.ceil(a.size / 1024)} КБ`
                           : ""}
                       </small>
-                      {a.type !== "photo" && (
+                      {isRef(a.url, a.id) && <FileAction id={a.id} name={a.name} />}
+                      {a.type !== "photo" && !isRef(a.url, a.id) && (
                         <a
                           href={a.url}
                           download={a.url.startsWith("data:") ? a.name : undefined}
@@ -1780,17 +1757,10 @@ function TaskWindowContent({
                       )}
                       {a.type === "photo" && (
                         <>
-                          <a href={a.url} download={a.name}>
-                            Скачать
-                          </a>
+                          {!isRef(a.url, a.id) && <a href={a.url} download={a.name}>Скачать</a>}
                           <button
                             disabled={locked}
-                            onClick={() =>
-                              patch({
-                                coverImage: a.url,
-                                details: { ...details, coverHidden: false },
-                              })
-                            }
+                            onClick={() => chooseCover(a.url)}
                           >
                             Сделать обложкой
                           </button>
@@ -1823,7 +1793,7 @@ function TaskWindowContent({
                   {busy ? "Подготовка…" : "＋ Добавить фото"}
                 </button>
                 <button disabled={locked || busy || attachments.length >= 10} onClick={() => fileInput.current?.click()}>＋ Добавить файл</button>
-                <input hidden ref={fileInput} type="file" aria-label="Прикрепить файл" accept="application/pdf,text/plain,video/mp4,.docx,.xlsx" onChange={e => { void uploadFile(e.target.files?.[0]); e.target.value = ''; }} />
+                <input hidden ref={fileInput} type="file" aria-label="Прикрепить файл" onChange={e => { void upload(e.target.files?.[0], false, false); e.target.value = ''; }} />
                 <button
                   disabled={locked || attachments.length >= 10}
                   onClick={addLink}
@@ -1843,9 +1813,7 @@ function TaskWindowContent({
                 }}
               />
               <small>
-                До 10 вложений. Фотографии сохраняются в уменьшенном виде.
-                Загрузка произвольных файлов на сервер и файлы TickTick пока не
-                поддерживаются.
+                До 10 вложений. Файлы до 20 МБ, фотографии до 5 МБ. Статус загрузки доступен в профиле.
               </small>
             </section>
           )}
@@ -2018,7 +1986,7 @@ function TaskWindowContent({
             >
               <Icon name="close" size={24} />
             </button>
-            <img src={preview} alt="Изображение задачи" />
+            <FileImage url={preview} alt="Изображение задачи" />
           </div>
         )}
       </section>

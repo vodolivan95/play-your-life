@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   release:
@@ -34,6 +35,7 @@ jobs:
           PYL_RELEASE_STORE_PASSWORD: ${{ secrets.PYL_RELEASE_STORE_PASSWORD }}
           PYL_RELEASE_KEY_ALIAS: ${{ secrets.PYL_RELEASE_KEY_ALIAS }}
           PYL_RELEASE_KEY_PASSWORD: ${{ secrets.PYL_RELEASE_KEY_PASSWORD }}
+          VITE_ONEDRIVE_CLIENT_ID: ${{ vars.VITE_ONEDRIVE_CLIENT_ID }}
           VITE_TICKTICK_BRIDGE_URL: ${{ vars.VITE_TICKTICK_BRIDGE_URL }}
           VITE_ZENMONEY_BRIDGE_URL: ${{ vars.VITE_ZENMONEY_BRIDGE_URL }}
         run: |
@@ -47,6 +49,19 @@ jobs:
           unset PYL_RELEASE_KEYSTORE_B64
           npm run build:android -- release
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
+      - name: Fetch signed baseline for 0.99.34
+        if: github.ref_name == 'codex/onedrive-attachments-505'
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52114233859
+          name: play-your-life-android-release
+          path: ${{ runner.temp }}/pyl-previous
+      - name: Verify release signer and install over 0.99.33
+        if: github.ref_name == 'codex/onedrive-attachments-505'
+        env:
+          VITE_ONEDRIVE_CLIENT_ID: ${{ vars.VITE_ONEDRIVE_CLIENT_ID }}
+        run: bash scripts/check-android-upgrade.sh
       - uses: actions/upload-artifact@v4
         with:
           name: play-your-life-android-release

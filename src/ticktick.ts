@@ -1,10 +1,11 @@
+import { importLinks, type RemoteFiles } from './attachments/ticktick.ts';
 import { completeQuest, questRepeatAncestors, removeQuest, spheres } from './game.ts';
 import { dependencyBlockMessage } from './taskDependencies.ts';
 import type { GameState, Quest } from './game.ts';
 import { isGoalTask, saveTask } from './planning.ts';
 import type { TickTickLink } from './ticktickSettings.ts';
 export type { TickTickLink } from './ticktickSettings.ts';
-export type RemoteTask = {
+export type RemoteTask = RemoteFiles & {
   id: string;
   projectId: string;
   title: string;
@@ -986,7 +987,7 @@ export function applyTickTickResult(state: GameState, result: TickTickResult) {
       try {
         next = saveTask(
           next,
-          { ...local, ...remoteFields(change.remote) },
+          { ...local, ...remoteFields(change.remote), ...importLinks(change.remote, local.details) },
           { allowOutsidePlanRange: true },
         );
         applied.add(change.id);

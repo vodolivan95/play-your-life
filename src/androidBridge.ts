@@ -67,6 +67,38 @@ export function androidSaveMaterial(name: string, file: Blob): Promise<void> {
 }
 
 export const inAndroidApp = android;
+
+export type DriveToken = { access_token: string; scope: string; expires_in: number };
+export function androidOneDrive(signal: AbortSignal): Promise<DriveToken> {
+  const channel = port;
+  if (!channel || signal.aborted) return Promise.reject(new Error('Откройте приложение повторно для входа в Microsoft.'));
+  const token = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(cancel, 180000);
+    function stop() {
+      clearTimeout(timer);
+      channel!.removeEventListener('message', receive);
+      signal.removeEventListener('abort', cancel);
+    }
+    function cancel() {
+      stop();
+      channel!.postMessage(JSON.stringify({ type: 'onedrive-cancel', token }));
+      reject(new Error('Вход в Microsoft не завершён. Повторите вход.'));
+    }
+    function receive(event: MessageEvent) {
+      try {
+        const reply = JSON.parse(event.data);
+        if (reply.type !== 'onedrive-result' || reply.token !== token) return;
+        if (!reply.result || signal.aborted) return cancel();
+        stop();
+        resolve(reply.result);
+      } catch { /* Сообщения остальных функций моста не участвуют во входе. */ }
+    }
+    signal.addEventListener('abort', cancel, { once: true });
+    channel.addEventListener('message', receive);
+    channel.postMessage(JSON.stringify({ type: 'onedrive-start', token }));
+  });
+}
 export const androidNotificationPermission = () => permission;
 
 export function requestAndroidNotifications(): Promise<boolean> {

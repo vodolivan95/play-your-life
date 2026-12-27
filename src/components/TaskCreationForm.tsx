@@ -10,7 +10,7 @@ export type TaskInput = Partial<Quest> & Pick<Quest, 'name' | 'sphere' | 'diffic
 
 function saveEditorDraft(key: string, draft: Quest, text: { name: string; notes?: string }) {
   const { sphere, difficulty, goalId, stageId, startsAt, dueAt, deadlineAt, priority, estimateMinutes, subtasks } = draft;
-  try { localStorage.setItem(key, JSON.stringify({ sphere, difficulty, goalId, stageId, startsAt, dueAt, deadlineAt, priority, estimateMinutes, subtasks, ...text })); } catch { /* Хранилище недоступно. */ }
+  try { localStorage.setItem(key, JSON.stringify({ attachments: draft.details?.attachments?.filter(a => a.url.startsWith('pyl-file:')), sphere, difficulty, goalId, stageId, startsAt, dueAt, deadlineAt, priority, estimateMinutes, subtasks, ...text })); } catch { /* Хранилище недоступно. */ }
 }
 /** The same editor as existing tasks, backed by an isolated draft until commit. */
 export default function TaskCreationForm({ quest, initial, state, taskLabels, onClose, onSave, submitLabel, scopeSphere, onGlobalChange, draftKey }: {
@@ -23,7 +23,7 @@ export default function TaskCreationForm({ quest, initial, state, taskLabels, on
   const [restoredText] = useState(() => {
     if (!draftKey || quest || initial?.name) return {};
     try {
-      const saved = JSON.parse(localStorage.getItem(draftKey) ?? '{}') as Partial<Quest>;
+      const saved = JSON.parse(localStorage.getItem(draftKey) ?? '{}') as Partial<Quest> & { attachments?: NonNullable<Quest['details']>['attachments'] };
       const goal = state.goals.find(item => item.id === saved.goalId);
       const fields: Partial<Quest> = {
         name: typeof saved?.name === 'string' ? saved.name.slice(0, 100) : '',
@@ -31,6 +31,7 @@ export default function TaskCreationForm({ quest, initial, state, taskLabels, on
         ...(saved.sphere && state.spheres[saved.sphere] ? { sphere: saved.sphere } : {}),
         ...(saved.difficulty && Object.hasOwn(difficulties, saved.difficulty) ? { difficulty: saved.difficulty } : {}),
         ...(goal ? { goalId: goal.id, sphere: goal.sphere, stageId: goal.stages?.find(item => item.id === saved.stageId)?.id } : {}),
+        ...(saved.attachments?.length ? { details: { attachments: saved.attachments } } : {}),
         startsAt: saved.startsAt, dueAt: saved.dueAt, deadlineAt: saved.deadlineAt,
         priority: saved.priority, estimateMinutes: saved.estimateMinutes, subtasks: saved.subtasks,
       };

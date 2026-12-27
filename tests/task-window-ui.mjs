@@ -287,15 +287,23 @@ try {
   );
   await dialog.getByLabel('Прикрепить файл', { exact: true }).setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
   await dialog.getByText('plan.pdf', { exact: true }).waitFor();
-  assert.ok((await dialog.locator('a[download="plan.pdf"]').getAttribute('href')).startsWith('data:application/pdf;base64,'));
+  const fileRow = dialog.locator('article').filter({ hasText: 'plan.pdf' }).last();
+  await fileRow.getByText(/Ожидает загрузки/).waitFor();
+  assert.equal(await dialog.locator('a[href^="data:application/pdf"]').count(), 0);
+  assert.ok(!(await p.evaluate(() => localStorage.getItem('play-your-life-v1') ?? '')).includes('data:application/pdf'));
+  const [download] = await Promise.all([p.waitForEvent('download'), fileRow.getByRole('button', { name: 'Скачать' }).click()]);
+  assert.equal(download.suggestedFilename(), 'plan.pdf');
   await dialog.getByRole("tab", { name: "Заметки", exact: false }).click();
   await dialog
     .getByText("Заметка во время загрузки", { exact: true })
     .waitFor();
   await dialog.getByRole("tab", { name: "Вложения", exact: false }).click();
-  const firstCover = await dialog
-    .locator(".twin-cover-image img")
-    .getAttribute("src");
+  // При повторном показе создаётся новый blob URL. Проверяем байты изображения.
+  const coverBytes = () => dialog.locator(".twin-cover-image img").evaluate(async img => {
+    await img.decode();
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await (await fetch(img.src)).arrayBuffer()))).join(',');
+  });
+  const firstCover = await coverBytes();
   await dialog
     .getByLabel("Добавить фото", { exact: true })
     .setInputFiles("public/icon-192.png");
@@ -306,14 +314,14 @@ try {
     .getByRole("button", { name: "Следующая обложка", exact: true })
     .click();
   assert.notEqual(
-    await dialog.locator(".twin-cover-image img").getAttribute("src"),
+    await coverBytes(),
     firstCover,
   );
   await dialog
     .getByRole("button", { name: "Предыдущая обложка", exact: true })
     .click();
   assert.equal(
-    await dialog.locator(".twin-cover-image img").getAttribute("src"),
+    await coverBytes(),
     firstCover,
   );
   await dialog
@@ -486,8 +494,9 @@ try {
 import React, {useState,useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import TaskWindow from '../../src/components/TaskWindow';
+import {FileProvider} from '../../src/components/AttachmentFiles';
 import {initialState} from '../../src/game';
-function Case(){const [s,set]=useState(initialState);useEffect(()=>{const timer=setTimeout(()=>set(v=>({...v,quests:[]})),1000);return()=>clearTimeout(timer)},[]);return <TaskWindow state={s} taskId="english-1" today="2026-11-11" onChange={set} onClose={()=>{}} notify={()=>{}}/>}
+function Case(){const [s,set]=useState(initialState);useEffect(()=>{const timer=setTimeout(()=>set(v=>({...v,quests:[]})),1000);return()=>clearTimeout(timer)},[]);return <FileProvider uid="local" state={s}><TaskWindow state={s} taskId="english-1" today="2026-11-11" onChange={set} onClose={()=>{}} notify={()=>{}}/></FileProvider>}
 createRoot(document.getElementById('root')!).render(<Case/>);
 `,
   );

@@ -1,3 +1,4 @@
+import { isRef } from './attachments/queue.ts';
 import type { GameState, Quest } from "./game.ts";
 import { validProjectImage } from "./projectImage.ts";
 import { goalProgressValue } from "./goalWorkspace.ts";
@@ -15,6 +16,7 @@ export type TaskDetails = {
   /** Minutes before the alarm base. Omitted = automatic for timed tasks, [] = off. */
   reminders?: number[];
   coverHidden?: boolean;
+  coverAttachmentId?: string;
   place?: string;
   address?: string;
   latitude?: number;
@@ -72,6 +74,7 @@ export function validTaskDetails(
         typeof p.name === "string" && !!p.name.trim() && p.name.length <= 100 &&
         text(p.phone, 50) && ["participant", "assignee"].includes(p.role)))) &&
     (d.coverHidden === undefined || typeof d.coverHidden === "boolean") &&
+    text(d.coverAttachmentId, 100) &&
     text(d.place, 200) &&
     text(d.address, 500) &&
     (d.latitude === undefined ||
@@ -113,15 +116,16 @@ export function validTaskDetails(
         d.attachments.every(
           (a) =>
             a &&
+            Object.keys(a).every(k => ['id', 'name', 'url', 'type', 'size'].includes(k)) &&
             typeof a.id === "string" &&
             !!a.id &&
             typeof a.name === "string" &&
             a.name.length <= 200 &&
             typeof a.url === "string" &&
             ["photo", "file", "link"].includes(a.type) &&
-            (a.type === "photo"
+            ((a.type !== 'link' && isRef(a.url, a.id)) || (a.type === "photo"
               ? validProjectImage(a.url) && !!a.url
-              : !!safeWebUrl(a.url) || (a.type === "file" && safeEmbeddedFile(a.url))) &&
+              : !!safeWebUrl(a.url) || (a.type === "file" && safeEmbeddedFile(a.url)))) &&
             (a.size === undefined || (Number.isFinite(a.size) && a.size >= 0)),
         )))
   );

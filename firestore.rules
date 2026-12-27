@@ -131,6 +131,39 @@ service cloud.firestore {
         && request.resource.data.get('recordChanges', []).size() == 0;
       allow update: if owner() && valid()
         && request.resource.data.revision == resource.data.revision + 1 && economyValid();
+      // Оригиналы вложений в OneDrive. Локальные ключи и очередь никогда не отправляются.
+      match /attachments/{fileId} {
+        function metadata(m) {
+          return fileId.matches('^[a-zA-Z0-9_-]{1,100}$') && m.id == fileId
+            && m.keys().hasOnly(['id','kind','key','sphere','name','size','mime','checksum','itemId','driveId','path','eTag','status'])
+            && m.kind in ['task','project','note','article','sphere']
+            && m.key is string && m.key.size() <= 200 && m.sphere is string && m.sphere.size() <= 100
+            && m.name is string && m.name.size() > 0 && m.name.size() <= 200
+            && m.size is int && m.size >= 0 && m.size <= 20971520
+            && m.mime is string && m.mime.size() <= 150 && m.checksum.matches('^[a-f0-9]{64}$')
+            && m.itemId is string && m.itemId.size() <= 256 && m.driveId is string && m.driveId.size() <= 256
+            && m.path is string && m.path.size() <= 1024 && m.eTag is string && m.eTag.size() <= 512
+            && ((m.status in ['pending','cancelled'] && m.itemId == '' && m.path == '' && m.driveId == '' && m.eTag == '')
+              || (m.status in ['synced','conflict','archived'] && m.itemId != '' && m.driveId != ''
+                && m.path.matches('^/01[.] PLAY YOUR LIFE/.+') && m.eTag != ''));
+        }
+        allow read: if owner();
+        allow create: if owner() && metadata(request.resource.data);
+        allow update: if owner() && metadata(request.resource.data)
+          && resource.data.checksum == request.resource.data.checksum
+          && (resource.data.itemId == '' || (resource.data.itemId == request.resource.data.itemId
+            && resource.data.driveId == request.resource.data.driveId));
+      }
+      match /attachmentSettings/catalog {
+        function catalog(m) {
+          return m.keys().hasOnly(['rootId','driveId','rows']) && m.rootId is string && m.rootId.size() <= 256
+            && m.driveId is string && m.driveId.size() <= 256 && m.rows is list && m.rows.size() <= 512;
+        }
+        allow get: if owner();
+        allow create: if owner() && catalog(request.resource.data);
+        allow update: if owner() && catalog(request.resource.data)
+          && request.resource.data.rootId == resource.data.rootId && request.resource.data.driveId == resource.data.driveId;
+      }
       // Новые архивы адресуются подписью содержимого и неизменяемы; YYYY-MM оставлен для старых клиентов.
       match /history/{month} {
         allow get: if owner();

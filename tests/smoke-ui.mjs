@@ -169,6 +169,27 @@ try {
           where = `Сферы жизни → ${tab}`;
           await page.locator('.sph-dock-tabs').getByRole('tab', { name: new RegExp('^' + tab) }).click();
           await settle();
+          if (tab === 'Обзор') {
+            const files = page.locator('details').filter({ hasText: 'Личные файлы сферы' });
+            await files.locator('summary').click();
+            await files.locator('input[type=file]').setInputFiles({
+              name: 'sphere.txt', mimeType: 'text/plain', buffer: Buffer.from('local-only-sphere'),
+            });
+            await files.getByText('sphere.txt', { exact: true }).waitFor();
+            await files.getByText(/Ожидает загрузки/).waitFor();
+          }
+          if (tab === 'Заметки') {
+            await page.getByRole('button', { name: 'Создать заметку' }).first().click();
+            const note = page.locator('.sn-editor');
+            await note.getByLabel('Заголовок заметки').fill('Сохранение вложения');
+            await note.getByLabel('Текст заметки').click();
+            await note.locator('.re input[type=file]:not([accept])').setInputFiles({
+              name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('local-only-note'),
+            });
+            await note.locator('[data-attachment]').filter({ hasText: 'note.txt' }).waitFor();
+            await note.getByText(/Ожидает загрузки/).waitFor();
+            await note.getByRole('button', { name: 'Закрыть', exact: true }).click();
+          }
         }
         where = 'Сферы жизни → Все сферы';
         await page.getByRole('button', { name: '← Все сферы' }).click();

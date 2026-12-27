@@ -52,6 +52,7 @@ public final class MainActivity extends Activity {
     private boolean choosingDestination;
     private WebView web;
     private WebMessagePort nativePort;
+    private OneDriveLogin oneDrive;
     private Bundle pendingShare;
     private String pendingExport;
 
@@ -166,6 +167,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (OneDriveLogin.ACTION.equals(intent.getAction())) {
+            if (oneDrive != null) oneDrive.accept(intent.getData());
+            return;
+        }
         setIntent(intent);
         new TaskScheduler(this).accept(intent);
         Bundle share = readShare(intent);
@@ -226,6 +231,7 @@ public final class MainActivity extends Activity {
     }
 
     private void closeChannel() {
+        oneDrive = null;
         material = null;
         if (nativePort != null) { nativePort.close(); nativePort = null; }
     }
@@ -278,6 +284,22 @@ public final class MainActivity extends Activity {
         try {
             JSONObject message = new JSONObject(data);
             switch (message.optString("type")) {
+                case "onedrive-start" -> {
+                    String token = message.getString("token");
+                    if (!token.matches("[a-f0-9-]{36}") || nativePort == null || web.getUrl() == null
+                            || !isApp(Uri.parse(web.getUrl()))) return;
+                    WebMessagePort channel = nativePort;
+                    oneDrive = new OneDriveLogin(this, token, (login, reply) -> {
+                        if (oneDrive != login || nativePort != channel) return;
+                        oneDrive = null;
+                        if (web.getUrl() != null && isApp(Uri.parse(web.getUrl())))
+                            channel.postMessage(new WebMessage(reply));
+                    });
+                    oneDrive.start();
+                }
+                case "onedrive-cancel" -> {
+                    if (oneDrive != null && oneDrive.token.equals(message.optString("token"))) oneDrive = null;
+                }
                 case "task-dictation" -> {
                     if (dictationToken != null) return;
                     dictationToken = clip(message.getString("token"), 64);

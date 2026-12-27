@@ -1,3 +1,4 @@
+import { migrateAttachments } from './attachments/migration.ts';
 import { canonical } from './stateFingerprint.ts';
 import {
   deleteDoc,
@@ -45,6 +46,8 @@ function clean(state: GameState, now = new Date()) {
   if (state.profile.mode !== "personal")
     throw new Error("В аккаунте сохраняется только личная игра.");
   validateState(state);
+  if (state.quests.some(q => q.details?.attachments?.some(a => a.url.startsWith('data:'))))
+    throw new Error('Перед отправкой нужно перенести старые вложения в защищённый кэш.');
   const stored = splitForCloud(state, now).stored;
   validateState(stored);
   const result = JSON.parse(JSON.stringify(stored));
@@ -244,6 +247,8 @@ export function firebaseSave(database: Firestore, userId: string, preferHttps = 
         })),
       };
       const now = new Date();
+      validateState(state);
+      state = await migrateAttachments(state, userId);
       clean(state, now);
       for (const q of state.quests)
         if (q.ownerId && q.ownerId !== userId)
@@ -254,7 +259,7 @@ export function firebaseSave(database: Firestore, userId: string, preferHttps = 
       const initial = await getDocFromServer(ref);
       if (!initial.exists() || initial.data().revision !== revision)
         return null;
-      const before = decode(initial.data()).state;
+      const before = await migrateAttachments(decode(initial.data()).state, userId);
       // Архив и обложки текущей игры (и прежней полной формы при первой миграции)
       // записываются до любого коммита, который может на них сослаться.
       const finalPart = splitForCloud(state, now);

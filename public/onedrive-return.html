@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">
+<title>Возврат в Play Your Life</title></head>
+<body>Возврат в Play Your Life…
+<script>
+  const response = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, '', location.pathname);
+  window.opener?.postMessage({ state: response.get('state'), code: response.get('code') }, location.origin);
+</script></body></html>

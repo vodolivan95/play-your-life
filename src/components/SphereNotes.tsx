@@ -148,7 +148,7 @@ export default function SphereNotes({ ownerId, sphereId, sphereName, author, not
             <button type="button" className="sn-icon" aria-label="Закрыть" onClick={close}><Ico n="close" /></button>
           </header>
           <RichEditor
-            docKey={note.id}
+            docKey={note.id} sphere={sphereId}
             variant="note"
             html={note.html}
             onChange={(html) => patch(note.id, { html })}

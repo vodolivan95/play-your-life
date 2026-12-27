@@ -1,3 +1,4 @@
+import { importLinks } from '../attachments/ticktick';
 import './TickTickInbox.css';
 import { useContext, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
@@ -24,7 +25,7 @@ export function IncomingTaskEditor({ initialStage, item, state, onChange, scope,
   const goal = goalsForSphere(state, sphere).find(g => g.id === (scope?.goalId ?? item.goalId));
   const stage = openStages(goal).find(s => s.id === (scope?.stageId??initialStage));
   return <TaskCreationForm state={state} onGlobalChange={onChange} scopeSphere={scope?.sphereId}
-      initial={{ ...remoteFields(item.remote), name: item.remote.title.slice(0, 100), sphere, difficulty: 'Medium', goalId: goal?.id, stageId: stage?.id, tickTickSharedAt: new Date().toISOString() }}
+      initial={{ ...remoteFields(item.remote), ...importLinks(item.remote), name: item.remote.title.slice(0, 100), sphere, difficulty: 'Medium', goalId: goal?.id, stageId: stage?.id, tickTickSharedAt: new Date().toISOString() }}
       taskLabels={state.taskLabels ?? []} submitLabel="Принять в игру" onClose={onClose} onSave={async (task, labels) => {
         await onAccept({ sphere: task.sphere, goalId: task.goalId ?? '', stageId: task.stageId, editor: task, labels });
       }} />;

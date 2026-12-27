@@ -298,9 +298,12 @@ try {
     .getByText("Заметка во время загрузки", { exact: true })
     .waitFor();
   await dialog.getByRole("tab", { name: "Вложения", exact: false }).click();
-  const firstCover = await dialog
-    .locator(".twin-cover-image img")
-    .getAttribute("src");
+  // При повторном показе создаётся новый blob URL. Проверяем байты изображения.
+  const coverBytes = () => dialog.locator(".twin-cover-image img").evaluate(async img => {
+    await img.decode();
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await (await fetch(img.src)).arrayBuffer()))).join(',');
+  });
+  const firstCover = await coverBytes();
   await dialog
     .getByLabel("Добавить фото", { exact: true })
     .setInputFiles("public/icon-192.png");
@@ -311,14 +314,14 @@ try {
     .getByRole("button", { name: "Следующая обложка", exact: true })
     .click();
   assert.notEqual(
-    await dialog.locator(".twin-cover-image img").getAttribute("src"),
+    await coverBytes(),
     firstCover,
   );
   await dialog
     .getByRole("button", { name: "Предыдущая обложка", exact: true })
     .click();
   assert.equal(
-    await dialog.locator(".twin-cover-image img").getAttribute("src"),
+    await coverBytes(),
     firstCover,
   );
   await dialog

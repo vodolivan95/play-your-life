@@ -32,7 +32,7 @@ export function retryAfter(value: string | null, now = Date.now()) {
   return Math.max(0, (Date.parse(value) || 0) - now);
 }
 export function safeName(name: string) {
-  return name.normalize('NFC').replace(/["*:<>?/\\|\u0000-\u001f]/gu, '_').trim().slice(0, 140).replace(/[. ]+$/, '') || 'Файл';
+  return name.normalize('NFC').replace(/["*:<>?/\\|\p{Cc}]/gu, '_').trim().slice(0, 140).replace(/[. ]+$/, '') || 'Файл';
 }
 export async function checksum(bytes: ArrayBuffer) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));

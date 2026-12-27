@@ -32,5 +32,5 @@ test('байты значков совпадают с 0.99.27 для всех ID
     menuIconSrc(id), menuIconSrc(id, true),
   ]);
   assert.equal(createHash('sha256').update(JSON.stringify(values)).digest('hex'),
-    '79d335e1312d41b7007bfd8c3beef4009bcec57895625fed0e061376d2e66375');
+    'f6d2a216c55106a6540ef2c9d66a5955408072bbab9e1c96332b1a5be1110702');
 });

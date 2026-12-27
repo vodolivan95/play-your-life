@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Проверяем только APK из двух доверенных release-запусков на одноразовом эмуляторе CI.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
+cd "$(dirname "$0")/.."
+previous="$RUNNER_TEMP/pyl-previous/app-release.apk"
+candidate="android/app/build/outputs/apk/release/app-release.apk"
+tools="$ANDROID_HOME/build-tools/35.0.0"
+package=life.playyourlife.android
+expected=05d7a43990dc55c1b6ae02e610204671ecc37ebe36fd07f7be152e4e771124d3
+signer() {
+  "$tools/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p'
+}
+for apk in "$previous" "$candidate"; do
+  [[ "$(signer "$apk")" == "$expected" ]]
+done
+"$tools/aapt" dump badging "$previous" > "$RUNNER_TEMP/before.txt"
+"$tools/aapt" dump badging "$candidate" > "$RUNNER_TEMP/after.txt"
+grep -F "package: name='$package' versionCode='99029' versionName='0.99.29'" "$RUNNER_TEMP/before.txt"
+grep -F "package: name='$package' versionCode='99031' versionName='0.99.31'" "$RUNNER_TEMP/after.txt"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+export ANDROID_SERIAL=emulator-5554
+# avdmanager and the emulator can use different default directories on hosted runners.
+export ANDROID_AVD_HOME="$RUNNER_TEMP/upgrade-avd"
+mkdir -p "$ANDROID_AVD_HOME"
+image='system-images;android-35;google_apis;x86_64'
+sdkmanager 'platform-tools' emulator "$image" >/dev/null
+echo no | avdmanager create avd --name upgrade --package "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/upgrade.avd"
+if [[ ! -f "$ANDROID_AVD_HOME/upgrade.ini" ]]; then
+  printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/upgrade.avd" > "$ANDROID_AVD_HOME/upgrade.ini"
+fi
+emulator -list-avds
+sudo chgrp "$(id -gn)" /dev/kvm
+sudo chmod g+rw /dev/kvm
+adb start-server
+emulator -avd upgrade -port 5554 -accel on -gpu swiftshader_indirect -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
+emulator_pid=$!
+cleanup() {
+  if [[ $? != 0 ]]; then
+    tail -45 "$RUNNER_TEMP/emulator.log" | grep -v -i 'adb.*key' || true
+    timeout 10 adb shell dumpsys alarm | grep -F 'life.playyourlife.android' | tail -25 || true
+    timeout 10 adb logcat -d -s AndroidRuntime:E AlarmManager:W WindowManager:W TestRunner:E | tail -65 || true
+  fi
+  kill "$emulator_pid" || true
+}
+trap cleanup EXIT
+for i in {1..100}; do
+  kill -0 "$emulator_pid"
+  if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+  sleep 3
+done
+[[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+adb shell svc power stayon true
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb shell input keyevent KEYCODE_HOME
+
+adb install "$previous"
+adb shell dumpsys package "$package" | grep -F 'versionCode=99029'
+adb install -r "$candidate"
+adb shell dumpsys package "$package" | grep -F 'versionCode=99031'
+printf 'PASS %s 99029 -> 99031, release SHA-256 %s\n' "$package" "$expected"

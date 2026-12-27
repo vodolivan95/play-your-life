@@ -56,6 +56,11 @@ try {
     await button(quick,'Распознать параметры').click();
     await fits(quick);
     await page.screenshot({path:'work/smart-tasks/quick-' + width + '.png'});
+    await quick.locator('summary').filter({ hasText: 'Вложения' }).click();
+    await quick.getByLabel('Вложение быстрой задачи').setInputFiles({
+      name: 'quick.txt', mimeType: 'text/plain', buffer: Buffer.from('local-only-quick'),
+    });
+    await quick.getByText(/quick.txt · Ожидает загрузки/).waitFor();
     await button(quick,'Сохранить').click();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('play-your-life-v1')).quests.length === 2);
     const q = await page.evaluate(() => JSON.parse(localStorage.getItem('play-your-life-v1')).quests.at(-1));
@@ -65,6 +70,10 @@ try {
     assert.equal(q.estimateMinutes,15);
     assert.ok(q.startsAt.endsWith('09:15') && q.dueAt.endsWith('11:00'));
     assert.deepEqual(q.details.reminders,[15]);
+    const [attachment] = q.details.attachments;
+    assert.equal(attachment.name, 'quick.txt');
+    assert.equal(attachment.url, 'pyl-file:' + attachment.id);
+    assert(!JSON.stringify(q).includes('local-only-quick'));
     await openList();
     const shortcuts = page.getByRole('group', {name:'Быстрые фильтры'});
     const unscheduled = shortcuts.getByRole('button', {name:/^Не запланировано/});

@@ -238,7 +238,7 @@ try {
       buffer: Buffer.from(uploaded,"base64"),
     });
     await d.locator('.twin-cover-image img').waitFor();
-    await page.waitForFunction(() => document.querySelector('.twin-cover-image img')?.src.startsWith('data:image/'));
+    assert.match(await d.locator('.twin-cover-image img').getAttribute('src'), /^blob:/);
     const dimensions = await d.locator('.twin-cover-image img').evaluate(async image => { await image.decode(); return [image.naturalWidth, image.naturalHeight]; });
     assert.ok(dimensions[0] > 0 && dimensions[1] > 0, 'сохраняемая обложка декодируется');
     page.once('dialog', dialog => dialog.accept('Тренировка'));
@@ -276,6 +276,12 @@ try {
     const state = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("play-your-life-v1")),
     );
+    const savedPhoto = state.quests.find(q => q.name === 'Пробежать 10 км');
+    assert.equal(savedPhoto.coverImage, undefined);
+    const photo = savedPhoto.details.attachments.find(a => a.id === savedPhoto.details.coverAttachmentId);
+    assert.equal(photo.url, 'pyl-file:' + photo.id);
+    assert.equal(photo.type, 'photo');
+    assert(!JSON.stringify(savedPhoto).includes('base64,'));
     assert.equal(state.coins, 100);
     assert.equal(state.completed, 1);
         const overflow = await page.evaluate(

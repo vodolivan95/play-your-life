@@ -8,6 +8,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
+      VITE_ONEDRIVE_CLIENT_ID: ${{ vars.VITE_ONEDRIVE_CLIENT_ID }}
       VITE_ZENMONEY_BRIDGE_URL: ${{ vars.VITE_ZENMONEY_BRIDGE_URL || 'https://zenmoney-bridge.example' }}
     steps:
       - uses: actions/checkout@v4

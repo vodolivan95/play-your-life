@@ -153,7 +153,11 @@ export class Attachments {
     let ready: ReturnType<typeof prepare> | undefined;
     const disk = () => {
       if (!this.session) throw new DriveError(configured ? 401 : 403, configured ? signedOut : unavailable);
-      return ready ??= prepare(uid, this.session, spheres, signal);
+      return ready ??= prepare(uid, this.session, spheres, signal).catch(error => {
+        if (error?.code === 'permission-denied') throw new DriveError(403,
+          'Firestore не разрешил доступ к каталогу вложений. Проверьте аккаунт и публикацию правил синхронизации. Файлы остаются на устройстве.');
+        throw error;
+      });
     };
     if (this.probe) {
       this.probe = false;

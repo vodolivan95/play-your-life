@@ -16,8 +16,18 @@ for apk in "$previous" "$candidate"; do
 done
 "$tools/aapt" dump badging "$previous" > "$RUNNER_TEMP/before.txt"
 "$tools/aapt" dump badging "$candidate" > "$RUNNER_TEMP/after.txt"
-grep -F "package: name='$package' versionCode='99032' versionName='0.99.32'" "$RUNNER_TEMP/before.txt"
-grep -F "package: name='$package' versionCode='99033' versionName='0.99.33'" "$RUNNER_TEMP/after.txt"
+grep -F "package: name='$package' versionCode='99033' versionName='0.99.33'" "$RUNNER_TEMP/before.txt"
+grep -F "package: name='$package' versionCode='99034' versionName='0.99.34'" "$RUNNER_TEMP/after.txt"
+# Только публичный Client ID. Проверяем, что его получили и JS, и нативный клиент.
+python3 - "$candidate" <<'PY'
+import os, re, sys, zipfile
+client = os.environ["VITE_ONEDRIVE_CLIENT_ID"].encode()
+assert re.fullmatch(rb"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", client)
+with zipfile.ZipFile(sys.argv[1]) as apk:
+    for suffix in (".dex", ".js"):
+        assert any(client in apk.read(name) for name in apk.namelist() if name.endswith(suffix)), suffix
+print("PASS Microsoft client ID present in Android and WebView")
+PY
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 export ANDROID_SERIAL=emulator-5554
 # avdmanager and the emulator can use different default directories on hosted runners.
@@ -56,7 +66,10 @@ adb shell wm dismiss-keyguard
 adb shell input keyevent KEYCODE_HOME
 
 adb install "$previous"
-adb shell dumpsys package "$package" | grep -F 'versionCode=99032'
-adb install -r "$candidate"
 adb shell dumpsys package "$package" | grep -F 'versionCode=99033'
-printf 'PASS %s 99032 -> 99033, release SHA-256 %s\n' "$package" "$expected"
+adb install -r "$candidate"
+adb shell dumpsys package "$package" | grep -F 'versionCode=99034'
+handler="$(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'life.playyourlife.android://oauth/onedrive' | tr -d '\r')"
+grep -F "$package/" <<<"$handler" | grep -F 'OneDriveReturn'
+printf 'PASS Microsoft Android return URI\n'
+printf 'PASS %s 99033 -> 99034, release SHA-256 %s\n' "$package" "$expected"

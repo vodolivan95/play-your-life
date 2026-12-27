@@ -49,16 +49,18 @@ jobs:
           unset PYL_RELEASE_KEYSTORE_B64
           npm run build:android -- release
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
-      - name: Fetch signed baseline for 0.99.33
+      - name: Fetch signed baseline for 0.99.34
         if: github.ref_name == 'codex/onedrive-attachments-505'
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52084911095
+          run-id: 52114233859
           name: play-your-life-android-release
           path: ${{ runner.temp }}/pyl-previous
-      - name: Verify release signer and install over 0.99.32
+      - name: Verify release signer and install over 0.99.33
         if: github.ref_name == 'codex/onedrive-attachments-505'
+        env:
+          VITE_ONEDRIVE_CLIENT_ID: ${{ vars.VITE_ONEDRIVE_CLIENT_ID }}
         run: bash scripts/check-android-upgrade.sh
       - uses: actions/upload-artifact@v4
         with:

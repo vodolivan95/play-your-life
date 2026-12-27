@@ -4,6 +4,8 @@
 
 Мобильное веб-приложение для личного развития с геймификацией.
 
+[Открыть Play Your Life](https://playyourlife.ru/) · [Прежний адрес на GitHub Pages](https://vodolivan95.github.io/play-your-life/)
+
 
 
 [Календарь на сайте и в приложении Android](docs/CALENDAR.md) · [50 улучшений календаря](docs/CALENDAR-TOOLS.md) · [Расположение разделов](docs/MENU.md)

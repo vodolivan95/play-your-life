@@ -1,7 +1,9 @@
+import { useAttachments } from '../attachments/controller';
+import { FileAction } from './AttachmentFiles';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import './RichEditor.css';
-import { EMOJI, MAX_ATTACHMENT, esc, readFile, readImage, sanitizeHtml, videoEmbedUrl } from '../richText';
+import { EMOJI, esc, sanitizeHtml, videoEmbedUrl } from '../richText';
 
 /**
  * Визуальный редактор статей и заметок на contentEditable.
@@ -67,6 +69,7 @@ const HIGHLIGHT = ['transparent', '#fef08a', '#bbf7d0', '#bae6fd', '#ddd6fe', '#
 export type PageRef = { id: string; title: string; icon: string };
 type Props = {
   docKey: string;
+  sphere?: string;
   html: string;
   onChange: (html: string) => void;
   variant: 'kb' | 'note';
@@ -84,7 +87,10 @@ type Props = {
 
 type Popup = null | 'color' | 'marker' | 'emoji' | 'page' | 'link' | 'video' | 'table';
 
-export default function RichEditor({ docKey, html, onChange, variant, placeholder, readOnly, pages = [], onOpenPage, author = 'Я', onError, status, footer }: Props) {
+export default function RichEditor({ docKey, sphere, html, onChange, variant, placeholder, readOnly, pages = [], onOpenPage, author = 'Я', onError, status, footer }: Props) {
+  const { files, remote, jobs } = useAttachments();
+  const links = new Map([...remote, ...jobs.map(job => job.meta)]
+    .filter(m => html.includes('data-attachment="' + m.id + '"')).map(m => [m.id, m]));
   const box = useRef<HTMLDivElement>(null);
   const saved = useRef<Range | null>(null);
   const image = useRef<HTMLInputElement>(null);
@@ -211,21 +217,27 @@ export default function RichEditor({ docKey, html, onChange, variant, placeholde
     const body = Array.from({ length: Math.max(1, rows - 1) }, () => `<tr>${Array.from({ length: cols }, () => '<td><br></td>').join('')}</tr>`).join('');
     insert(`<table class="kb-table${data ? ' is-data' : ''}"><tbody>${head}${body}</tbody></table><p><br></p>`);
   };
-  const onImage = async (f: File | undefined) => {
-    if (!f) return;
-    if (!f.type.startsWith('image/')) { onError?.('Выберите изображение.'); return; }
-    try { const src = await readImage(f); insert(`<figure class="kb-figure"><img src="${src}" alt="${esc(f.name)}"><figcaption><br></figcaption></figure><p><br></p>`); }
-    catch (e) { onError?.((e as Error).message); }
-  };
   const onFile = async (f: File | undefined) => {
-    if (!f) return;
-    if (f.size > MAX_ATTACHMENT) { onError?.('Файл больше 2 МБ: в браузере для него не хватит места. Добавьте ссылку на облако.'); return; }
-    try { const src = await readFile(f); insert(`<a class="kb-file" href="${src}" download="${esc(f.name)}" data-kb-block="file">📎 ${esc(f.name)} · ${Math.max(1, Math.round(f.size / 1024))} КБ</a>&nbsp;`); }
-    catch (e) { onError?.((e as Error).message); }
+    if (!f || readOnly) return;
+    const element = box.current;
+    try {
+      const ref = await files.add({ kind: variant === 'note' ? 'note' : 'article', key: docKey, sphere: sphere ?? 'tasks' }, f);
+      if (!element || box.current !== element || element.dataset.doc !== docKey) return;
+      insert(`<a class="kb-file" data-attachment="${ref.id}" data-kb-block="file">📎 ${esc(ref.name)}</a>&nbsp;`);
+    } catch (e) { onError?.((e as Error).message); }
   };
+  const onImage = onFile;
 
   const onClick = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
+    const fileLink = target.closest<HTMLElement>('a[data-attachment]');
+    if (fileLink) {
+      e.preventDefault();
+      const meta = links.get(fileLink.dataset.attachment ?? '');
+      if (meta) void files.download(meta.id, meta.name).catch(e => onError?.(e.message));
+      else onError?.('Файл недоступен в этом аккаунте.');
+      return;
+    }
     const li = target.closest('ul.kb-checklist > li') as HTMLElement | null;
     if (li && e.clientX - li.getBoundingClientRect().left < 28) {
       li.setAttribute('data-checked', li.getAttribute('data-checked') === 'true' ? 'false' : 'true');
@@ -241,7 +253,11 @@ export default function RichEditor({ docKey, html, onChange, variant, placeholde
   const onPaste = (e: React.ClipboardEvent) => {
     const files = [...e.clipboardData.files];
     if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); void onImage(files.find((f) => f.type.startsWith('image/'))); return; }
+    if (files.length) { e.preventDefault(); void onFile(files[0]); return; }
     const data = e.clipboardData.getData('text/html');
+    if (data && /(?:src|href)\s*=\s*["']?data:/i.test(data)) {
+      e.preventDefault(); onError?.('Добавьте встроенные файлы через скрепку.'); return;
+    }
     if (data) { e.preventDefault(); document.execCommand('insertHTML', false, sanitizeHtml(data.replace(/<!--[\s\S]*?-->/g, ''))); emit(); }
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -409,10 +425,16 @@ export default function RichEditor({ docKey, html, onChange, variant, placeholde
         onInput={emit}
         onBlur={emit}
         onClick={onClick}
+        data-doc={docKey}
+        onDrop={e => {
+          if (e.dataTransfer.files.length) { e.preventDefault(); void onFile(e.dataTransfer.files[0]); }
+          else if (/data:/i.test(e.dataTransfer.getData('text/html'))) e.preventDefault();
+        }}
         onPaste={onPaste}
         onKeyDown={onKeyDown}
         onFocus={() => setPopup(null)}
       />
+      {[...links.values()].map(m => <div key={m.id}>{m.name}<FileAction name={m.name} id={m.id} /></div>)}
       {footer}
       <input ref={image} type="file" accept="image/*" hidden onChange={(e) => { void onImage(e.target.files?.[0]); e.target.value = ''; }} />
       <input ref={file} type="file" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />

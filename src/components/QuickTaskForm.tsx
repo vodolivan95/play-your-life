@@ -1,3 +1,5 @@
+import { useAttachments } from '../attachments/controller';
+import type { TaskAttachment } from '../taskDetails';
 import { useRef, useState } from 'react';
 import type { TaskLabel } from '../game';
 import { parseQuickTask, type QuickInput } from '../quickTask';
@@ -21,13 +23,17 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
   onAdvanced: (task: QuickInput, clear: () => void) => void;
   onClose: () => void;
 }) {
+  const { files } = useAttachments();
+  const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [fileError, setFileError] = useState('');
   const [savedName, saveName] = useDeviceSetting(`pyl-quick-task:${ownerId}`, '', isDraftName);
   const [voice, setVoice] = useState(spoken);
   const name = voice ? [savedName, voice].filter(Boolean).join(' ').slice(0,100) : savedName;
   function setName(next:string) { setVoice(undefined); saveName(next); }
   const [steps, setSteps] = useDeviceSetting('pyl-quick-steps:' + ownerId, '', (v): v is string => typeof v === 'string' && v.length <= 4000);
   const items = steps.split(/\r?\n/).map(s => s.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, '')).filter(Boolean);
-  const invalid = items.length > 30 || items.some(s => s.length > 100);
+  const invalid = loading || items.length > 30 || items.some(s => s.length > 100);
   const input = useRef<HTMLTextAreaElement>(null);
   const [literal, setLiteral] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -52,7 +58,8 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
   }
   function commit(mode: 'save' | 'more' | 'edit') {
     if (invalid || (!task.name && mode !== 'edit')) return;
-    const draft = items.length ? { ...task, subtasks: items.map(title => ({ id: crypto.randomUUID(), title, done: false })) } : task;
+    const inputTask = attachments.length ? { ...task, details: { ...task.details, attachments } } : task;
+    const draft = items.length ? { ...inputTask, subtasks: items.map(title => ({ id: crypto.randomUUID(), title, done: false })) } : inputTask;
     if (mode === 'edit') {
       return onAdvanced(draft, () => {
         const titleKey = 'pyl-quick-task:' + ownerId;
@@ -69,6 +76,7 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
     onSave(draft, mode === 'more');
     setName('');
     setSteps('');
+    setAttachments([]);
     setLiteral(false);
     if (mode === 'more') input.current?.focus();
   }
@@ -100,6 +108,21 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
         <textarea aria-label="Пункты чек-листа" rows={3} maxLength={4000} placeholder="Вставь по одному пункту в строке" value={steps} onChange={e => setSteps(e.target.value)} />
         {invalid && <small role="alert">До 30 пунктов, каждый до 100 символов.</small>}
         {steps && <button className="text-button" type="button" onClick={() => setSteps('')}>Очистить пункты</button>}
+      </details>
+      <details className="quick-help"><summary>Вложения · {attachments.length}</summary>
+        <input type="file" aria-label="Вложение быстрой задачи" disabled={loading || attachments.length >= 10} onChange={e => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          setLoading(true); setFileError('');
+          void files.add({ kind: 'task', key: 'quick', sphere: 'tasks' }, file)
+            .then(ref => setAttachments(list => [...list, ref])).catch(error => setFileError(error.message)).finally(() => setLoading(false));
+        }} />
+        {attachments.map(a => <p key={a.id}>{a.name} · Ожидает загрузки <button type="button" onClick={() => {
+          setAttachments(old => old.filter(f => f.id !== a.id));
+          void files.control(a.id, 'discard');
+        }}>Убрать</button></p>)}
+        {fileError && <p role="alert">{fileError}</p>}
       </details>
       <details className="quick-help"><summary>Как вводить в одну строку</summary>
         <p>Созвон в пятницу 10:00–11:30 за 15 мин</p>

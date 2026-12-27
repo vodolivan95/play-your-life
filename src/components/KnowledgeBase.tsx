@@ -330,9 +330,9 @@ export default function KnowledgeBase({ articleId, ownerId, author, photo, spher
       </div>
       {roots.length > 0 && <div className="kb-chips">{roots.map((a) => <button key={a.id} type="button" className="kb-chip" onClick={() => openPage(a.id)}><span>{a.icon}</span>{a.title || 'Без названия'}</button>)}</div>}
       {editing ? (
-        <RichEditor docKey={`space-${space.id}`} variant="kb" html={space.description} onChange={(html) => update((d) => updateSpace(d, space.id, { description: html }))} placeholder="Опишите пространство: для чего оно и как устроено" pages={pages} onOpenPage={openPage} author={author} onError={notify} status={status} />
+        <RichEditor sphere={space.sphereId} docKey={`space-${space.id}`} variant="kb" html={space.description} onChange={(html) => update((d) => updateSpace(d, space.id, { description: html }))} placeholder="Опишите пространство: для чего оно и как устроено" pages={pages} onOpenPage={openPage} author={author} onError={notify} status={status} />
       ) : space.description ? (
-        <RichEditor docKey={`space-view-${space.id}`} variant="kb" html={space.description} onChange={() => undefined} readOnly onOpenPage={openPage} />
+        <RichEditor sphere={space.sphereId} docKey={`space-view-${space.id}`} variant="kb" html={space.description} onChange={() => undefined} readOnly onOpenPage={openPage} />
       ) : roots.length ? (
         <button type="button" className="kb-plain kb-muted kb-add-desc" onClick={() => setEditing(true)}>＋ Добавить описание пространства</button>
       ) : (
@@ -384,7 +384,7 @@ export default function KnowledgeBase({ articleId, ownerId, author, photo, spher
         </span>
       </div>
       {(() => { const kids = childrenOf(kb, page.spaceId, page.id); return kids.length ? <div className="kb-chips">{kids.map((a) => <button key={a.id} type="button" className="kb-chip" onClick={() => openPage(a.id)}><span>{a.icon}</span>{a.title || 'Без названия'}</button>)}</div> : null; })()}
-      <RichEditor key={editing ? 'edit' : 'read'} docKey={page.id} variant="kb" html={page.html} readOnly={!editing} onChange={(html) => patch({ html })} placeholder="Начните писать или выберите блок на панели «Вставить»" pages={pages} onOpenPage={openPage} author={author} onError={notify} status={status} />
+      <RichEditor sphere={kb.spaces.find(s => s.id === page.spaceId)?.sphereId} key={editing ? 'edit' : 'read'} docKey={page.id} variant="kb" html={page.html} readOnly={!editing} onChange={(html) => patch({ html })} placeholder="Начните писать или выберите блок на панели «Вставить»" pages={pages} onOpenPage={openPage} author={author} onError={notify} status={status} />
       {!editing && !page.html && <p className="kb-muted kb-empty-page">Статья пока пустая. Нажмите «Редактировать», чтобы добавить текст.</p>}
 
       <section className="kb-comments" id="kb-comments" aria-label="Комментарии">

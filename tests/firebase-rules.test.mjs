@@ -32,6 +32,28 @@ const env = await initializeTestEnvironment({
 });
 beforeEach(() => env.clearFirestore());
 after(() => env.cleanup());
+test('вложения изолированы по uid, схема не принимает файл, ключ или подмену диска', async () => {
+  const db = env.authenticatedContext('alice').firestore();
+  const other = env.authenticatedContext('bob').firestore();
+  const path = 'players/alice/attachments/f1';
+  const ref = doc(db, path);
+  const meta = { id: 'f1', name: 'Файл', mime: 'text/plain', size: 2, key: 'q1', sphere: 'health', kind: 'task',
+    driveId: '', itemId: '', eTag: '', path: '', status: 'pending', checksum: 'a'.repeat(64) };
+  await assertSucceeds(setDoc(ref, meta));
+  await assertFails(getDoc(doc(other, path)));
+  await assertFails(setDoc(doc(other, path), meta));
+  await assertFails(getDocs(collection(other, 'players/alice/attachments')));
+  await assertFails(updateDoc(ref, { bytes: 'data:image/png;base64,QQ==' }));
+  await assertFails(updateDoc(ref, { accessToken: 'secret' }));
+  await assertFails(updateDoc(ref, { status: 'synced' }));
+  await assertSucceeds(updateDoc(ref, { status: 'synced', driveId: 'disk', itemId: 'file', eTag: '1', path: '/01. PLAY YOUR LIFE/01 Здоровье/f' }));
+  await assertFails(updateDoc(ref, { driveId: 'else' }));
+  await assertFails(deleteDoc(ref));
+  const folder = doc(db, 'players/alice/attachmentSettings/catalog');
+  await assertSucceeds(setDoc(folder, { rootId: 'A', driveId: 'B', rows: [] }));
+  await assertFails(updateDoc(folder, { rootId: 'Z' }));
+  await assertFails(getDoc(doc(other, folder.path)));
+});
 const save = (xp = 0, revision = 1) => ({
   state: { ...newAccountGame("Игрок"), xp },
   revision,

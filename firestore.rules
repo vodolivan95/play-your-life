@@ -131,6 +131,729 @@ service cloud.firestore {
         && request.resource.data.get('recordChanges', []).size() == 0;
       allow update: if owner() && valid()
         && request.resource.data.revision == resource.data.revision + 1 && economyValid();
+      // Оригиналы вложений в OneDrive. Локальные ключи и очередь никогда не отправляются.
+      match /attachments/{fileId} {
+        function metadata(m) {
+          return fileId.matches('^[a-zA-Z0-9_-]{1,100} адресуются подписью содержимого и неизменяемы; YYYY-MM оставлен для старых клиентов.
+      match /history/{month} {
+        allow get: if owner();
+        allow list, delete: if false;
+        allow create: if owner() && month.matches('^[0-9]{4}-[0-9]{2}(-[0-9]{1,7}-[0-9a-f]{8})?$')
+          && request.resource.data.keys().hasOnly(['events','updatedAt'])
+          && request.resource.data.keys().hasAll(['events','updatedAt'])
+          && request.resource.data.events is list
+          && request.resource.data.updatedAt == request.time;
+        allow update: if owner() && month.matches('^[0-9]{4}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['events','updatedAt'])
+          && request.resource.data.keys().hasAll(['events','updatedAt'])
+          && request.resource.data.events is list
+          && request.resource.data.updatedAt == request.time;
+      }
+      // Обложки целей, квестов и картинки своих наград. Id содержит отпечаток данных, поэтому содержимое не меняется.
+      match /images/{imageId} {
+        allow get: if owner();
+        allow list: if false;
+        allow delete: if owner();
+        allow create, update: if owner() && imageId.matches('^(goal|quest|reward)-[A-Za-z0-9_-]{1,80}-[0-9a-f]{8}$')
+          && request.resource.data.keys().hasOnly(['data','updatedAt'])
+          && request.resource.data.keys().hasAll(['data','updatedAt'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 160000
+          && request.resource.data.data.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$')
+          && (resource == null || resource.data.data == request.resource.data.data)
+          && request.resource.data.updatedAt == request.time;
+      }
+    }
+    // PLAY YOUR LIFE 2.0 — общее пространство «Наша жизнь» (ТЗ 4, 12.4). Один документ на пару,
+    // доступ только участникам из memberIds; вступить можно лишь по действующему коду и пока есть место.
+    match /spaces/{spaceId} {
+      function signedIn() { return request.auth != null; }
+      // Пара Александр — Иван: эти два аккаунта попадают в одно пространство без кода приглашения.
+      function pairAccount() {
+        return signedIn() && request.auth.token.email is string
+          && request.auth.token.email.lower() in ['sanek.alex1995@yandex.ru', 'vodolivan195@gmail.com'];
+      }
+      function pairJoining() {
+        return spaceId == 'pair-alexander-ivan' && pairAccount()
+          && !(request.auth.uid in resource.data.memberIds)
+          && resource.data.memberIds.size() < 2
+          && request.resource.data.memberIds == resource.data.memberIds.concat([request.auth.uid])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds','members','updatedAt'])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.members[request.auth.uid].keys().hasOnly(['name','joinedAt'])
+          && request.resource.data.members[request.auth.uid].name is string
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.updatedAt == request.time;
+      }
+      function member() { return signedIn() && request.auth.uid in resource.data.memberIds; }
+      function validMember(m) {
+        return m is map && m.keys().hasOnly(['name','joinedAt']) && m.name is string
+          && m.name.size() >= 1 && m.name.size() <= 60 && m.joinedAt is timestamp;
+      }
+      function sameMembersExceptMe() {
+        return request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid]);
+      }
+      function joining() {
+        let code = request.resource.data.get('joinCode', '');
+        let invitePath = /databases/$(database)/documents/spaceInvites/$(code);
+        return signedIn() && code is string && code.matches('^[A-Z0-9]{10}$')
+          && !(request.auth.uid in resource.data.memberIds)
+          && resource.data.memberIds.size() < 2
+          && request.resource.data.memberIds == resource.data.memberIds.concat([request.auth.uid])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds','members','joinCode','updatedAt'])
+          && sameMembersExceptMe() && validMember(request.resource.data.members[request.auth.uid])
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.updatedAt == request.time
+          && exists(invitePath) && get(invitePath).data.spaceId == spaceId
+          && get(invitePath).data.expiresAt > request.time;
+      }
+      // resource == null: проверка «есть ли уже моё пространство» в транзакции создания.
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.memberIds);
+      allow list: if member();
+      allow create: if signedIn() && (spaceId == 's_' + request.auth.uid || (spaceId == 'pair-alexander-ivan' && pairAccount()))
+        && request.resource.data.keys().hasOnly(['name','ownerId','memberIds','members','createdAt','updatedAt'])
+        && request.resource.data.keys().hasAll(['name','ownerId','memberIds','members','createdAt','updatedAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && validMember(request.resource.data.members[request.auth.uid])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if joining() || pairJoining() || (member()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','members','updatedAt'])
+        && sameMembersExceptMe()
+        && (!(request.auth.uid in request.resource.data.members.diff(resource.data.members).affectedKeys())
+          || validMember(request.resource.data.members[request.auth.uid]))
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && request.resource.data.updatedAt == request.time);
+      allow delete: if false;
+
+      // Общие объекты «Нашей жизни» (ТЗ 12.2): только участники пространства. Автор объекта не меняется,
+      // удалить может только автор; системные группы не удаляются; чужие личные события и уведомления не видны.
+      function isMember() {
+        return signedIn() && request.auth.uid in get(/databases/$(database)/documents/spaces/$(spaceId)).data.memberIds;
+      }
+      match /{coll}/{docId} {
+        function known() { return coll in ['inbox','profiles','groups','agreements','summaries','reads','events','places','meetings','questions','decisions','notifications']; }
+        allow read: if isMember() && known()
+          && (coll != 'notifications' || resource.data.to == request.auth.uid)
+          && (coll != 'inbox' || resource.data.to == request.auth.uid || resource.data.authorId == request.auth.uid)
+          && (coll != 'reads' || docId == request.auth.uid)
+          && (coll != 'events' || resource.data.access == 'shared' || resource.data.authorId == request.auth.uid);
+        allow create: if isMember() && known()
+          && request.resource.data.authorId == request.auth.uid && request.resource.data.at is number
+          && (coll != 'reads' || docId == request.auth.uid)
+          && (coll != 'profiles' || docId == request.auth.uid)
+          && (coll != 'events' || request.resource.data.access in ['shared','personal'])
+          && (coll != 'notifications' || (request.resource.data.read == false
+            && request.resource.data.to in get(/databases/$(database)/documents/spaces/$(spaceId)).data.memberIds))
+          && (coll != 'inbox' || (request.resource.data.status == 'new'
+            && request.resource.data.to in get(/databases/$(database)/documents/spaces/$(spaceId)).data.memberIds));
+        allow update: if isMember() && known()
+          && request.resource.data.authorId == resource.data.authorId
+          && (coll != 'reads' || docId == request.auth.uid)
+          && (coll != 'profiles' || docId == request.auth.uid)
+          && (coll != 'events' || resource.data.access == 'shared' || resource.data.authorId == request.auth.uid)
+          && (coll != 'events' || request.resource.data.access in ['shared','personal'])
+          && (coll != 'notifications' || (resource.data.to == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read','updatedAt'])))
+          && (coll != 'inbox' || resource.data.authorId == request.auth.uid || (resource.data.to == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])));
+        allow delete: if isMember() && known() && resource.data.authorId == request.auth.uid
+          && !(coll == 'groups' && resource.data.get('system', false) == true)
+          && (coll != 'events' || resource.data.access == 'shared' || resource.data.authorId == request.auth.uid);
+        // Сообщения групп и комментарии событий/мест: чужое можно только отметить реакцией или закрепить.
+        match /{sub}/{subId} {
+          allow read: if isMember() && sub in ['messages','comments'];
+          allow create: if isMember() && sub in ['messages','comments']
+            && request.resource.data.authorId == request.auth.uid && request.resource.data.at is number;
+          allow update: if isMember() && sub in ['messages','comments']
+            && request.resource.data.authorId == resource.data.authorId
+            && (resource.data.authorId == request.auth.uid
+              || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions','pinned','updatedAt']));
+          allow delete: if isMember() && resource.data.authorId == request.auth.uid;
+        }
+      }
+    }
+    // Коды приглашений: прочитать можно, только зная код (список запрещён); создать — участник пространства.
+    match /spaceInvites/{code} {
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow create: if request.auth != null && code.matches('^[A-Z0-9]{10}$')
+        && request.resource.data.keys().hasOnly(['spaceId','createdBy','createdAt','expiresAt'])
+        && request.resource.data.keys().hasAll(['spaceId','createdBy','createdAt','expiresAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(8, 'd')
+        && request.auth.uid in get(/databases/$(database)/documents/spaces/$(request.resource.data.spaceId)).data.memberIds;
+      allow update: if false;
+      allow delete: if request.auth != null && resource.data.createdBy == request.auth.uid;
+    }
+
+    // Общий проект только для сферы «Совместные задачи». Личные players-документы
+    // участников никогда не становятся доступными друг другу.
+    match /sharedSpaces/{spaceId} {
+      function signedIn() { return request.auth != null; }
+      function member() { return signedIn() && request.auth.uid in resource.data.memberIds; }
+      function memberOf(path) {
+        return signedIn() && request.auth.uid in get(path).data.memberIds;
+      }
+      function validName(value) { return value is string && value.size() >= 1 && value.size() <= 120; }
+      function validMembers() {
+        return request.resource.data.memberIds is list
+          && request.resource.data.memberIds.size() >= 1
+          && request.resource.data.memberIds.size() <= 2
+          && request.resource.data.memberIds.toSet().size() == request.resource.data.memberIds.size()
+          && request.resource.data.ownerId in request.resource.data.memberIds
+          && request.resource.data.members.keys().hasOnly(request.resource.data.memberIds)
+          && request.resource.data.members.keys().hasAll(request.resource.data.memberIds);
+      }
+      function joining() {
+        let code = request.resource.data.get('joinCode', '');
+        return signedIn() && !(request.auth.uid in resource.data.memberIds)
+          && resource.data.memberIds.size() == 1
+          && code.matches('^[A-Z0-9]{10}$')
+          && exists(/databases/$(database)/documents/sharedSpaceInvites/$(code))
+          && get(/databases/$(database)/documents/sharedSpaceInvites/$(code)).data.spaceId == spaceId
+          && get(/databases/$(database)/documents/sharedSpaceInvites/$(code)).data.expiresAt > request.time;
+      }
+      // Принимающий код приглашения должен сначала прочитать метаданные проекта,
+      // чтобы транзакционно добавить себя. Сами задачи/комментарии/история ниже
+      // по-прежнему доступны только после появления UID в memberIds.
+      allow get: if member() || (signedIn() && resource.data.memberIds.size() == 1);
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name','ownerId','memberIds','members','revision','createdAt','updatedAt'])
+        && request.resource.data.keys().hasAll(['name','ownerId','memberIds','members','revision','createdAt','updatedAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && validMembers() && validName(request.resource.data.name)
+        && request.resource.data.revision == 1
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if (member() || joining())
+        && request.resource.data.keys().hasOnly(['name','ownerId','memberIds','members','revision','createdAt','updatedAt','joinCode'])
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.memberIds.size() <= 2
+        && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+        && validMembers() && validName(request.resource.data.name)
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedAt == request.time
+        && (member() || request.resource.data.get('joinCode', '') != '');
+      allow delete: if false;
+
+      // Projects use dedicated collections: original personal tasks and old shared-task schemas are unchanged.
+      function pairedProjectMember() {
+        return request.auth != null && memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId))
+          && get(/databases/$(database)/documents/sharedSpaces/$(spaceId)).data.memberIds.size() == 2
+          && get(/databases/$(database)/documents/sharedSpaces/$(spaceId)).data.memberIds.toSet().size() == 2;
+      }
+      function validProjectNode() {
+        return request.resource.data.keys().hasOnly(['name','revision','createdBy','updatedBy','createdAt','updatedAt'])
+          && request.resource.data.keys().hasAll(['name','revision','createdBy','updatedBy','createdAt','updatedAt'])
+          && validName(request.resource.data.name)
+          && request.resource.data.revision is int
+          && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+      }
+      function mayCreateProjectNode() {
+        return validProjectNode() && request.resource.data.revision == 1
+          && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
+      }
+      function mayRenameProjectNode() {
+        return validProjectNode()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','revision','updatedBy','updatedAt'])
+          && request.resource.data.revision == resource.data.revision + 1;
+      }
+      match /projects/{projectId} {
+        allow get, list: if pairedProjectMember();
+        allow create: if pairedProjectMember() && mayCreateProjectNode();
+        allow update: if pairedProjectMember() && mayRenameProjectNode();
+        allow delete: if false;
+
+        match /stages/{stageId} {
+          allow get, list: if pairedProjectMember();
+          allow create: if pairedProjectMember()
+            && exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/projects/$(projectId))
+            && mayCreateProjectNode();
+          allow update: if pairedProjectMember() && mayRenameProjectNode();
+          allow delete: if false;
+        }
+      }
+      match /projectCopies/{copyId} {
+        allow get, list: if pairedProjectMember();
+        allow create: if pairedProjectMember()
+          && copyId.matches('^[0-9a-f]{64}$')
+          && request.resource.data.keys().hasOnly(['name','body','schema','createdBy','createdAt'])
+          && request.resource.data.keys().hasAll(['name','body','schema','createdBy','createdAt'])
+          && request.resource.data.schema == 1
+          && validName(request.resource.data.name)
+          && request.resource.data.body is string && request.resource.data.body.size() <= 12000
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if pairedProjectMember() && resource.data.createdBy == request.auth.uid;
+      }
+      match /taskPlacements/{taskId} {
+        function validPlacement() {
+          let row = request.resource.data;
+          return row.keys().hasOnly(['projectId','stageId','updatedBy','updatedAt'])
+            && row.keys().hasAll(['projectId','stageId','updatedBy','updatedAt'])
+            && row.projectId is string && row.projectId.matches('^[A-Za-z0-9_%().!~*-]+$')
+            && (row.stageId == null || (row.stageId is string && row.stageId.matches('^[A-Za-z0-9_%().!~*-]+$')))
+            && row.updatedBy == request.auth.uid && row.updatedAt == request.time
+            && exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/tasks/$(taskId))
+            && exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/projects/$(row.projectId))
+            && (row.stageId == null || exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/projects/$(row.projectId)/stages/$(row.stageId)));
+        }
+        allow get, list, delete: if pairedProjectMember();
+        allow create, update: if pairedProjectMember() && validPlacement();
+      }
+
+      match /tasks/{taskId} {
+        function taskMember() { return memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId)); }
+        function validTask() {
+          return request.resource.data.keys().hasOnly(['name','notes','sphere','startsAt','dueAt','deadlineAt','priority','done','completedAt','currentValue','targetValue','unit','subtasks','updatedAt','updatedBy','revision','archived'])
+            && request.resource.data.keys().hasAll(['name','sphere','done','subtasks','updatedAt','updatedBy','revision','archived'])
+            && validName(request.resource.data.name)
+            && request.resource.data.sphere == 'together'
+            && request.resource.data.done is bool
+            && request.resource.data.subtasks is list && request.resource.data.subtasks.size() <= 100
+            && request.resource.data.updatedBy == request.auth.uid
+            && request.resource.data.revision is int && request.resource.data.revision >= 1
+            && request.resource.data.archived is bool
+            && request.resource.data.updatedAt == request.time;
+        }
+        allow get, list: if taskMember();
+        allow create: if taskMember() && validTask() && request.resource.data.revision == 1;
+        allow update: if taskMember() && validTask()
+          && request.resource.data.revision == resource.data.revision + 1;
+        allow delete: if false;
+
+        match /comments/{commentId} {
+          function commentMember() { return memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId)); }
+          allow read: if commentMember();
+          allow create: if commentMember()
+            && request.resource.data.keys().hasOnly(['authorId','text','at','updatedAt'])
+            && request.resource.data.authorId == request.auth.uid
+            && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+            && request.resource.data.at == request.time && request.resource.data.updatedAt == request.time;
+          allow update, delete: if false;
+        }
+      }
+      match /history/{historyId} {
+        allow read: if memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId));
+        allow create: if memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId))
+          && request.resource.data.keys().hasOnly(['taskId','actorId','action','changedFields','summary','revision','at'])
+          && request.resource.data.actorId == request.auth.uid
+          && request.resource.data.taskId is string
+          && request.resource.data.action is string
+          && request.resource.data.changedFields is list
+          && request.resource.data.summary is string && request.resource.data.summary.size() <= 300
+          && request.resource.data.revision is int
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /sharedSpaceInvites/{code} {
+      allow get: if request.auth != null
+        && code.matches('^[A-Z0-9]{10}$')
+        && resource.data.expiresAt > request.time;
+      allow list, delete: if false;
+      allow create: if request.auth != null
+        && code.matches('^[A-Z0-9]{10}$')
+        && request.resource.data.keys().hasOnly(['spaceId','createdBy','createdAt','expiresAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(7, 'd')
+        && request.auth.uid in get(/databases/$(database)/documents/sharedSpaces/$(request.resource.data.spaceId)).data.memberIds;
+      allow update: if request.auth != null
+        && resource.data.createdBy != request.auth.uid
+        && resource.data.expiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt'])
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.usedAt == request.time;
+    }
+  }
+}
+) && m.id == fileId
+            && m.keys().hasOnly(['id','kind','key','sphere','name','size','mime','checksum','itemId','driveId','path','eTag','status'])
+            && m.kind in ['task','project','note','article','sphere']
+            && m.key is string && m.key.size() <= 200 && m.sphere is string && m.sphere.size() <= 100
+            && m.name is string && m.name.size() > 0 && m.name.size() <= 200
+            && m.size is int && m.size >= 0 && m.size <= 20971520
+            && m.mime is string && m.mime.size() <= 150 && m.checksum.matches('^[a-f0-9]{64} адресуются подписью содержимого и неизменяемы; YYYY-MM оставлен для старых клиентов.
+      match /history/{month} {
+        allow get: if owner();
+        allow list, delete: if false;
+        allow create: if owner() && month.matches('^[0-9]{4}-[0-9]{2}(-[0-9]{1,7}-[0-9a-f]{8})?$')
+          && request.resource.data.keys().hasOnly(['events','updatedAt'])
+          && request.resource.data.keys().hasAll(['events','updatedAt'])
+          && request.resource.data.events is list
+          && request.resource.data.updatedAt == request.time;
+        allow update: if owner() && month.matches('^[0-9]{4}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['events','updatedAt'])
+          && request.resource.data.keys().hasAll(['events','updatedAt'])
+          && request.resource.data.events is list
+          && request.resource.data.updatedAt == request.time;
+      }
+      // Обложки целей, квестов и картинки своих наград. Id содержит отпечаток данных, поэтому содержимое не меняется.
+      match /images/{imageId} {
+        allow get: if owner();
+        allow list: if false;
+        allow delete: if owner();
+        allow create, update: if owner() && imageId.matches('^(goal|quest|reward)-[A-Za-z0-9_-]{1,80}-[0-9a-f]{8}$')
+          && request.resource.data.keys().hasOnly(['data','updatedAt'])
+          && request.resource.data.keys().hasAll(['data','updatedAt'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 160000
+          && request.resource.data.data.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$')
+          && (resource == null || resource.data.data == request.resource.data.data)
+          && request.resource.data.updatedAt == request.time;
+      }
+    }
+    // PLAY YOUR LIFE 2.0 — общее пространство «Наша жизнь» (ТЗ 4, 12.4). Один документ на пару,
+    // доступ только участникам из memberIds; вступить можно лишь по действующему коду и пока есть место.
+    match /spaces/{spaceId} {
+      function signedIn() { return request.auth != null; }
+      // Пара Александр — Иван: эти два аккаунта попадают в одно пространство без кода приглашения.
+      function pairAccount() {
+        return signedIn() && request.auth.token.email is string
+          && request.auth.token.email.lower() in ['sanek.alex1995@yandex.ru', 'vodolivan195@gmail.com'];
+      }
+      function pairJoining() {
+        return spaceId == 'pair-alexander-ivan' && pairAccount()
+          && !(request.auth.uid in resource.data.memberIds)
+          && resource.data.memberIds.size() < 2
+          && request.resource.data.memberIds == resource.data.memberIds.concat([request.auth.uid])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds','members','updatedAt'])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.members[request.auth.uid].keys().hasOnly(['name','joinedAt'])
+          && request.resource.data.members[request.auth.uid].name is string
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.updatedAt == request.time;
+      }
+      function member() { return signedIn() && request.auth.uid in resource.data.memberIds; }
+      function validMember(m) {
+        return m is map && m.keys().hasOnly(['name','joinedAt']) && m.name is string
+          && m.name.size() >= 1 && m.name.size() <= 60 && m.joinedAt is timestamp;
+      }
+      function sameMembersExceptMe() {
+        return request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid]);
+      }
+      function joining() {
+        let code = request.resource.data.get('joinCode', '');
+        let invitePath = /databases/$(database)/documents/spaceInvites/$(code);
+        return signedIn() && code is string && code.matches('^[A-Z0-9]{10}$')
+          && !(request.auth.uid in resource.data.memberIds)
+          && resource.data.memberIds.size() < 2
+          && request.resource.data.memberIds == resource.data.memberIds.concat([request.auth.uid])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds','members','joinCode','updatedAt'])
+          && sameMembersExceptMe() && validMember(request.resource.data.members[request.auth.uid])
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.updatedAt == request.time
+          && exists(invitePath) && get(invitePath).data.spaceId == spaceId
+          && get(invitePath).data.expiresAt > request.time;
+      }
+      // resource == null: проверка «есть ли уже моё пространство» в транзакции создания.
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.memberIds);
+      allow list: if member();
+      allow create: if signedIn() && (spaceId == 's_' + request.auth.uid || (spaceId == 'pair-alexander-ivan' && pairAccount()))
+        && request.resource.data.keys().hasOnly(['name','ownerId','memberIds','members','createdAt','updatedAt'])
+        && request.resource.data.keys().hasAll(['name','ownerId','memberIds','members','createdAt','updatedAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && validMember(request.resource.data.members[request.auth.uid])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if joining() || pairJoining() || (member()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','members','updatedAt'])
+        && sameMembersExceptMe()
+        && (!(request.auth.uid in request.resource.data.members.diff(resource.data.members).affectedKeys())
+          || validMember(request.resource.data.members[request.auth.uid]))
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && request.resource.data.updatedAt == request.time);
+      allow delete: if false;
+
+      // Общие объекты «Нашей жизни» (ТЗ 12.2): только участники пространства. Автор объекта не меняется,
+      // удалить может только автор; системные группы не удаляются; чужие личные события и уведомления не видны.
+      function isMember() {
+        return signedIn() && request.auth.uid in get(/databases/$(database)/documents/spaces/$(spaceId)).data.memberIds;
+      }
+      match /{coll}/{docId} {
+        function known() { return coll in ['inbox','profiles','groups','agreements','summaries','reads','events','places','meetings','questions','decisions','notifications']; }
+        allow read: if isMember() && known()
+          && (coll != 'notifications' || resource.data.to == request.auth.uid)
+          && (coll != 'inbox' || resource.data.to == request.auth.uid || resource.data.authorId == request.auth.uid)
+          && (coll != 'reads' || docId == request.auth.uid)
+          && (coll != 'events' || resource.data.access == 'shared' || resource.data.authorId == request.auth.uid);
+        allow create: if isMember() && known()
+          && request.resource.data.authorId == request.auth.uid && request.resource.data.at is number
+          && (coll != 'reads' || docId == request.auth.uid)
+          && (coll != 'profiles' || docId == request.auth.uid)
+          && (coll != 'events' || request.resource.data.access in ['shared','personal'])
+          && (coll != 'notifications' || (request.resource.data.read == false
+            && request.resource.data.to in get(/databases/$(database)/documents/spaces/$(spaceId)).data.memberIds))
+          && (coll != 'inbox' || (request.resource.data.status == 'new'
+            && request.resource.data.to in get(/databases/$(database)/documents/spaces/$(spaceId)).data.memberIds));
+        allow update: if isMember() && known()
+          && request.resource.data.authorId == resource.data.authorId
+          && (coll != 'reads' || docId == request.auth.uid)
+          && (coll != 'profiles' || docId == request.auth.uid)
+          && (coll != 'events' || resource.data.access == 'shared' || resource.data.authorId == request.auth.uid)
+          && (coll != 'events' || request.resource.data.access in ['shared','personal'])
+          && (coll != 'notifications' || (resource.data.to == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read','updatedAt'])))
+          && (coll != 'inbox' || resource.data.authorId == request.auth.uid || (resource.data.to == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])));
+        allow delete: if isMember() && known() && resource.data.authorId == request.auth.uid
+          && !(coll == 'groups' && resource.data.get('system', false) == true)
+          && (coll != 'events' || resource.data.access == 'shared' || resource.data.authorId == request.auth.uid);
+        // Сообщения групп и комментарии событий/мест: чужое можно только отметить реакцией или закрепить.
+        match /{sub}/{subId} {
+          allow read: if isMember() && sub in ['messages','comments'];
+          allow create: if isMember() && sub in ['messages','comments']
+            && request.resource.data.authorId == request.auth.uid && request.resource.data.at is number;
+          allow update: if isMember() && sub in ['messages','comments']
+            && request.resource.data.authorId == resource.data.authorId
+            && (resource.data.authorId == request.auth.uid
+              || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions','pinned','updatedAt']));
+          allow delete: if isMember() && resource.data.authorId == request.auth.uid;
+        }
+      }
+    }
+    // Коды приглашений: прочитать можно, только зная код (список запрещён); создать — участник пространства.
+    match /spaceInvites/{code} {
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow create: if request.auth != null && code.matches('^[A-Z0-9]{10}$')
+        && request.resource.data.keys().hasOnly(['spaceId','createdBy','createdAt','expiresAt'])
+        && request.resource.data.keys().hasAll(['spaceId','createdBy','createdAt','expiresAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(8, 'd')
+        && request.auth.uid in get(/databases/$(database)/documents/spaces/$(request.resource.data.spaceId)).data.memberIds;
+      allow update: if false;
+      allow delete: if request.auth != null && resource.data.createdBy == request.auth.uid;
+    }
+
+    // Общий проект только для сферы «Совместные задачи». Личные players-документы
+    // участников никогда не становятся доступными друг другу.
+    match /sharedSpaces/{spaceId} {
+      function signedIn() { return request.auth != null; }
+      function member() { return signedIn() && request.auth.uid in resource.data.memberIds; }
+      function memberOf(path) {
+        return signedIn() && request.auth.uid in get(path).data.memberIds;
+      }
+      function validName(value) { return value is string && value.size() >= 1 && value.size() <= 120; }
+      function validMembers() {
+        return request.resource.data.memberIds is list
+          && request.resource.data.memberIds.size() >= 1
+          && request.resource.data.memberIds.size() <= 2
+          && request.resource.data.memberIds.toSet().size() == request.resource.data.memberIds.size()
+          && request.resource.data.ownerId in request.resource.data.memberIds
+          && request.resource.data.members.keys().hasOnly(request.resource.data.memberIds)
+          && request.resource.data.members.keys().hasAll(request.resource.data.memberIds);
+      }
+      function joining() {
+        let code = request.resource.data.get('joinCode', '');
+        return signedIn() && !(request.auth.uid in resource.data.memberIds)
+          && resource.data.memberIds.size() == 1
+          && code.matches('^[A-Z0-9]{10}$')
+          && exists(/databases/$(database)/documents/sharedSpaceInvites/$(code))
+          && get(/databases/$(database)/documents/sharedSpaceInvites/$(code)).data.spaceId == spaceId
+          && get(/databases/$(database)/documents/sharedSpaceInvites/$(code)).data.expiresAt > request.time;
+      }
+      // Принимающий код приглашения должен сначала прочитать метаданные проекта,
+      // чтобы транзакционно добавить себя. Сами задачи/комментарии/история ниже
+      // по-прежнему доступны только после появления UID в memberIds.
+      allow get: if member() || (signedIn() && resource.data.memberIds.size() == 1);
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name','ownerId','memberIds','members','revision','createdAt','updatedAt'])
+        && request.resource.data.keys().hasAll(['name','ownerId','memberIds','members','revision','createdAt','updatedAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && validMembers() && validName(request.resource.data.name)
+        && request.resource.data.revision == 1
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if (member() || joining())
+        && request.resource.data.keys().hasOnly(['name','ownerId','memberIds','members','revision','createdAt','updatedAt','joinCode'])
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.memberIds.size() <= 2
+        && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+        && validMembers() && validName(request.resource.data.name)
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedAt == request.time
+        && (member() || request.resource.data.get('joinCode', '') != '');
+      allow delete: if false;
+
+      // Projects use dedicated collections: original personal tasks and old shared-task schemas are unchanged.
+      function pairedProjectMember() {
+        return request.auth != null && memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId))
+          && get(/databases/$(database)/documents/sharedSpaces/$(spaceId)).data.memberIds.size() == 2
+          && get(/databases/$(database)/documents/sharedSpaces/$(spaceId)).data.memberIds.toSet().size() == 2;
+      }
+      function validProjectNode() {
+        return request.resource.data.keys().hasOnly(['name','revision','createdBy','updatedBy','createdAt','updatedAt'])
+          && request.resource.data.keys().hasAll(['name','revision','createdBy','updatedBy','createdAt','updatedAt'])
+          && validName(request.resource.data.name)
+          && request.resource.data.revision is int
+          && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+      }
+      function mayCreateProjectNode() {
+        return validProjectNode() && request.resource.data.revision == 1
+          && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
+      }
+      function mayRenameProjectNode() {
+        return validProjectNode()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','revision','updatedBy','updatedAt'])
+          && request.resource.data.revision == resource.data.revision + 1;
+      }
+      match /projects/{projectId} {
+        allow get, list: if pairedProjectMember();
+        allow create: if pairedProjectMember() && mayCreateProjectNode();
+        allow update: if pairedProjectMember() && mayRenameProjectNode();
+        allow delete: if false;
+
+        match /stages/{stageId} {
+          allow get, list: if pairedProjectMember();
+          allow create: if pairedProjectMember()
+            && exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/projects/$(projectId))
+            && mayCreateProjectNode();
+          allow update: if pairedProjectMember() && mayRenameProjectNode();
+          allow delete: if false;
+        }
+      }
+      match /projectCopies/{copyId} {
+        allow get, list: if pairedProjectMember();
+        allow create: if pairedProjectMember()
+          && copyId.matches('^[0-9a-f]{64}$')
+          && request.resource.data.keys().hasOnly(['name','body','schema','createdBy','createdAt'])
+          && request.resource.data.keys().hasAll(['name','body','schema','createdBy','createdAt'])
+          && request.resource.data.schema == 1
+          && validName(request.resource.data.name)
+          && request.resource.data.body is string && request.resource.data.body.size() <= 12000
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if pairedProjectMember() && resource.data.createdBy == request.auth.uid;
+      }
+      match /taskPlacements/{taskId} {
+        function validPlacement() {
+          let row = request.resource.data;
+          return row.keys().hasOnly(['projectId','stageId','updatedBy','updatedAt'])
+            && row.keys().hasAll(['projectId','stageId','updatedBy','updatedAt'])
+            && row.projectId is string && row.projectId.matches('^[A-Za-z0-9_%().!~*-]+$')
+            && (row.stageId == null || (row.stageId is string && row.stageId.matches('^[A-Za-z0-9_%().!~*-]+$')))
+            && row.updatedBy == request.auth.uid && row.updatedAt == request.time
+            && exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/tasks/$(taskId))
+            && exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/projects/$(row.projectId))
+            && (row.stageId == null || exists(/databases/$(database)/documents/sharedSpaces/$(spaceId)/projects/$(row.projectId)/stages/$(row.stageId)));
+        }
+        allow get, list, delete: if pairedProjectMember();
+        allow create, update: if pairedProjectMember() && validPlacement();
+      }
+
+      match /tasks/{taskId} {
+        function taskMember() { return memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId)); }
+        function validTask() {
+          return request.resource.data.keys().hasOnly(['name','notes','sphere','startsAt','dueAt','deadlineAt','priority','done','completedAt','currentValue','targetValue','unit','subtasks','updatedAt','updatedBy','revision','archived'])
+            && request.resource.data.keys().hasAll(['name','sphere','done','subtasks','updatedAt','updatedBy','revision','archived'])
+            && validName(request.resource.data.name)
+            && request.resource.data.sphere == 'together'
+            && request.resource.data.done is bool
+            && request.resource.data.subtasks is list && request.resource.data.subtasks.size() <= 100
+            && request.resource.data.updatedBy == request.auth.uid
+            && request.resource.data.revision is int && request.resource.data.revision >= 1
+            && request.resource.data.archived is bool
+            && request.resource.data.updatedAt == request.time;
+        }
+        allow get, list: if taskMember();
+        allow create: if taskMember() && validTask() && request.resource.data.revision == 1;
+        allow update: if taskMember() && validTask()
+          && request.resource.data.revision == resource.data.revision + 1;
+        allow delete: if false;
+
+        match /comments/{commentId} {
+          function commentMember() { return memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId)); }
+          allow read: if commentMember();
+          allow create: if commentMember()
+            && request.resource.data.keys().hasOnly(['authorId','text','at','updatedAt'])
+            && request.resource.data.authorId == request.auth.uid
+            && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+            && request.resource.data.at == request.time && request.resource.data.updatedAt == request.time;
+          allow update, delete: if false;
+        }
+      }
+      match /history/{historyId} {
+        allow read: if memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId));
+        allow create: if memberOf(/databases/$(database)/documents/sharedSpaces/$(spaceId))
+          && request.resource.data.keys().hasOnly(['taskId','actorId','action','changedFields','summary','revision','at'])
+          && request.resource.data.actorId == request.auth.uid
+          && request.resource.data.taskId is string
+          && request.resource.data.action is string
+          && request.resource.data.changedFields is list
+          && request.resource.data.summary is string && request.resource.data.summary.size() <= 300
+          && request.resource.data.revision is int
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /sharedSpaceInvites/{code} {
+      allow get: if request.auth != null
+        && code.matches('^[A-Z0-9]{10}$')
+        && resource.data.expiresAt > request.time;
+      allow list, delete: if false;
+      allow create: if request.auth != null
+        && code.matches('^[A-Z0-9]{10}$')
+        && request.resource.data.keys().hasOnly(['spaceId','createdBy','createdAt','expiresAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(7, 'd')
+        && request.auth.uid in get(/databases/$(database)/documents/sharedSpaces/$(request.resource.data.spaceId)).data.memberIds;
+      allow update: if request.auth != null
+        && resource.data.createdBy != request.auth.uid
+        && resource.data.expiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt'])
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.usedAt == request.time;
+    }
+  }
+}
+)
+            && m.itemId is string && m.itemId.size() <= 256 && m.driveId is string && m.driveId.size() <= 256
+            && m.path is string && m.path.size() <= 1024 && m.eTag is string && m.eTag.size() <= 512
+            && ((m.status in ['pending','cancelled'] && m.itemId == '' && m.path == '' && m.driveId == '' && m.eTag == '')
+              || (m.status in ['synced','conflict','archived'] && m.itemId != '' && m.driveId != ''
+                && m.path.matches('^/01[.] PLAY YOUR LIFE/.+') && m.eTag != ''));
+        }
+        allow read: if owner();
+        allow create: if owner() && metadata(request.resource.data);
+        allow update: if owner() && metadata(request.resource.data)
+          && resource.data.checksum == request.resource.data.checksum
+          && (resource.data.itemId == '' || (resource.data.itemId == request.resource.data.itemId
+            && resource.data.driveId == request.resource.data.driveId));
+      }
+      match /attachmentSettings/catalog {
+        function catalog(m) {
+          return m.keys().hasOnly(['rootId','driveId','rows']) && m.rootId is string && m.rootId.size() <= 256
+            && m.driveId is string && m.driveId.size() <= 256 && m.rows is list && m.rows.size() <= 512;
+        }
+        allow get: if owner();
+        allow create: if owner() && catalog(request.resource.data);
+        allow update: if owner() && catalog(request.resource.data)
+          && request.resource.data.rootId == resource.data.rootId && request.resource.data.driveId == resource.data.driveId;
+      }
       // Новые архивы адресуются подписью содержимого и неизменяемы; YYYY-MM оставлен для старых клиентов.
       match /history/{month} {
         allow get: if owner();

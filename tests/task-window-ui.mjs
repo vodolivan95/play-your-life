@@ -287,7 +287,12 @@ try {
   );
   await dialog.getByLabel('Прикрепить файл', { exact: true }).setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
   await dialog.getByText('plan.pdf', { exact: true }).waitFor();
-  assert.ok((await dialog.locator('a[download="plan.pdf"]').getAttribute('href')).startsWith('data:application/pdf;base64,'));
+  const fileRow = dialog.locator('article').filter({ hasText: 'plan.pdf' }).last();
+  await fileRow.getByText(/Ожидает загрузки/).waitFor();
+  assert.equal(await dialog.locator('a[href^="data:application/pdf"]').count(), 0);
+  assert.ok(!(await p.evaluate(() => localStorage.getItem('play-your-life-v1') ?? '')).includes('data:application/pdf'));
+  const [download] = await Promise.all([p.waitForEvent('download'), fileRow.getByRole('button', { name: 'Скачать' }).click()]);
+  assert.equal(download.suggestedFilename(), 'plan.pdf');
   await dialog.getByRole("tab", { name: "Заметки", exact: false }).click();
   await dialog
     .getByText("Заметка во время загрузки", { exact: true })

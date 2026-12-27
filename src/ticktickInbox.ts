@@ -1,3 +1,4 @@
+import { importLinks } from './attachments/ticktick.ts';
 import { validTaskLabels } from './taskLabels.ts';
 import { dateKey, spheres, syncGoalTasks } from './game.ts';
 import type { GameState, Goal, GoalStage, Quest, TaskLabel } from './game.ts';
@@ -404,6 +405,7 @@ export function acceptIncomingTask(
     const next = saveTask(state, {
       ...local,
       ...fields,
+      ...importLinks(incoming.remote, choice.editor?.details ?? local.details),
       id: local.id,
       name,
       sphere: choice.sphere,
@@ -489,6 +491,7 @@ export function acceptIncomingTask(
   // saveTask проверяет сроки цели и этапа и сообщает понятную ошибку.
   const next = saveTask(state, {
     ...fields,
+    ...importLinks(incoming.remote, choice.editor?.details),
     id: taskId,
     name,
     sphere: goal.sphere,
@@ -549,7 +552,7 @@ function acceptSingleTask(
   const fields = { ...withChoiceTime(remoteFields(incoming.remote), choice), ...editorFields(choice) };
   const name = fields.name.trim().slice(0, maxTaskName);
   if (!name) throw new Error('У задачи TickTick нет названия.');
-  const next = saveTask(state, { ...fields, id: taskId, name, sphere: choice.sphere, difficulty: choice.editor?.difficulty ?? 'Medium', sourceType: 'USER_CREATED', ownerId, rewardCoins: choice.editor?.rewardCoins ?? 0, tickTickSharedAt: new Date().toISOString() });
+  const next = saveTask(state, { ...fields, ...importLinks(incoming.remote, choice.editor?.details), id: taskId, name, sphere: choice.sphere, difficulty: choice.editor?.difficulty ?? 'Medium', sourceType: 'USER_CREATED', ownerId, rewardCoins: choice.editor?.rewardCoins ?? 0, tickTickSharedAt: new Date().toISOString() });
   const task = next.quests.find((q) => q.id === taskId);
   if (!task) throw new Error('Не удалось добавить задачу.');
   const scoped = { ...connection, projectId: incoming.projectId };
@@ -656,7 +659,7 @@ export function importIncomingTasks(
       const fields = remoteFields(item.remote);
       const id = existing?.id ?? crypto.randomUUID();
       const task = {
-        ...fields, id, name: item.remote.title.trim().slice(0, maxTaskName),
+        ...fields, ...importLinks(item.remote), id, name: item.remote.title.trim().slice(0, maxTaskName),
         sphere: item.sphere, goalId: item.goalId, difficulty: 'Medium' as const, sourceType: 'USER_CREATED' as const,
         ownerId, rewardCoins: 0, distributionStatus: 'inbox' as const,
         sphereAssigned: item.sphereAssigned !== false, tickTickTaskId: item.remote.id,
@@ -664,7 +667,7 @@ export function importIncomingTasks(
         syncStatus: 'synced' as const, lastSyncedAt: new Date().toISOString(), version: 1,
       };
       if (!existing || pending) {
-        const input = existing ? { ...existing, sphere: item.sphere, sphereAssigned: true, goalId: item.goalId } : task;
+        const input = existing ? { ...existing, ...importLinks(item.remote, existing.details), sphere: item.sphere, sphereAssigned: true, goalId: item.goalId } : task;
         nextState = saveTask(nextState, input, { allowOutsidePlanRange: true });
         if (!existing && item.remote.status === 2 && item.remote.completedTime) {
           const completedAt = new Date(item.remote.completedTime).toISOString();

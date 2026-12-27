@@ -1,7 +1,7 @@
 /** Очистка и подготовка HTML для редактора статей и заметок. */
 const ALLOWED = new Set(['P', 'DIV', 'SPAN', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'SUB', 'SUP', 'A', 'H1', 'H2', 'H3', 'H4', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'HR', 'IMG', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'DETAILS', 'SUMMARY', 'FONT', 'MARK', 'IFRAME', 'FIGURE', 'FIGCAPTION']);
 const DROP = new Set(['SCRIPT', 'STYLE', 'OBJECT', 'EMBED', 'LINK', 'META', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'SVG', 'MATH', 'NOSCRIPT', 'TEMPLATE', 'BASE']);
-const ATTRS = new Set(['href', 'src', 'alt', 'title', 'style', 'class', 'colspan', 'rowspan', 'data-checked', 'data-kb-block', 'data-page', 'data-mention', 'download', 'target', 'rel', 'color', 'face', 'size', 'open', 'allowfullscreen', 'width', 'height']);
+const ATTRS = new Set(['href', 'src', 'alt', 'title', 'style', 'class', 'colspan', 'rowspan', 'data-checked', 'data-kb-block', 'data-attachment', 'data-page', 'data-mention', 'download', 'target', 'rel', 'color', 'face', 'size', 'open', 'allowfullscreen', 'width', 'height']);
 const VIDEO_HOSTS = /^https:\/\/(www\.youtube(-nocookie)?\.com\/embed\/|rutube\.ru\/play\/embed\/|vk\.com\/video_ext\.php|vkvideo\.ru\/video_ext\.php|player\.vimeo\.com\/video\/)/;
 const safeUrl = (url: string, kind: 'href' | 'src') => {
   const v = url.trim();

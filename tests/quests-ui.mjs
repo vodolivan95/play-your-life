@@ -95,6 +95,8 @@ try {
           name,
           sphere: "growth",
           difficulty: "Medium",
+          // Проверяем списки и счётчики. В полдень по Москве напоминание тестовой задачи перекрывало вкладки.
+          details: { reminders: [] },
           ...(offset === null ? {} : { dueAt: atDay(offset) }),
         }, "local");
       }

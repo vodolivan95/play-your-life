@@ -281,3 +281,148 @@
   .gf-android .gf-phases button { padding-inline:8px; }
   .gf-android .gf-metrics strong { font-size:24px; }
 }
+
+/* Согласованный с сайтом синий стеклянный стиль. Верхняя строка читается слева направо
+   как задача, этап, проект и сфера. */
+.glass-focus {
+  --gf-accent: #5b8fe8;
+  --gf-accent-strong: #3d70c4;
+  --gf-accent-soft: #9abaf4;
+  --gf-border: #6489c2;
+  --gf-muted: #c1d2ee;
+  background: transparent;
+}
+.glass-focus .gf-card {
+  background: linear-gradient(145deg, #173e73ee, #0b2348f5 64%, #12315fdc);
+  border-color: #5d82bd;
+  box-shadow: inset 0 1px 2px #dce9ff2b, inset 0 0 22px #4c7fc21c, 0 8px 24px #020e1c33;
+}
+.glass-focus button,
+.glass-focus .gf-picker,
+.glass-focus .gf-level {
+  border-color: #5b7fb8;
+  background: linear-gradient(145deg, #224d89a8, #0d2b58d9 70%);
+  box-shadow: inset 0 1px 2px #dce9ff1e;
+}
+.glass-focus button[aria-pressed=true],
+.glass-focus .gf-start,
+.glass-focus .gf-dialog .gf-start,
+.glass-focus .gf-modes button[aria-pressed=true],
+.glass-focus .gf-presets button[aria-pressed=true],
+.glass-focus .gf-phases button[aria-pressed=true] {
+  color: #fff;
+  background: linear-gradient(160deg, #6f9ff0, #3e70c8 62%, #3159a3);
+  border-color: #a9c5fa;
+  box-shadow: inset 0 1px 8px #dbe8ff45, 0 0 12px #477bd033;
+}
+.glass-focus button:enabled:hover,
+.glass-focus .gf-dialog button:enabled:hover { border-color: #9bb9ee; }
+.glass-focus select,
+.glass-focus .gf-picker,
+.glass-focus .gf-dialog input,
+.glass-focus .gf-dialog textarea {
+  background: #0c2852;
+  border-color: #5c80b9;
+  color: #eef4ff;
+}
+.glass-focus .gf-links { min-width: 0; }
+.glass-focus .gf-level { min-width: 0; }
+.glass-focus .gf-level:hover { border-color: #9abaf4; background: linear-gradient(145deg, #285894b8, #103263e6 70%); }
+.glass-focus .gf-level::before,
+.glass-focus .gf-level::after { display: none; }
+.glass-focus .gf-links small { color: #abc4ef; }
+.glass-focus .gf-links b { background: #173c73; border-color: #789ce0; box-shadow: inset 0 0 9px #7299e83d; }
+.glass-focus .gf-task-module-body { min-width: 0; }
+.glass-focus .gf-level-task { min-height: 100%; }
+.glass-focus .gf-level-task > button { width: 42px; min-height: 42px; padding: 0; }
+.glass-focus .gf-task-heading { margin: 0 0 7px; }
+.glass-focus .gf-task-heading button { min-height: 32px; padding-block: 4px; }
+.glass-focus .gf-task-heading label { color: #e3ecff; }
+.glass-focus .gf-picker { min-width: 0; padding: 3px 8px; }
+.glass-focus .gf-picker .gf-choice { padding-left: 4px; }
+.glass-focus .gf-dial {
+  background: radial-gradient(circle, #0b2854 26%, #12366d 57%, #4074c6 66%, #102d5c 73%);
+  box-shadow: 0 0 30px #477bd03b, inset 0 0 20px #8eaff436;
+}
+.glass-focus .gf-dial svg { filter: drop-shadow(0 0 5px #7ea7ef) drop-shadow(0 0 12px #3d70c433); }
+.glass-focus .gf-dial:after { background: #e6efff; box-shadow: 0 0 8px #8daff0; }
+.glass-focus .gf-today progress::-webkit-progress-bar { background: #183863; }
+.glass-focus .gf-today progress::-webkit-progress-value { background: linear-gradient(#a9c6f7, #5b8fe8, #7ea7ef); }
+.glass-focus .gf-today progress { accent-color: #6f9ff0; }
+.glass-focus .gf-history .gf-done { color: #c5d8ff; background: #173e73; border-color: #668bc9; }
+.app-shell.pyl-shell .main-wrap > main.screen-focus { background: transparent; }
+
+@media (min-width: 851px) {
+  .glass-focus {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      "task stage project sphere"
+      "timer timer today today"
+      "timer timer history history";
+    grid-template-rows: auto auto 1fr;
+    gap: 14px;
+  }
+  .glass-focus > .gf-task { display: contents; }
+  .glass-focus > .gf-task > .gf-links { display: contents; padding: 0; margin: 0; }
+  .glass-focus .gf-level-task { grid-area: task; }
+  .glass-focus .gf-level-stage { grid-area: stage; }
+  .glass-focus .gf-level-project { grid-area: project; }
+  .glass-focus .gf-level-sphere { grid-area: sphere; }
+  .glass-focus .gf-level { padding: 12px; border-radius: 18px; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; }
+  .glass-focus .gf-level > button { min-height: 42px; }
+  .glass-focus .gf-level-task { grid-template-columns: 42px minmax(0, 1fr); }
+  .glass-focus .gf-level-task .gf-choice { padding: 0; }
+  .glass-focus .gf-level-task .gf-picker { margin-top: 6px; }
+}
+
+@media (max-width: 850px) {
+  .glass-focus > .gf-task { display: block; }
+  .glass-focus > .gf-task > .gf-links { display: grid; gap: 6px; padding-left: 0; margin-bottom: 0; }
+  .glass-focus .gf-level-task { grid-template-columns: 36px minmax(0, 1fr); }
+  .glass-focus .gf-level-task > button { width: 36px; }
+  .glass-focus .gf-level { border-radius: 15px; }
+}
+
+:root[data-theme='light'] .glass-focus {
+  --gf-border: #9bb8e2;
+  --gf-muted: #49658d;
+  color: #132e52;
+}
+:root[data-theme='light'] .app-shell.pyl-shell .main-wrap > main.screen-focus { background: transparent; }
+:root[data-theme='light'] .glass-focus .gf-card,
+:root[data-theme='light'] .glass-focus .gf-level,
+:root[data-theme='light'] .glass-focus .gf-picker {
+  background: linear-gradient(145deg, #f8fbff, #e6efff);
+  border-color: #9bb8e2;
+  box-shadow: inset 0 1px 2px #fff, 0 5px 16px #416aa31c;
+}
+:root[data-theme='light'] .glass-focus button,
+:root[data-theme='light'] .glass-focus .gf-dialog button {
+  color: #1d477e;
+  background: linear-gradient(145deg, #fafdff, #e5efff);
+  border-color: #9bb8e2;
+}
+:root[data-theme='light'] .glass-focus button[aria-pressed=true],
+:root[data-theme='light'] .glass-focus .gf-start,
+:root[data-theme='light'] .glass-focus .gf-dialog .gf-start {
+  color: #fff;
+  background: linear-gradient(160deg, #6f9ff0, #3e70c8 62%, #3159a3);
+  border-color: #6289d5;
+}
+:root[data-theme='light'] .glass-focus select,
+:root[data-theme='light'] .glass-focus .gf-dialog input,
+:root[data-theme='light'] .glass-focus .gf-dialog textarea {
+  background: #fff;
+  color: #183765;
+  border-color: #9bb8e2;
+}
+:root[data-theme='light'] .glass-focus .gf-links small { color: #3d659d; }
+:root[data-theme='light'] .glass-focus .gf-links b { background: #e4efff; border-color: #8eadd9; box-shadow: inset 0 0 9px #628bd733; }
+:root[data-theme='light'] .glass-focus .gf-dial {
+  background: radial-gradient(circle, #fff 30%, #e8f0ff 58%, #b8cef5 67%, #e8f0ff 73%);
+  box-shadow: 0 0 30px #527ec933, inset 0 0 22px #86a9e055;
+}
+:root[data-theme='light'] .glass-focus .gf-dial circle:first-of-type { stroke: #7699d1; }
+:root[data-theme='light'] .glass-focus .gf-dial circle:nth-of-type(2) { stroke: #9ab5e0; }
+:root[data-theme='light'] .glass-focus .gf-dial:after { background: #fff; box-shadow: 0 0 7px #5b8fe8; }
+:root[data-theme='light'] .glass-focus .gf-task-heading label { color: #132e52; }

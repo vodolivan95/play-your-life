@@ -10,7 +10,8 @@ const encode = (data: Uint8Array) => btoa(String.fromCharCode(...data)).replace(
 const random = () => encode(crypto.getRandomValues(new Uint8Array(32)));
 
 async function browserLogin(client: string, signal: AbortSignal): Promise<DriveToken> {
-  const redirect = new URL(import.meta.env.BASE_URL + 'onedrive-return.html', location.origin);
+  const path = location.origin === 'https://playyourlife.ru' ? '/' : import.meta.env.BASE_URL;
+  const redirect = new URL(path + 'onedrive-return.html', location.origin);
   const popup = window.open('about:blank', '_blank', 'popup,width=540,height=720');
   if (!popup) throw new Error('Разрешите окно входа Microsoft.');
   const state = random(), verifier = random();

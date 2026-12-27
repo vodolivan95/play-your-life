@@ -15,6 +15,8 @@ export interface Env {
   TICKTICK_CLIENT_ID: string;
   TICKTICK_CLIENT_SECRET: string;
   APP_URL: string;
+  /** Optional second trusted frontend; the provider callback remains on the Worker. */
+  SECONDARY_APP_URL?: string;
   FIREBASE_PROJECT_ID?: string;
   /** Адрес официального MCP-сервера TickTick; по умолчанию https://mcp.ticktick.com/. Нужен тестам. */
   TICKTICK_MCP_URL?: string;
@@ -38,6 +40,15 @@ export class BridgeError extends Error {
     this.upstream = upstream;
     this.code = code;
   }
+}
+function frontendReturnUrl(env: Env, origin: string | null): string | undefined {
+  if (!origin || !env.APP_URL) return undefined;
+  if (new URL(env.APP_URL).origin === origin) return env.APP_URL;
+  if (!env.SECONDARY_APP_URL) return undefined;
+  const secondary = new URL(env.SECONDARY_APP_URL);
+  if (secondary.protocol !== 'https:' || secondary.username || secondary.password || secondary.search || secondary.hash)
+    return undefined;
+  return secondary.origin === origin ? secondary.href : undefined;
 }
 function json(data: unknown, status = 200) {
   return Response.json(data, { status });
@@ -400,11 +411,15 @@ export class TickTickAccount {
     if (url.pathname === '/authorize' && request.method === 'POST') {
       const id = request.headers.get('X-Account-Id');
       if (!id) throw new BridgeError('Не найден аккаунт.', 400);
+      const origin = request.headers.get('Origin');
+      if (!origin || !frontendReturnUrl(this.env, origin))
+        throw new BridgeError('Этот сайт не имеет доступа к подключению.', 403);
       const state = `${id}.${nonce()}`;
       await this.storage.put('pending', {
         state,
         expires: Date.now() + 600000,
         callback: `${url.origin}/callback`,
+        origin,
       });
       const target = new URL('https://ticktick.com/oauth/authorize');
       target.search = new URLSearchParams({
@@ -421,6 +436,7 @@ export class TickTickAccount {
         state: string;
         expires: number;
         callback: string;
+        origin?: string;
       }>('pending');
       if (
         !pending ||
@@ -431,10 +447,16 @@ export class TickTickAccount {
           'Ссылка подключения истекла. Вернись в приложение и начни заново.',
           400,
         );
+      // Pending states issued by older deployments always belong to the primary frontend.
+      // Resolve against current configuration, never the callback query or request headers.
+      const returnUrl = pending.origin === undefined
+        ? this.env.APP_URL
+        : frontendReturnUrl(this.env, pending.origin);
+      if (!returnUrl) throw new BridgeError('Этот сайт не имеет доступа к подключению.', 403);
       await this.storage.delete('pending');
       const code = url.searchParams.get('code');
       if (!code || url.searchParams.get('error'))
-        return Response.redirect(`${this.env.APP_URL}#ticktick=cancelled`, 302);
+        return Response.redirect(`${returnUrl}#ticktick=cancelled`, 302);
       let token: Token;
       try { token = await this.exchange(
         new URLSearchParams({
@@ -444,7 +466,7 @@ export class TickTickAccount {
           redirect_uri: pending.callback,
         }),
       ); } catch {
-        return Response.redirect(`${this.env.APP_URL}#ticktick=failed`, 302);
+        return Response.redirect(`${returnUrl}#ticktick=failed`, 302);
       }
       await this.storage.put('token', token);
       await this.storage.delete('completedCalendarHistory');
@@ -456,7 +478,7 @@ export class TickTickAccount {
       // Другой аккаунт TickTick: связи привычек и ключи отметок прежнего не переносятся.
       await this.storage.put('habitLinks', emptyHabitLinks(((await this.storage.get<HabitLinksState>('habitLinks'))?.revision ?? 0) + 1));
       await this.storage.delete('habitKeys');
-      return Response.redirect(`${this.env.APP_URL}#ticktick=connected`, 302);
+      return Response.redirect(`${returnUrl}#ticktick=connected`, 302);
     }
     if (url.pathname === '/disconnect' && request.method === 'POST') {
       await this.storage.delete('token');
@@ -713,11 +735,10 @@ export class TickTickAccount {
 }
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    let headers: Record<string, string> = { 'Cache-Control': 'no-store' };
+    let headers: Record<string, string> = { 'Cache-Control': 'no-store', Vary: 'Origin' };
     try {
       const url = new URL(request.url);
       if (!env.APP_URL) throw new BridgeError('Сервер TickTick ещё не настроен.', 503);
-      const origin = new URL(env.APP_URL).origin;
       if (url.pathname === '/callback' && request.method === 'GET') {
         const id = url.searchParams.get('state')?.split('.')[0];
         if (!id || !/^[a-f0-9]{64}$/.test(id))
@@ -726,11 +747,9 @@ export default {
           request,
         );
       }
-      if (request.headers.get('Origin') !== origin)
-        return json(
-          { error: 'Этот сайт не имеет доступа к подключению.' },
-          403,
-        );
+      const origin = request.headers.get('Origin');
+      if (!origin || !frontendReturnUrl(env, origin))
+        throw new BridgeError('Этот сайт не имеет доступа к подключению.', 403);
       headers = {
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',

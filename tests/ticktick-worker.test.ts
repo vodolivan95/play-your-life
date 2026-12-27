@@ -62,6 +62,80 @@ test('OAuth-сервер отклоняет чужой сайт, неполну�
     'https://app.example',
   );
 });
+test('CORS допускает два точных origin, но не отменяет проверку аккаунта', async () => {
+  const f = fixture();
+  f.env.APP_URL = 'https://vodolivan95.github.io/play-your-life/';
+  f.env.SECONDARY_APP_URL = 'https://playyourlife.ru/';
+  const call = (origin: string | null, method: string) => worker.fetch(
+    new Request('https://bridge.example/status', { method, headers: origin === null ? {} : { Origin: origin } }),
+    f.env,
+  );
+  for (const origin of ['https://vodolivan95.github.io', 'https://playyourlife.ru']) {
+    const preflight = await call(origin, 'OPTIONS');
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), origin);
+    assert.equal(preflight.headers.get('Vary'), 'Origin');
+    const withoutAccount = await call(origin, 'GET');
+    assert.equal(withoutAccount.status, 401);
+    assert.equal(withoutAccount.headers.get('Access-Control-Allow-Origin'), origin);
+  }
+  for (const origin of [null, 'null', 'http://playyourlife.ru', 'https://www.playyourlife.ru', 'https://playyourlife.ru.attacker.example', 'https://playyourlife.ru/', 'https://play-your-life.pages.dev']) {
+    const refused = await call(origin, 'OPTIONS');
+    assert.equal(refused.status, 403);
+    assert.equal(refused.headers.get('Access-Control-Allow-Origin'), null);
+    assert.equal(refused.headers.get('Vary'), 'Origin');
+    assert.equal(refused.headers.get('Cache-Control'), 'no-store');
+  }
+});
+test('OAuth возвращает на исходный сайт, не меняя callback провайдера', async (t) => {
+  const f = fixture();
+  f.env.SECONDARY_APP_URL = 'https://playyourlife.ru/';
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  let fail = false;
+  globalThis.fetch = async (input, init) => {
+    assert.equal(String(input), 'https://ticktick.com/oauth/token');
+    assert.equal(new URLSearchParams(String(init?.body)).get('redirect_uri'), 'https://bridge.example/callback');
+    return fail ? new Response(null, { status: 400 }) : Response.json({ access_token: 'provider-token', expires_in: 3600 });
+  };
+  for (const [origin, params, result, destination] of [
+    ['https://playyourlife.ru', 'code=ok', 'connected', 'https://playyourlife.ru/'],
+    ['https://playyourlife.ru', 'error=access_denied', 'cancelled', 'https://playyourlife.ru/'],
+    ['https://playyourlife.ru', 'code=error', 'failed', 'https://playyourlife.ru/'],
+    ['https://app.example', 'error=access_denied', 'cancelled', 'https://app.example/life/'],
+  ]) {
+    fail = result === 'failed';
+    const start = request('/authorize', 'POST');
+    start.headers.set('Origin', origin);
+    const response = await worker.fetch(start, f.env);
+    assert.equal(response.status, 200);
+    const providerUrl = new URL(((await response.json()) as { url: string }).url);
+    assert.equal(providerUrl.origin, 'https://ticktick.com');
+    assert.equal(providerUrl.searchParams.get('redirect_uri'), 'https://bridge.example/callback');
+    const callback = await worker.fetch(new Request(
+      'https://bridge.example/callback?state=' + providerUrl.searchParams.get('state')
+      + '&' + params + '&returnTo=https%3A%2F%2Fattacker.example%2F',
+      { headers: { Origin: 'https://attacker.example' } },
+    ), f.env);
+    assert.equal(callback.status, 302);
+    assert.equal(callback.headers.get('location'), destination + '#ticktick=' + result);
+    assert.equal(f.entries.has('pending'), false);
+  }
+  assert.deepEqual(await (await worker.fetch(request('/status'), f.env)).json(), { connected: true });
+});
+test('OAuth поддерживает старый pending и не возвращает на неизвестный origin', async () => {
+  const f = fixture();
+  const state = 'a'.repeat(64) + '.' + 'b'.repeat(64);
+  const pending = { state, expires: Date.now() + 600000, callback: 'https://bridge.example/callback' };
+  const cancel = () => worker.fetch(new Request('https://bridge.example/callback?state=' + state + '&error=access_denied'), f.env);
+  await f.storage.put('pending', { ...pending, origin: 'https://attacker.example' });
+  assert.equal((await cancel()).status, 403);
+  await f.storage.put('pending', pending);
+  const old = await cancel();
+  assert.equal(old.status, 302);
+  assert.equal(old.headers.get('location'), 'https://app.example/life/#ticktick=cancelled');
+  assert.equal((await cancel()).status, 400);
+});
 test('календарная история TickTick доступна только для разрешённых списков и кэшируется read-only', async (t) => {
   const f = fixture();
   f.env.TICKTICK_MCP_URL = 'https://mcp.example/';

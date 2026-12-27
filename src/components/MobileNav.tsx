@@ -40,13 +40,17 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
 }) {
   const mode = lifeModeOf(page);
   const compact = inAndroidApp && mode === 'my';
+  // В Android шторка «Ещё» использует один макет в обоих пространствах.
+  const androidMore = inAndroidApp;
   const [order, setOrder] = useDeviceSetting<string[]>(`pyl-android-menu:${ownerId}`, [], isOrder);
   // Сохранённый порядок не даёт доступа к скрытым разделам. Новые разделы добавляются в конец.
   const available = compact ? [...firstSections, ...visibleNavigation(owner).map(item => item.id).filter(id => !firstSections.includes(id))] : [];
   const rank = (id: AndroidSection) => order.includes(id) ? order.indexOf(id) : order.length;
   const android = available.sort((a, b) => rank(a) - rank(b));
   const quickSections: readonly AndroidSection[] = compact ? android.slice(0, 4) : mobileQuickSections;
-  const sections = moreIds.filter(id => mode === 'our' ? id !== 'city' : !quickSections.includes(id));
+  // Сетка «Ещё» одинакова в обоих пространствах. Нижняя панель меняется,
+  // содержимое дополнительного меню сохраняет общий порядок разделов.
+  const sections = moreIds.filter(id => !quickSections.includes(id));
   const [pinned, setPinned] = useDeviceSetting<string[]>(`pyl-more-pins:${ownerId}:${mode}`, [], isPinnedList);
   const [visited, setVisited] = useDeviceSetting<string[]>(`pyl-more-recent:${ownerId}:${mode}`, [], isPinnedList);
   const more: AndroidSection[] = compact ? android.slice(4) : [...sections, ...(owner ? ['psychology' as const] : []), 'profile'];
@@ -121,12 +125,12 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
       {ordered.map(id => (
         <button key={id} type="button" className="pyl-more-item" aria-pressed={editing ? picked === id : undefined}
           aria-current={!editing && page === id ? 'page' : undefined} onClick={() => go(id)}>
-          {compact ? <span className="pyl-mini-icon" data-section={id}><AndroidNavIcon id={id} day={day} />{badgeFor(id)}</span>
+          {androidMore ? <span className="pyl-mini-icon" data-section={id}><AndroidNavIcon id={id} day={day} />{badgeFor(id)}</span>
             : <img src={menuIconSrc(id)} alt="" width={48} height={48} />}
           <span>{labelOf(id)}</span>
         </button>
       ))}
-      {compact ? (
+      {androidMore ? (
         <button type="button" className="pyl-more-item" aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
           <span className="pyl-mini-icon"><AndroidNavIcon id="theme" day={day} /></span>
@@ -142,7 +146,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
     <>
       {open && <div className="pyl-more-backdrop" data-theme={theme} aria-hidden="true" onClick={close} />}
       {open && (
-        <section ref={sheetRef} id="pyl-mobile-more" className="pyl-more" data-compact={compact || undefined} data-theme={theme} role="dialog" aria-label="Ещё">
+        <section ref={sheetRef} id="pyl-mobile-more" className="pyl-more" data-compact={androidMore || undefined} data-theme={theme} role="dialog" aria-label="Ещё">
           <div className="pyl-more-heading"
             onPointerDown={event => {
               if (!compact || (event.target as Element).closest('button')) return;
@@ -162,7 +166,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
             {editing && <small role="status">{picked ? `С чем поменять «${labelOf(picked)}»?` : 'Выберите два раздела в меню или на панели'}</small>}
             <button type="button" className="pyl-more-close" aria-label="Закрыть" onClick={close}>×</button>
           </div>
-          {compact && grid}
+          {androidMore && grid}
           <SpaceSwitch mode={mode} onChange={(m) => { close(); onMode(m); }} />
           <PlayerCard state={state} />
           <details className="pyl-more-pins">

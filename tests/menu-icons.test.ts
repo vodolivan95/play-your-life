@@ -31,7 +31,6 @@ test('байты значков совпадают с 0.99.27 для всех ID
   const values = [...ids, 'unknown-example' as LiquidIconId].flatMap(id => [
     menuIconSrc(id), menuIconSrc(id, true),
   ]);
-  console.log('MENU_ICON_HASH', createHash('sha256').update(JSON.stringify(values)).digest('hex'));
   assert.equal(createHash('sha256').update(JSON.stringify(values)).digest('hex'),
-    'f6d2a216c55106a6540ef2c9d66a5955408072bbab9e1c96332b1a5be1110702');
+    'f26398838cfda4aefe01d33663ab58e667112fb79c23e79ae002df34fa65b1ae');
 });

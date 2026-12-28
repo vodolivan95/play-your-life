@@ -17,8 +17,8 @@ const symbols: Partial<Record<LiquidIconId, string>> & { more: string } = {
 };
 const cache = new Map<string, string>();
 const volumetricAsset = (name: string) => typeof document === 'undefined'
-  ? `android-nav/${name}.svg`
-  : new URL(`android-nav/${name}.svg`, document.baseURI).href;
+  ? `android-nav/${name}.png`
+  : new URL(`android-nav/${name}.png`, document.baseURI).href;
 const volumetricAssets: Partial<Record<LiquidIconId, string>> = {
   home: volumetricAsset('home'), budget: volumetricAsset('budget'), quests: volumetricAsset('quests'), spheres: volumetricAsset('spheres'),
   tree: volumetricAsset('tree'), achievements: volumetricAsset('achievements'), future: volumetricAsset('future'), shop: volumetricAsset('shop'),

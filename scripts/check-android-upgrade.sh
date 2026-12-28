@@ -79,7 +79,14 @@ adb shell dumpsys package "$package" | grep -F "versionCode=$after "
 handler="$(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'life.playyourlife.android://oauth/onedrive' | tr -d '\r')"
 grep -F "$package/" <<<"$handler" | grep -F 'OneDriveReturn'
 printf 'PASS Microsoft Android return URI\n'
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$package" | grep -F 'Status: ok'
+adb shell am start -W -n "$package/.MainActivity" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
+# Android может показать поверх приложения системный запрос разрешений.
+# Проверяем саму Activity и стабильность процесса после запуска.
+pid="$(adb shell pidof "$package" | tr -d '\r')"
+[[ "$pid" =~ ^[0-9]+$ ]]
 sleep 5
-adb shell pidof "$package"
+[[ "$(adb shell pidof "$package" | tr -d '\r')" == "$pid" ]]
+adb shell dumpsys activity activities > "$RUNNER_TEMP/activities.txt"
+grep -F 'ActivityRecord{' "$RUNNER_TEMP/activities.txt" | grep -F "$package/.MainActivity"
+printf 'PASS Android MainActivity (pid %s)\n' "$pid"
 printf 'PASS %s %s -> %s, release SHA-256 %s\n' "$package" "$before" "$after" "$expected"

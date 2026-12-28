@@ -68,7 +68,7 @@ export function androidSaveMaterial(name: string, file: Blob): Promise<void> {
 
 export const inAndroidApp = android;
 
-export type DriveToken = { access_token: string; scope: string; expires_in: number };
+export type DriveToken = { access_token: string; scope: string; expires_in: number; refresh_token?: string };
 export function androidOneDrive(signal: AbortSignal): Promise<DriveToken> {
   const channel = port;
   if (!channel || signal.aborted) return Promise.reject(new Error('Откройте приложение повторно для входа в Microsoft.'));

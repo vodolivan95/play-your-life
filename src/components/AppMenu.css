@@ -236,7 +236,7 @@
   .pyl-more-item, .pyl-more-theme { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px; border-radius: 20px; background: var(--m-card); border: 1.5px solid var(--m-card-line); color: var(--m-text); font: inherit; font-size: 12px; font-weight: 700; text-align: center; line-height: 1.15; box-sizing: border-box; }
   .pyl-more-item { cursor: pointer; }
   .pyl-more-item[aria-current='page'] { border-color: var(--m-accent); box-shadow: 0 0 0 2px var(--m-pill); }
-  .pyl-more-item img { display: block; width: 48px; height: 48px; filter: drop-shadow(0 3px 4px rgba(20, 40, 90, .3)); }
+  .pyl-more-item img { display: block; width: 48px; height: 48px; object-fit: contain; object-position: center; overflow: visible; filter: drop-shadow(0 3px 4px rgba(20, 40, 90, .3)); }
   .pyl-more-theme { justify-content: center; padding-left: 8px; padding-right: 8px; }
   .pyl-more .pyl-player-meta { font-size: 11px; }
   .pyl-more details > label { display: flex; align-items: center; gap: 8px; min-height: 44px; }

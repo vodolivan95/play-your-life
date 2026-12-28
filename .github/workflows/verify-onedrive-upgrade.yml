@@ -1,0 +1,59 @@
+name: OneDrive Android upgrade
+on:
+  push:
+    branches: [codex/verify-onedrive-upgrade-99040]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '0.99.34'
+            code: 99034
+            run_id: '52117016936'
+            sha256: '8da24069bac1e6a0c555a3f13b4b18a88852361178f28f1e418bd6f2de9dacb6'
+          - version: '0.99.39'
+            code: 99039
+            run_id: '52284696091'
+            sha256: '1c8a3e0b21b52ea0419adafd641bf76923e51e288c73d5844c7202ce00cf8eae'
+    name: Android 15 / ${{ matrix.version }} → 0.99.40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          name: play-your-life-android-release
+          run-id: ${{ matrix.run_id }}
+          path: ${{ runner.temp }}/pyl-previous
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          name: play-your-life-android-release
+          run-id: '52304808705'
+          path: android/app/build/outputs/apk/release
+      - name: Проверить контрольные суммы выпущенных APK
+        env:
+          BEFORE_SHA: ${{ matrix.sha256 }}
+          AFTER_SHA: '469b957d8cfad8742afba455a0777b4578e5ad8ee772de6aac1f2cec2240d14f'
+        run: |
+          printf '%s  %s\n' "$BEFORE_SHA" "$RUNNER_TEMP/pyl-previous/app-release.apk" | sha256sum -c -
+          printf '%s  %s\n' "$AFTER_SHA" android/app/build/outputs/apk/release/app-release.apk | sha256sum -c -
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Проверить сертификат, обновление, запуск и возврат из Microsoft
+        env:
+          VITE_ONEDRIVE_CLIENT_ID: ${{ vars.VITE_ONEDRIVE_CLIENT_ID }}
+          PREVIOUS_CODE: ${{ matrix.code }}
+          PREVIOUS_VERSION: ${{ matrix.version }}
+          CURRENT_CODE: '99040'
+          CURRENT_VERSION: '0.99.40'
+        run: bash scripts/check-android-upgrade.sh

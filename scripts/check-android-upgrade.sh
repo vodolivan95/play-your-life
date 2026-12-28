@@ -8,6 +8,13 @@ candidate="android/app/build/outputs/apk/release/app-release.apk"
 tools="$ANDROID_HOME/build-tools/35.0.0"
 package=life.playyourlife.android
 expected=05d7a43990dc55c1b6ae02e610204671ecc37ebe36fd07f7be152e4e771124d3
+# Старый сценарий сборки 0.99.34 вызывает скрипт без параметров.
+before="${PREVIOUS_CODE:-99033}"
+after="${CURRENT_CODE:-99034}"
+before_name="${PREVIOUS_VERSION:-0.99.33}"
+after_name="${CURRENT_VERSION:-0.99.34}"
+[[ "$before" =~ ^[1-9][0-9]*$ && "$after" =~ ^[1-9][0-9]*$ ]]
+(( after > before ))
 signer() {
   "$tools/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p'
 }
@@ -16,8 +23,8 @@ for apk in "$previous" "$candidate"; do
 done
 "$tools/aapt" dump badging "$previous" > "$RUNNER_TEMP/before.txt"
 "$tools/aapt" dump badging "$candidate" > "$RUNNER_TEMP/after.txt"
-grep -F "package: name='$package' versionCode='99033' versionName='0.99.33'" "$RUNNER_TEMP/before.txt"
-grep -F "package: name='$package' versionCode='99034' versionName='0.99.34'" "$RUNNER_TEMP/after.txt"
+grep -F "package: name='$package' versionCode='$before' versionName='$before_name'" "$RUNNER_TEMP/before.txt"
+grep -F "package: name='$package' versionCode='$after' versionName='$after_name'" "$RUNNER_TEMP/after.txt"
 # Только публичный Client ID. Проверяем, что его получили и JS, и нативный клиент.
 python3 - "$candidate" <<'PY'
 import os, re, sys, zipfile
@@ -66,10 +73,13 @@ adb shell wm dismiss-keyguard
 adb shell input keyevent KEYCODE_HOME
 
 adb install "$previous"
-adb shell dumpsys package "$package" | grep -F 'versionCode=99033'
+adb shell dumpsys package "$package" | grep -F "versionCode=$before "
 adb install -r "$candidate"
-adb shell dumpsys package "$package" | grep -F 'versionCode=99034'
+adb shell dumpsys package "$package" | grep -F "versionCode=$after "
 handler="$(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'life.playyourlife.android://oauth/onedrive' | tr -d '\r')"
 grep -F "$package/" <<<"$handler" | grep -F 'OneDriveReturn'
 printf 'PASS Microsoft Android return URI\n'
-printf 'PASS %s 99033 -> 99034, release SHA-256 %s\n' "$package" "$expected"
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$package" | grep -F 'Status: ok'
+sleep 5
+adb shell pidof "$package"
+printf 'PASS %s %s -> %s, release SHA-256 %s\n' "$package" "$before" "$after" "$expected"

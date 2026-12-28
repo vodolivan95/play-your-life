@@ -10,7 +10,7 @@ function androidNavIconSrc(id: AndroidSection | 'theme'): string {
   return menuIconSrc(id, true);
 }
 
-export default function AndroidNavIcon({ id, day: _day }: { id: AndroidSection | 'theme'; day?: number }) {
+export default function AndroidNavIcon({ id }: { id: AndroidSection | 'theme'; day?: number }) {
   return (
     <span className="pyl-crystal-icon" data-section={id} aria-hidden="true">
       <img className="pyl-crystal-art" src={androidNavIconSrc(id)} width="40" height="40" alt="" />

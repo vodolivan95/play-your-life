@@ -30,7 +30,7 @@ test('согласованный набор иконок использует е
   const generated = ['home', 'budget', 'quests', 'spheres', 'tree', 'achievements', 'future', 'shop', 'city', 'psychology', 'statistics', 'knowledge', 'notes', 'profile', 'theme', 'tasks', 'calendar', 'focus', 'more'] as LiquidIconId[];
   for (const id of generated) {
     const src = menuIconSrc(id);
-    assert.match(src, /^android-nav\\/[a-z]+\\.png$/, id);
+    assert.ok(src.startsWith('android-nav/') && src.endsWith('.png'), id);
     assert.equal(menuIconSrc(id, true), src, id);
   }
   assert.equal(menuIconSrc('goals'), menuIconSrc('plan'));

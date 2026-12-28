@@ -136,6 +136,7 @@ jobs:
         run: node tests/ticktick-ui.mjs
       - run: npm run build
       - run: node tests/logo-ui.mjs
+      - run: node tests/attachments-browser.mjs
       - run: node tests/offline-pwa-ui.mjs
       - name: Save mobile and desktop previews
         if: always()

@@ -12,8 +12,8 @@ function androidNavIconSrc(id: AndroidSection | 'theme'): string {
 
 export default function AndroidNavIcon({ id, day }: { id: AndroidSection | 'theme'; day: number }) {
   return (
-    <span className="pyl-crystal-icon" aria-hidden="true">
-      <img src={androidNavIconSrc(id)} width="34" height="34" alt="" />
+    <span className="pyl-crystal-icon" data-section={id} aria-hidden="true">
+      <img className="pyl-crystal-art" src={androidNavIconSrc(id)} width="40" height="40" alt="" />
       {id === 'calendar' && <span>{day}</span>}
     </span>
   );

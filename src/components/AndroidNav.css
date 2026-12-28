@@ -51,14 +51,14 @@
     font-size: clamp(10px, 2.9vw, 11.5px); letter-spacing: -.32px; font-weight: 550;
   }
   .pyl-tabbar[data-compact][data-theme='light'] .pyl-tab { color: #263d60; text-shadow: none; }
-  .pyl-tabbar[data-compact] .pyl-tab-icon { width: 34px; height: 34px; }
-  .pyl-crystal-icon { position: relative; display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px #09233940); }
-  [data-compact] .pyl-crystal-icon img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 3px #09233955); }
+  .pyl-tabbar[data-compact] .pyl-tab-icon { width: 42px; height: 42px; border-radius: 0; background: transparent; overflow: visible; }
+   .pyl-crystal-icon { position: relative; display: grid; place-items: center; width: 40px; height: 40px; filter: drop-shadow(0 1px 1px #09233940); overflow: visible; }
+  [data-compact] .pyl-crystal-icon img { display: block; width: 40px; height: 40px; object-fit: contain; object-position: center; filter: drop-shadow(0 2px 3px #09233955); }
   .pyl-crystal-icon > span {
     position: absolute; inset: 22% 0 0; display: grid; place-items: center;
     font: 800 11px/1 Arial,sans-serif; color: #162857; text-shadow: none;
   }
-  [data-compact] .pyl-mini-icon .pyl-crystal-icon { width: 86%; height: 86%; }
+  [data-compact] .pyl-mini-icon .pyl-crystal-icon { width: 86%; height: 86%; }\n  [data-compact] .pyl-crystal-icon[data-section='calendar'], [data-compact] .pyl-crystal-icon[data-section='goals'] { width: 42px; height: 42px; }
   [data-compact] .pyl-mini-icon .pyl-crystal-icon > span { font-size: 16px; }
   :is(.pyl-tabbar,.pyl-more)[data-compact] .pyl-tab-badge {
     top: -3px; right: -8px; height: 15px; min-width: 15px; background: #ff5959; color: white;

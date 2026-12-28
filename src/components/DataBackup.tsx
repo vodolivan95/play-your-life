@@ -3,6 +3,7 @@ import type { GameState } from '../game';
 import { getRecoveryRaw, getStorageProblem } from '../game';
 import { backupText, restoreBackup, recoveryStorageKey } from '../backup';
 import { dateKey } from '../game';
+import { useAttachments } from '../attachments/controller';
 import './DataBackup.css';
 
 function download(text: string, filename: string) {
@@ -32,6 +33,7 @@ export default function DataBackup({
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const { files, backupAt, backupError, connecting } = useAttachments();
   const [previous] = useState(() => {
     try {
       return localStorage.getItem(userId ? `play-your-life-account:${userId}:recovery` : recoveryStorageKey);
@@ -76,6 +78,43 @@ export default function DataBackup({
           Восстановить из файла
         </button>
       </div>
+      {files.uid !== 'local' && (
+        <div className="backup-onedrive" aria-label="Резервная копия OneDrive">
+          <h3>OneDrive</h3>
+          <p>
+            Резервная копия передаётся только в папку
+            «01. PLAY YOUR LIFE/_Система/Резервные копии». Запись защищена
+            проверкой версии OneDrive, а изменения после подключения отправляются
+            автоматически с задержкой.
+          </p>
+          <div className="backup-actions">
+            <button
+              className="secondary-button"
+              disabled={connecting}
+              onClick={() => void files.backupNow(state).then(() => onNotify('Резервная копия OneDrive обновлена')).catch(() => undefined)}
+            >
+              {connecting ? 'Синхронизация…' : 'Синхронизировать сейчас'}
+            </button>
+            <button
+              className="secondary-button"
+              disabled={connecting || connected}
+              onClick={() => void files.restoreBackup().then(text => {
+                setPending(restoreBackup(text));
+                onNotify('Копия OneDrive проверена');
+              }).catch(err => setError(err instanceof Error ? err.message : 'Не удалось прочитать OneDrive.'))}
+            >
+              Восстановить из OneDrive
+            </button>
+            <button className="text-button" disabled={connecting} onClick={() => files.disconnectOneDrive()}>
+              Отключить OneDrive
+            </button>
+          </div>
+          <small className="backup-note" role="status">
+            {backupAt ? `Последняя копия OneDrive: ${new Date(backupAt).toLocaleString('ru-RU')}` : 'Копия OneDrive ещё не создана'}
+          </small>
+          {backupError && <p className="backup-error" role="alert">{backupError}</p>}
+        </div>
+      )}
       <input
         ref={input}
         type="file"

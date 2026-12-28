@@ -20,7 +20,7 @@ final class OneDriveLogin {
     static final String ACTION = "life.playyourlife.android.ONEDRIVE_RETURN";
     static final String RETURN = "life.playyourlife.android://oauth/onedrive";
     private static final String BASE = "https://login.microsoftonline.com/consumers/oauth2/v2.0/";
-    private static final String SCOPE = "https://graph.microsoft.com/Files.ReadWrite";
+    private static final String SCOPE = "https://graph.microsoft.com/Files.ReadWrite offline_access";
     private final Activity host;
     private final BiConsumer<OneDriveLogin, String> deliver;
     private final String state = random(), verifier = random();
@@ -97,8 +97,10 @@ final class OneDriveLogin {
                     bytes.write(buffer, 0, n);
                 }
                 JSONObject response = new JSONObject(bytes.toString("UTF-8"));
-                return new JSONObject().put("access_token", response.getString("access_token"))
+                JSONObject result = new JSONObject().put("access_token", response.getString("access_token"))
                     .put("scope", response.getString("scope")).put("expires_in", response.getLong("expires_in"));
+                if (response.has("refresh_token")) result.put("refresh_token", response.getString("refresh_token"));
+                return result;
             }
         } finally { http.disconnect(); }
     }

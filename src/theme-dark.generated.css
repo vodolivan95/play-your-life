@@ -414,7 +414,8 @@
 :root[data-theme="dark"] .backup-panel p { color: #a2b3dc; }
 :root[data-theme="dark"] .backup-note { color: #a1b3db; }
 :root[data-theme="dark"] .backup-preview,
-:root[data-theme="dark"] .backup-recovery { background: #141b30; }
+:root[data-theme="dark"] .backup-recovery,
+:root[data-theme="dark"] .backup-onedrive { background: #141b30; }
 :root[data-theme="dark"] .backup-panel .backup-error { color: #daaebc; }
 
 /* components/GoalWorkspace.css */

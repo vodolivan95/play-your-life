@@ -55,7 +55,7 @@ export function planFolders(previous: Binding[], spheres: Sphere[]): Binding[] {
 }
 
 type Item = {
-  id: string; name: string; eTag: string; size: number; folder?: object; file?: object; remoteItem?: object;
+  id: string; name: string; eTag: string; size: number; lastModifiedDateTime?: string; folder?: object; file?: object; remoteItem?: object;
   deleted?: object; '@microsoft.graph.downloadUrl'?: string; parentReference: { driveId: string; id: string };
 };
 export type Session = { uid: string; token: (refresh: boolean) => Promise<{ accessToken: string; scopes: string[] }> };
@@ -70,6 +70,11 @@ function byName(folder: Folder, name: string) {
   const [, root, ...parts] = folder.path.split('/');
   if (root !== rootName || !folder.path.startsWith('/')) throw denied();
   return rootPath + '/' + [...parts, name].map(segment).join('/');
+}
+function childrenPath(folder: Folder) {
+  const [, root, ...parts] = folder.path.split('/');
+  if (root !== rootName || !folder.path.startsWith('/')) throw denied();
+  return rootPath + (parts.length ? '/' + parts.map(segment).join('/') : '') + ':/children';
 }
 function filename(meta: Meta) {
   if (!/^[\w-]{1,100}$/.test(meta.id)) throw denied();
@@ -223,7 +228,7 @@ export class OneDrive {
     if (!result.ok) throw new DriveError(result.status, 'Не удалось скачать файл из OneDrive.', retryAfter(result.headers.get('Retry-After')));
     const data = await result.arrayBuffer();
     this.check();
-    if (data.byteLength !== meta.size || await checksum(data) !== meta.checksum) throw conflict();
+    if (data.byteLength !== meta.size || (meta.checksum && await checksum(data) !== meta.checksum)) throw conflict();
     return data;
   }
   private async locate(meta: Meta, from?: string, fallback?: Folder) {
@@ -246,6 +251,67 @@ export class OneDrive {
   async download(meta: Meta) {
     const { row, folder } = await this.locate(meta);
     return new Blob([await this.content(row, folder, meta)], { type: meta.mime });
+  }
+
+  /**
+   * Рабочая копия состояния приложения. Резервные копии используют отдельную
+   * папку и условную запись по eTag, поэтому параллельное устройство не может
+   * молча перезаписать более новую версию.
+   */
+  async listBackups(folder: Folder) {
+    await this.verifyFolder(folder);
+    const response = await this.request(childrenPath(folder));
+    const data = await response.json() as { value?: Item[] };
+    return (data.value ?? []).filter(row => row.file && row.name.startsWith('play-your-life-') && row.name.endsWith('.json'))
+      .filter(row => row.parentReference?.driveId === this.drive && row.parentReference.id === folder.id)
+      .map(row => ({ id: row.id, name: row.name, eTag: row.eTag, size: row.size, modifiedAt: row.lastModifiedDateTime ?? '' }))
+      .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
+  }
+
+  async downloadBackup(folder: Folder, name: string) {
+    await this.verifyFolder(folder);
+    const row = await this.find(byName(folder, name));
+    if (!row || !row.file || row.name !== name || row.parentReference?.id !== folder.id || row.parentReference.driveId !== this.drive)
+      throw new DriveError(404, 'Резервная копия не найдена в OneDrive.');
+    if (!row.eTag || row.size > 10 * 1024 * 1024) throw conflict();
+    const meta = { id: 'backup', name, mime: 'application/json', size: row.size, checksum: '', status: 'synced' as const,
+      itemId: row.id, path: folder.path + '/' + row.name, eTag: row.eTag, driveId: this.drive,
+      kind: 'note' as const, key: 'backup', sphere: 'tasks' } satisfies Meta;
+    return { text: new TextDecoder().decode(await this.content(row, folder, meta)), eTag: row.eTag, modifiedAt: row.lastModifiedDateTime ?? '' };
+  }
+
+  async uploadBackup(folder: Folder, name: string, text: string, expectedETag = '') {
+    await this.verifyFolder(folder);
+    const bytes = new TextEncoder().encode(text);
+    if (bytes.byteLength > 10 * 1024 * 1024) throw new DriveError(413, 'Резервная копия больше 10 МБ.');
+    const path = byName(folder, name);
+    const current = await this.find(path);
+    if (current) {
+      this.child(current, folder);
+      if (!current.file || current.name !== name || !current.eTag) throw conflict();
+      if (expectedETag && current.eTag !== expectedETag) {
+        const conflictName = `play-your-life-conflict-${new Date().toISOString().replace(/[.:]/g, '-')}.json`;
+        const conflictPath = byName(folder, conflictName);
+        await this.request(conflictPath + ':/content?@microsoft.graph.conflictBehavior=fail', {
+          method: 'PUT', headers: { 'If-None-Match': '*', 'Content-Type': 'application/json;charset=utf-8' }, body: bytes,
+        });
+        throw new DriveError(409, 'В OneDrive появилась более новая копия. Локальная версия сохранена в конфликтной копии.');
+      }
+    }
+    const headers: Record<string, string> = { 'Content-Type': 'application/json;charset=utf-8' };
+    if (current?.eTag) headers['If-Match'] = current.eTag;
+    else headers['If-None-Match'] = '*';
+    try {
+      const row = await (await this.request(path + ':/content?@microsoft.graph.conflictBehavior=fail', {
+        method: 'PUT', headers, body: bytes,
+      })).json() as Item;
+      if (!row.file || row.name !== name || !row.eTag || row.size !== bytes.byteLength) throw conflict();
+      return { eTag: row.eTag, modifiedAt: row.lastModifiedDateTime ?? '' };
+    } catch (error) {
+      if (error instanceof DriveError && [409, 412].includes(error.status))
+        throw new DriveError(409, 'OneDrive отклонил запись из-за конфликта. Исходная версия сохранена.');
+      throw error;
+    }
   }
   // Повтор после потери ответа сверяет содержимое, не заменяя существующий объект.
   async upload(meta: Meta, blob: Blob, folders: Map<string, Folder>, copy = false): Promise<Meta> {

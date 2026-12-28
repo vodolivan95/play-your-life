@@ -1,12 +1,14 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { spheres, type GameState } from '../game.ts';
+import { backupText } from '../backup.ts';
+import { fingerprint } from '../stateFingerprint.ts';
 import { androidSaveMaterial, inAndroidApp } from '../androidBridge.ts';
 import { cache, describe, drain, isRef, retry, stage, type Job } from './queue.ts';
-import { DriveError, unavailable, signedOut, type Meta, type Session, type Target } from './drive.ts';
+import { DriveError, noAccess, unavailable, signedOut, system, type Meta, type Session, type Target } from './drive.ts';
 import { configured, connect } from './session.ts';
 import { prepare, publish, reader, watch } from './cloud.ts';
 
-type Snapshot = { jobs: Job[]; remote: Meta[]; message: string; connecting: boolean; generation: number };
+type Snapshot = { jobs: Job[]; remote: Meta[]; message: string; connecting: boolean; generation: number; backupAt?: number; backupError?: string };
 
 export class Attachments {
   readonly uid: string;
@@ -22,6 +24,10 @@ export class Attachments {
   private announced = new Map<string, string>();
   private metadataRetry = 0;
   private probe = false;
+  private backupTimer?: number;
+  private backupPending?: { state: GameState; hash: number };
+  private backupHash = 0;
+  private backupEtag = '';
   constructor(uid: string) { this.uid = uid; }
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   snapshot = () => this.value;
@@ -36,6 +42,7 @@ export class Attachments {
     const stop = this.uid === 'local' ? undefined : watch(this.uid, remote => this.update({ remote }),
       () => this.update({ message: 'Не удалось прочитать метаданные вложений в аккаунте.' }));
     window.addEventListener('online', this.wake, options);
+    window.addEventListener('online', this.tryPendingBackup, options);
     window.addEventListener('pageshow', this.wake, options);
     document.addEventListener('visibilitychange', this.wake, options);
     this.wake();
@@ -44,6 +51,7 @@ export class Attachments {
       this.operation?.abort();
       this.session = undefined;
       clearTimeout(this.timer);
+      clearTimeout(this.backupTimer);
       stop?.();
     };
   }
@@ -56,8 +64,25 @@ export class Attachments {
     }
     for (const g of state.goals) for (const m of g.materials ?? []) if (m.kind === 'file')
       this.targets.set(m.id, { kind: 'project', key: g.id, sphere: g.sphere });
+    this.scheduleBackup(state);
     this.wake();
   }
+  private scheduleBackup(state: GameState) {
+    if (this.uid === 'local' || state.profile.mode !== 'personal') return;
+    const hash = fingerprint(state);
+    if (!hash || hash === this.backupHash || this.backupPending?.hash === hash) return;
+    this.backupPending = { state, hash };
+    clearTimeout(this.backupTimer);
+    this.backupTimer = window.setTimeout(this.tryPendingBackup, 30_000);
+  }
+  private tryPendingBackup = () => {
+    const pending = this.backupPending;
+    if (!pending || !this.session || !navigator.onLine) return;
+    void this.writeBackup(pending.state, pending.hash).catch(error => {
+      if (!this.lifetime.signal.aborted)
+        this.update({ backupError: error instanceof Error ? error.message : 'Не удалось сохранить копию OneDrive.' });
+    });
+  };
   async add(target: Target, file: File, id?: string) {
     const ref = await stage(this.uid, target, file, id);
     this.lifetime.signal.throwIfAborted();
@@ -87,8 +112,54 @@ export class Attachments {
         if (job.phase === 'login' || job.phase === 'denied') await cache.change(job, retry(job));
       this.probe = true;
       this.wake();
+      const pending = this.backupPending;
+      if (pending) await this.writeBackup(pending.state, pending.hash);
     } catch (e) { this.report(e); }
     finally { this.update({ connecting: false }); }
+  }
+  private async ensureSession() {
+    if (this.session) return this.session;
+    if (!configured) throw new DriveError(403, unavailable);
+    const session = await connect(this.uid, this.lifetime.signal);
+    this.session = session;
+    return session;
+  }
+  private async writeBackup(state: GameState, hash = fingerprint(state)) {
+    if (this.uid === 'local' || state.profile.mode !== 'personal') return;
+    const session = await this.ensureSession();
+    const prepared = await prepare(this.uid, session, spheres, this.lifetime.signal);
+    const folder = prepared.folders.get(system[0]);
+    if (!folder) throw new DriveError(403, noAccess);
+    const result = await prepared.graph.uploadBackup(folder, 'play-your-life-current.json', backupText(state), this.backupEtag);
+    this.backupHash = hash;
+    this.backupPending = undefined;
+    this.backupEtag = result.eTag;
+    this.update({ backupAt: Date.now(), backupError: '', message: 'Резервная копия OneDrive обновлена.' });
+  }
+  async backupNow(state: GameState) {
+    if (this.value.connecting) return;
+    this.update({ connecting: true, backupError: '' });
+    try { await this.writeBackup(state); }
+    catch (error) {
+      const message = error instanceof Error ? error.message : 'Не удалось сохранить резервную копию в OneDrive.';
+      this.update({ backupError: message, message });
+      throw error;
+    } finally { this.update({ connecting: false }); }
+  }
+  async restoreBackup() {
+    const session = await this.ensureSession();
+    const prepared = await prepare(this.uid, session, spheres, this.lifetime.signal);
+    const folder = prepared.folders.get(system[0]);
+    if (!folder) throw new DriveError(403, noAccess);
+    const current = await prepared.graph.downloadBackup(folder, 'play-your-life-current.json');
+    this.backupEtag = current.eTag;
+    return current.text;
+  }
+  disconnectOneDrive() {
+    this.operation?.abort();
+    this.session = undefined;
+    this.backupEtag = '';
+    this.update({ message: 'OneDrive отключён.' });
   }
   async control(id: string, action: 'cancel' | 'retry' | 'discard') {
     try {

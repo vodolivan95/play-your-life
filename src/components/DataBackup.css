@@ -26,11 +26,19 @@
   line-height: 1.6;
 }
 .backup-preview,
-.backup-recovery {
+.backup-recovery,
+.backup-onedrive {
   padding: 16px;
   margin-top: 16px;
   background: #eef8ff;
   border-radius: 14px;
+}
+.backup-onedrive {
+  border: 1px solid rgba(61, 139, 253, 0.18);
+}
+.backup-onedrive h3 {
+  font-size: 14px;
+  margin: 0 0 8px;
 }
 .backup-preview h3 {
   font-size: 14px;

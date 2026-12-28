@@ -16,7 +16,7 @@ async function browserLogin(client: string, signal: AbortSignal): Promise<DriveT
   if (!popup) throw new Error('Разрешите окно входа Microsoft.');
   const state = random(), verifier = random();
   const challenge = encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-  const common = { client_id: client, redirect_uri: redirect.href, scope: 'https://graph.microsoft.com/' + scope };
+  const common = { client_id: client, redirect_uri: redirect.href, scope: 'https://graph.microsoft.com/' + scope + ' offline_access' };
   const code = await new Promise<string>((resolve, reject) => {
     const stop = () => {
       clearInterval(timer);
@@ -48,14 +48,23 @@ async function browserLogin(client: string, signal: AbortSignal): Promise<DriveT
 export async function connect(uid: string, signal: AbortSignal): Promise<Session> {
   if (!configured || !client || !uid || uid === 'local') throw new DriveError(403, noAccess);
   signal.throwIfAborted();
-  const data = await (inAndroidApp ? androidOneDrive(signal) : browserLogin(client, signal));
+  let data = await (inAndroidApp ? androidOneDrive(signal) : browserLogin(client, signal));
   signal.throwIfAborted();
   if (!data?.access_token || typeof data.access_token !== 'string') throw new DriveError(401, signedOut);
   const scopes = String(data.scope || '').split(/\s+/).map(value => value.replace(/^https:\/\/graph\.microsoft\.com\//i, ''));
   checkScope(scopes);
-  const expires = Date.now() + (Number(data.expires_in) - 30) * 1000;
+  let expires = Date.now() + (Number(data.expires_in) - 30) * 1000;
   return { uid, async token(refresh) {
-    if (signal.aborted || refresh || !(Date.now() < expires)) throw new DriveError(401, signedOut);
+    if (signal.aborted) throw new DriveError(401, signedOut);
+    if (!refresh && Date.now() < expires) return { accessToken: data.access_token, scopes };
+    if (!data.refresh_token) throw new DriveError(401, signedOut);
+    const result = await fetch(base + 'token', { method: 'POST', signal, credentials: 'omit', cache: 'no-store', redirect: 'error',
+      body: new URLSearchParams({ client_id: client, grant_type: 'refresh_token', refresh_token: data.refresh_token, scope: 'https://graph.microsoft.com/' + scope }) });
+    if (!result.ok) throw new DriveError(401, signedOut);
+    const next = await result.json() as DriveToken;
+    if (!next?.access_token) throw new DriveError(401, signedOut);
+    data = { ...data, ...next, refresh_token: next.refresh_token ?? data.refresh_token };
+    expires = Date.now() + (Number(data.expires_in) - 30) * 1000;
     return { accessToken: data.access_token, scopes };
   } };
 }

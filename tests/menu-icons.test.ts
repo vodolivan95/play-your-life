@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { menuIconSrc, type LiquidIconId } from '../src/menuIcons.ts';
 
 const ids: LiquidIconId[] = ['home', 'budget', 'quests', 'spheres', 'tree', 'achievements', 'future', 'shop', 'city', 'psychology', 'statistics', 'knowledge', 'notes', 'profile', 'theme', 'tasks', 'calendar', 'goals', 'focus', 'more', 'plan', 'monthly', 'ourChat', 'ourCalendar', 'ourPlaces', 'ourMeetings'];
@@ -27,10 +26,12 @@ test('Liquid Color: все разделы имеют плитку и тот же
   assert.notEqual(menuIconSrc('home'), menuIconSrc('budget'));
 });
 
-test('байты значков совпадают с 0.99.27 для всех ID, компактного режима и резервного значка', () => {
-  const values = [...ids, 'unknown-example' as LiquidIconId].flatMap(id => [
-    menuIconSrc(id), menuIconSrc(id, true),
-  ]);
-  assert.equal(createHash('sha256').update(JSON.stringify(values)).digest('hex'),
-    'a5ac1d106931da3ec78415f0d7bba12133580943c4deb4b3937fbce543a09603');
+test('согласованный набор иконок использует единые прозрачные исходники', () => {
+  const generated = ['home', 'budget', 'quests', 'spheres', 'tree', 'achievements', 'future', 'shop', 'city', 'psychology', 'statistics', 'knowledge', 'notes', 'profile', 'theme', 'tasks', 'calendar', 'focus', 'more'] as LiquidIconId[];
+  for (const id of generated) {
+    const src = menuIconSrc(id);
+    assert.match(src, /^android-nav\\/[a-z]+\\.png$/, id);
+    assert.equal(menuIconSrc(id, true), src, id);
+  }
+  assert.equal(menuIconSrc('goals'), menuIconSrc('plan'));
 });

@@ -17,14 +17,14 @@ const symbols: Partial<Record<LiquidIconId, string>> & { more: string } = {
 };
 const cache = new Map<string, string>();
 const volumetricAsset = (name: string) => typeof document === 'undefined'
-  ? `android-nav/${name}.webp`
-  : new URL(`android-nav/${name}.webp`, document.baseURI).href;
+  ? `android-nav/${name}.png`
+  : new URL(`android-nav/${name}.png`, document.baseURI).href;
 const volumetricAssets: Partial<Record<LiquidIconId, string>> = {
   home: volumetricAsset('home'), budget: volumetricAsset('budget'), quests: volumetricAsset('quests'), spheres: volumetricAsset('spheres'),
   tree: volumetricAsset('tree'), achievements: volumetricAsset('achievements'), future: volumetricAsset('future'), shop: volumetricAsset('shop'),
-  city: volumetricAsset('city'), psychology: volumetricAsset('psychology'), statistics: volumetricAsset('statistics'),
+  city: volumetricAsset('city'), goals: volumetricAsset('projects'), plan: volumetricAsset('projects'), psychology: volumetricAsset('psychology'), statistics: volumetricAsset('statistics'),
   knowledge: volumetricAsset('knowledge'), notes: volumetricAsset('notes'), profile: volumetricAsset('profile'), tasks: volumetricAsset('tasks'),
-  calendar: volumetricAsset('calendar'), plan: volumetricAsset('calendar'), goals: volumetricAsset('goals'), focus: volumetricAsset('focus'),
+  calendar: volumetricAsset('calendar'), focus: volumetricAsset('focus'),
   more: volumetricAsset('more'), theme: volumetricAsset('theme'),
 };
 

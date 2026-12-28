@@ -16,7 +16,7 @@ async function browserLogin(client: string, signal: AbortSignal): Promise<DriveT
   if (!popup) throw new Error('Разрешите окно входа Microsoft.');
   const state = random(), verifier = random();
   const challenge = encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-  const common = { client_id: client, redirect_uri: redirect.href, scope: 'https://graph.microsoft.com/' + scope + ' offline_access' };
+  const common = { client_id: client, redirect_uri: redirect.href, scope: 'https://graph.microsoft.com/' + scope };
   const code = await new Promise<string>((resolve, reject) => {
     const stop = () => {
       clearInterval(timer);

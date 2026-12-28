@@ -28,7 +28,20 @@ export class Attachments {
   private backupPending?: { state: GameState; hash: number };
   private backupHash = 0;
   private backupEtag = '';
-  constructor(uid: string) { this.uid = uid; }
+  private backupDeltaLink = '';
+  private backupSyncKey: string;
+  constructor(uid: string) {
+    this.uid = uid;
+    this.backupSyncKey = `play-your-life-account:${uid}:onedrive-backup-cursor`;
+    try {
+      const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem(this.backupSyncKey);
+      if (saved) {
+        const value = JSON.parse(saved) as { deltaLink?: unknown; eTag?: unknown };
+        if (typeof value.deltaLink === 'string') this.backupDeltaLink = value.deltaLink;
+        if (typeof value.eTag === 'string') this.backupEtag = value.eTag;
+      }
+    } catch { /* Повреждённый курсор безопасно заменится новым. */ }
+  }
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   snapshot = () => this.value;
   private update(patch: Partial<Snapshot>) {
@@ -130,10 +143,20 @@ export class Attachments {
     const prepared = await prepare(this.uid, session, spheres, this.lifetime.signal);
     const folder = prepared.folders.get(system[0]);
     if (!folder) throw new DriveError(403, noAccess);
-    const result = await prepared.graph.uploadBackup(folder, 'play-your-life-current.json', backupText(state), this.backupEtag);
+    const delta = await prepared.graph.delta(folder, this.backupDeltaLink);
+    this.backupDeltaLink = delta.deltaLink;
+    const current = delta.items.find(row => row.name === 'play-your-life-current.json' && row.file && !row.deleted);
+    if (!this.backupEtag && current?.eTag) this.backupEtag = current.eTag;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(this.backupSyncKey, JSON.stringify({ deltaLink: this.backupDeltaLink, eTag: this.backupEtag }));
+    } catch { /* Локальный курсор ускоряет следующую запись, но не влияет на её надёжность. */ }
+    const result = await prepared.graph.uploadBackup(folder, 'play-your-life-current.json', backupText(state), this.backupEtag, current);
     this.backupHash = hash;
     this.backupPending = undefined;
     this.backupEtag = result.eTag;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(this.backupSyncKey, JSON.stringify({ deltaLink: this.backupDeltaLink, eTag: this.backupEtag }));
+    } catch { /* Подтверждённая запись OneDrive остаётся действительной без курсора. */ }
     this.update({ backupAt: Date.now(), backupError: '', message: 'Резервная копия OneDrive обновлена.' });
   }
   async backupNow(state: GameState) {

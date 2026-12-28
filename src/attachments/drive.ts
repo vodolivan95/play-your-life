@@ -112,15 +112,23 @@ export class OneDrive {
   }
   private async request(path: string, init: RequestInit = {}, refresh = false): Promise<Response> {
     this.check();
+    const graphBase = 'https://graph.microsoft.com/v1.0/me/drive';
+    let safePath = path;
+    if (path.startsWith('https://')) {
+      const url = new URL(path);
+      if (url.origin !== 'https://graph.microsoft.com' || !url.pathname.startsWith('/v1.0/me/drive')) throw denied();
+      safePath = url.pathname.slice('/v1.0/me/drive'.length) + url.search;
+    }
     // Только путь от выбранного корня. Единственный запрос по ID — условный перенос проверенного файла.
-    if (!this.root && (init.method || path !== rootPath)) throw denied();
-    if (path !== rootPath && path !== rootPath + ':/children' && !path.startsWith(rootPath + '/') && !(init.method === 'PATCH' && path.startsWith('/items/')))
+    const pathWithoutQuery = safePath.split('?', 1)[0];
+    if (!this.root && (init.method || pathWithoutQuery !== rootPath)) throw denied();
+    if (pathWithoutQuery !== rootPath && pathWithoutQuery !== rootPath + ':/children' && !pathWithoutQuery.startsWith(rootPath + '/') && !(init.method === 'PATCH' && pathWithoutQuery.startsWith('/items/')))
       throw denied();
     const auth = await this.session.token(refresh);
     this.check();
     if (!auth.accessToken) throw denied();
     checkScope(auth.scopes);
-    const response = await fetch('https://graph.microsoft.com/v1.0/me/drive' + path, {
+    const response = await fetch(graphBase + safePath, {
       ...init, signal: this.signal, cache: 'no-store', credentials: 'omit', redirect: 'error',
       headers: { ...init.headers, Authorization: 'Bearer ' + auth.accessToken },
     });
@@ -268,6 +276,33 @@ export class OneDrive {
       .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
   }
 
+  /** Возвращает только изменения папки после предыдущего delta-токена. */
+  async delta(folder: Folder, deltaLink = ''): Promise<{ items: Item[]; deltaLink: string }> {
+    await this.verifyFolder(folder);
+    let next = deltaLink || childrenPath(folder).replace(/:\/children$/, ':/delta');
+    let token = deltaLink;
+    const items: Item[] = [];
+    try {
+      do {
+        const data = await (await this.request(next)).json() as {
+          value?: Item[];
+          '@odata.nextLink'?: string;
+          '@odata.deltaLink'?: string;
+        };
+        items.push(...(data.value ?? []));
+        token = data['@odata.deltaLink'] ?? token;
+        next = data['@odata.nextLink'] ?? '';
+      } while (next);
+    } catch (error) {
+      // Delta-токен может истечь. Полная дельта-загрузка восстанавливает курсор
+      // одним запросом, после чего последующие записи снова инкрементальны.
+      if (deltaLink && error instanceof DriveError && [400, 404, 410].includes(error.status))
+        return this.delta(folder, '');
+      throw error;
+    }
+    return { items, deltaLink: token };
+  }
+
   async downloadBackup(folder: Folder, name: string) {
     await this.verifyFolder(folder);
     const row = await this.find(byName(folder, name));
@@ -280,12 +315,12 @@ export class OneDrive {
     return { text: new TextDecoder().decode(await this.content(row, folder, meta)), eTag: row.eTag, modifiedAt: row.lastModifiedDateTime ?? '' };
   }
 
-  async uploadBackup(folder: Folder, name: string, text: string, expectedETag = '') {
+  async uploadBackup(folder: Folder, name: string, text: string, expectedETag = '', known?: Item) {
     await this.verifyFolder(folder);
     const bytes = new TextEncoder().encode(text);
     if (bytes.byteLength > 10 * 1024 * 1024) throw new DriveError(413, 'Резервная копия больше 10 МБ.');
     const path = byName(folder, name);
-    const current = await this.find(path);
+    const current = known ?? await this.find(path);
     if (current) {
       this.child(current, folder);
       if (!current.file || current.name !== name || !current.eTag) throw conflict();

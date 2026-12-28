@@ -37,14 +37,14 @@
   .pyl-tab-lens {
     position: absolute; inset: 3px auto 3px 4px; width: calc((100% - 8px) / 5);
     border-radius: inherit; pointer-events: none;
-    background: transparent;
-    box-shadow: none;
+    background: radial-gradient(ellipse at 24% 3%,#ffffff36,transparent 58%),linear-gradient(152deg,#e7f2ff40,#cbdcff19 54%,#ffffff32);
+    box-shadow: inset 0 1px 2px #ffffff80,inset 0 -1px 2px #ddedff61,0 2px 6px #03173b4d;
   }
   .pyl-tabbar[data-compact][data-theme='light'] {
     background: linear-gradient(120deg,#c6e7ffeb,#f2f7ffdf,#f5dff9ed);
     box-shadow: inset 0 1px 3px white, 0 4px 18px #21396640;
   }
-  .pyl-tabbar[data-compact][data-theme='light'] .pyl-tab-lens { background: transparent; box-shadow: none; }
+  .pyl-tabbar[data-compact][data-theme='light'] .pyl-tab-lens { background: #ffffffac; }
   .pyl-tabbar[data-compact] .pyl-tab {
     position: relative; gap: 3px; padding: 0; border: 0; border-radius: 999px;
     background: none; color: #f1f6ff; box-shadow: none; text-shadow: 0 1px 4px #040d2999;
@@ -61,7 +61,7 @@
   [data-compact] .pyl-mini-icon .pyl-crystal-icon { width: 86%; height: 86%; }\n  [data-compact] .pyl-crystal-icon[data-section='calendar'], [data-compact] .pyl-crystal-icon[data-section='goals'] { width: 42px; height: 42px; }
   [data-compact] .pyl-mini-icon .pyl-crystal-icon > span { font-size: 16px; }
   :is(.pyl-tabbar,.pyl-more)[data-compact] .pyl-tab-badge {
-    top: 0; right: -2px; height: 15px; z-index: 3; min-width: 15px; background: #ff5959; color: white;
+    top: -3px; right: -8px; height: 15px; min-width: 15px; background: #ff5959; color: white;
     padding: 0 3px; font-size: 10px; border: 0; text-shadow: none; box-shadow: 0 1px 2px #131c4950;
   }
   .pyl-tabbar[data-compact] .pyl-tab:is([aria-current='page'], [aria-expanded='true']) {

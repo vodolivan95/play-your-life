@@ -153,6 +153,7 @@ try {
       const labels = ['Главная', 'Мои задачи', 'Проекты', 'Фокус', 'Финансы', 'Ещё'];
       assert.deepEqual(await navButtons.locator(':scope > span:last-child').allInnerTexts(), labels);
       const icons = await navButtons.locator('img').evaluateAll(async images => {
+        console.log('LOGO_NAV_IMAGES', images.map(image => ({src: image.getAttribute('src'), currentSrc: image.currentSrc, complete: image.complete, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight})));
         await Promise.all(images.map(image => image.decode()));
         return images.map(image => image.naturalWidth);
       });

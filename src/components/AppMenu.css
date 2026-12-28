@@ -96,7 +96,7 @@
 .pyl-menu .pyl-nav-item:hover { background: var(--m-hover); }
 .pyl-menu .pyl-nav-item.active { color: var(--m-accent-text); background: var(--m-accent-grad); font-weight: 800; box-shadow: var(--m-active-shadow); }
 .pyl-menu .pyl-nav-item > span:not(.pyl-nav-count) { flex: 1 1 auto; min-width: 0; }
-.pyl-nav-icon { flex: none; display: block; width: 32px; height: 32px; filter: drop-shadow(0 2px 3px rgba(20, 40, 90, .3)); }
+.pyl-nav-icon { flex: none; display: block; width: 36px; height: 36px; object-fit: contain; object-position: center; overflow: visible; filter: drop-shadow(0 2px 3px rgba(20, 40, 90, .3)); }
 .pyl-nav-count { min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: var(--m-accent); color: var(--m-accent-text); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
 .pyl-menu .pyl-nav-item.active .pyl-nav-count { background: rgba(255, 255, 255, .85); color: #0a84ff; }
 

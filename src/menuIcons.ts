@@ -23,7 +23,7 @@ const volumetricAssets: Partial<Record<LiquidIconId, string>> = {
   home: volumetricAsset('home'), budget: volumetricAsset('budget'), quests: volumetricAsset('quests'), spheres: volumetricAsset('spheres'),
   tree: volumetricAsset('tree'), achievements: volumetricAsset('achievements'), future: volumetricAsset('future'), shop: volumetricAsset('shop'),
   city: volumetricAsset('city'), goals: volumetricAsset('projects'), plan: volumetricAsset('projects'), psychology: volumetricAsset('psychology'), statistics: volumetricAsset('statistics'),
-  knowledge: volumetricAsset('knowledge'), notes: volumetricAsset('notes'), profile: volumetricAsset('profile'), tasks: volumetricAsset('tasks'),
+  knowledge: volumetricAsset('knowledge'), notes: volumetricAsset('notes'), profile: 'android-nav/profile.svg', tasks: volumetricAsset('tasks'),
   calendar: volumetricAsset('calendar'), focus: volumetricAsset('focus'),
   more: volumetricAsset('more'), theme: volumetricAsset('theme'),
 };

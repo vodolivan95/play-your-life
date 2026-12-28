@@ -53,7 +53,7 @@
   .pyl-tabbar[data-compact][data-theme='light'] .pyl-tab { color: #263d60; text-shadow: none; }
   .pyl-tabbar[data-compact] .pyl-tab-icon { width: 42px; height: 42px; border-radius: 0; background: transparent; overflow: visible; }
    .pyl-crystal-icon { position: relative; display: grid; place-items: center; width: 40px; height: 40px; filter: drop-shadow(0 1px 1px #09233940); overflow: visible; }
-  [data-compact] .pyl-crystal-icon img { display: block; width: 40px; height: 40px; object-fit: contain; object-position: center; filter: drop-shadow(0 2px 3px #09233955); }
+  [data-compact] .pyl-crystal-icon img { display: block; width: 40px; height: 40px; object-fit: contain; object-position: center; overflow: visible; filter: drop-shadow(0 2px 3px #09233955); }
   .pyl-crystal-icon > span {
     position: absolute; inset: 22% 0 0; display: grid; place-items: center;
     font: 800 11px/1 Arial,sans-serif; color: #162857; text-shadow: none;

@@ -39,7 +39,8 @@ export function taskSchedule(tasks: Quest[], owner?: string, goals: Pick<Goal, '
     if (settings.allowedSpheres.length && !settings.allowedSpheres.includes(q.sphere)) return [];
     if (settings.allowedProjects.length && projectFilterKnown && !settings.allowedProjects.includes(q.goalId ?? '')) return [];
     const explicitReminders = Array.isArray(q.details?.reminders);
-    let { base, offsets } = reminderPlan(q, settings);
+    const { base, offsets: rawOffsets } = reminderPlan(q, settings);
+    let offsets = rawOffsets;
     if (!explicitReminders && !settings.startOfTask) offsets = offsets.filter(minutes => minutes !== 0);
 
     const dateOnlyDue = Boolean(q.dueAt && q.dueAt.length === 10 && !q.startsAt);

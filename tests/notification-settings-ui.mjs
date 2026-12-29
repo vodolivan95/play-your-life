@@ -72,6 +72,23 @@ try {
   assert.equal(await page.evaluate(() => window.testNotifications.length), 1, 'No duplicate OS notification');
   await card.getByRole('button', { name: 'Отсрочка' }).click();
   assert.equal(await card.locator('.pyl-alarm-delays button').nth(1).textContent(), '30 мин');
+  const task = seed.quests.find(item => item.name === 'Личная тестовая задача');
+  const tag = await page.evaluate(() => window.testNotifications[0].tag);
+  await page.evaluate(({ tag }) => {
+    const key = 'pyl-task-alerts:local';
+    const alarms = new Map(JSON.parse(localStorage.getItem(key)));
+    const alarm = tag.slice('local'.length);
+    if (!alarms.has(alarm)) throw new Error('Invalid alarm fixture');
+    alarms.set(alarm, -(Date.now() + 30000));
+    localStorage.setItem(key, JSON.stringify([...alarms]));
+    const settings = JSON.parse(localStorage.getItem('pyl-notification-settings-v1'));
+    localStorage.setItem('pyl-notification-settings-v1', JSON.stringify({ ...settings, repeatUnacknowledged: true }));
+  }, { tag });
+  await page.goto(url + '?local-preview=1&from-test=notification#/tasks/' + encodeURIComponent(task.id) + '~pyl-ack=' + encodeURIComponent(tag));
+  await page.waitForURL(current => current.hash === '#/tasks/' + encodeURIComponent(task.id));
+  await page.waitForFunction(tag => new Map(JSON.parse(localStorage.getItem('pyl-task-alerts:local'))).get(tag.slice('local'.length)) === 0, tag);
+  await page.clock.fastForward(35000);
+  assert.equal(await page.evaluate(() => window.testNotifications.length), 0, 'Opening a notification from a cold tab cancels its scheduled repeat');
   assert.deepEqual(errors, []);
   console.log('Notification settings, persistence, browser notification request, quiet hours, privacy and no duplicate: OK');
 } finally {

@@ -8,7 +8,7 @@ import FocusGlass from './FocusGlass';
 import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, syncAndroidAlarms } from '../androidBridge';
 import { reminderTime, snoozeChoices, taskSchedule, webAlarmQueue } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
-import { showSystemNotification } from '../systemNotify';
+import { acknowledgeSystemClicks, showSystemNotification } from '../systemNotify';
 import { notificationText, quietUntil, readNotificationSettings } from '../notificationSettings';
 import { taskRoute } from '../taskRoutes';
 import Icon from './Icon';
@@ -41,7 +41,13 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   }, [storage]);
   useEffect(() => {
     if (inAndroidApp) return;
+    const tags = new Map(schedule.map(alarm => [owner + alarm.key, alarm.key]));
     function check() {
+      const queuedClicks = acknowledgeSystemClicks(new Set(tags.keys()));
+      for (const tag of queuedClicks) memory.current.set(tags.get(tag)!, 0);
+      if (queuedClicks.length) {
+        try { localStorage.setItem(storage, JSON.stringify([...memory.current])); } catch { /* session only */ }
+      }
       const now = Date.now();
       const preferences = readNotificationSettings();
       const next = webAlarmQueue(schedule, memory.current, now, preferences.repeatUnacknowledged);
@@ -73,7 +79,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
     const opened = (event: Event) => {
       const tag = (event as CustomEvent<unknown>).detail;
       const alarm = schedule.find(item => owner + item.key === tag);
-      if (alarm) acknowledge(alarm.key, 0);
+      if (alarm) { acknowledgeSystemClicks(new Set([owner + alarm.key])); acknowledge(alarm.key, 0); }
     };
     let visibility = readNotificationSettings().lockScreen;
     const privacyChanged = () => {
@@ -81,9 +87,9 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
       if (visibility === mode) return;
       visibility = mode;
       if (!('serviceWorker' in navigator)) return;
-      const tags = new Set(schedule.map(item => owner + item.key));
+      const prefix = owner + '[';
       void navigator.serviceWorker.getRegistration().then(reg => reg?.getNotifications())
-        .then(notes => notes?.filter(note => tags.has(note.tag)).forEach(note => note.close())).catch(() => undefined);
+        .then(notes => notes?.filter(note => note.tag.startsWith(prefix)).forEach(note => note.close())).catch(() => undefined);
     };
     window.addEventListener('pyl-notification-opened', opened);
     window.addEventListener('pyl-notification-settings', privacyChanged);

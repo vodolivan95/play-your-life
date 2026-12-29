@@ -59,6 +59,10 @@ self.addEventListener('notificationclick', (event) => {
         return client.focus();
       }
     }
-    return self.clients.openWindow(url);
+    const target = new URL(url);
+    if (event.notification.data?.taskAlarm && event.notification.tag) {
+      target.hash += '~pyl-ack=' + encodeURIComponent(event.notification.tag);
+    }
+    return self.clients.openWindow(target.href);
   }));
 });

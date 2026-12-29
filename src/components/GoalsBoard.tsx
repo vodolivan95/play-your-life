@@ -217,6 +217,7 @@ export default function GoalsBoard({
     <input type="search" aria-label="Поиск проектов" placeholder="Поиск проектов" value={query} onChange={e => setQuery(e.target.value)} />
   </label>;
   const summary = goalsSummary(state, state.goals);
+  const activeProjectCount = state.goals.filter(g => matchesGoalTab(g, 'active')).length;
   const progress = (g: Goal) => Math.round(goalProgressValue(state, g));
   const listHeading = metric === 'overdue' ? 'Проекты с просроченными задачами' : metric === 'open' ? 'Проекты с открытыми задачами' :
     goalFilter === 'all'
@@ -477,14 +478,14 @@ export default function GoalsBoard({
           <div className="gl-overview-summary">
             <div className="gl-summary">
               {([
-                ['target', 'blue', summary.active, 'Активные проекты'],
+                ['target', 'blue', activeProjectCount, 'Активные проекты'],
                 ['list', 'green', summary.activeOpenTasks, 'Открытые задачи'],
                 ['alert', 'red', summary.overdueTasks, 'Просроченные задачи'],
               ] as const).map(([icon, color, value, label]) => (
                 <button type="button" className="gl-tile gl-tile-action" key={icon}
                   aria-pressed={icon === 'target' ? !metric && goalFilter === 'active' : metric === (icon === 'list' ? 'open' : 'overdue')}
                   onClick={() => {
-                    if (icon === 'target') { setQuery(''); setSphereFilter('all'); filterStatus('active'); }
+                    if (icon === 'target') { setQuery(''); setSphereFilter('all'); setFeaturedOpen(false); filterStatus('active'); }
                     else filterMetric(icon === 'list' ? 'open' : 'overdue');
                   }}>
                   <i className={`gl-ico is-${color}`}><TileIcon kind={icon} /></i>
@@ -571,7 +572,7 @@ export default function GoalsBoard({
           <div className="gl-list-head">
             <h3 className="gl-section-heading">{listHeading} <span className="gl-result-count">{visibleGoals.length}</span></h3>
             <button type="button" className="text-button gl-search-toggle" aria-label="Показать поиск проектов"
-              aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}><Icon name="search" size={20} /></button>
+              aria-expanded={searchOpen} onClick={() => { if (searchOpen) setQuery(''); setSearchOpen(!searchOpen); }}><Icon name="search" size={20} /></button>
             {searchOpen && search(true)}
             <label className="gl-picker gl-view-picker">
               <select aria-label="Вид проектов" value={view} onChange={e => {

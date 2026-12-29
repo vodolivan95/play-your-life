@@ -137,6 +137,7 @@ try {
         s.goals.at(-1).current = 100;
       }
       s = toggleMonthlyFocus(s, s.goals.at(-1).id);
+      s = saveGoal(s, { name: 'Мои подписки', sphere: 'sport', target: 100, reward: 100, progressMode: 'manual' });
       s = saveGoal(s, {
         name: 'Сохранённые 68 процентов',
         sphere: 'sport',
@@ -172,7 +173,10 @@ try {
     assert.deepEqual((await cards.allTextContents()).sort(), ['Достичь уровня B2', 'Сохранённые 68 процентов']);
     await projectTab('Завершённые');
     assert.deepEqual((await cards.allTextContents()).sort(), ['Завершённый главный проект', 'Завершённый проект']);
-    await projectTab('Активные');
+    const activeTile = page.getByRole('button', { name: /Активные проекты/ });
+    assert.equal(await activeTile.locator('b').textContent(), '2');
+    await activeTile.click();
+    assert.deepEqual((await cards.allTextContents()).sort(), ['Достичь уровня B2', 'Сохранённые 68 процентов']);
     assert.equal(await cards.filter({ hasText: 'Завершённый' }).count(), 0);
     await page.getByRole('button', { name: 'Быстрая задача', exact: true }).click();
     const quickTask = page.getByRole('dialog', { name: 'Быстрая задача' });

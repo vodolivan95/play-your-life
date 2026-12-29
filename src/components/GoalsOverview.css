@@ -713,5 +713,5 @@
   .app-shell .screen-goals .gl-card { padding: 9px; gap: 5px; }
   .app-shell .screen-goals .gl-card .gl-card-bottom { gap: 5px; }
   .gl-card-stages .text-button { min-height: 36px; }
-  .gl-list-head .gl-view-picker { max-width: 90px; }
+  .gl-list-head .gl-view-picker { max-width: 112px; }
 }

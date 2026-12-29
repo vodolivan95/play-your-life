@@ -354,9 +354,9 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), action ? 6500 : 3200);
   }
-  function openGoal(id: string | null) {
-    setFocusedGoalId(id); setGoalLocation(id ? { goalId: id } : null);
-    window.location.hash = id ? goalRoute(id) : 'goals';
+  function openGoal(id: string | null, stageId?: string) {
+    setFocusedGoalId(id); setGoalLocation(id ? { goalId: id, stageId } : null);
+    window.location.hash = id ? goalRoute(id, stageId) : 'goals';
   }
   const [documentHit, setDocumentHit] = useState<(SearchResult & { key: string })>();
   function openSearchResult(result: SearchResult) {
@@ -599,7 +599,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             ref={mainRef}
             className={`screen-${page} ${sphere ? 'screen-sphere-detail' : ''}`}
           >
-            {page !== 'tasks' && page !== 'calendar' && page !== 'focus' && <div className="app-quick-task-bar"><button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button></div>}
+            {page !== 'tasks' && page !== 'calendar' && page !== 'focus' && page !== 'goals' && <div className="app-quick-task-bar"><button type="button" className="secondary-button app-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button></div>}
             <div className="page-heading">
               <div>
                 <div className="eyebrow">ТВОЯ ЖИЗНЬ. ТВОИ ПРАВИЛА.</div>
@@ -631,7 +631,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   weekday: 'short',
                 })}
               </span>
-              {(page === 'goals' || page === 'budget') && <button type="button" className="secondary-button app-quick-task pyl-inline-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button>}
+              {page === 'budget' && <button type="button" className="secondary-button app-quick-task pyl-inline-quick-task" aria-label="Быстрая задача" onClick={openQuickTask}>＋ Задача</button>}
             </div>
             {!userId && getStorageProblem() && (
               <div className="storage-warning" role="alert">
@@ -1077,13 +1077,14 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                     ? `← Проекты: ${spheres.find((s) => s.id === goalOrigin)?.name}`
                     : undefined
                 }
-                onSelect={(id) => {
+                onSelect={(id, stageId) => {
                   if (id === null && goalOrigin) {
                     const origin = goalOrigin;
                     navigate('spheres');
                     setSelected(origin);
-                  } else openGoal(id);
+                  } else openGoal(id, stageId);
                 }}
+                onNewTask={openQuickTask}
                 onNew={(persistent = false) => {
                   setNewGoalPersistent(persistent);
                   setModal('goal');

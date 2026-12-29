@@ -163,29 +163,52 @@ try {
       .getByRole('button', { name: 'Начать без аккаунта' })
       .click();
     await page.evaluate(() => { location.hash = '#goals'; });
-    const projectTab = name => page.locator('.goal-tabs').getByRole('button', { name, exact: true });
+    const projectTab = async name => {
+      if (width < 600) await page.getByLabel('Статус проекта', { exact: true }).selectOption({ label: name });
+      else await page.locator('.goal-tabs').getByRole('button', { name, exact: true }).click();
+    };
     const cards = page.locator('.gl-card .goal-title-link');
-    await projectTab('Все').click();
+    await projectTab('Все');
     assert.deepEqual((await cards.allTextContents()).sort(), ['Достичь уровня B2', 'Сохранённые 68 процентов']);
-    await projectTab('Завершённые').click();
+    await projectTab('Завершённые');
     assert.deepEqual((await cards.allTextContents()).sort(), ['Завершённый главный проект', 'Завершённый проект']);
-    await projectTab('Активные').click();
+    await projectTab('Активные');
     assert.equal(await cards.filter({ hasText: 'Завершённый' }).count(), 0);
+    const search = page.getByRole('searchbox', { name: 'Поиск проектов' });
+    await search.fill('68 процентов');
+    assert.deepEqual(await cards.allTextContents(), ['Сохранённые 68 процентов']);
+    await search.fill('');
+    await page.getByLabel('Сортировка проектов').selectOption('progress');
+    const view = page.getByLabel('Вид проектов');
+    await view.selectOption('list');
+    await page.locator('.gl-view-list').waitFor();
+    await view.selectOption('board');
+    assert.equal(await page.locator('.gl-board-lane').count(), 4);
+    await view.selectOption('cards');
+    await projectTab('Активные');
+    const monthly = page.getByRole('button', { name: /Главные проекты месяца/ });
+    await monthly.click();
+    assert.equal(await monthly.getAttribute('aria-expanded'), 'true');
+    await monthly.click();
+    assert.equal(await monthly.getAttribute('aria-expanded'), 'false');
+    await page.getByRole('button', { name: /Открытые задачи/ }).click();
+    await page.getByRole('heading', { name: /Проекты с открытыми задачами/ }).waitFor();
+    await projectTab('Активные');
     if (width < 600) {
       const stats = page.locator('.gl-overview-summary');
       assert.equal(await stats.locator(':scope > .gl-summary .gl-tile').count(), 3);
       await stats.locator('summary').click();
       assert.equal(await stats.locator('details[open] .gl-tile').count(), 3);
       await stats.locator('summary').click();
-      const sphereFilters = page.locator('.gl-chips');
-      assert.equal(await sphereFilters.locator('button .gl-chip-icon').count(), 13);
-      await sphereFilters.getByRole('button', { name: 'Спорт', exact: true }).click();
+      const sphere = page.getByLabel('Сфера проекта', { exact: true });
+      assert.equal(await sphere.locator('option').count(), 13);
+      await sphere.selectOption({ label: 'Спорт' });
       assert.deepEqual(await cards.allTextContents(), ['Сохранённые 68 процентов']);
-      await sphereFilters.getByRole('button', { name: 'Все сферы', exact: true }).click();
+      await sphere.selectOption({ label: 'Все сферы' });
       for (const testWidth of [320, 412, width]) {
         await page.setViewportSize({ width: testWidth, height: 844 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), 'Мобильные фильтры не должны расширять страницу');
-        assert.equal(await page.locator('.goal-tabs').evaluate(el => getComputedStyle(el).flexWrap), 'nowrap');
+        assert.ok(await page.getByLabel('Статус проекта', { exact: true }).isVisible());
       }
       const englishCard = page.locator('.gl-card').filter({ hasText: 'Достичь уровня B2' });
       const open = englishCard.getByRole('button', { name: 'Открыть проект', exact: true });

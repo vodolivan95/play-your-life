@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, Dispatch, SetStateAction } from 'react';
 import {
   spheres,
+  dateKey,
   updateGoal,
 } from '../game';
 import type { GameState, Goal, GoalStage, Quest } from '../game';
@@ -24,7 +25,8 @@ import MonthlyFocusPicker from './MonthlyFocusPicker';
 import ProjectCopyDialog from './ProjectCopyDialog';
 import GoalWorkspace from './GoalWorkspace';
 import QuestWizard from './QuestWizard';
-import { goalProgressValue, projectControl, projectStatusLabels } from '../goalWorkspace';
+import { activeGoalStage, goalProgressValue, projectControl, projectStatusLabels, stageMetrics } from '../goalWorkspace';
+import { matchesTaskStatus } from '../taskSummary';
 import {
   deadlineLabel,
   goalCardPace,
@@ -45,6 +47,14 @@ import {
   toggleMonthlyFocus,
 } from '../monthlyFocus';
 import './GoalsOverview.css';
+const projectTabs = [
+  ['all', 'Все'], ['active', 'Активные'], ['persistent', 'Постоянные'],
+  ['paused', 'На паузе'], ['done', 'Завершённые'],
+] as const;
+const projectViews = [['cards', 'Карточки'], ['list', 'Список'], ['board', 'Канбан']] as const;
+type ProjectView = typeof projectViews[number][0];
+type Metric = 'open' | 'overdue';
+
 type Editor =
   | { kind: 'goal' }
   | { kind: 'stage'; stage?: GoalStage }
@@ -57,12 +67,12 @@ function TileIcon({
   kind: 'target' | 'pause' | 'check' | 'list' | 'checkBadge' | 'alert';
 }) {
   const paths = {
-    target: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.2" /></>,
+    target: <><path d="M3 19V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v10z" /><path d="m10 11 5 3-5 3z" fill="currentColor" stroke="none" /></>,
     pause: <><rect x="7" y="5" width="4" height="14" rx="1.5" /><rect x="14" y="5" width="4" height="14" rx="1.5" /></>,
     check: <><circle cx="12" cy="12" r="9" /><path d="M8 12.5l2.5 2.5L16 9" /></>,
     list: <><circle cx="5" cy="7" r="1.3" fill="currentColor" stroke="none" /><path d="M9 7h11" /><circle cx="5" cy="12" r="1.3" fill="currentColor" stroke="none" /><path d="M9 12h11" /><circle cx="5" cy="17" r="1.3" fill="currentColor" stroke="none" /><path d="M9 17h11" /></>,
     checkBadge: <><rect x="4" y="4" width="16" height="16" rx="5" /><path d="M8 12.5l2.5 2.5L16 9" /></>,
-    alert: <><path d="M12 4l9 16H3z" /><path d="M12 10v4" /><circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none" /></>,
+    alert: <><circle cx="12" cy="13" r="7" /><path d="m3 7 3-3m12 0 3 3m-14 12-2 2m12-2 2 2m-7-12v5l3 1" /></>,
   };
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -76,6 +86,7 @@ export default function GoalsBoard({
   selectedId,
   onSelect,
   onNew,
+  onNewTask,
   onNotify,
   backLabel = '← Все проекты',
   stageId,
@@ -85,8 +96,9 @@ export default function GoalsBoard({
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
   selectedId: string | null;
-  onSelect: (id: string | null) => void;
+  onSelect: (id: string | null, stageId?: string) => void;
   onNew: (persistent?: boolean) => void;
+  onNewTask: () => void;
   onNotify: (message: string) => void;
   backLabel?: string;
   stageId?: string;
@@ -98,8 +110,18 @@ export default function GoalsBoard({
   const [focusPicker, setFocusPicker] = useState(false);
   const [copySource, setCopySource] = useState<Goal | null>(null);
   const [sort, setSort] = useState<GoalSort>('due');
-  const statusTabsRef = useRef<HTMLDivElement>(null);
-  const sphereChipsRef = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState<ProjectView>('cards');
+  const [metric, setMetric] = useState<Metric | null>(null);
+  const [featuredOpen, setFeaturedOpen] = useState(false);
+  const today = dateKey();
+  function filterStatus(tab: string) { setMetric(null); setGoalFilter(tab); }
+  function filterMetric(next: Metric) {
+    setSphereFilter('all');
+    setQuery('');
+    setMetric(value => value === next ? null : next);
+    setGoalFilter('active');
+  }
   const [editor, setEditor] = useState<Editor | null>(null);
   const [taskDraft, setTaskDraft] = useState<Partial<Quest> | null>(null);
   const monthNow = new Date();
@@ -167,9 +189,15 @@ export default function GoalsBoard({
     state.goals.filter(
       (g) =>
         (sphereFilter === 'all' || g.sphere === sphereFilter) &&
-        matchesGoalTab(g, goalFilter) &&
-        // Завершённые избранные проекты возвращаются из верхнего блока в список.
-        (goalFilter === 'done' || !monthlyFocusIds.has(g.id)),
+        (!query.trim() || [g.name, ...(g.stages ?? []).map(stage => stage.name)]
+          .some(label => label.toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru')))) &&
+        (metric ? !isGoalDone(g) && !g.paused && state.quests.some(task =>
+          task.goalId === g.id && (metric === 'overdue' ? matchesTaskStatus(task, 'overdue', today)
+            : !task.done && !task.wontDo && !task.planning?.archivedAt))
+          : (view === 'board' && goalFilter === 'all' || matchesGoalTab(g, goalFilter))) &&
+        // A collapsed monthly shortlist must not hide a project from search or filters.
+        (goalFilter === 'done' || view === 'board' || !!metric || !!query.trim() ||
+          sphereFilter !== 'all' || !featuredOpen || !featuredGoals.some(item => item.id === g.id)),
     ),
     sort,
   );
@@ -179,20 +207,9 @@ export default function GoalsBoard({
     const reviewDue = (item: Goal) => !!item.reviewOn && new Date(`${item.reviewOn}T12:00:00`) <= today;
     visibleGoals.sort((a, b) => Number(reviewDue(b)) - Number(reviewDue(a)));
   }
-  useEffect(() => {
-    // Только горизонтальная прокрутка: не перемещаем страницу при выборе фильтра.
-    for (const container of [statusTabsRef.current, sphereChipsRef.current]) {
-      const current = container?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-      if (!container || !current || container.scrollWidth <= container.clientWidth) continue;
-      const bounds = container.getBoundingClientRect();
-      const button = current.getBoundingClientRect();
-      if (button.left < bounds.left) container.scrollLeft += button.left - bounds.left - 4;
-      else if (button.right > bounds.right) container.scrollLeft += button.right - bounds.right + 4;
-    }
-  }, [goalFilter, sphereFilter, selectedId]);
   const summary = goalsSummary(state, state.goals);
   const progress = (g: Goal) => Math.round(goalProgressValue(state, g));
-  const listHeading =
+  const listHeading = metric === 'overdue' ? 'Проекты с просроченными задачами' : metric === 'open' ? 'Проекты с открытыми задачами' :
     goalFilter === 'all'
       ? 'Все проекты'
       : goalFilter === 'persistent'
@@ -211,6 +228,12 @@ export default function GoalsBoard({
     const isMain = mainGoal?.id === g.id;
     const isMonthlyFocus = monthlyFocusIds.has(g.id);
     const pace = goalCardPace(state, g);
+    const currentStage = !done && !g.paused ? activeGoalStage(state, g) : undefined;
+    const stages = g.stages ?? [];
+    const currentIndex = stages.findIndex(stage => stage.id === currentStage?.id);
+    const nextStage = !done ? stages.slice(currentIndex + 1).find(stage =>
+      stage.status !== 'paused' && !stageMetrics(state, g, stage).complete) : undefined;
+    const currentTasks = state.quests.filter(q => q.goalId === g.id && !q.wontDo && !q.planning?.archivedAt);
     // «Контроль проектов» (ТЗ «Этап 3», раздел 4) — только для активных, не завершённых проектов:
     // для проекта на паузе/завершённого продвижение намеренно не отслеживается (см. Goal.paused).
     const control = !done && !g.paused ? projectControl(state, g) : undefined;
@@ -237,31 +260,6 @@ export default function GoalsBoard({
                 {g.name}
               </button>
             </h2>
-          </div>
-          <div className={`gl-deadline ${late ? 'is-late' : ''}`}>
-            {!done && g.startsAt ? (
-              <>
-                <small>{g.dueAt ? 'Старт → дедлайн' : 'Старт'}</small>
-                <b>
-                  {shortDate(g.startsAt)}
-                  {g.dueAt ? ` → ${shortDate(g.dueAt)}` : ''}
-                </b>
-                <span>{g.dueAt ? deadlineLabel(g) : 'Без дедлайна'}</span>
-              </>
-            ) : (
-              <>
-                <small>Срок</small>
-                <b>
-                  {g.dueAt
-                    ? new Date(g.dueAt).toLocaleDateString('ru-RU', {
-                        day: 'numeric',
-                        month: 'long',
-                      })
-                    : 'Без срока'}
-                </b>
-                {(g.dueAt || done) && <span>{deadlineLabel(g)}</span>}
-              </>
-            )}
           </div>
         </div>
         <div className="gl-tags">
@@ -296,13 +294,25 @@ export default function GoalsBoard({
             </span>
           )}
         </div>
+        <div className="gl-card-facts">
+          <div><small>Начало</small><b>{g.startsAt ? shortDate(g.startsAt) : 'Не задано'}</b></div>
+          <div><small>Окончание</small><b>{g.dueAt ? shortDate(g.dueAt) : 'Без срока'}</b></div>
+          <div className={late ? 'is-late' : undefined}><small>Срок</small><b>{g.paused ? 'На паузе' : deadlineLabel(g)}</b></div>
+        </div>
+        <div className="gl-card-stages">
+          {([['Текущий этап', currentStage], ['Следующий этап', nextStage]] as const).map(([label, stage]) => (
+            <div key={label}>
+              <small>{label}</small>
+              {stage ? <button type="button" className="text-button" onClick={() => onSelect(g.id, stage.id)}>{stage.name}</button>
+                : <b>{done ? 'Проект завершён' : 'Не назначен'}</b>}
+            </div>
+          ))}
+        </div>
         <div className="gl-card-bottom">
           <div className="gl-progress">
             <div className="gl-progress-label">
               <span>
-                {g.progressMode === 'tasks'
-                  ? `${state.quests.filter((q) => q.goalId === g.id && q.done).length} из ${state.quests.filter((q) => q.goalId === g.id).length} задач`
-                  : `${g.current} из ${g.target}`}
+                {currentTasks.filter(q => q.done).length} из {currentTasks.length} задач
               </span>
               <b>{progress(g)}%</b>
             </div>
@@ -334,7 +344,7 @@ export default function GoalsBoard({
             {control && control.status !== 'advancing' && <span className={`gl-pace gl-pace-behind`}>{projectStatusLabels[control.status]}</span>}
           </div>
           <details className="goal-controls">
-            <summary>Прогресс и сроки</summary>{' '}
+            <summary aria-label="Прогресс и сроки">⋯ <span>Прогресс и сроки</span></summary>{' '}
             <button type="button" className="text-button" onClick={() => setCopySource(g)}>Создать по образцу</button>
             <button
               className="text-button main-goal-button"
@@ -455,28 +465,12 @@ export default function GoalsBoard({
   }
   return (
     <>
-      <div className="page-toolbar">
-        <div>
-          <p className="muted">
-            {goal
-              ? 'Большой проект становится понятными шагами.'
-              : 'Сферы жизни → проекты → этапы → задачи.'}
-          </p>
-          {goal && (
-            <button
-              className="text-button back-link"
-              onClick={() => onSelect(null)}
-            >
-              {backLabel}
-            </button>
-          )}
+      <div className="gl-topbar">
+        {goal ? <button className="text-button back-link" type="button" onClick={() => onSelect(null)}>{backLabel}</button> : null}
+        <div className="gl-topbar-actions">
+          <button type="button" className="secondary-button" aria-label="Быстрая задача" onClick={onNewTask}><Icon name="plus" size={16} /> Задача</button>
+          <button type="button" className="primary-button" aria-label="Новый проект" onClick={() => onNew(goalFilter === 'persistent')}><Icon name="plus" size={16} /> Проект</button>
         </div>
-        <button
-          className="primary-button"
-          onClick={() => onNew(goalFilter === 'persistent')}
-        >
-          <Icon name="plus" size={17} /> Новый проект
-        </button>
       </div>
       {selectedId && !goal && <div className="panel"><h2>Проект не найден</h2><p>Проверьте ссылку или выберите проект из своей игры.</p><button className="text-button" onClick={() => onSelect(null)}>Все проекты →</button></div>}
       {!goal && (
@@ -488,10 +482,15 @@ export default function GoalsBoard({
                 ['list', 'green', summary.activeOpenTasks, 'Открытые задачи'],
                 ['alert', 'red', summary.overdueTasks, 'Просроченные задачи'],
               ] as const).map(([icon, color, value, label]) => (
-                <div className="gl-tile" key={icon}>
+                <button type="button" className="gl-tile gl-tile-action" key={icon}
+                  aria-pressed={icon === 'target' ? !metric && goalFilter === 'active' : metric === (icon === 'list' ? 'open' : 'overdue')}
+                  onClick={() => {
+                    if (icon === 'target') { setQuery(''); setSphereFilter('all'); filterStatus('active'); }
+                    else filterMetric(icon === 'list' ? 'open' : 'overdue');
+                  }}>
                   <i className={`gl-ico is-${color}`}><TileIcon kind={icon} /></i>
                   <div><b>{value}</b><span>{label}</span></div>
-                </div>
+                </button>
               ))}
             </div>
             <details className="gl-summary-extra">
@@ -514,50 +513,29 @@ export default function GoalsBoard({
               </div>
             </details>
           </div>
-          <div className="gl-filters">
-            <div className="tabs goal-tabs" ref={statusTabsRef} role="group" aria-label="Статус проекта">
-              {[
-                ['all', 'Все'],
-                ['active', 'Активные'],
-                ['persistent', 'Постоянные'],
-                ['paused', 'На паузе'],
-                ['done', 'Завершённые'],
-              ].map(([id, name]) => (
-                <button
-                  key={id}
-                  className={goalFilter === id ? 'selected' : ''}
-                  aria-pressed={goalFilter === id}
-                  onClick={() => setGoalFilter(id)}
-                >
-                  {name}
-                </button>
+          <div className="gl-filters gl-project-filters">
+            <div className="tabs goal-tabs" role="group" aria-label="Статус проекта">
+              {projectTabs.map(([id, name]) => (
+                <button type="button" key={id} className={!metric && goalFilter === id ? 'selected' : ''}
+                  aria-pressed={!metric && goalFilter === id} onClick={() => filterStatus(id)}>{name}</button>
               ))}
             </div>
-            <div className="gl-chips gl-chips-many" ref={sphereChipsRef} role="group" aria-label="Сфера проекта">
-              {[{ id: 'all', name: 'Все сферы' }, ...spheres].map((sp) => (
-                <button
-                  key={sp.id}
-                  className={sphereFilter === sp.id ? 'selected' : ''}
-                  aria-pressed={sphereFilter === sp.id}
-                  onClick={() => setSphereFilter(sp.id)}
-                >
-                  <span className="gl-chip-icon" aria-hidden="true">{sp.id === 'all' ? <Icon name="layers" size={18} /> : <GameArt kind={sp.id} />}</span>
-                  {sp.name}
-                </button>
-              ))}
-            </div>
-            <label className="gl-sort">
-              <span className="gl-sort-icon"><Icon name="plan" size={18} /></span>
-              <span>Порядок</span>
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as GoalSort)}
-              >
-                {(Object.keys(goalSortNames) as GoalSort[]).map((id) => (
-                  <option key={id} value={id}>
-                    {goalSortNames[id]}
-                  </option>
-                ))}
+            <label className="gl-mobile-status">
+              <select aria-label="Статус проекта" value={metric ? 'metric' : goalFilter} onChange={e => filterStatus(e.target.value)}>
+                {metric && <option value="metric" disabled>{metric === 'overdue' ? 'С просроченными' : 'С открытыми'}</option>}
+                {projectTabs.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+              </select>
+            </label>
+            <label className="gl-picker">
+              <Icon name="layers" size={17} />
+              <select aria-label="Сфера проекта" value={sphereFilter} onChange={e => setSphereFilter(e.target.value)}>
+                {[{ id: 'all', name: 'Все сферы' }, ...spheres].map(sp => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+              </select>
+            </label>
+            <label className="gl-picker">
+              <Icon name="plan" size={17} />
+              <select aria-label="Сортировка проектов" value={sort} onChange={e => setSort(e.target.value as GoalSort)}>
+                {(Object.keys(goalSortNames) as GoalSort[]).map(id => <option key={id} value={id}>{goalSortNames[id]}</option>)}
               </select>
             </label>
           </div>
@@ -567,14 +545,19 @@ export default function GoalsBoard({
         <div className="gl-featured">
           <div className="gl-featured-head">
             <div>
-              <h3>Главные проекты месяца</h3>
-              <span className="gl-featured-count">{monthlyFocus.length} из {MAX_MONTHLY_FOCUS}</span>
+              <button type="button" className="text-button gl-featured-toggle" aria-expanded={featuredOpen}
+                aria-controls="featured-projects" onClick={() => setFeaturedOpen(!featuredOpen)}>
+                <Icon name="chevronDown" size={18} /> Главные проекты месяца
+                <span className="gl-featured-count">{monthlyFocus.length} из {MAX_MONTHLY_FOCUS}</span>
+              </button>
             </div>
             <button type="button" className="secondary-button" onClick={() => setFocusPicker(true)}>Выбрать проекты</button>
           </div>
-          {featuredGoals.length > 0 && <div className="gl-featured-grid">
-            {featuredGoals.map((g) => renderGoalCard(g))}
-          </div>}
+          <div id="featured-projects" hidden={!featuredOpen}>
+            {featuredOpen && (featuredGoals.length > 0
+              ? <div className="gl-featured-grid">{featuredGoals.map(renderGoalCard)}</div>
+              : <p className="gl-featured-empty muted">Нет активных главных проектов этого месяца.</p>)}
+          </div>
         </div>
       )}
       {focusPicker && <MonthlyFocusPicker state={state} onChange={onChange} now={monthNow} onClose={() => setFocusPicker(false)} />}
@@ -585,19 +568,37 @@ export default function GoalsBoard({
         onSelect(id);
       }} />}
       {!goal ? (
-        <div className="gl-list">
+        <div className={`gl-list gl-view-${view}`}>
           <div className="gl-list-head">
-            <h3 className="gl-section-heading">{listHeading}</h3>
-            <p className="gl-section-sub">
-              Нажмите на бейдж сферы в карточке, чтобы отфильтровать список.
-            </p>
+            <h3 className="gl-section-heading">{listHeading} <span className="gl-result-count">{visibleGoals.length}</span></h3>
+            <label className="gl-project-search">
+              <Icon name="search" size={18} />
+              <input type="search" aria-label="Поиск проектов" placeholder="Поиск проектов" value={query} onChange={e => setQuery(e.target.value)} />
+            </label>
+            <label className="gl-picker gl-view-picker">
+              <select aria-label="Вид проектов" value={view} onChange={e => {
+                const next = e.target.value as ProjectView;
+                setView(next);
+                if (next === 'board') filterStatus('all');
+              }}>
+                {projectViews.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
           </div>
-          {visibleGoals.map((g) => renderGoalCard(g))}
+          {view === 'board' && visibleGoals.length > 0 ? <div className="gl-board">
+            {projectTabs.slice(1).map(([id, label]) => {
+              const goals = visibleGoals.filter(g => matchesGoalTab(g, id));
+              return <section className="gl-board-lane" key={id} aria-label={label}>
+                <h4>{label} <span>{goals.length}</span></h4>
+                {goals.length > 0 ? goals.map(renderGoalCard) : <p className="muted">Нет проектов</p>}
+              </section>;
+            })}
+          </div> : visibleGoals.map(renderGoalCard)}
           {visibleGoals.length === 0 && (
             <div className="panel empty">
               <span>🎯</span>
               <h3>
-                {goalFilter === 'persistent'
+                {query.trim() || metric || sphereFilter !== 'all' ? 'Подходящих проектов нет' : goalFilter === 'persistent'
                   ? 'Постоянных проектов пока нет'
                   : goalFilter === 'done'
                   ? 'Твои победы ещё впереди'
@@ -606,7 +607,7 @@ export default function GoalsBoard({
                     : 'Начни с того, что важно'}
               </h3>
               <p>
-                {goalFilter === 'persistent'
+                {query.trim() || metric || sphereFilter !== 'all' ? 'Попробуйте изменить поиск или фильтры.' : goalFilter === 'persistent'
                   ? 'Здесь собраны «Мои подписки» и «Однократные задачи» — они не смешиваются с обычными проектами.'
                   : goalFilter === 'paused'
                   ? 'Поставьте проект на паузу в его карточке, если сейчас не время им заниматься.'

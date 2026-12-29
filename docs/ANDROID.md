@@ -37,6 +37,12 @@ npm run build:android
 
 APK появится в `android/app/build/outputs/apk/preview/app-preview.apk`. Сборка включает веб-ресурсы и использует публичную конфигурацию Firebase и TickTick сайта. `VITE_TICKTICK_BRIDGE_URL` позволяет задать другой совместимый HTTPS Worker при сборке. Секреты и пароли в APK не входят.
 
+## Проверка запуска
+
+В 0.99.42 стартовая страница ссылалась на устаревший каталог `/play-your-life/`. В 0.99.43 Android собирается с базовым путём `/`, как в `MainActivity`. Файл `assets/index.html` внутри APK запрашивает `/assets/…`, а WebView читает `assets/assets/…` из пакета. При пустом экране в 0.99.42 установите подписанную 0.99.43 или новее поверх текущей версии, сохранив данные.
+
+Для сборки нужен Python 3 со стандартной библиотекой. После Gradle сценарий `scripts/build-android.sh` проверяет все локальные ссылки стартовой страницы в preview и release. Повторить проверку можно командой `python3 scripts/check-android-assets.py путь-к-файлу.apk`. В PR на чистом эмуляторе Android 15 запускается установленный preview APK и проверяется появление формы входа перед тестами уведомлений.
+
 ## APK с постоянной подписью
 
 Для локальной сборки укажи путь к хранилищу ключа в `PYL_RELEASE_KEYSTORE` и передай `PYL_RELEASE_STORE_PASSWORD`, `PYL_RELEASE_KEY_ALIAS`, `PYL_RELEASE_KEY_PASSWORD` через защищённые переменные. Запуск `npm run build:android -- release` создаёт `android/app/build/outputs/apk/release/app-release.apk`.

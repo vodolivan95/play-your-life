@@ -4,6 +4,7 @@ import { prefix } from '../attachments/queue';
 import { configured } from '../attachments/session';
 import { unavailable } from '../attachments/drive';
 import type { GameState } from '../game';
+import { downloadBlob, fetchVerifiedApk, isUpdateAvailable, loadUpdateManifest, type AppUpdateEntry } from '../appUpdates';
 
 export function FileProvider({ uid, state, children }: { uid: string; state: GameState; children: ReactNode }) {
   const [files] = useState(() => new Attachments(uid));
@@ -52,6 +53,42 @@ export function StoragePanel() {
   const [apkVersions, setApkVersions] = useState<{ name: string; size: number; modifiedAt: string }[]>([]);
   const [apkBusy, setApkBusy] = useState(false);
   const [apkMessage, setApkMessage] = useState('');
+  const [availableUpdate, setAvailableUpdate] = useState<AppUpdateEntry | null>(null);
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState('');
+  const currentVersion = document.querySelector('meta[name="application-version"]')?.getAttribute('content') ?? '0.0.0';
+  const checkForUpdate = async () => {
+    setUpdateBusy(true);
+    setUpdateMessage('Проверяем официальный манифест обновлений…');
+    try {
+      const manifest = await loadUpdateManifest();
+      if (!isUpdateAvailable(currentVersion, manifest.latest)) {
+        setAvailableUpdate(null);
+        setUpdateMessage(`Установлена последняя версия ${currentVersion}.`);
+      } else if (!manifest.latest.apkUrl || !manifest.latest.sha256) {
+        setAvailableUpdate(manifest.latest);
+        setUpdateMessage(`Доступна версия ${manifest.latest.version}. APK ещё не опубликован в манифесте.`);
+      } else {
+        setAvailableUpdate(manifest.latest);
+        setUpdateMessage(`Доступна версия ${manifest.latest.version}. Перед скачиванием будет проверен SHA-256.`);
+      }
+    } catch (error) {
+      setAvailableUpdate(null);
+      setUpdateMessage(error instanceof Error ? error.message : 'Не удалось проверить обновления.');
+    } finally { setUpdateBusy(false); }
+  };
+  const downloadVerifiedUpdate = async () => {
+    if (!availableUpdate) return;
+    setUpdateBusy(true);
+    setUpdateMessage(`Скачиваем ${availableUpdate.version} и проверяем целостность…`);
+    try {
+      const blob = await fetchVerifiedApk(availableUpdate);
+      downloadBlob(blob, `play-your-life-${availableUpdate.version}.apk`);
+      setUpdateMessage(`APK ${availableUpdate.version} проверен и скачивание началось.`);
+    } catch (error) {
+      setUpdateMessage(error instanceof Error ? error.message : 'Проверка APK не пройдена.');
+    } finally { setUpdateBusy(false); }
+  };
   const loadApks = async () => {
     setApkBusy(true);
     setApkMessage('Читаем папку «Приложение APK»…');
@@ -95,6 +132,15 @@ export function StoragePanel() {
     </> : <p>Гостевые файлы доступны только на этом устройстве.</p>}
     {files.uid !== 'local' && configured && <section className="pyl-apk-downloads" aria-label="Скачать приложение">
       <h3>Скачать приложение</h3>
+      <div className="pyl-apk-update-check" aria-label="Проверка обновления APK">
+        <p><strong>Официальное обновление</strong> · текущая версия {currentVersion}</p>
+        <button type="button" className="secondary-button" disabled={updateBusy || connecting} onClick={() => void checkForUpdate()}>
+          {updateBusy ? 'Проверяем…' : 'Проверить обновление APK'}
+        </button>
+        {availableUpdate?.changelog?.length ? <ul>{availableUpdate.changelog.map(change => <li key={change}>{change}</li>)}</ul> : null}
+        {availableUpdate?.apkUrl && availableUpdate.sha256 && <button type="button" disabled={updateBusy} onClick={() => void downloadVerifiedUpdate()}>Скачать проверенный APK {availableUpdate.version}</button>}
+        {updateMessage && <p role="status">{updateMessage}</p>}
+      </div>
       <p>Версии хранятся в OneDrive каждого пользователя: <strong>01. PLAY YOUR LIFE/Приложение APK</strong>. Имя файла должно быть вида <code>0.99.40.1.apk</code>.</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <button type="button" className="secondary-button" disabled={apkBusy || connecting} onClick={() => void loadApks()}>Показать версии</button>

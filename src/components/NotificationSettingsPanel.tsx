@@ -22,7 +22,7 @@ export default function NotificationSettingsPanel() {
     <label><input type="checkbox" checked={settings.overdue} onChange={e => patch({ overdue: e.target.checked })} />Напоминать о просроченных задачах</label>
     <label><input type="checkbox" checked={settings.startOfTask} onChange={e => patch({ startOfTask: e.target.checked })} />Напоминать в момент начала задачи</label>
     <h3>Тихие часы и приватность</h3>
-    <label><input type="checkbox" checked={settings.quietEnabled} onChange={e => patch({ quietEnabled: e.target.checked })} />Тихие часы</label>
+    <label><input type="checkbox" checked={settings.quietEnabled} onChange={e => patch({ quietEnabled: e.target.checked })} />Тихие часы (на сайте)</label>
     {settings.quietEnabled && <div className="notification-time-grid"><label>С <input type="time" value={settings.quietFrom} onChange={e => patch({ quietFrom: e.target.value })} /></label><label>До <input type="time" value={settings.quietTo} onChange={e => patch({ quietTo: e.target.value })} /></label></div>}
     <label>Экран блокировки<select value={settings.lockScreen} onChange={e => patch({ lockScreen: e.target.value as NotificationSettings['lockScreen'] })}><option value="full">Показывать текст</option><option value="title">Только название</option><option value="hidden">Скрывать содержание</option></select></label>
     <label><input type="checkbox" checked={settings.sound} onChange={e => patch({ sound: e.target.checked })} />Звук</label><label><input type="checkbox" checked={settings.vibrate} onChange={e => patch({ vibrate: e.target.checked })} />Вибрация</label>

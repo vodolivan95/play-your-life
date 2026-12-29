@@ -127,7 +127,7 @@ try {
       const homeY = await page.evaluate(() => { window.scrollTo({ top: 420, behavior: 'instant' }); return window.scrollY; });
       assert.ok(homeY > 0);
       await nav.getByRole('button', { name: 'Проекты', exact: true }).click();
-      await page.locator('.goal-tabs').waitFor();
+      await page.getByRole('combobox', { name: 'Сфера проекта' }).waitFor();
       const habitsY = await page.evaluate(() => { window.scrollTo({ top: 155, behavior: 'instant' }); return window.scrollY; });
       assert.ok(habitsY > 0);
       await nav.getByRole('button', { name: 'Главная', exact: true }).click();

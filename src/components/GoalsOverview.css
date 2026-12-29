@@ -5,9 +5,6 @@
   gap: 12px;
   margin-bottom: 8px;
 }
-.gl-summary-extra { margin-bottom: 12px; }
-.gl-summary-extra summary { display: list-item; padding: 8px; cursor: pointer; font-size: .8125rem; }
-.gl-summary-extra[open] summary { margin-bottom: 6px; }
 .gl-tile {
   display: flex;
   flex-direction: column;
@@ -37,46 +34,6 @@
 .gl-filters .goal-tabs {
   margin: 0;
 }
-.gl-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.gl-chips button {
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1.5px solid transparent;
-  border-radius: 18px;
-  background: #fff;
-  color: #3b4c68;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.gl-chips button.selected {
-  border-color: #0f1b33;
-  color: #0f1b33;
-  font-weight: 700;
-}
-.gl-sort {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: #52627d;
-}
-.gl-sort select {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 12px;
-  background: #fff;
-  color: #3b4c68;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-}
 .gl-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -97,11 +54,6 @@
 .gl-list > .empty,
 .gl-list > .gl-list-head {
   grid-column: 1 / -1;
-}
-.gl-section-sub {
-  margin: 4px 0 10px;
-  font-size: 13px;
-  color: #52627d;
 }
 .gl-card {
   display: flex;
@@ -184,25 +136,6 @@
   background: #ffe9d6;
   color: #b94a00;
 }
-.gl-deadline {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  text-align: right;
-  font-size: 12px;
-  color: #52627d;
-}
-.gl-deadline b {
-  font-size: 14px;
-  color: #0f1b33;
-}
-.gl-deadline span {
-  font-weight: 700;
-  color: #3b4c68;
-}
-.gl-deadline.is-late span {
-  color: #9b1c1c;
-}
 .gl-progress-label {
   display: flex;
   justify-content: space-between;
@@ -224,15 +157,6 @@
   height: 100%;
   border-radius: 5px;
   background: var(--gl-color, #1272d6);
-}
-.gl-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding-top: 12px;
-  border-top: 1px solid #e3eaf4;
 }
 .gl-next {
   margin: 0;
@@ -334,23 +258,8 @@
     width: 44px;
     height: 44px;
   }
-  .gl-deadline {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 8px;
-    text-align: left;
-  }
   .gl-tags {
     padding-left: 56px;
-  }
-  .gl-sort {
-    margin-left: 0;
-    width: 100%;
-  }
-  .gl-sort select {
-    flex: 1;
   }
 }
 
@@ -421,11 +330,6 @@
 }
 .gl-featured-head > div { display: grid; justify-items: start; gap: 4px; }
 .gl-featured-head button { min-height: 48px; }
-.gl-featured-head h3 {
-  margin: 0;
-  font-size: 15px;
-  color: #0f1b33;
-}
 .gl-featured-count {
   padding: 2px 10px;
   border-radius: 10px;
@@ -457,11 +361,7 @@
     padding: 6px;
     flex-wrap: wrap;
   }
-  .app-shell .screen-goals .gl-list-head p { display: none; }
-  .app-shell .screen-goals > .page-toolbar > .primary-button { margin-top: 0; }
   .app-shell .screen-goals .gl-filters .goal-tabs { justify-content: start; width: 100%; gap: 4px; }
-  .app-shell .screen-goals .gl-filters :is(.goal-tabs, .gl-chips) button { flex: 0 0 auto; min-height: 40px; padding: 2px 9px; font-size: .8125rem; }
-  .app-shell .screen-goals .gl-filters :is(.goal-tabs, .gl-chips) button:not(.selected) { background: transparent; }
   .app-shell .screen-goals .gl-filters { gap: 6px; margin-bottom: 10px; }
   .gl-ico {
     width: 34px;
@@ -500,7 +400,6 @@
 }
 
 /* Согласованный мобильный экран проектов (#427). Десктопные стили не меняются. */
-.gl-stat-icon, .gl-stat-chevron, .gl-chip-icon, .gl-sort-icon { display: none; }
 @media (max-width: 760px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
   :root:not([data-theme='dark']) .app-shell .screen-goals {
     --gl-ui-surface: #fff;
@@ -570,23 +469,6 @@
     height: 24px;
     border-radius: 7px;
   }
-  .app-shell .screen-goals .gl-overview-summary .gl-summary-extra { margin: 0; }
-  .app-shell .screen-goals .gl-overview-summary .gl-summary-extra summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 6px;
-    margin: 0;
-    border-top: 1px solid var(--gl-ui-divider);
-    color: var(--gl-ui-text);
-    font-weight: 650;
-    list-style: none;
-  }
-  .gl-summary-extra summary::-webkit-details-marker { display: none; }
-  .gl-stat-icon, .gl-stat-chevron, .gl-chip-icon, .gl-sort-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; }
-  .gl-stat-chevron { margin-left: auto; }
-  .gl-summary-extra[open] .gl-stat-chevron { transform: rotate(90deg); }
   .app-shell .screen-goals .gl-filters { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
   .app-shell .screen-goals .gl-filters .goal-tabs {
     flex-wrap: nowrap;
@@ -616,64 +498,6 @@
     box-shadow: none;
     white-space: nowrap;
   }
-  .app-shell .screen-goals .gl-filters .gl-chips {
-    min-width: 0;
-    max-width: 100%;
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 6px;
-    overflow-x: auto;
-    padding: 2px 3px 4px;
-    scrollbar-width: thin;
-    overscroll-behavior-inline: contain;
-  }
-  .app-shell .screen-goals .gl-filters .gl-chips-many {
-    display: grid;
-    grid-template-rows: repeat(2, auto);
-    grid-auto-flow: column;
-    grid-auto-columns: max-content;
-    justify-content: start;
-  }
-  .app-shell .screen-goals .gl-filters .gl-chips button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 4px 10px;
-    font-size: .8125rem;
-    white-space: nowrap;
-    background: var(--gl-ui-surface);
-    border: 1px solid var(--gl-ui-divider);
-    color: var(--gl-ui-text);
-    border-radius: 16px;
-  }
-  .app-shell .screen-goals .gl-filters .gl-chips button:not(.selected) { background: var(--gl-ui-surface); }
-  .app-shell .screen-goals .gl-filters .gl-chips button.selected {
-    background: var(--gl-ui-soft);
-    color: var(--gl-ui-text);
-    border-color: var(--gl-ui-blue);
-  }
-  .app-shell .screen-goals .gl-filters .gl-chip-icon { width: 20px; height: 20px; color: var(--gl-ui-blue); }
-  .app-shell .screen-goals .gl-filters .gl-chip-icon .game-art { width: 20px; height: 20px; max-width: 20px; padding: 0; }
-  .app-shell .screen-goals .gl-filters .gl-sort {
-    border: 1px solid var(--gl-ui-divider);
-    background: var(--gl-ui-surface);
-    border-radius: 12px;
-    color: var(--gl-ui-muted);
-    padding: 0 8px;
-    gap: 5px;
-    width: 100%;
-    margin: 0;
-  }
-  .app-shell .screen-goals .gl-filters .gl-sort select {
-    min-width: 0;
-    min-height: 44px;
-    flex: 1;
-    background: transparent;
-    color: var(--gl-ui-text);
-    padding: 0 4px;
-  }
   .app-shell .screen-goals .gl-featured { margin-bottom: 14px; }
   .app-shell .screen-goals .gl-featured-head { gap: 8px; padding: 10px; }
   .app-shell .screen-goals .gl-featured-head > div { flex: 1 1 140px; min-width: 0; }
@@ -690,7 +514,6 @@
   .app-shell .screen-goals .gl-card .gl-head { gap: 6px 10px; }
   .app-shell .screen-goals .gl-card .gl-tags { padding-left: 0; gap: 4px; }
   .app-shell .screen-goals .gl-card .gl-card-bottom { gap: 8px; }
-  .app-shell .screen-goals .gl-card .gl-foot { padding-top: 8px; gap: 4px 8px; }
   .app-shell .screen-goals .gl-card .gl-card-actions { justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
   .app-shell .screen-goals .gl-card .gl-card-actions .gl-plan {
     flex: 0 1 auto;
@@ -715,4 +538,180 @@
   :root[data-theme='dark'] .app-shell .screen-goals .gl-overview-summary .gl-ico.is-blue { color: #81cfff; background: #193449; }
   :root[data-theme='dark'] .app-shell .screen-goals .gl-overview-summary .gl-ico.is-green { color: #70e1ac; background: #1b3c35; }
   :root[data-theme='dark'] .app-shell .screen-goals .gl-overview-summary .gl-ico.is-red { color: #ff969a; background: #432b36; }
+}
+
+/* Обзор проектов: компактные действия, доступные фильтры и адаптивные карточки. */
+.screen-goals {
+  --gl-surface: #fff;
+  --gl-soft: #eff5ff;
+  --gl-divider: #dce5f1;
+  --gl-text: #13233d;
+  --gl-muted: #52627d;
+}
+:root[data-theme='dark'] .screen-goals {
+  --gl-surface: #141d30;
+  --gl-soft: #1b2940;
+  --gl-divider: #36445c;
+  --gl-text: #e6ecfa;
+  --gl-muted: #b5c3de;
+}
+.gl-topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.gl-topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.gl-topbar-actions button { min-height: 44px; margin: 0; white-space: nowrap; padding: 6px 12px; }
+.gl-overview-summary .gl-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gl-overview-summary .gl-tile-action { cursor: pointer; color: var(--gl-text); text-align: left; }
+.gl-overview-summary .gl-tile-action[aria-pressed='true'] { outline: 1px solid #6499ed; outline-offset: -2px; }
+.gl-overview-summary .gl-ico {
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  background-image: linear-gradient(147deg,#ffffff53,transparent 58%,#04173525);
+  box-shadow: inset 0 1px 2px #ffffff6b, 0 2px 6px #00000025;
+}
+.gl-project-filters { padding: 6px; border-radius: 14px; background: var(--gl-surface); border: 1px solid var(--gl-divider); }
+.gl-mobile-status { display: none; }
+.gl-picker, .gl-mobile-status, .gl-project-search { min-width: 0; color: var(--gl-muted); }
+.gl-project-filters .gl-picker, .gl-project-search, .gl-view-picker {
+  display: flex; align-items: center; gap: 6px; border: 1px solid var(--gl-divider);
+  border-radius: 10px; padding: 0 8px; background: var(--gl-surface);
+}
+.gl-picker select, .gl-mobile-status select, .gl-project-search input {
+  width: 100%; min-width: 0; min-height: 44px; border: 0; box-shadow: none; padding: 4px; background: transparent;
+  color: var(--gl-text); font: inherit; font-size: .82rem;
+}
+.gl-picker option, .gl-mobile-status option { color: var(--gl-text); background: var(--gl-surface); }
+.gl-project-search input:focus-visible, .gl-picker select:focus-visible, .gl-mobile-status select:focus-visible { outline: 2px solid #5594f0; outline-offset: -2px; }
+.gl-featured-head .gl-featured-toggle { display: flex; align-items: center; text-align: left; color: var(--gl-text); gap: 6px; padding: 3px; }
+.gl-featured-toggle[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.gl-featured-count { white-space: nowrap; }
+.gl-featured-empty { margin: 8px 0 0; }
+.gl-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gl-list-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 250px) auto; align-items: center; gap: 7px; }
+.gl-result-count { font-size: .8em; color: var(--gl-muted); }
+.gl-list.gl-view-list, .gl-list.gl-view-board { grid-template-columns: minmax(0, 1fr); }
+.gl-view-list .gl-card { gap: 6px; }
+.gl-view-list .gl-card .gl-card-stages { display: none; }
+.gl-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 10px; overflow-x: auto; }
+.gl-board-lane { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 7px; border: 1px solid var(--gl-divider); border-radius: 12px; }
+.gl-board-lane h4 { margin: 4px; color: var(--gl-text); }
+.gl-board-lane h4 span { color: var(--gl-muted); font-weight: normal; }
+.gl-card .gl-head { grid-template-columns: 44px minmax(0, 1fr); align-items: center; }
+.gl-card .gl-icon { width: 44px; height: 44px; }
+.gl-card .gl-tags { padding-left: 0; }
+.gl-card-facts, .gl-card-stages { display: grid; gap: 5px; }
+.gl-card-facts { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.gl-card-stages { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.gl-card-facts > div, .gl-card-stages > div { min-width: 0; align-content: start; display: grid; gap: 3px; padding: 6px 8px; border-radius: 9px; background: var(--gl-soft); overflow-wrap: anywhere; }
+.gl-card-facts b, .gl-card-stages b { color: var(--gl-text); font-size: .83rem; }
+.gl-card-facts small, .gl-card-stages small { color: var(--gl-muted); font-size: .73rem; }
+.gl-card-facts .is-late b { color: var(--danger, #c73c43); }
+.gl-card-stages .text-button { padding: 0; min-height: 34px; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.gl-card .gl-title .goal-title-link { min-height: 42px; }
+.gl-card .goal-controls summary { cursor: pointer; }
+@media (min-width: 900px) {
+  .screen-goals .gl-project-filters { position: sticky; top: 0; z-index: 4; }
+}
+@media (min-width: 1450px) {
+  .gl-list.gl-view-cards { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 760px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .app-shell .screen-goals .gl-project-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 3px; gap: 4px; }
+  .app-shell .screen-goals .gl-project-filters .goal-tabs { display: none; }
+  .gl-project-filters .gl-mobile-status { display: flex; align-items: center; background: var(--gl-surface); border: 1px solid var(--gl-divider); border-radius: 10px; }
+  .gl-project-filters .gl-picker { padding: 0 3px; }
+  .gl-project-filters .gl-picker > svg { display: none; }
+  .gl-list, .gl-list.gl-view-cards { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  .gl-list-head { grid-template-columns: minmax(0,1fr) auto; }
+  .gl-list-head h3 { grid-column: 1/-1; }
+  .gl-topbar { flex-wrap: wrap; }
+  .gl-topbar-actions button { gap: 3px; }
+  .gl-featured-toggle { font-size: .86rem; flex-wrap: wrap; }
+  .gl-board { grid-auto-columns: minmax(235px,82%); }
+  .gl-card-stages .text-button { min-height: 44px; }
+}
+
+.screen-goals > .page-heading { display: none; }
+.gl-topbar h1 { margin: 0; color: var(--gl-text); font-size: clamp(1.45rem,3vw,2.1rem); }
+.gl-topbar .gl-search-wide { margin-left: auto; width: min(29vw,350px); }
+.gl-topbar:has(.gl-search-wide) .gl-topbar-actions { margin-left: 0; }
+.gl-search-toggle, .gl-list-head .gl-search-mobile { display: none; }
+.gl-overview { display: grid; min-width: 0; }
+.gl-overview-summary { border: 1px solid var(--gl-divider); border-radius: 15px; background: var(--gl-surface); padding: 5px 8px; margin-bottom: 10px; }
+.gl-overview-summary > .gl-summary, .app-shell .screen-goals .gl-overview-summary > .gl-summary { grid-template-columns: repeat(3,minmax(0,1fr)) minmax(0,.8fr); gap: 0; margin: 0; }
+.gl-overview-summary .gl-tile + .gl-tile { border-left: 1px solid var(--gl-divider); border-radius: 0; }
+.gl-overview-summary .gl-tile { box-shadow: none; border: 0; padding: 6px 9px; background: transparent; }
+.gl-overview-summary .gl-tile-action[aria-pressed='true'] { outline: none; }
+.gl-overview-summary .gl-tile:focus-visible { outline: 2px solid #65baff; }
+.gl-overview-summary .gl-stats-toggle { align-items: center; }
+.gl-overview-summary .gl-stats-toggle > span { display: flex; gap: 4px; align-items: center; }
+.gl-overview-summary .gl-ico { width: 38px; height: 38px; }
+.gl-overview-summary .gl-ico svg { filter: drop-shadow(0 1px 2px #00234d80); }
+.gl-featured { margin-bottom: 8px; }
+.gl-featured-head { background: var(--gl-surface); padding: 2px 8px; }
+.gl-featured-toggle { min-height: 44px; }
+.gl-project-filters { background: transparent; }
+.gl-project-filters .goal-tabs { border: 0; background: transparent; }
+.gl-list-head { grid-template-columns: minmax(0,1fr) auto; }
+.gl-card { position: relative; }
+.gl-card .gl-title { padding-right: 32px; }
+.gl-card .gl-title .goal-title-link { min-height: 32px; padding: 0; }
+.gl-card .gl-tags { align-items: center; margin-top: 3px; }
+.gl-card .gl-tag-sphere { min-height: 30px; }
+.gl-card .gl-pace { background: transparent; padding-left: 0; }
+.gl-card .gl-pace::before { content: ''; display: inline-block; width: .56em; height: .56em; margin-right: .38em; border-radius: 50%; background: currentColor; }
+.gl-card .gl-card-facts > div, .gl-card .gl-card-stages > div { background: none; padding: 2px 4px; }
+.gl-card .gl-card-facts > div + div { border-left: 1px solid var(--gl-divider); padding-left: 9px; border-radius: 0; }
+.gl-card .gl-card-stages { grid-template-columns: minmax(0,1fr); gap: 2px; }
+.gl-card .gl-card-stages > div { grid-template-columns: minmax(110px,.75fr) minmax(0,1fr); align-items: center; border-left: 2px solid var(--gl-color); border-radius: 0; padding-left: 9px; }
+.gl-card .gl-card-stages > div:nth-child(2) { border-left-color: var(--gl-divider); }
+.gl-card .gl-card-stages .text-button { min-height: 36px; }
+.gl-card .gl-bar > span { background: linear-gradient(90deg,var(--gl-color),color-mix(in srgb,var(--gl-color),white 22%)); box-shadow: 0 0 10px color-mix(in srgb,var(--gl-color),transparent 35%); }
+.gl-card .goal-controls { position: absolute; top: 5px; right: 7px; margin: 0; border: 0; background: transparent; padding: 0; }
+.gl-card .goal-controls summary { display: grid; list-style: none; place-items: center; width: 42px; min-height: 42px; font-size: 24px; color: var(--gl-text); }
+.gl-card .goal-controls summary::-webkit-details-marker { display: none; }
+.gl-card .goal-controls[open] { z-index: 3; }
+.gl-control-menu { position: absolute; right: 0; width: min(260px,77vw); display: grid; gap: 7px; border: 1px solid var(--gl-divider); border-radius: 12px; background: var(--gl-surface); padding: 8px; color: var(--gl-text); box-shadow: 0 7px 25px #0005; }
+.gl-card .gl-card-actions .gl-plan { flex: 1; justify-content: center; width: auto; }
+@media (min-width:761px) {
+  .gl-topbar h1 { margin-right: auto; }
+  .gl-list-head > h3 { margin-bottom: 0; }
+}
+@media (max-width:760px) {
+  .gl-topbar .gl-search-wide, .gl-wide-label { display:none; }
+  .gl-topbar { flex-wrap: nowrap; gap: 4px; }
+  .gl-topbar-actions { gap: 4px; }
+  .gl-topbar-actions button { min-width: 0; padding: 5px 8px; font-size: .79rem; }
+  .gl-topbar-actions button svg { width: 13px; }
+  .gl-overview .gl-project-filters { grid-row: 2; }
+  .app-shell .screen-goals .gl-overview-summary > .gl-summary { grid-template-columns: repeat(3,minmax(0,1fr)) 39px; }
+  .app-shell .screen-goals .gl-overview-summary .gl-stats-toggle { display: grid; place-items: center; }
+  .app-shell .screen-goals .gl-overview-summary .gl-stats-toggle > span { display: none; }
+  .app-shell .screen-goals .gl-featured-head { gap: 2px; padding: 3px 6px; flex-wrap: nowrap; }
+  .app-shell .screen-goals .gl-featured-head > div { flex: 1; }
+  .app-shell .screen-goals .gl-featured-head .gl-featured-picker { min-width: 45px; padding: 0 3px; font-size: .68rem; }
+  .gl-featured-toggle { gap: 4px; }
+  .gl-featured-count { padding: 1px 6px; }
+  .gl-list-head { grid-template-columns: minmax(0,1fr) auto auto; }
+  .gl-list-head h3 { grid-column: auto; }
+  .gl-list-head .gl-search-toggle { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; }
+  .gl-list-head .gl-search-mobile { display: flex; grid-row: 2; grid-column: 1/-1; }
+}
+
+@media (max-width:760px) {
+  .app-shell .screen-goals .gl-overview-summary .gl-stats-toggle .gl-ico { width: 25px; height: 25px; }
+  .gl-featured-head:has(.gl-featured-toggle[aria-expanded='false']) .gl-featured-picker { display: none; }
+}
+
+/* Настройка плотности по реальным снимкам 390 и 1440 px. */
+.gl-overview-summary > .gl-summary .gl-ico { border: 0; background: transparent !important; box-shadow: none; }
+.gl-overview-summary > .gl-summary .gl-ico svg { width: 100%; height: 100%; }
+:root[data-theme='dark'] .screen-goals .gl-card { background: linear-gradient(160deg,#142847,#0b172e 75%); border-color: #3a537a; }
+:root[data-theme='dark'] .screen-goals .gl-card.is-main { border-color: #5da5ed; }
+:root[data-theme='dark'] .screen-goals .gl-card .gl-card-actions .gl-plan { background: linear-gradient(125deg,#0d4c73,#133552); color:#e6f4ff; border: 1px solid #2781ad; }
+.screen-goals .gl-card .gl-pause-toggle { flex: 0 0 27%; min-height: 42px; border: 1px solid var(--gl-divider); justify-content: center; }
+@media (max-width:760px) {
+  .app-shell .screen-goals .gl-overview-summary .gl-tile { padding: 3px 4px; }
+  .app-shell .screen-goals .gl-overview-summary .gl-ico { width: 25px; height: 25px; }
+  .app-shell .screen-goals .gl-card { padding: 9px; gap: 5px; }
+  .app-shell .screen-goals .gl-card .gl-card-bottom { gap: 5px; }
+  .gl-card-stages .text-button { min-height: 36px; }
+  .gl-list-head .gl-view-picker { max-width: 112px; }
 }

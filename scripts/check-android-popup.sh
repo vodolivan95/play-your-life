@@ -44,6 +44,26 @@ adb install android/app/build/outputs/apk/preview/app-preview.apk
 adb install -t android/app/build/outputs/apk/androidTest/preview/app-preview-androidTest.apk
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 adb shell appops set "$app" SCHEDULE_EXACT_ALARM allow
+# Открываем именно установленный APK, чтобы обнаружить пустой WebView после сборки.
+adb shell am start -W -n "$app/.MainActivity"
+login_ready=false
+for attempt in {1..12}; do
+  if timeout 8 adb shell uiautomator dump /sdcard/pyl-login.xml >/dev/null &&
+     timeout 5 adb exec-out cat /sdcard/pyl-login.xml > "$RUNNER_TEMP/pyl-login.xml" &&
+     grep -qF 'Войти в приложение' "$RUNNER_TEMP/pyl-login.xml"; then
+    login_ready=true
+    break
+  fi
+  sleep 1
+done
+adb shell rm -f /sdcard/pyl-login.xml
+if [[ "$login_ready" != true ]]; then
+  echo 'В установленном APK не появилась форма входа'
+  exit 1
+fi
+echo 'APK_LOGIN_PASS'
+adb shell input keyevent KEYCODE_HOME
+adb shell am force-stop "$app"
 for mode in yes no; do
   if [[ "$mode" == yes ]]; then permission=allow; else permission=deny; fi
   adb shell appops set "$app" SYSTEM_ALERT_WINDOW "$permission"

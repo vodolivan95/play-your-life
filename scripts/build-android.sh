@@ -10,7 +10,8 @@ esac
 
 # Публичный Worker сайта. OAuth-ключи и пароли не участвуют в сборке клиента.
 export VITE_TICKTICK_BRIDGE_URL="${VITE_TICKTICK_BRIDGE_URL:-https://play-your-life-ticktick.vodolivan195.workers.dev}"
-export VITE_BASE_PATH=/play-your-life/
+# MainActivity открывает корень / и передаёт пути из него напрямую в AssetManager.
+export VITE_BASE_PATH=/
 export VITE_ANDROID_APP=true
 
 npm run build -- --outDir work/android-web
@@ -19,3 +20,5 @@ cp src/assets/focus_rocket.webp work/android-res/drawable-nodpi/focus_rocket.web
 cp public/icon-192.png work/android-res/mipmap-xxxhdpi/app_icon.png
 
 "${PYL_GRADLE:-gradle}" -p android ":app:$android_task"
+variant="${1:-preview}"
+python3 scripts/check-android-assets.py "android/app/build/outputs/apk/$variant/app-$variant.apk"

@@ -157,7 +157,7 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
       setFailure({ key: alarm.key, message: (error as Error).message });
     }
   }
-  return <AlertCard task={task} edit={edit} key={alarm.key} alarm={alarm} count={visible.length}
+  return <AlertCard task={task} edit={edit} key={alarm.key} alarm={alarm} count={visible.length} snoozes={preferences.snoozeMinutes}
     error={failure?.key === alarm.key ? failure.message : undefined} act={action => {
     if (action === 'focus') { setFocusKey(alarm.key); return; }
     const reason = typeof action === 'string' && execute(alarm, action);
@@ -193,7 +193,7 @@ function AlarmDescription({ text }: { text: string }) {
 
 function AlertCard({ alarm, count, act, error, task, edit }: {
   task: Quest; edit: (patch: TaskPatch) => void;
-  alarm: TaskAlarm; count: number; error?: string; act: (action: 'open' | 'plan' | 'focus' | 'finish' | number) => void;
+  alarm: TaskAlarm; count: number; snoozes: number[]; error?: string; act: (action: 'open' | 'plan' | 'focus' | 'finish' | number) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [choose, setChoose] = useState(false);
@@ -242,7 +242,7 @@ function AlertCard({ alarm, count, act, error, task, edit }: {
     </div>
     {choose ? <div className="pyl-alarm-delays">
       <button onClick={() => setChoose(false)}>← Назад</button>
-      {snoozeChoices.map(n => <button key={n} onClick={() => act(n)}>{n} мин</button>)}
+      {(snoozes.length ? snoozes : snoozeChoices).map(n => <button key={n} onClick={() => act(n)}>{n} мин</button>)}
     </div> : <div className="pyl-alarm-actions">
       <button onClick={() => setChoose(true)}><Icon name="clock" size={22} />Отсрочка</button>
       <button onClick={() => act('focus')}><FocusGlass size={27} />Фокус</button>

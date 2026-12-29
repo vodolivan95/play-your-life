@@ -33,7 +33,7 @@ export function reminderPlan(task: Pick<Quest, 'startsAt' | 'dueAt' | 'details'>
 export function taskSchedule(tasks: Quest[], owner?: string, goals: Pick<Goal, 'id' | 'name' | 'stages'>[] = [], settings: NotificationSettings = defaultNotificationSettings): TaskAlarm[] {
   const projects = new Map(goals.map(g => [g.id, g]));
   return tasks.flatMap(q => {
-    if (q.done || q.wontDo || q.planning?.archivedAt || (owner && q.ownerId && q.ownerId !== owner)) return [];
+    if (q.done || q.wontDo || q.planning?.archivedAt || (owner && q.ownerId && q.ownerId !== owner)) return [];\n    if (settings.allowedSpheres.length && !settings.allowedSpheres.includes(q.sphere)) return [];
     const { base, offsets } = reminderPlan(q, settings);
     if (!base || !offsets.length) return [];
     const start = Date.parse(base.length === 10 ? base + 'T09:00:00' : base);

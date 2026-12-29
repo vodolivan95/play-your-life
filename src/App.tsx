@@ -63,6 +63,8 @@ const OurLife = lazy(() => import('./components/OurLife'));
 import GameArt from './components/GameArt';
 import Avatar from './components/Avatar';
 import DataBackup from './components/DataBackup';
+import AccountDataControls from './components/AccountDataControls';
+import MaintenanceNotice from './components/MaintenanceNotice';
 const SharedTasksPanel = lazy(() => import('./components/SharedTasksPanel'));
 import { database } from './firebaseClient';
 import { stateStorageKey, recoveryStorageKey, adoptBackupOwner } from './backup';
@@ -589,6 +591,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       <div
         className={`app-shell pyl-shell app-page-${page} ${modal === 'quest' ? 'quest-dialog-open' : ''}`}
       >
+        <MaintenanceNotice />
         <AppSidebar owner={owner} page={page} state={state} questCount={todayTaskCount} onNavigate={navigate} onMode={switchMode} />
         <div className="main-wrap">
           <header className="topbar"><DashboardHeader ownerId={userId ?? 'local'} state={state} weatherPlace={weatherBelowGreeting ? false : weatherPlace} accountStatus={accountStatus ?? (userId ? undefined : 'На устройстве')} onProfile={() => navigate('profile')} onQuests={() => navigate('tasks')} onSearchResult={openSearchResult} /></header>
@@ -818,6 +821,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             {page === 'profile' && (
               <div className="profile-page">
                 <StoragePanel />
+                <AccountDataControls state={state} ownerId={ownerId} />
                 {accountTools && <section className="panel profile-account" aria-label="Аккаунт и сохранение">{accountTools}</section>}
                 {sharedPanel}
                 <WeatherSettings place={weatherPlace} onChange={setWeatherPlace} />

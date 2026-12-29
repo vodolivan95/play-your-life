@@ -387,6 +387,9 @@
 :root[data-theme="dark"] .app-shell .fin-kpis > .fin-kpi span { color: color-mix(in srgb, var(--k) 70%, #bac7e5); }
 :root[data-theme="dark"] .app-shell .tsum > div small { color: color-mix(in srgb, var(--k) 70%, #bac7e5); }
 :root[data-theme="dark"] .app-shell .tsum > div b { color: #d8e0f0; }
+:root[data-theme="dark"] .profile-data-controls small { color: var(--muted-text, #8fa4d4); }
+:root[data-theme="dark"] .profile-data-controls .danger-button { color: #f19a93; }
+:root[data-theme="dark"] .maintenance-notice { background: #3e3519; color: #fbd66a; border-bottom: 1px solid #6a5b2f; }
 
 /* account.css */
 :root[data-theme="dark"] .account-screen { background: linear-gradient(140deg, #141b30, #1b2d41); color: #cad4eb; }
@@ -398,6 +401,10 @@
 :root[data-theme="dark"] .account-bar { background: #1b2f42; }
 :root[data-theme="dark"] .account-bar strong { color: #e8a99a; }
 :root[data-theme="dark"] .account-card small { color: #9badd9; }
+:root[data-theme="dark"] .account-security-panel { border: 1px solid color-mix(in srgb,var(--account-border,#3d4b5c) 80%,transparent); background: color-mix(in srgb,var(--account-surface,#151d33) 88%,#1b2c42); }
+:root[data-theme="dark"] .account-security-notices p[data-tone=info] { background: #1b2f42; color: #85bae5; }
+:root[data-theme="dark"] .account-security-notices p[data-tone=warning] { background: #3f361a; color: #ffcf66; }
+:root[data-theme="dark"] .account-security-notices p[data-tone=error] { background: #411b1b; color: #e58b8b; }
 
 /* selection.css */
 :root[data-theme="dark"] .app-shell .district-card.is-selected,

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "app": "play-your-life",
+  "generatedAt": "2026-12-29T00:00:00Z",
+  "latest": {
+    "version": "0.99.41",
+    "versionCode": 9941,
+    "minAndroid": 8,
+    "releasedAt": "2026-12-29",
+    "changelog": [
+      "Доменная версия сайта и обновлённая навигация",
+      "Подготовка защищённого каталога APK в OneDrive"
+    ]
+  },
+  "releases": []
+}

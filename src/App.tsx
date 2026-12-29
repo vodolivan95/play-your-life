@@ -823,7 +823,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               <div className="profile-page">
                 <StoragePanel />
                 <AccountDataControls state={state} ownerId={ownerId} />
-                <NotificationSettingsPanel projects={state.goals} />
+                <NotificationSettingsPanel />
                 {accountTools && <section className="panel profile-account" aria-label="Аккаунт и сохранение">{accountTools}</section>}
                 {sharedPanel}
                 <WeatherSettings place={weatherPlace} onChange={setWeatherPlace} />

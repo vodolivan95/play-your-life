@@ -184,10 +184,12 @@ try {
     await firstProject.getByRole('button', { name: 'Разговорная практика', exact: true }).click();
     await page.waitForURL(url => url.hash.endsWith('/stages/' + ids.b));
     await page.evaluate(() => { location.hash = '#goals'; });
+    if (width < 600) await page.getByRole('button', { name: 'Показать поиск проектов' }).click();
     const search = page.getByRole('searchbox', { name: 'Поиск проектов' });
     await search.fill('68 процентов');
     assert.deepEqual(await cards.allTextContents(), ['Сохранённые 68 процентов']);
     await search.fill('');
+    if (width < 600) await page.getByRole('button', { name: 'Показать поиск проектов' }).click();
     await page.getByLabel('Сортировка проектов').selectOption('progress');
     const view = page.getByLabel('Вид проектов');
     await view.selectOption('list');
@@ -204,12 +206,21 @@ try {
     await page.getByRole('button', { name: /Открытые задачи/ }).click();
     await page.getByRole('heading', { name: /Проекты с открытыми задачами/ }).waitFor();
     await projectTab('Активные');
+    const topbar = page.locator('.gl-topbar');
+    const heading = await topbar.getByRole('heading', { name: 'Проекты' }).boundingBox();
+    const create = await topbar.getByRole('button', { name: 'Новый проект' }).boundingBox();
+    assert.ok(heading && create && heading.y < create.y + create.height && create.y < heading.y + heading.height);
+    if (width === 1440 || width === 390) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: `work/goal-redesign/projects-overview-${width}.png`, fullPage: true });
+    }
     if (width < 600) {
       const stats = page.locator('.gl-overview-summary');
-      assert.equal(await stats.locator(':scope > .gl-summary .gl-tile').count(), 3);
-      await stats.locator('summary').click();
-      assert.equal(await stats.locator('details[open] .gl-tile').count(), 3);
-      await stats.locator('summary').click();
+      assert.equal(await stats.locator(':scope > .gl-summary .gl-tile').count(), 4);
+      const statsToggle = stats.getByRole('button', { name: 'Статистика проектов' });
+      await statsToggle.click();
+      assert.equal(await stats.locator('#gl-stats-extra .gl-tile:visible').count(), 3);
+      await statsToggle.click();
       const sphere = page.getByLabel('Сфера проекта', { exact: true });
       assert.equal(await sphere.locator('option').count(), 13);
       await sphere.selectOption({ label: 'Спорт' });

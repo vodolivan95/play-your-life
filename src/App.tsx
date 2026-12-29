@@ -1199,7 +1199,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             notify(task.dueAt ? 'Задача добавлена в календарь' : 'Задача добавлена без даты', { label: 'Открыть задачу', run: () => setSphereTaskId(id) });
           }}
           onAdvanced={(task, clear) => { quickDraft.current = { task, clear }; setQuestTemplate(task); setQuestSphere(quickScope?.sphere ?? selected ?? 'tasks'); setModal('quest'); }} /></Suspense>}
-        <Suspense fallback={null}><TaskAlerts key={ownerId} owner={ownerId} state={state} onChange={setState} onOpen={(id, planning) => { setPlanTaskId(planning ? id : null); setSphereTaskId(id); }} onFinish={finish} notify={notify} /></Suspense>
+        <Suspense fallback={null}><TaskAlerts key={ownerId} owner={ownerId} today={today} state={state} onChange={setState} onOpen={(id, planning) => { setPlanTaskId(planning ? id : null); setSphereTaskId(id); }} onFinish={finish} notify={notify} /></Suspense>
         <TaskReminders key={ownerId} ownerId={ownerId} habits={state.habits ?? []} history={state.habitCompletions ?? []} onOpenHabit={() => navigate('quests')} />
         {userId && isPairAccount(userEmail) && <Suspense fallback={null}><OurBackground userId={userId} userEmail={userEmail!} userName={state.profile.name} onAddTask={addTaskFromOur} onNotify={notify} /></Suspense>}
         {owner && <PsychologyReminder onOpen={() => navigate('psychology')} />}

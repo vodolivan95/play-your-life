@@ -5,16 +5,17 @@ import { updateTaskSettings, type TaskPatch } from '../taskSettings';
 import type { GameState, Quest } from '../game';
 import ReminderFocus from './ReminderFocus';
 import FocusGlass from './FocusGlass';
-import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, syncAndroidAlarms } from '../androidBridge';
+import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, syncAndroidAlarms, syncAndroidTaskShade } from '../androidBridge';
 import { reminderTime, snoozeChoices, taskSchedule, webAlarmQueue } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
 import { showSystemNotification } from '../systemNotify';
+import { taskShade } from '../taskShade';
 import { taskRoute } from '../taskRoutes';
 import Icon from './Icon';
 import './TaskAlerts.css';
 
 type Props = {
-  owner: string; state: GameState; onChange: Dispatch<SetStateAction<GameState>>;
+  owner: string; today: string; state: GameState; onChange: Dispatch<SetStateAction<GameState>>;
   onOpen: (id: string, schedule: boolean) => void; onFinish: (task: Quest) => string | undefined; notify: (message: string) => void;
 };
 
@@ -75,7 +76,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   return { active, dismiss };
 }
 
-export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, notify }: Props) {
+export default function TaskAlerts({ owner, today, state, onChange, onFinish, onOpen, notify }: Props) {
   const [zone, setZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   useEffect(() => {
     const refresh = () => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -91,6 +92,9 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
   useEffect(() => {
     if (inAndroidApp) syncAndroidAlarms(owner, schedule);
   }, [owner, schedule]);
+  useEffect(() => {
+    if (inAndroidApp) syncAndroidTaskShade(owner, taskShade(state.quests, owner, today));
+  }, [owner, state.quests, today, zone]);
   const native = useSyncExternalStore(listenAndroidAlarms, androidAlarms);
   const web = useWebAlerts(owner, schedule);
   const handled = useRef(new Set<string>());

@@ -327,6 +327,7 @@ public final class MainActivity extends Activity {
                 }
                 case "alarm-retry" -> new TaskScheduler(this).retry(message.getString("token"));
                 case "alarm-sync" -> new TaskScheduler(this).sync(message.getString("owner"), message.getJSONArray("items"));
+                case "task-shade" -> new TaskScheduler(this).syncShade(message);
                 case "alarm-resolve" -> new TaskScheduler(this).resolve(message.getString("token"), message.getInt("minutes"));
                 case "alarm-settings" -> alarmSettings(message.getString("page"));
                 case "export" -> createDocument(message);

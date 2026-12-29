@@ -1,0 +1,90 @@
+.tcal.cal-mode-day {gap:6px;--cols:1}
+.cal-mode-day .cal-top .dy-today {border:1px solid var(--t-gold);border-radius:20px;min-height:32px;padding:0 10px;color:var(--t-gold);font-size:13px;font-weight:700}
+.cal-mode-day .cal-top .cal-title {font-size:clamp(16px,4.6vw,23px)}
+.cal-mode-day .cal-title::after {content:'⌄';margin-left:4px;color:var(--t-soft)}
+.cal-mode-day .cal-dates small {padding:0;font-size:12px}
+.cal-mode-day .cal-dates button span {width:30px;height:30px}
+.cal-mode-day .cal-summary:not([open]),.cal-mode-day+.pyl-calendar-summary:not([open]) {display:none}
+.cal-mode-day .cal-popover {width:min(305px,88vw)}
+.cal-mode-day .cal-popover svg,.cal-mode-day .cal-popover b {color:var(--t-gold);flex-shrink:0}
+.cal-mode-day .cal-top .cal-popover button {font-size:15px;line-height:1.35;gap:10px}
+.cal-mode-day .cal-popover small,.dy-choice small {display:block;color:var(--t-soft);font-weight:500;font-size:12px}
+.cal-mode-day .tcal-panel {border-radius:16px;overflow:hidden}
+.dy-root {position:relative;display:flex;flex-direction:column;min-width:0;height:clamp(340px,69dvh,950px)}
+.cal-standalone .dy-root {height:max(260px,calc(100dvh - var(--pyl-tabbar-clearance,90px) - 145px - env(safe-area-inset-top)))}
+.dy-pinned,.dy-root .tcal-allday {flex:none;max-height:min(110px,14dvh);overflow:auto}
+.dy-root .tcal-allday>div {min-height:28px}
+.dy-pinned {display:grid;gap:3px}
+.tcal .dy-pinned button,.tcal .dy-warning,.tcal .dy-summary {background:var(--t-card);border:0;color:var(--t-gold);font-size:13px;padding:5px 9px;min-height:28px}
+.tcal .dy-pinned button {background:color-mix(in srgb,var(--c) 22%,transparent);border-left:4px solid var(--c);color:var(--t-text);text-align:left}
+.tcal .dy-warning {background:#fbb7441a}
+.dy-root .cal-add {position:absolute;bottom:10px;right:10px;z-index:8;width:43px;height:43px}
+.tcal .dy-scroll {flex:1;min-height:0;max-height:none;touch-action:none;user-select:none;overscroll-behavior:contain;scrollbar-width:thin;grid-template-columns:48px minmax(0,1fr)}
+.dy-scroll .tcal-col {background-image:none;isolation:isolate}
+.dy-scroll .tcal-hour-labels span {right:5px;color:var(--t-soft);font-size:11px}
+.dy-line,.dy-tint {position:absolute;left:0;right:0;pointer-events:none}
+.dy-line {border-top:1px solid var(--t-line);background-image:linear-gradient(to bottom,var(--t-track) .5px,transparent .5px)}
+.tcal .dy-scroll .tcal-free-slot {background:none;border:0;touch-action:none}
+.dy-events {position:absolute;right:0;top:0;z-index:2}
+.tcal .dy-events .dy-block {cursor:grab;color:var(--t-text);padding:3px 8px;line-height:1.2;gap:1px;border-radius:6px;touch-action:none;min-height:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 42%,transparent)}
+.tcal .dy-block b {font-size:13px;overflow:hidden;white-space:nowrap;max-width:100%;text-overflow:ellipsis}
+.tcal .dy-block .cal-clock,.tcal .dy-block .cal-clock span {color:var(--t-soft);font-size:11px}
+.tcal .dy-events .dy-conflict {border-right:3px solid #ff9854}
+.tcal .dy-events .dy-cascade {background:color-mix(in srgb,var(--c) 26%,#fff)}
+:root[data-theme=dark] .tcal .dy-events .dy-cascade {background:color-mix(in srgb,var(--c) 34%,#132349)}
+.tcal .dy-grip {position:absolute;width:26px;height:13px;cursor:ns-resize;touch-action:none}
+.dy-grip::after {content:'';position:absolute;inset:5px 6px;border-radius:6px;background:var(--c)}
+.dy-grip[data-edge=start] {top:0;right:29px}
+.dy-grip[data-edge=end] {bottom:0;right:1px}
+.tcal .dy-events .dy-block.ct-short {padding:1px 52px 1px 5px}
+@container(max-width:160px){.dy-block.ct-short .cal-clock {display:none}}
+@container(max-width:112px){.dy-block.ct-short .dy-grip[data-edge=start] {right:1px}}
+.tcal .dy-group,.tcal .dy-caption,.tcal .dy-rail {position:absolute;z-index:1;min-height:0;min-width:0;border:none;text-align:left;background:none;padding:0;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tcal .dy-group {width:99%;color:var(--t-text);background:var(--t-today);border:1px solid var(--t-accent);padding:0 12px;border-radius:10px;font-size:13px}
+.tcal .dy-rail {border-radius:9px;background:linear-gradient(var(--c),var(--c)) center/3px 100% no-repeat}
+.dy-rail:before,.dy-rail:after {content:'';position:absolute;left:50%;transform:translateX(-50%);width:9px;height:9px;border-radius:50%;background:var(--c)}
+.dy-rail:before {top:0}.dy-rail:after {bottom:0}
+.tcal .dy-caption {right:4px;font-size:12px;color:var(--t-soft);height:22px;font-weight:700}
+.dy-scroll .cal-now time {position:absolute;right:100%;top:-9px;color:white;background:#c73147;font:700 11px/17px sans-serif;border-radius:6px;padding:0 4px}
+.dy-ghost {position:absolute;left:0;right:0;pointer-events:none;color:#181d33;background:#ffdd8aee;border-radius:8px;z-index:6;padding:5px;font-weight:700}
+.tcal .dy-sheet {margin:auto;padding:0;border:1px solid var(--t-line);border-radius:24px;width:min(460px,95vw);background:#f6f9ff;color:var(--t-text);box-shadow:0 15px 50px #06102650;max-height:92dvh}
+:root[data-theme=dark] .tcal .dy-sheet {background:linear-gradient(145deg,#223653,#08132b);color:white}
+.dy-sheet::backdrop {background:#030b2077;backdrop-filter:blur(3px)}
+.dy-sheet>div {padding:16px;display:flex;flex-direction:column;gap:12px;max-height:90dvh;box-sizing:border-box}
+.dy-content {min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow-wrap:anywhere;scrollbar-width:thin}
+.dy-sheet header,.dy-sheet label,.dy-presets,.dy-view {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.dy-sheet header {font-size:20px;line-height:1.25}
+.dy-sheet label {font-size:14px;min-height:42px}
+.dy-sheet summary {padding:10px 0;color:var(--t-gold);cursor:pointer}
+.dy-sheet select,.dy-sheet input,.tcal .dy-sheet button {border:1px solid var(--t-line);border-radius:12px;background:var(--t-card);font-size:14px;color:inherit;min-width:0;padding:9px;min-height:40px}
+.dy-sheet select,.dy-sheet input[type=range] {max-width:52%}
+.dy-sheet option {color:#121e34;background:white}
+.dy-sheet input[type=checkbox] {width:21px}
+.dy-sheet input,.dy-sheet progress {accent-color:#eaaa21}
+.dy-sheet progress {width:100%}
+.tcal .dy-sheet button:disabled {opacity:.5}
+.dy-view button:first-child,.dy-presets button {flex:1}
+.tcal .dy-sheet header button {font-size:22px;border:none;min-width:40px;padding:0}
+.tcal .dy-sheet .dy-ok {color:#0a1a31;background:linear-gradient(#ffdf87,#ffba32);font-size:16px;font-weight:800;min-height:46px}
+.tcal .dy-sheet button[aria-pressed=true] {border-color:var(--t-gold);background:#f9ba3517}
+.tcal .dy-choice {display:flex;gap:12px;align-items:center;text-align:left;font-weight:700;line-height:1.45}
+.dy-thumb {position:relative;width:28%;height:50px;flex-shrink:0;background:repeating-linear-gradient(transparent 0 11px,var(--t-line) 11px 12px);border:1px solid var(--t-line);border-radius:7px;overflow:hidden}
+.dy-thumb i,.dy-thumb:before,.dy-thumb:after {content:'';position:absolute;display:block;border-radius:4px;inset:5px 6px;background:#a28bfb}
+.dy-thumb:before,.dy-thumb:after {z-index:1;inset:13px 10% auto;height:9px;background:#19acff}
+.dy-thumb:after {top:30px;background:#19d7af}
+.dy-thumb.column i {right:55%}.dy-thumb.column:before,.dy-thumb.column:after {left:52%}
+.dy-thumb.background i {opacity:.26}.dy-thumb.rail i {width:3px;left:3px}
+.dy-thumb.pin i,.dy-thumb.auto i {height:7px;top:2px}.dy-thumb.auto:before {right:48%}.dy-thumb.auto:after {left:55%;top:19px}
+.dy-radio {margin-left:auto;border-radius:50%;border:2px solid var(--t-muted);width:18px;height:18px;flex-shrink:0}
+[aria-pressed=true]>.dy-radio {border-color:var(--t-gold);background:radial-gradient(var(--t-gold) 45%,transparent 50%)}
+@media(max-width:600px){
+  .tcal .dy-sheet {margin:auto auto 0;width:100%;max-width:100%;border-radius:24px 24px 0 0}
+  .dy-sheet>div {padding:14px 12px calc(14px + env(safe-area-inset-bottom))}
+  .dy-sheet>div:before {content:'';width:38px;height:4px;background:var(--t-muted);border-radius:3px;align-self:center;flex:none}
+  .tcal .dy-presets button {font-size:12px;padding:5px}
+}
+@media(max-width:600px){
+  .tcal .dy-events .dy-block.ct-short {padding-right:22px}
+  .dy-block.ct-short .dy-grip[data-edge=start] {right:1px}
+  .dy-block.ct-short .dy-grip {height:50%;width:21px}
+}

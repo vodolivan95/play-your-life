@@ -64,3 +64,10 @@ dialog.pyl-alarm {
   .pyl-alarm-actions button { flex-direction:column; gap:2px; }
   .pyl-alarm-tags label { padding:4px 8px; font-size:13px; gap:5px; }
 }
+
+.notification-settings-panel { margin-top: 16px; }
+.notification-settings-panel label { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.notification-settings-panel label select, .notification-settings-panel label input[type='number'], .notification-settings-panel label input[type='time'] { margin-left: auto; min-height: 36px; }
+.notification-choice-grid, .notification-time-grid, .notification-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.notification-choice-grid label { padding: 8px 10px; border: 1px solid var(--line, #dbe5f4); border-radius: 10px; }
+.notification-actions button { min-height: 38px; padding: 8px 12px; border: 1px solid var(--blue, #2489ff); border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }

@@ -9,6 +9,7 @@ import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, 
 import { reminderTime, snoozeChoices, taskSchedule, webAlarmQueue } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
 import { showSystemNotification } from '../systemNotify';
+import { inQuietHours, readNotificationSettings } from '../notificationSettings';
 import { taskRoute } from '../taskRoutes';
 import Icon from './Icon';
 import './TaskAlerts.css';
@@ -50,10 +51,12 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
         try { localStorage.setItem(storage, saved); } catch { /* session only */ }
       }
       if (!next.active.length) return;
+      const preferences = readNotificationSettings();
+      if (inQuietHours(new Date(), preferences)) return;
       setActive(items => [...new Set([...items, ...next.active.map(r => r.key)])]);
       if (document.visibilityState === 'visible') navigator.vibrate?.([220, 100, 300]);
       for (const r of next.active) {
-        void showSystemNotification(r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, r.description].filter(Boolean).join(' · '), '#' + taskRoute(r.taskId), owner + r.key);
+        void showSystemNotification(r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, preferences.lockScreen === 'full' ? r.description : undefined].filter(Boolean).join(' · '), '#' + taskRoute(r.taskId), owner + r.key);
       }
     }
     const timer = window.setInterval(check, 5000);
@@ -83,9 +86,9 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
     window.addEventListener('pyl-app-resume', refresh);
     return () => { window.removeEventListener('focus', refresh); window.removeEventListener('pyl-app-resume', refresh); };
   }, []);
-  // Reparse floating calendar times after a timezone change.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const schedule = useMemo(() => taskSchedule(state.quests, owner, state.goals), [owner, state.quests, state.goals, zone]);
+  const [preferences, setPreferences] = useState(() => readNotificationSettings());
+  useEffect(() => { const refresh = () => setPreferences(readNotificationSettings()); window.addEventListener('pyl-notification-settings', refresh); return () => window.removeEventListener('pyl-notification-settings', refresh); }, []);
+  const schedule = useMemo(() => { void zone; return taskSchedule(state.quests, owner, state.goals, preferences); }, [owner, state.quests, state.goals, preferences, zone]);
   const [focusKey, setFocusKey] = useState<string>();
   const [failure, setFailure] = useState<{ key: string; message: string }>();
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { spheres } from './game.ts';
 import type { Goal, Quest } from './game.ts';
+import { defaultNotificationSettings, type NotificationSettings } from './notificationSettings.ts';
 
 export type TaskAlarm = {
   sphere: string; sphereIcon?: string; project?: string; stage?: string; description?: string;
@@ -22,18 +23,18 @@ function localDateTime(value: string) {
 
 // No saved preference means one alert at the first explicit clock time.
 // An empty array records a deliberate opt-out and survives rescheduling.
-export function reminderPlan(task: Pick<Quest, 'startsAt' | 'dueAt' | 'details'>) {
+export function reminderPlan(task: Pick<Quest, 'startsAt' | 'dueAt' | 'details'>, settings: NotificationSettings = defaultNotificationSettings) {
   const { startsAt, dueAt } = task;
   const timed = startsAt?.includes('T') ? startsAt : dueAt?.includes('T') ? dueAt : undefined;
-  const offsets = task.details?.reminders ?? (timed ? [0] : []);
+  const offsets = task.details?.reminders ?? (timed ? settings.defaultReminders : []);
   return { base: timed ?? (startsAt || dueAt), offsets };
 }
 
-export function taskSchedule(tasks: Quest[], owner?: string, goals: Pick<Goal, 'id' | 'name' | 'stages'>[] = []): TaskAlarm[] {
+export function taskSchedule(tasks: Quest[], owner?: string, goals: Pick<Goal, 'id' | 'name' | 'stages'>[] = [], settings: NotificationSettings = defaultNotificationSettings): TaskAlarm[] {
   const projects = new Map(goals.map(g => [g.id, g]));
   return tasks.flatMap(q => {
     if (q.done || q.wontDo || q.planning?.archivedAt || (owner && q.ownerId && q.ownerId !== owner)) return [];
-    const { base, offsets } = reminderPlan(q);
+    const { base, offsets } = reminderPlan(q, settings);
     if (!base || !offsets.length) return [];
     const start = Date.parse(base.length === 10 ? base + 'T09:00:00' : base);
     if (!Number.isFinite(start)) return [];

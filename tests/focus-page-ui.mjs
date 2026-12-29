@@ -56,6 +56,7 @@ try {
     }
     const ring = focus.locator('.gf-progress-ring');
     const dialPercent = async () => Number((await ring.getAttribute('stroke-dasharray')).split(' ')[0]);
+    const waitForPercent = (value, tolerance = 0) => page.waitForFunction(({ value, tolerance }) => Math.abs(Number(document.querySelector('.gf-progress-ring').getAttribute('stroke-dasharray').split(' ')[0]) - value) <= tolerance, { value, tolerance });
     assert.equal(await dialPercent(), 0, 'Кольцо пустое до старта');
     assert.equal(await ring.getAttribute('stroke-opacity'), '0');
     assert.equal(await focus.locator('.gf-dial').evaluate(el=>getComputedStyle(el).boxShadow), 'none');
@@ -122,6 +123,7 @@ try {
     assert.equal(await focus.locator('.gf-task select:disabled').count(),4);
     if (width===390) {
       await page.clock.fastForward(5 * 60 * 1000);
+      await waitForPercent(100 * 5 / 35, 0.19);
       assert.ok(Math.abs(await dialPercent() - 100 * 5 / 35) < 0.2, '5 из 35 минут');
     }
     await focus.getByRole('button',{name:'Пауза',exact:true}).click();
@@ -132,12 +134,15 @@ try {
       assert.equal(await dialPercent(), pausedPercent, 'Пауза фиксирует заполнение');
       await focus.getByRole('button',{name:'Продолжить',exact:true}).click();
       await page.clock.fastForward(5 * 60 * 1000);
+      await waitForPercent(100 * 10 / 35, 0.19);
       assert.ok(Math.abs(await dialPercent() - 100 * 10 / 35) < 0.2, 'Продолжение учитывает рабочее время');
       await page.clock.fastForward(26 * 60 * 1000);
+      await waitForPercent(100);
       assert.equal(await dialPercent(), 100, 'Полный оборот после окончания выбранного интервала');
     }
     page.once('dialog',d=>d.accept());
     await focus.getByRole('button',{name:'Отменить без учёта'}).click();
+    await waitForPercent(0);
     assert.equal(await dialPercent(), 0, 'Сброс очищает кольцо');
     await focus.getByRole('button',{name:'Секундомер',exact:true}).click();
     assert.equal(await focus.getByRole('timer').textContent(),'00:00');

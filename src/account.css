@@ -154,3 +154,7 @@ button:disabled {
 
 .account-sync-diagnostics { flex: 1 1 100%; }
 .account-sync-diagnostics pre { white-space: pre-wrap; font: inherit; user-select: text; }
+.account-security-panel{margin-top:10px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--account-border,#d7e1ed) 80%,transparent);border-radius:14px;background:color-mix(in srgb,var(--account-surface,#fff) 88%,#eaf3ff)}
+.account-security-panel summary{cursor:pointer;font-weight:700}
+.account-security-notices{display:grid;gap:6px;margin-top:8px}.account-security-notices p{margin:0;padding:7px 9px;border-radius:9px;font-size:.86rem}.account-security-notices p[data-tone=info]{background:#e8f4ff;color:#17466d}.account-security-notices p[data-tone=warning]{background:#fff5d8;color:#704d00}.account-security-notices p[data-tone=error]{background:#ffe5e5;color:#771b1b}
+.account-security-panel h3{margin:12px 0 5px;font-size:.95rem}.account-device-list{list-style:none;padding:0;margin:0;display:grid;gap:5px}.account-device-list li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.88rem}.account-device-list li span{font-weight:600}.account-device-list li small{opacity:.7}.account-device-list li button{margin-left:auto;font-size:.75rem}

@@ -2957,3 +2957,10 @@ body {
 :root:not([data-theme='dark']) .reward-shop .shop-tabs button.selected {
   background: #eaf2ff; color: #1f5fd6; box-shadow: inset 0 0 0 1px #cfe0ff;
 }
+
+/* Export and deletion controls */
+.profile-data-controls small { display:block; max-width:68ch; color:var(--muted-text, #60748e); margin-top:10px; line-height:1.45; }
+.profile-data-controls .danger-button { color:#b42318; }
+.maintenance-notice { position:sticky; top:0; z-index:20; display:flex; gap:12px; align-items:center; justify-content:center; padding:9px 16px; background:#fff3cd; color:#664d03; border-bottom:1px solid #ffecb5; }
+.maintenance-notice span { opacity:.9; }
+@media (max-width:560px){.maintenance-notice{font-size:.82rem;flex-wrap:wrap;gap:4px}}

@@ -17,6 +17,7 @@ import BrandLogo from './components/BrandLogo';
 import GuestTransfer from './components/GuestTransfer';
 import AccountConflictFields from './components/AccountConflictFields';
 import SyncDiagnostics from './components/SyncDiagnostics';
+import SyncSecurityPanel from './components/SyncSecurityPanel';
 import { auth, database } from './firebaseClient';
 import { firebaseSave } from './firebaseSave';
 import { AccountSave } from './accountPersistence';
@@ -409,6 +410,7 @@ function CloudGame({ user, deviceGame, onDismissTransfer }: { user: User; device
         lastSuccessfulAt={unit.snapshot.syncedAt}
         localSaved={unit.snapshot.localSaved}
       />}
+      {unit && <SyncSecurityPanel ownerId={user.uid} kind={import.meta.env.VITE_ANDROID_APP === 'true' ? 'android' : 'web'} status={unit.snapshot.status} online={navigator.onLine} queued={unit.snapshot.status === 'conflict' ? 0 : pendingRecords.length} />}
       {unit && !unit.snapshot.localSaved && (
         <strong role="alert">
           Браузер не сохраняет изменения. Дождитесь облачного сохранения или

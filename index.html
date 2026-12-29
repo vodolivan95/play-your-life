@@ -13,13 +13,15 @@
     <meta name="apple-mobile-web-app-title" content="PLAY YOUR LIFE 2.0" />
     <meta name="format-detection" content="telephone=no" />
     <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests" />
-    <link rel="canonical" href="%BASE_URL%" />
+    <!-- Keep the canonical URL a concrete file URL. A bare Vite base path is a
+         directory and Vite 7 attempts to read it as an asset during build. -->
+    <link rel="canonical" href="https://playyourlife.ru/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="PLAY YOUR LIFE" />
     <meta property="og:locale" content="ru_RU" />
     <meta property="og:title" content="PLAY YOUR LIFE 2.0" />
     <meta property="og:description" content="Игровая система развития жизни, проектов, привычек и достижений." />
-    <meta property="og:url" content="%BASE_URL%" />
+    <meta property="og:url" content="https://playyourlife.ru/" />
     <meta property="og:image" content="%BASE_URL%brand/emblem-2cbb824a5f8b/icon-512.png" />
     <meta property="og:image:alt" content="PLAY YOUR LIFE" />
     <meta name="twitter:card" content="summary" />

@@ -447,7 +447,7 @@ public final class MainActivity extends Activity {
 
     private static boolean isApp(Uri url) {
         String path = url.getPath();
-        return isHttps(url) && "vodolivan95.github.io".equals(url.getHost()) && path != null && path.startsWith(BASE);
+        return isHttps(url) && "playyourlife.ru".equals(url.getHost()) && path != null && path.startsWith(BASE);
     }
 
     private static boolean isTickTick(Uri url) {

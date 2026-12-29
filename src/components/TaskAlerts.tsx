@@ -29,6 +29,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   const [active, setActive] = useState<string[]>([]);
   const memory = useRef(new Map<string, number>());
   const vibratedAt = useRef(new Map<string, number>());
+  const notifiedAt = useRef(new Map<string, number>());
   useEffect(() => {
     if (inAndroidApp) return;
     memory.current = readMemory(storage);
@@ -62,6 +63,9 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
         navigator.vibrate?.([220, 100, 300]);
       }
       for (const r of next.active) {
+        const sentAt = notifiedAt.current.get(r.key) ?? Number.NEGATIVE_INFINITY;
+        if (now - sentAt < 60000) continue;
+        notifiedAt.current.set(r.key, now);
         const systemText = notificationText(preferences.lockScreen, r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, r.description].filter(Boolean).join(' · '));
         void showSystemNotification(systemText.title, systemText.body, '#' + taskRoute(r.taskId), owner + r.key);
       }

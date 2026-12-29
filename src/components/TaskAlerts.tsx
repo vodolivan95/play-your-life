@@ -9,7 +9,7 @@ import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, 
 import { reminderTime, snoozeChoices, taskSchedule, webAlarmQueue } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
 import { showSystemNotification } from '../systemNotify';
-import { inQuietHours, readNotificationSettings } from '../notificationSettings';
+import { inQuietHours, notificationText, readNotificationSettings } from '../notificationSettings';
 import { taskRoute } from '../taskRoutes';
 import Icon from './Icon';
 import './TaskAlerts.css';
@@ -62,7 +62,8 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
         navigator.vibrate?.([220, 100, 300]);
       }
       for (const r of next.active) {
-        void showSystemNotification(r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, preferences.lockScreen === 'full' ? r.description : undefined].filter(Boolean).join(' · '), '#' + taskRoute(r.taskId), owner + r.key);
+        const systemText = notificationText(preferences.lockScreen, r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, r.description].filter(Boolean).join(' · '));
+        void showSystemNotification(systemText.title, systemText.body, '#' + taskRoute(r.taskId), owner + r.key);
       }
     }
     const timer = window.setInterval(check, 5000);

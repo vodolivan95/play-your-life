@@ -66,15 +66,15 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
         const sentAt = notifiedAt.current.get(r.key) ?? Number.NEGATIVE_INFINITY;
         if (now - sentAt < 60000) continue;
         notifiedAt.current.set(r.key, now);
+        const tag = owner + r.key;
         try {
           const persisted = new Map<string, number>(JSON.parse(localStorage.getItem(storage) || '[]'));
-          if (!persisted.has(r.key)) {
-            persisted.set(r.key, 0);
-            localStorage.setItem(storage, JSON.stringify([...persisted]));
-          }
+          persisted.set(r.key, 0);
+          if (tag.length >= 5) persisted.set(tag.slice(5), 0);
+          localStorage.setItem(storage, JSON.stringify([...persisted]));
         } catch { /* local storage is optional */ }
         const systemText = notificationText(preferences.lockScreen, r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, r.description].filter(Boolean).join(' · '));
-        void showSystemNotification(systemText.title, systemText.body, '#' + taskRoute(r.taskId), owner + r.key);
+        void showSystemNotification(systemText.title, systemText.body, '#' + taskRoute(r.taskId), tag);
       }
     }
     const timer = window.setInterval(check, 5000);

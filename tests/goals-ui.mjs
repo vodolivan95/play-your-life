@@ -164,7 +164,7 @@ try {
       .click();
     await page.evaluate(() => { location.hash = '#goals'; });
     const projectTab = async name => {
-      if (width < 600) await page.getByLabel('Статус проекта', { exact: true }).selectOption({ label: name });
+      if (width < 600) await page.getByRole('combobox', { name: 'Статус проекта', exact: true }).selectOption({ label: name });
       else await page.locator('.goal-tabs').getByRole('button', { name, exact: true }).click();
     };
     const cards = page.locator('.gl-card .goal-title-link');
@@ -174,6 +174,16 @@ try {
     assert.deepEqual((await cards.allTextContents()).sort(), ['Завершённый главный проект', 'Завершённый проект']);
     await projectTab('Активные');
     assert.equal(await cards.filter({ hasText: 'Завершённый' }).count(), 0);
+    await page.getByRole('button', { name: 'Быстрая задача', exact: true }).click();
+    const quickTask = page.getByRole('dialog', { name: 'Быстрая задача' });
+    await quickTask.getByRole('button', { name: 'Закрыть' }).click();
+    await page.getByRole('button', { name: 'Новый проект', exact: true }).click();
+    const createProject = page.getByRole('dialog', { name: 'Создание проекта' });
+    await createProject.getByRole('button', { name: 'Закрыть' }).click();
+    const firstProject = page.locator('.gl-card').filter({ hasText: 'Достичь уровня B2' });
+    await firstProject.getByRole('button', { name: 'Разговорная практика', exact: true }).click();
+    await page.waitForURL(url => url.hash.endsWith('/stages/' + ids.b));
+    await page.evaluate(() => { location.hash = '#goals'; });
     const search = page.getByRole('searchbox', { name: 'Поиск проектов' });
     await search.fill('68 процентов');
     assert.deepEqual(await cards.allTextContents(), ['Сохранённые 68 процентов']);
@@ -208,7 +218,7 @@ try {
       for (const testWidth of [320, 412, width]) {
         await page.setViewportSize({ width: testWidth, height: 844 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), 'Мобильные фильтры не должны расширять страницу');
-        assert.ok(await page.getByLabel('Статус проекта', { exact: true }).isVisible());
+        assert.ok(await page.getByRole('combobox', { name: 'Статус проекта', exact: true }).isVisible());
       }
       const englishCard = page.locator('.gl-card').filter({ hasText: 'Достичь уровня B2' });
       const open = englishCard.getByRole('button', { name: 'Открыть проект', exact: true });

@@ -51,9 +51,16 @@ try {
       assert.ok(await focus.evaluate(el=>el.classList.contains('gf-android')), 'Android timer design');
       assert.equal(await focus.getByRole('timer').textContent(),'25:00');
       assert.ok(await focus.locator('.gf-clock img').evaluate(img=>img.getAttribute('src').includes('/brand/emblem-')), 'Original emblem');
-      assert.equal(await focus.locator('.gf-rim-marker').count(),1);
+      assert.equal(await focus.locator('.gf-rim-marker').count(),0);
       assert.ok(await focus.locator('.gf-dial').evaluate(el=>el.getBoundingClientRect().width <= el.closest('.gf-timer').getBoundingClientRect().width + 1));
     }
+    const ring = focus.locator('.gf-progress-ring');
+    const dialPercent = async () => Number((await ring.getAttribute('stroke-dasharray')).split(' ')[0]);
+    assert.equal(await dialPercent(), 0, 'Кольцо пустое до старта');
+    assert.equal(await ring.getAttribute('stroke-opacity'), '0');
+    assert.equal(await focus.locator('.gf-dial').evaluate(el=>getComputedStyle(el).boxShadow), 'none');
+    assert.equal(await focus.locator('.gf-dial svg').evaluate(el=>getComputedStyle(el).filter), 'none');
+    assert.equal(await ring.evaluate(el=>getComputedStyle(el).strokeWidth), '16px');
     await focus.locator('.gf-links button').nth(2).waitFor();
     await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.querySelectorAll('.glass-focus img')].map(img=>img.decode().catch(()=>{}))); });
     assert.ok(await focus.evaluate(el=>el.scrollWidth <= el.clientWidth+1));
@@ -113,10 +120,25 @@ try {
     assert.equal(await focus.getByRole('timer').textContent(),'35:00');
     await focus.getByRole('button',{name:'Начать фокус'}).click();
     assert.equal(await focus.locator('.gf-task select:disabled').count(),4);
+    if (width===390) {
+      await page.clock.fastForward(5 * 60 * 1000);
+      assert.ok(Math.abs(await dialPercent() - 100 * 5 / 35) < 0.2, '5 из 35 минут');
+    }
     await focus.getByRole('button',{name:'Пауза',exact:true}).click();
     await focus.getByRole('button',{name:'Продолжить',exact:true}).waitFor();
+    if (width===390) {
+      const pausedPercent = await dialPercent();
+      await page.clock.fastForward(60000);
+      assert.equal(await dialPercent(), pausedPercent, 'Пауза фиксирует заполнение');
+      await focus.getByRole('button',{name:'Продолжить',exact:true}).click();
+      await page.clock.fastForward(5 * 60 * 1000);
+      assert.ok(Math.abs(await dialPercent() - 100 * 10 / 35) < 0.2, 'Продолжение учитывает рабочее время');
+      await page.clock.fastForward(26 * 60 * 1000);
+      assert.equal(await dialPercent(), 100, 'Полный оборот после окончания выбранного интервала');
+    }
     page.once('dialog',d=>d.accept());
     await focus.getByRole('button',{name:'Отменить без учёта'}).click();
+    assert.equal(await dialPercent(), 0, 'Сброс очищает кольцо');
     await focus.getByRole('button',{name:'Секундомер',exact:true}).click();
     assert.equal(await focus.getByRole('timer').textContent(),'00:00');
     await focus.getByRole('button',{name:'Помодоро',exact:true}).click();

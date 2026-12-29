@@ -426,3 +426,33 @@
 :root[data-theme='light'] .glass-focus .gf-dial circle:nth-of-type(2) { stroke: #9ab5e0; }
 :root[data-theme='light'] .glass-focus .gf-dial:after { background: #fff; box-shadow: 0 0 7px #5b8fe8; }
 :root[data-theme='light'] .glass-focus .gf-task-heading label { color: #132e52; }
+
+
+/* Фокус 0.99.47: согласованный вариант № 3 — один градиентный обод без свечения. */
+.glass-focus .gf-dial,
+.glass-focus.gf-android .gf-dial {
+  --gf-ring-track: #294b76;
+  --gf-ring-start: #6f9ff0;
+  --gf-ring-end: #3159a3;
+  background: #0b2348;
+  box-shadow: none;
+}
+:root[data-theme='light'] .glass-focus .gf-dial,
+:root[data-theme='light'] .glass-focus.gf-android .gf-dial {
+  --gf-ring-track: #cddff1;
+  --gf-ring-start: #388bd8;
+  --gf-ring-end: #1749aa;
+  background: #fff;
+  box-shadow: none;
+}
+.glass-focus .gf-dial svg,
+:root[data-theme='light'] .glass-focus .gf-dial svg { filter: none; }
+.glass-focus .gf-dial::after { display: none; }
+.glass-focus .gf-dial circle.gf-dial-track { stroke: var(--gf-ring-track); stroke-width: 16; }
+:root[data-theme='light'] .glass-focus .gf-dial circle.gf-dial-track { stroke: var(--gf-ring-track); stroke-width: 16; }
+.glass-focus .gf-dial .gf-progress-ring { stroke-width: 16; }
+.glass-focus .gf-dial .gf-rim-start,
+:root[data-theme='light'] .glass-focus .gf-dial .gf-rim-start { stop-color: var(--gf-ring-start); }
+.glass-focus .gf-dial .gf-rim-end,
+:root[data-theme='light'] .glass-focus .gf-dial .gf-rim-end { stop-color: var(--gf-ring-end); }
+.glass-focus .gf-clock img { width: 35%; height: auto; }

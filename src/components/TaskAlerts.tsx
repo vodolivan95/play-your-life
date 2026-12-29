@@ -31,6 +31,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   const vibratedAt = useRef(new Map<string, number>());
   const notifiedAt = useRef(new Map<string, number>());
   const openedKeys = useRef(new Set<string>());
+  const tagAliases = useRef(new Set<string>());
   useEffect(() => {
     if (inAndroidApp) return;
     memory.current = readMemory(storage);
@@ -68,7 +69,8 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
       const next = webAlarmQueue(schedule, memory.current, now);
       const old = JSON.stringify([...memory.current]);
       memory.current = next.memory;
-      const saved = JSON.stringify([...next.memory]);
+      for (const alias of tagAliases.current) memory.current.set(alias, 0);
+      const saved = JSON.stringify([...memory.current]);
       if (saved !== old) {
         try { localStorage.setItem(storage, saved); } catch { /* session only */ }
       }
@@ -86,6 +88,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
         if (now - sentAt < 60000) continue;
         notifiedAt.current.set(r.key, now);
         const tag = owner + r.key;
+        if (tag.length >= 5) tagAliases.current.add(tag.slice(5));
         try {
           const persisted = new Map<string, number>(JSON.parse(localStorage.getItem(storage) || '[]'));
           persisted.set(r.key, 0);

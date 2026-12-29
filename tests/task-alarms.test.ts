@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newAccountGame } from '../src/accountGame.ts';
 import { saveCustomQuest } from '../src/personalQuests.ts';
+import { defaultNotificationSettings } from '../src/notificationSettings.ts';
 import { taskSchedule, reminderTime, webAlarmQueue } from '../src/taskReminders.ts';
 
 const today = new Date(2026, 11, 5, 10, 30);
@@ -126,4 +127,28 @@ test('интервал 10:30–12:00 при напоминании за 15 ми�
   assert.deepEqual(atStart.active, [alarms[1]]);
   assert.equal(reminderTime(atStart.active[0], today), 'Сегодня, 10:30 – 12:00');
   assert.deepEqual(webAlarmQueue(alarms, atStart.memory, now + 90 * 60000).active, []);
+});
+
+test('сохранённый перенос переживает долгую паузу, выключение повтора не отменяет ручную отсрочку', () => {
+  const [alarm] = taskSchedule([task]);
+  const later = now + 60 * 60000;
+  assert.deepEqual(webAlarmQueue([alarm], new Map([[alarm.key, now + 60000]]), later, false).active, [alarm]);
+  assert.deepEqual(webAlarmQueue([alarm], new Map([[alarm.key, -(now + 60000)]]), later, false).active, []);
+  assert.deepEqual(webAlarmQueue([alarm], new Map([[alarm.key, -(now + 60000)]]), later, true).active, [alarm]);
+  assert.deepEqual(webAlarmQueue([alarm], new Map([[alarm.key, 0]]), later, true).active, []);
+});
+test('настройка начала не отключает явные сигналы; проект фильтруется по ID, не названию', () => {
+  const settings = { ...defaultNotificationSettings, startOfTask: false, allowedProjects: ['a'] };
+  const goals = [{ id: 'a', name: 'Одинаковое название' }, { id: 'b', name: 'Одинаковое название' }];
+  const tasks = [{ ...task, dueAt: undefined, goalId: 'a' }, { ...task, id: 'second', goalId: 'b' }];
+  assert.deepEqual(taskSchedule(tasks, 'anna', goals, settings).map(r => r.at), [now - 900000, now]);
+  assert.equal(taskSchedule(tasks, 'anna', [goals[1]], settings).length, 4, 'A stale project filter must not silence another project or account');
+});
+test('разовое напоминание о просрочке учитывает конец местного дня и явное отключение', () => {
+  const settings = { ...defaultNotificationSettings, overdue: true };
+  const dateOnly = { ...task, startsAt: undefined, dueAt: '2026-12-05', details: undefined };
+  const [alarm] = taskSchedule([dateOnly], 'anna', [], settings);
+  assert.match(alarm.name, /^Просрочено:/);
+  assert.equal(alarm.at, new Date(2026, 11, 6).getTime());
+  assert.deepEqual(taskSchedule([{ ...dateOnly, details: { reminders: [] } }], 'anna', [], settings), []);
 });

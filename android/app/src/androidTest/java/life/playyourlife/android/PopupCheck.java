@@ -115,6 +115,14 @@ public final class PopupCheck extends Instrumentation {
             }
             var notifications = c.getSystemService(NotificationManager.class);
             check(ReminderReceiver.permitted(c), "notifications disabled");
+            if (!overlay) {
+                main(() -> { ReminderReceiver.send(c, "Проверка из профиля", "Доставка", "#open=quests", "pyl-test-notification"); return null; });
+                waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
+                    .anyMatch(note -> "pyl-test-notification".equals(note.getTag())), "profile test notification not delivered");
+                notifications.cancel("pyl-test-notification", 1);
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "test notification not cleared");
+            }
+
             check(Settings.canDrawOverlays(c) == overlay, "overlay permission");
             check(TaskScheduler.exact(c), "exact alarms disabled");
             check(notifications.getCurrentInterruptionFilter() == NotificationManager.INTERRUPTION_FILTER_ALL, "DND");
@@ -187,6 +195,26 @@ public final class PopupCheck extends Instrumentation {
                 SystemClock.sleep(800);
                 check(main(PopupCheck::popup) == null, "overlay without permission");
                 trace.append(", notification fallback OK");
+                var originalKey = notifications.getActiveNotifications()[0].getKey();
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(row.put("visibility", "title"))); return null; });
+                waitUntil(() -> {
+                    var current = notifications.getActiveNotifications();
+                    return current.length == 1 && current[0].getNotification().publicVersion != null;
+                }, "missing title-only replacement");
+                var current = notifications.getActiveNotifications()[0];
+                var redacted = current.getNotification().publicVersion;
+                check(originalKey.equals(current.getKey()), "visibility change created a new notification");
+                check(TITLE.contentEquals(redacted.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)),
+                    "wrong title-only payload");
+                check(redacted.extras.getCharSequence(android.app.Notification.EXTRA_TEXT) == null,
+                    "title-only payload leaked details");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(row.put("visibility", "hidden"))); return null; });
+                waitUntil(() -> {
+                    var active = notifications.getActiveNotifications();
+                    return active.length == 1 && active[0].getNotification().visibility == android.app.Notification.VISIBILITY_SECRET;
+                }, "hidden notification is not set to secret");
+                check(originalKey.equals(notifications.getActiveNotifications()[0].getKey()), "duplicate hidden notification");
+                trace.append(", lock-screen payload and no duplicate OK");
             }
             main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
             // Finish the test process only after pending SharedPreferences writes have drained.

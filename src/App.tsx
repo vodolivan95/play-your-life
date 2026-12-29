@@ -64,6 +64,7 @@ import GameArt from './components/GameArt';
 import Avatar from './components/Avatar';
 import DataBackup from './components/DataBackup';
 import AccountDataControls from './components/AccountDataControls';
+import NotificationSettingsPanel from './components/NotificationSettingsPanel';
 import MaintenanceNotice from './components/MaintenanceNotice';
 const SharedTasksPanel = lazy(() => import('./components/SharedTasksPanel'));
 import { database } from './firebaseClient';
@@ -822,6 +823,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               <div className="profile-page">
                 <StoragePanel />
                 <AccountDataControls state={state} ownerId={ownerId} />
+                <NotificationSettingsPanel projects={state.goals} />
                 {accountTools && <section className="panel profile-account" aria-label="Аккаунт и сохранение">{accountTools}</section>}
                 {sharedPanel}
                 <WeatherSettings place={weatherPlace} onChange={setWeatherPlace} />

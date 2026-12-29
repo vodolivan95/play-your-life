@@ -407,7 +407,10 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
-        if (code == NOTIFICATION_PERMISSION) deliverPermission(false);
+        if (code == NOTIFICATION_PERMISSION) {
+            deliverPermission(false);
+            new TaskScheduler(this).refresh();
+        }
     }
 
     private void finishDictation(String text, boolean unavailable) {

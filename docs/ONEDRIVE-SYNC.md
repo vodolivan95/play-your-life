@@ -25,3 +25,15 @@
 - восстановление сначала проверяет размер и формат JSON, затем отдаёт копию в стандартное окно восстановления
 
 OneDrive используется для резервных копий и вложений. Основное оперативное сохранение аккаунта остаётся в Firebase, где уже работают ревизии и слияние изменений между устройствами.
+
+## Адреса авторизации для собственного домена
+
+Для веб-версии Microsoft Entra должен содержать ровно такой Single-page application redirect URI:
+
+`https://playyourlife.ru/onedrive-return.html`
+
+Старый адрес GitHub Pages не используется как production callback. Android продолжает использовать отдельный PKCE callback `life.playyourlife.android://oauth/onedrive`; client secret в веб или APK не добавляется. После изменения домена проверьте, что URI в Entra совпадает посимвольно, иначе Microsoft возвращает `AADSTS50011`.
+
+## Ссылки, открывающие APK
+
+Публичные ссылки `https://playyourlife.ru/task/...`, `/project/...`, `/share/...` и `/go/...` объявлены в Android Manifest. Они открывают APK как обработчик ссылки, а при отсутствии установленного приложения остаются обычными HTTPS-ссылками сайта. Для verified App Links после получения release certificate fingerprint нужно добавить его в `https://playyourlife.ru/.well-known/assetlinks.json`; до этого Android может показать выбор приложения.

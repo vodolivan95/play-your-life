@@ -30,6 +30,12 @@ try {
       id:'test-'+i,name,sphere,dueAt:'2026-12-'+d+'T'+h,xp:5,difficulty:'Simple',done:false,
     }));
     game.quests.push({id:'extra',name:'Урок',sphere:'english',xp:5,difficulty:'Simple',done:false,estimateMinutes:30,priority:'high'});
+    for (const [date,total] of [['03',7],['11',8]]) {
+      for (let i=0;i<total;i++) game.quests.push({
+        id:'busy-'+date+'-'+i, name:'Дело '+date+' '+i, sphere:'career', xp:5, difficulty:'Simple',
+        dueAt:'2026-12-'+date+'T1'+i+':00', done:i<3,
+      });
+    }
     game.quests[1].notes='Разбор графиков';
     // Прошлая плановая дата не отменяет явно заданный будущий дедлайн.
     game.quests[3].deadlineAt='2026-12-26';
@@ -119,7 +125,7 @@ try {
     await button(nav,'Календарь').tap();
     await calendar.locator('.tcal-grid').waitFor();
     assert.equal(await page.locator('footer.footer').count(),0);
-    assert.equal(await calendar.locator('.cal-title').innerText(),'декабря');
+    assert.equal(await calendar.locator('.cal-title').innerText(),'Декабрь 2026');
     await snap('default-month');
     const dayButton=d=>calendar.locator('[data-day="2026-12-'+d+'"] .tcal-num');
     const dayPanel=calendar.locator('.month-day');
@@ -150,9 +156,35 @@ try {
     await dayButton(31).tap();
     assert.equal(await dayPanel.locator('li').count(),0);
     await page.waitForTimeout(300);
-    assert.equal(await calendar.locator('.tcal-num small').first().innerText(),'W49');
-    const plus=await calendar.locator('.cal-add').boundingBox();
-    assert.ok(plus.y+plus.height<=bounds.y);
+    const plus=await nav.locator('.cal-add').boundingBox();
+    assert.ok(plus.y>=bounds.y && plus.y+plus.height<=bounds.y+bounds.height+1);
+    const monthBox=await calendar.locator('.tcal-grid').boundingBox();
+    const gap=bounds.y-monthBox.y-monthBox.height;
+    assert.ok(gap>=0 && gap<=8, 'Отступ до панели '+gap);
+    const busy=calendar.locator('[data-day="2026-12-03"]');
+    const busy11=calendar.locator('[data-day="2026-12-11"]');
+    assert.equal(await busy.locator('.tcal-more').innerText(),'+2');
+    assert.equal(await busy11.locator('.tcal-more').innerText(),'+3');
+    assert.equal(await busy.locator('.tcal-chip').count(),5);
+    assert.equal(await busy.locator('.tcal-chip.is-done').evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
+    assert.equal(await busy.locator('.tcal-chip').first().innerText(),'Дело 03 3');
+    assert.ok(await calendar.locator('.tcal-chip').evaluateAll(nodes=>nodes.every(el=>
+      el.getBoundingClientRect().bottom<=el.closest('.tcal-cell').getBoundingClientRect().bottom+1)));
+    await busy11.locator('.tcal-more').tap();
+    await page.waitForTimeout(330);
+    assert.equal(await dayPanel.locator('li').count(),8);
+    assert.ok(Math.abs((await dayButton(11).boundingBox()).y-top)<2);
+    assert.equal(await nav.locator('.cal-add').getAttribute('aria-label'),'Новая задача на 11 декабря');
+    await dayButton(11).tap();
+    await page.waitForTimeout(320);
+    const toggle=async () => {
+      await button(calendar,'Действия календаря').tap();
+      await calendar.getByRole('switch',{name:'Скрыть выполненные'}).tap();
+    };
+    await toggle();
+    assert.equal(await busy.locator('.tcal-chip').count(),4);
+    assert.equal(await calendar.locator('.tcal-more,.tcal-chip.is-done').count(),0);
+    await toggle();
     await button(calendar,'Действия календаря').tap();
     await button(calendar,'Предыдущий месяц').tap();
     assert.equal(await calendar.locator('.tcal-cell').count(),42);

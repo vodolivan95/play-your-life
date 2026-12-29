@@ -10,36 +10,59 @@
 .cal-standalone .cal-mode-month .tcal-weekdays { border:0 }
 .cal-standalone .cal-mode-month .tcal-weekdays div { text-transform:lowercase; font-size:13px; font-weight:400; padding:0; line-height:31px; color:var(--t-soft) }
 .cal-standalone .cal-mode-month .tcal-grid {
-  height:max(420px,calc(100dvh - var(--pyl-tabbar-clearance,0px) - 154px - env(safe-area-inset-top)));
   touch-action:pan-y pinch-zoom;
 }
 .cal-standalone .cal-mode-month .tcal-cell {
-  position:relative; gap:1px; min-height:0; padding:0 1px; background:none; border:none; box-shadow:none
+  position:relative; gap:1px; min-height:0; padding:0 1px; background:none; border:none; border-bottom:1px solid var(--t-line); box-shadow:none
 }
 .cal-standalone .cal-mode-month .tcal-cell.is-drop { background:#11999030 }
 .cal-standalone .cal-mode-month .tcal-cell .tcal-num {
-  flex:none; position:static; margin:0 auto 2px; padding:0; width:38px; height:38px;
+  flex:none; position:static; margin:0 auto; padding:0; width:30px; min-height:30px; height:30px;
   justify-content:center; font-size:16px; font-weight:500; line-height:1; border-radius:50%
 }
 .cal-standalone .cal-mode-month .tcal-num::after { content:''; position:absolute; inset:0 }
-.cal-standalone .cal-mode-month .tcal-num small { position:absolute; top:28px; font-size:9px; font-weight:400 }
 .cal-standalone .cal-mode-month .is-other .tcal-num { opacity:.58 }
 .cal-standalone .cal-mode-month .is-focus .tcal-num { box-shadow:inset 0 0 0 1.5px var(--month-teal); background:none; color:var(--t-text) }
 .cal-standalone .cal-mode-month .is-today .tcal-num { background:var(--month-teal); color:white; box-shadow:none }
 .cal-standalone .cal-mode-month .tcal-list { display:grid; grid-template-columns:minmax(0,1fr); gap:1px }
-.cal-standalone .cal-mode-month .tcal-list:has(.tcal-more) { grid-template-columns:minmax(0,1fr) auto }
-.cal-standalone .cal-mode-month .tcal-chip:not(:has(+ .tcal-more)) { grid-column:1 / -1 }
 .cal-standalone .cal-mode-month .cal-chip-info { display:none }
-.cal-standalone .cal-mode-month .tcal-grid :is(.tcal-chip,.tcal-more) {
-  position:relative; flex:none; min-height:17px; height:17px; font-size:10.5px; font-weight:500;
-  line-height:17px; padding:0 2px; border-radius:3px; box-shadow:none; text-overflow:clip;
-}
 .cal-standalone .cal-mode-month .tcal-grid .tcal-chip {
-  border-left:2px solid var(--c); background:color-mix(in srgb,var(--c) 31%, transparent)
+  position:relative; flex:none; min-height:0; height:calc(var(--month-step) - 1px); font-size:10.5px; font-weight:550;
+  line-height:1; padding:0 2px; border-radius:3px; box-shadow:none; text-overflow:clip;
+  border-left:2px solid var(--c); background:color-mix(in srgb,var(--c) 38%, transparent)
+}
+.cal-standalone .cal-mode-month .tcal-grid .tcal-chip:is(.is-done,.is-wontdo),
+.month-task .is-done { text-decoration:none; opacity:.42 }
+.cal-standalone .cal-mode-month .tcal-cell:has(> .tcal-more) .tcal-num {
+  width:50%; margin-left:0; font-size:14px; border-radius:12px
 }
 .cal-standalone .cal-mode-month .tcal-grid .tcal-more {
-  background:var(--t-track); color:var(--t-soft); padding-inline:2px; max-width:100%; overflow:hidden
+  position:absolute; top:0; right:0; width:50%; height:30px; min-height:0; padding:0; overflow:hidden;
+  background:none; border:0; color:var(--t-accent); font-size:clamp(9px,2.7vw,12px); font-weight:700
 }
+.cal-standalone .cal-mode-month .cal-title::after { content:'⌄'; font-size:14px; margin-left:5px }
+.cal-standalone .cal-mode-month .cal-top .month-sync { margin-left:auto; color:var(--t-gold); min-height:44px; width:38px }
+.cal-standalone .cal-mode-month .month-sync + .cal-menu { margin-left:0 }
+.month-switch { margin-left:auto; flex:none; width:34px; padding:2px; background:#69738b; border-radius:14px }
+.month-switch::after { content:''; display:block; background:white; width:16px; height:16px; border-radius:50% }
+[aria-checked=true] .month-switch { background:var(--month-teal) }
+[aria-checked=true] .month-switch::after { margin-left:auto }
+
+/* В режиме месяца шестое место занимает действие для выбранной даты. */
+.pyl-tabbar[data-compact]:has(> .cal-add) {
+  grid-template-columns:repeat(6,minmax(0,1fr))
+}
+.pyl-tabbar[data-compact]:has(> .cal-add) .pyl-tab-lens { width:calc((100% - 8px) / 6) }
+.pyl-tabbar[data-compact]:has(> .cal-add) .pyl-tab { justify-content:center; min-height:44px }
+.pyl-tabbar[data-compact]:has(> .cal-add) .pyl-tab > span:last-child {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)
+}
+.pyl-tabbar[data-compact] > .cal-add {
+  align-self:center; justify-self:center; padding:0; width:44px; height:44px; border-radius:50%;
+  font:300 30px/1 sans-serif; color:white; background:#007b78; border:0
+}
+.pyl-tabbar[data-compact]:has([aria-expanded=true]) > .cal-add { visibility:hidden }
+.app-shell.pyl-shell:has(.pyl-tabbar[data-compact] > .cal-add) .main-wrap > main { padding-bottom:var(--pyl-tabbar-clearance) }
 .cal-standalone .cal-mode-month .cal-add-row { margin:0 6px 0 0; position:sticky; bottom:calc(var(--pyl-tabbar-clearance,0px) + 10px); z-index:5; pointer-events:none }
 .cal-standalone .cal-mode-month .cal-add {
   pointer-events:auto; width:56px; height:56px; font:300 35px/1 sans-serif; background:var(--month-teal);
@@ -50,11 +73,11 @@
   .cal-standalone .cal-mode-month .tcal-agenda { margin:10px 14px }
 }
 
-/* Обе части сетки движутся целиком. Проценты translateY относятся к высоте недели. */
+/* Обе части сетки движутся целиком. Смещения вычисляются по высотам недель в пикселях. */
 .cal-standalone .cal-mode-month .tcal-grid { position:relative; overflow:clip }
 .cal-standalone .cal-mode-month .tcal-cell { transition:transform 240ms cubic-bezier(.3,0,.2,1), background 160ms }
 .tcal-grid[data-expanded] .tcal-cell { transform:translateY(var(--lift)) }
-.tcal-grid[data-expanded] .tcal-cell[data-below] { transform:translateY(calc(var(--drop) - 36px)) }
+.tcal-grid[data-expanded] .tcal-cell[data-below] { transform:translateY(calc(var(--drop) - 30px)) }
 .cal-standalone .cal-mode-month .tcal-grid[data-expanded] .is-focus { background:#009d9124 }
 .cal-standalone .cal-mode-month .tcal-grid[data-expanded] .is-focus .tcal-num { background:var(--month-teal); color:white }
 .cal-standalone .cal-mode-month .tcal-grid[data-expanded] .is-today:not(.is-focus) .tcal-num { background:white; color:#152036 }

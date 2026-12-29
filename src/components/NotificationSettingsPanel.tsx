@@ -7,6 +7,7 @@ const reminders = [[0, 'В момент начала'], [15, 'За 15 минут
 export default function NotificationSettingsPanel() {
   const [settings, setSettings] = useState<NotificationSettings>(() => readNotificationSettings());
   const [native, setNative] = useState(androidAlarmSettings());
+  const [status, setStatus] = useState('');
   useEffect(() => { const refresh = () => { setSettings(readNotificationSettings()); setNative(androidAlarmSettings()); }; window.addEventListener('pyl-notification-settings', refresh); window.addEventListener('pyl-alarms', refresh); return () => { window.removeEventListener('pyl-notification-settings', refresh); window.removeEventListener('pyl-alarms', refresh); }; }, []);
   const patch = (p: Partial<NotificationSettings>) => setSettings(writeNotificationSettings({ ...settings, ...p }));
   const toggleReminder = (n: number) => patch({ defaultReminders: settings.defaultReminders.includes(n) ? settings.defaultReminders.filter(x => x !== n) : [...settings.defaultReminders, n] });
@@ -28,7 +29,7 @@ export default function NotificationSettingsPanel() {
     <label><input type="checkbox" checked={settings.sound} onChange={e => patch({ sound: e.target.checked })} />Звук</label><label><input type="checkbox" checked={settings.vibrate} onChange={e => patch({ vibrate: e.target.checked })} />Вибрация</label>
     <h3>Проверка доставки</h3>
     <p className="account-passkey-note">Проверяет разрешение, канал Android, точные будильники и работу батареи. Настройки сервера и платные сервисы не требуются.</p>
-    <div className="notification-actions">{permission !== 'granted' && <button type="button" onClick={() => void requestAndroidNotifications()}>Разрешить уведомления</button>}<button type="button" onClick={() => void showSystemNotification('PLAY YOUR LIFE 2.0', 'Тестовое уведомление доставлено ✅', '#quests', 'pyl-test-notification')}>Тестовое уведомление</button></div>
+    <div className="notification-actions">{permission !== 'granted' && <button type="button" onClick={() => void requestAndroidNotifications()}>Разрешить уведомления</button>}<button type="button" onClick={() => { setStatus('Запрос отправлен'); void showSystemNotification('PLAY YOUR LIFE 2.0', 'Тестовое уведомление доставлено ✅', '#quests', 'pyl-test-notification'); }}>Тестовое уведомление</button>{status && <p role="status">{status}</p>}</div>
     {inAndroidApp && <div className="notification-actions"><button type="button" onClick={() => alarmSetting('channel')}>Звук и канал</button><button type="button" onClick={() => alarmSetting('exact')}>Точные будильники</button><button type="button" onClick={() => alarmSetting('battery')}>Батарея</button><button type="button" onClick={() => alarmSetting('overlay')}>Поверх окон</button></div>}
     <button type="button" onClick={() => setSettings(writeNotificationSettings(defaultNotificationSettings))}>Сбросить настройки уведомлений</button>
   </details>;

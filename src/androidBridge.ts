@@ -19,6 +19,7 @@ if (android) window.addEventListener('message', event => {
         permission = data.value;
         settings = { permission, overlay: !!data.overlay, exact: !!data.exact, enabled: !!data.enabled, battery: !!data.battery };
         window.dispatchEvent(new Event('pyl-alarms'));
+        if (permission === 'granted' && shade) port?.postMessage(shade);
         if (!data.initial) { permissionResponse?.(permission === 'granted'); permissionResponse = undefined; }
       } else if (data.type === 'guest-reminder' && alarmOwner === '') {
         window.dispatchEvent(new Event('pyl-guest-reminder'));
@@ -30,6 +31,7 @@ if (android) window.addEventListener('message', event => {
   };
   if (alarmOwner !== undefined) port.postMessage(JSON.stringify({ type: 'alarm-owner', owner: alarmOwner }));
   if (schedule) port.postMessage(schedule);
+  if (shade) port.postMessage(shade);
 });
 
 // Передаём следующий фрагмент только по запросу приложения.
@@ -132,6 +134,7 @@ export function androidExport(name: string, text: string, mime: string) {
 export type NativeAlarm = { key: string; token: string; command?: 'open' | 'plan' | 'finish' | 'focus' };
 let alarmOwner: string | undefined;
 let schedule: string | undefined;
+let shade: string | undefined;
 let alarms: { owner: string; active: NativeAlarm[] } | undefined;
 let settings = { permission, overlay: false, exact: false, enabled: false, battery: false } as {
   permission: NotificationPermission; overlay: boolean; exact: boolean; enabled: boolean; battery: boolean;
@@ -141,6 +144,7 @@ export function setAlarmOwner(owner: string) {
   if (!android || owner === alarmOwner) return;
   alarmOwner = owner;
   schedule = undefined;
+  shade = undefined;
   alarms = undefined;
   port?.postMessage(JSON.stringify({ type: 'alarm-owner', owner }));
 }
@@ -151,6 +155,13 @@ export function syncAndroidAlarms(owner: string, items: import('./taskReminders'
     schedule = message;
     port?.postMessage(message);
   }
+}
+export function syncAndroidTaskShade(owner: string, summary: import('./taskShade').TaskShade) {
+  if (!android || !owner || owner !== alarmOwner) return;
+  const message = JSON.stringify({ type: 'task-shade', owner, ...summary });
+  if (shade === message) return;
+  shade = message;
+  port?.postMessage(message);
 }
 export function listenAndroidAlarms(listener: () => void) {
   window.addEventListener('pyl-alarms', listener);

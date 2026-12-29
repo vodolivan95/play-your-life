@@ -108,7 +108,12 @@ final class TaskScheduler {
         alarms.cancel(wake());
         timer.removeCallbacksAndMessages(null);
         TaskOverlay.hide();
+        TaskShade.clear(context);
         store.edit().clear().putString("owner", next).apply();
+    }
+
+    void syncShade(JSONObject message) {
+        if (!owner.isEmpty() && owner.equals(message.optString("owner"))) TaskShade.update(context, message);
     }
 
     void sync(String account, JSONArray items) throws JSONException {

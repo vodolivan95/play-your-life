@@ -100,6 +100,34 @@ public final class PopupCheck extends Instrumentation {
         }
     }
 
+    private void verifyTaskShade(Context c, NotificationManager manager) throws Exception {
+        var summary = new JSONObject().put("owner", "other-account")
+            .put("day", java.time.LocalDate.now().toString()).put("today", 2).put("overdue", 1)
+            .put("lines", new JSONArray().put("09:00  Задача на сегодня").put("28 дек.  Просроченная"));
+        main(() -> {
+            new TaskScheduler(c).selectOwner(OWNER);
+            new TaskScheduler(c).syncShade(summary);
+            check(manager.getActiveNotifications().length == 0, "foreign summary exposed");
+            summary.put("owner", OWNER);
+            new TaskScheduler(c).syncShade(summary);
+            return null;
+        });
+        waitUntil(() -> {
+            var cards = manager.getActiveNotifications();
+            if (cards.length != 1 || cards[0].getId() != TaskShade.ID) return false;
+            var alert = cards[0].getNotification();
+            var data = alert.extras;
+            var lines = data.getCharSequenceArray(android.app.Notification.EXTRA_TEXT_LINES);
+            check(lines != null && lines.length == 2 && "09:00  Задача на сегодня".contentEquals(lines[0]), "expanded lines");
+            check("2 сегодня, 1 просрочено".contentEquals(data.getCharSequence(android.app.Notification.EXTRA_TEXT)), "compact counts");
+            check(alert.visibility == android.app.Notification.VISIBILITY_SECRET && alert.contentIntent != null, "privacy and action");
+            check(manager.getNotificationChannel(TaskShade.CHANNEL).getImportance() == NotificationManager.IMPORTANCE_LOW, "quiet channel");
+            return true;
+        }, "single collapsed/expanded summary");
+        main(() -> { new TaskScheduler(c).selectOwner(""); return null; });
+        waitUntil(() -> manager.getActiveNotifications().length == 0, "summary must be cleared on logout");
+    }
+
     @Override public void onStart() {
         Bundle report = new Bundle();
         int result = Activity.RESULT_CANCELED;
@@ -120,6 +148,7 @@ public final class PopupCheck extends Instrumentation {
             check(notifications.getCurrentInterruptionFilter() == NotificationManager.INTERRUPTION_FILTER_ALL, "DND");
             var channel = TaskScheduler.channel(c);
             check(channel.getImportance() == NotificationManager.IMPORTANCE_HIGH && channel.shouldVibrate(), "channel");
+            if (!cold && overlay) verifyTaskShade(c, notifications);
             long trigger = System.currentTimeMillis() + (cold ? 20000 : 6000);
             long start = trigger + (overlay ? 15 * 60000 : 0), end = start + 90 * 60000;
             // A new occurrence must not inherit the previous run's snoozed token.

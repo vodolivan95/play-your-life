@@ -8,8 +8,8 @@ import FocusGlass from './FocusGlass';
 import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, syncAndroidAlarms } from '../androidBridge';
 import { reminderTime, snoozeChoices, taskSchedule, webAlarmQueue } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
-import { takeNotificationClick, showSystemNotification } from '../systemNotify';
-import { notificationText, quietUntil, readNotificationSettings } from '../notificationSettings';
+import { showSystemNotification } from '../systemNotify';
+import { inQuietHours, readNotificationSettings } from '../notificationSettings';
 import { taskRoute } from '../taskRoutes';
 import Icon from './Icon';
 import './TaskAlerts.css';
@@ -34,7 +34,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
     const changed = (event: StorageEvent) => {
       if (event.key !== storage) return;
       memory.current = readMemory(storage);
-      setActive(items => items.filter(key => !memory.current.has(key)));
+      setActive(items => items.filter(key => !memory.current.get(key)));
     };
     window.addEventListener('storage', changed);
     return () => window.removeEventListener('storage', changed);
@@ -42,57 +42,33 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   useEffect(() => {
     if (inAndroidApp) return;
     function check() {
-      if (schedule.length) {
-        const opened = takeNotificationClick(owner);
-        if (opened && memory.current.has(opened)) dismiss(opened, 0);
-      }
       const now = Date.now();
-      const preferences = readNotificationSettings();
-      const next = webAlarmQueue(schedule, memory.current, now, preferences.repeatUnacknowledged);
+      const next = webAlarmQueue(schedule, memory.current, now);
       const old = JSON.stringify([...memory.current]);
       memory.current = next.memory;
-      const quietEnd = quietUntil(new Date(now), preferences);
-      if (quietEnd) next.active.forEach(r => memory.current.set(r.key, quietEnd));
-      else if (preferences.repeatUnacknowledged) next.active.forEach(r => memory.current.set(r.key, -(now + preferences.repeatMinutes * 60000)));
       const saved = JSON.stringify([...next.memory]);
       if (saved !== old) {
         try { localStorage.setItem(storage, saved); } catch { /* session only */ }
       }
-      if (!next.active.length || quietEnd) return;
+      if (!next.active.length) return;
+      const preferences = readNotificationSettings();
+      if (inQuietHours(new Date(), preferences)) return;
       setActive(items => [...new Set([...items, ...next.active.map(r => r.key)])]);
-      if (preferences.vibrate && document.visibilityState === 'visible') navigator.vibrate?.([220, 100, 300]);
+      if (document.visibilityState === 'visible') navigator.vibrate?.([220, 100, 300]);
       for (const r of next.active) {
-        const { title, body } = notificationText(preferences.lockScreen, r.name,
-          [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, r.description].filter(Boolean).join(' · '));
-        void showSystemNotification(title, body, '#' + taskRoute(r.taskId), owner + r.key, preferences.sound ? undefined : true);
+        void showSystemNotification(r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, preferences.lockScreen === 'full' ? r.description : undefined].filter(Boolean).join(' · '), '#' + taskRoute(r.taskId), owner + r.key);
       }
     }
     const timer = window.setInterval(check, 5000);
     check();
     window.addEventListener('focus', check);
-    window.addEventListener('pyl-notification-opened', check);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', check);
-      window.removeEventListener('pyl-notification-opened', check);
-    };
-  // dismiss uses the same storage and owner as this scheduler.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { clearInterval(timer); window.removeEventListener('focus', check); };
   }, [schedule, storage, owner]);
-  const privacy = readNotificationSettings().lockScreen;
-  useEffect(() => {
-    if (inAndroidApp || !('serviceWorker' in navigator)) return;
-    function closeOld() {
-      if (readNotificationSettings().lockScreen === privacy) return;
-      void navigator.serviceWorker.getRegistration().then(reg => reg?.getNotifications())
-        .then(notes => notes?.filter(note => note.tag.startsWith(owner + '[')).forEach(note => note.close())).catch(() => undefined);
-    }
-    window.addEventListener('pyl-notification-settings', closeOld);
-    return () => window.removeEventListener('pyl-notification-settings', closeOld);
-  }, [owner, privacy]);
   function dismiss(key: string, minutes: number) {
-    memory.current.set(key, minutes ? Date.now() + minutes * 60000 : 0);
-    try { localStorage.setItem(storage, JSON.stringify([...memory.current])); } catch { /* session only */ }
+    if (minutes) {
+      memory.current.set(key, Date.now() + minutes * 60000);
+      try { localStorage.setItem(storage, JSON.stringify([...memory.current])); } catch { /* session only */ }
+    }
     setActive(items => items.filter(k => k !== key));
     if ('serviceWorker' in navigator) {
       void navigator.serviceWorker.getRegistration().then(reg => reg?.getNotifications({ tag: owner + key }))
@@ -116,8 +92,8 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
   const [focusKey, setFocusKey] = useState<string>();
   const [failure, setFailure] = useState<{ key: string; message: string }>();
   useEffect(() => {
-    if (inAndroidApp) syncAndroidAlarms(owner, schedule, preferences.lockScreen);
-  }, [owner, schedule, preferences.lockScreen]);
+    if (inAndroidApp) syncAndroidAlarms(owner, schedule);
+  }, [owner, schedule]);
   const native = useSyncExternalStore(listenAndroidAlarms, androidAlarms);
   const web = useWebAlerts(owner, schedule);
   const handled = useRef(new Set<string>());
@@ -176,7 +152,7 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
       setFailure({ key: alarm.key, message: (error as Error).message });
     }
   }
-  return <AlertCard task={task} edit={edit} key={alarm.key} alarm={alarm} count={visible.length} snoozes={preferences.snoozeMinutes}
+  return <AlertCard task={task} edit={edit} key={alarm.key} alarm={alarm} count={visible.length}
     error={failure?.key === alarm.key ? failure.message : undefined} act={action => {
     if (action === 'focus') { setFocusKey(alarm.key); return; }
     const reason = typeof action === 'string' && execute(alarm, action);
@@ -210,9 +186,9 @@ function AlarmDescription({ text }: { text: string }) {
   </>;
 }
 
-function AlertCard({ alarm, count, snoozes, act, error, task, edit }: {
+function AlertCard({ alarm, count, act, error, task, edit }: {
   task: Quest; edit: (patch: TaskPatch) => void;
-  alarm: TaskAlarm; count: number; snoozes: number[]; error?: string; act: (action: 'open' | 'plan' | 'focus' | 'finish' | number) => void;
+  alarm: TaskAlarm; count: number; error?: string; act: (action: 'open' | 'plan' | 'focus' | 'finish' | number) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [choose, setChoose] = useState(false);
@@ -261,7 +237,7 @@ function AlertCard({ alarm, count, snoozes, act, error, task, edit }: {
     </div>
     {choose ? <div className="pyl-alarm-delays">
       <button onClick={() => setChoose(false)}>← Назад</button>
-      {(snoozes.length ? snoozes : snoozeChoices).map(n => <button key={n} onClick={() => act(n)}>{n} мин</button>)}
+      {snoozeChoices.map(n => <button key={n} onClick={() => act(n)}>{n} мин</button>)}
     </div> : <div className="pyl-alarm-actions">
       <button onClick={() => setChoose(true)}><Icon name="clock" size={22} />Отсрочка</button>
       <button onClick={() => act('focus')}><FocusGlass size={27} />Фокус</button>

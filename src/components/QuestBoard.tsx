@@ -300,8 +300,6 @@ export default function QuestBoard({
           onChange={onChange}
         />
       )}
-      {mode === "calendar" && cachedCalendar && <p role="status">Офлайн · последние загруженные записи TickTick.</p>}
-      {mode === "calendar" && connected && !cachedCalendar && manager?.inboxError && <p role="status">Календарь не обновился. {manager.inboxError}</p>}
       {mode === "calendar" && (
         <><TasksCalendar key={ownerId}
           labels={state.taskLabels}
@@ -326,6 +324,8 @@ export default function QuestBoard({
             } catch (e) { notify((e as Error).message); }
           }}
           standalone={standalone}
+          syncNotice={cachedCalendar ? "Офлайн · последние загруженные записи TickTick."
+            : connected && manager?.inboxError ? "Календарь не обновился. " + manager.inboxError : undefined}
           actions={standalone ? actions : undefined}
           goals={state.goals}
           onAdd={day => onCreate({ dueAt: day })}

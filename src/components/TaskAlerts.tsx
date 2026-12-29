@@ -9,7 +9,7 @@ import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, 
 import { reminderTime, snoozeChoices, taskSchedule, webAlarmQueue } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
 import { showSystemNotification } from '../systemNotify';
-import { inQuietHours, readNotificationSettings } from '../notificationSettings';
+import { inQuietHours, quietUntil, readNotificationSettings } from '../notificationSettings';
 import { taskRoute } from '../taskRoutes';
 import Icon from './Icon';
 import './TaskAlerts.css';
@@ -52,7 +52,12 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
       }
       if (!next.active.length) return;
       const preferences = readNotificationSettings();
-      if (inQuietHours(new Date(), preferences)) return;
+      const quietEnd = inQuietHours(new Date(), preferences) ? quietUntil(new Date(), preferences) : 0;
+      if (quietEnd) {
+        next.active.forEach(r => memory.current.set(r.key, quietEnd));
+        try { localStorage.setItem(storage, JSON.stringify([...memory.current])); } catch { /* session only */ }
+        return;
+      }
       setActive(items => [...new Set([...items, ...next.active.map(r => r.key)])]);
       if (document.visibilityState === 'visible') navigator.vibrate?.([220, 100, 300]);
       for (const r of next.active) {

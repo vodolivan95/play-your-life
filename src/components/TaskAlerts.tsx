@@ -8,7 +8,7 @@ import FocusGlass from './FocusGlass';
 import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, syncAndroidAlarms } from '../androidBridge';
 import { reminderTime, taskSchedule, webAlarmQueue } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
-import { showSystemNotification } from '../systemNotify';
+import { showSystemNotification, takeNotificationClick } from '../systemNotify';
 import { inQuietHours, notificationText, readNotificationSettings } from '../notificationSettings';
 import { taskRoute } from '../taskRoutes';
 import Icon from './Icon';
@@ -41,6 +41,22 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
     window.addEventListener('storage', changed);
     return () => window.removeEventListener('storage', changed);
   }, [storage]);
+  useEffect(() => {
+    if (inAndroidApp) return;
+    const acknowledgeOpened = () => {
+      const tag = takeNotificationClick(owner);
+      if (!tag) return;
+      const key = tag.startsWith(owner) ? tag.slice(owner.length) : tag;
+      const next = readMemory(storage);
+      if (!next.has(key)) return;
+      next.set(key, 0);
+      memory.current = next;
+      try { localStorage.setItem(storage, JSON.stringify([...next])); } catch { /* session only */ }
+    };
+    acknowledgeOpened();
+    window.addEventListener('pyl-notification-opened', acknowledgeOpened);
+    return () => window.removeEventListener('pyl-notification-opened', acknowledgeOpened);
+  }, [storage, owner]);
   useEffect(() => {
     if (inAndroidApp) return;
     function check() {

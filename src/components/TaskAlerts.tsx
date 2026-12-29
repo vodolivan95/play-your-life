@@ -43,6 +43,8 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   useEffect(() => {
     if (inAndroidApp) return;
     function check() {
+      const preferences = readNotificationSettings();
+      if (inQuietHours(new Date(), preferences)) return;
       const now = Date.now();
       const next = webAlarmQueue(schedule, memory.current, now);
       const old = JSON.stringify([...memory.current]);
@@ -52,8 +54,6 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
         try { localStorage.setItem(storage, saved); } catch { /* session only */ }
       }
       if (!next.active.length) return;
-      const preferences = readNotificationSettings();
-      if (inQuietHours(new Date(), preferences)) return;
       setActive(items => [...new Set([...items, ...next.active.map(r => r.key)])]);
       const pulseAt = Date.now();
       const shouldVibrate = next.active.some(item => pulseAt - (vibratedAt.current.get(item.key) ?? Number.NEGATIVE_INFINITY) > 1000);

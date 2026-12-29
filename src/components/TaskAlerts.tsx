@@ -191,7 +191,7 @@ function AlarmDescription({ text }: { text: string }) {
   </>;
 }
 
-function AlertCard({ alarm, count, act, error, task, edit }: {
+function AlertCard({ alarm, count, snoozes, act, error, task, edit }: {
   task: Quest; edit: (patch: TaskPatch) => void;
   alarm: TaskAlarm; count: number; snoozes: number[]; error?: string; act: (action: 'open' | 'plan' | 'focus' | 'finish' | number) => void;
 }) {

@@ -46,10 +46,22 @@ export function writeNotificationSettings(next: NotificationSettings, storage: S
   try { storage?.setItem(KEY, JSON.stringify(value)); window.dispatchEvent(new Event('pyl-notification-settings')); } catch { /* local-only preference */ }
   return value;
 }
-export function inQuietHours(now = new Date(), settings = readNotificationSettings()) {
-  if (!settings.quietEnabled || settings.quietFrom === settings.quietTo) return false;
+function minutes(value: string) {
+  const [h, m] = value.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+export function quietUntil(now = new Date(), settings = readNotificationSettings()) {
+  if (!settings.quietEnabled || settings.quietFrom === settings.quietTo) return 0;
   const current = now.getHours() * 60 + now.getMinutes();
-  const parse = (v: string) => { const [h, m] = v.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
-  const from = parse(settings.quietFrom), to = parse(settings.quietTo);
-  return from < to ? current >= from && current < to : current >= from || current < to;
+  const from = minutes(settings.quietFrom), to = minutes(settings.quietTo);
+  const quiet = from < to ? current >= from && current < to : current >= from || current < to;
+  if (!quiet) return 0;
+  const end = new Date(now);
+  end.setDate(end.getDate() + (from < to || current >= from ? 0 : 1));
+  end.setHours(Math.floor(to / 60), to % 60, 0, 0);
+  if (end.getTime() <= now.getTime()) end.setDate(end.getDate() + 1);
+  return end.getTime();
+}
+export function inQuietHours(now = new Date(), settings = readNotificationSettings()) {
+  return quietUntil(now, settings) > 0;
 }

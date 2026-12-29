@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { OneDrive, scope, system, rootName, defaults, planFolders, DriveError, checksum, retryAfter } from '../src/attachments/drive.ts';
+import { OneDrive, scope, system, rootName, apkFolderName, apkVersionPattern, defaults, planFolders, DriveError, checksum, retryAfter } from '../src/attachments/drive.ts';
 import { drain, stage, retry, seal, unseal, failed, describe, type Job, type Store } from '../src/attachments/queue.ts';
 import { migrateAttachments } from '../src/attachments/migration.ts';
 import { importLinks } from '../src/attachments/ticktick.ts';
@@ -52,6 +52,13 @@ test('11 сфер, системные каталоги, стабильные н�
   assert.equal(next[11].archived, true);
   assert.equal(next[12].number, 13);
   assert.deepEqual(planFolders(rows, spheres)[0], rows[0]);
+});
+test('версии APK имеют безопасный формат и отдельную папку OneDrive', () => {
+  assert.equal(apkFolderName, 'Приложение APK');
+  assert(apkVersionPattern.test('0.99.40.1.apk'));
+  assert(apkVersionPattern.test('1.2.3.apk'));
+  assert(!apkVersionPattern.test('latest.apk'));
+  assert(!apkVersionPattern.test('0.99.40.apk.exe'));
 });
 test('только согласованный Files.ReadWrite, точное имя, свой диск и существующая папка', async t => {
   assert.equal(scope, 'Files.ReadWrite');

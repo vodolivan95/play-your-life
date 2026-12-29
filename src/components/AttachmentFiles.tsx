@@ -49,12 +49,68 @@ export function FileAction({ id, name }: { id: string; name: string }) {
 
 export function StoragePanel() {
   const { files, jobs, message, connecting } = useAttachments();
+  const [apkVersions, setApkVersions] = useState<{ name: string; size: number; modifiedAt: string }[]>([]);
+  const [apkBusy, setApkBusy] = useState(false);
+  const [apkMessage, setApkMessage] = useState('');
+  const loadApks = async () => {
+    setApkBusy(true);
+    setApkMessage('Читаем папку «Приложение APK»…');
+    try {
+      const versions = await files.listApkVersions();
+      setApkVersions(versions);
+      setApkMessage(versions.length ? `Найдено версий: ${versions.length}.` : 'Папка готова, версий APK пока нет.');
+    } catch (error) {
+      setApkMessage(error instanceof Error ? error.message : 'Не удалось прочитать версии APK.');
+    } finally { setApkBusy(false); }
+  };
+  const downloadApk = async (name: string) => {
+    setApkMessage(`Готовим скачивание ${name}…`);
+    try {
+      const blob = await files.downloadApkVersion(name);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = name;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setApkMessage(`Скачивание ${name} началось.`);
+    } catch (error) { setApkMessage(error instanceof Error ? error.message : 'Не удалось скачать APK.'); }
+  };
+  const uploadApk = async (file: File) => {
+    setApkBusy(true);
+    setApkMessage(`Загружаем ${file.name} в OneDrive…`);
+    try {
+      await files.uploadApkVersion(file);
+      await loadApks();
+      setApkMessage(`Версия ${file.name} сохранена в OneDrive.`);
+    } catch (error) {
+      setApkMessage(error instanceof Error ? error.message : 'Не удалось сохранить APK.');
+    } finally { setApkBusy(false); }
+  };
   return <details className="panel"><summary>Вложения · OneDrive · На устройстве {jobs.length}</summary>
     {files.uid !== 'local' ? <>
       {configured && <p>Microsoft запросит право читать, создавать, изменять и удалять файлы на всём OneDrive (Files.ReadWrite). Play Your Life работает только внутри «01. PLAY YOUR LIFE» в корне. После входа приложение проверит папку, создаст недостающие подпапки и отправит ожидающие файлы.</p>}
       <p role="status">{message || (!configured && unavailable)}</p>
       {configured && <button type="button" className="secondary-button" disabled={connecting} onClick={() => void files.login()}>Войти в Microsoft и подключить OneDrive</button>}
     </> : <p>Гостевые файлы доступны только на этом устройстве.</p>}
+    {files.uid !== 'local' && configured && <section className="pyl-apk-downloads" aria-label="Скачать приложение">
+      <h3>Скачать приложение</h3>
+      <p>Версии хранятся в OneDrive каждого пользователя: <strong>01. PLAY YOUR LIFE/Приложение APK</strong>. Имя файла должно быть вида <code>0.99.40.1.apk</code>.</p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <button type="button" className="secondary-button" disabled={apkBusy || connecting} onClick={() => void loadApks()}>Показать версии</button>
+        <label className="secondary-button" style={{ cursor: apkBusy ? 'wait' : 'pointer' }}>
+          Загрузить APK в OneDrive
+          <input type="file" accept=".apk,application/vnd.android.package-archive" hidden disabled={apkBusy || connecting} onChange={event => {
+            const file = event.target.files?.[0]; event.target.value = ''; if (file) void uploadApk(file);
+          }} />
+        </label>
+      </div>
+      {apkMessage && <p role="status">{apkMessage}</p>}
+      {apkVersions.map(version => <div key={version.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <span><strong>{version.name}</strong> <small>{Math.round(version.size / 1024 / 1024 * 10) / 10} МБ</small></span>
+        <button type="button" onClick={() => void downloadApk(version.name)}>Скачать APK</button>
+      </div>)}
+    </section>}
     <p>До завершения загрузки сохраните данные приложения и браузера.</p>
     {jobs.map(job => <div key={job.meta.id}>
       <strong>{job.meta.name}</strong> {job.phase === 'draft' && 'Черновик'}

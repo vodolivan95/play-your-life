@@ -6,7 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 const dir = 'work/zenmoney-ui';
 const origin = 'http://127.0.0.1:5185';
 const bridge = 'https://zenmoney-bridge.example';
-const provider = 'https://api.zenmoney.ru/oauth2/authorize/';
+const sampleToken = 'fixture-token-only-for-zenmoney';
 const url = uid => origin + '/' + dir + '/harness.html?uid=' + uid;
 await mkdir(dir, { recursive: true });
 await writeFile(dir + '/harness.html', '<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="./fixture.tsx"></script></html>');
@@ -56,10 +56,6 @@ try {
     const request = route.request();
     const target = new URL(request.url());
     if (target.origin === origin) return route.continue();
-    if (target.origin + target.pathname === provider) {
-      connected.add('one');
-      return route.fulfill({ status: 303, headers: { Location: url('one') + '#zenmoney=connected' } });
-    }
     if (target.origin !== bridge) return route.abort();
     const headers = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS' };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
@@ -68,7 +64,15 @@ try {
     calls.push([uid, target.pathname]);
     let data;
     if (target.pathname === '/status') data = connected.has(uid) ? { connected: true, from: '2026-12-01' } : { connected: false };
-    if (target.pathname === '/connect') data = { url: provider + '?state=test-oauth' };
+    if (target.pathname === '/connect-token') {
+      assert.equal(uid, 'one');
+      const { token, from } = request.postDataJSON();
+      assert.equal(from, '2026-12-01');
+      if (token === 'invalid-fixture-token') return route.fulfill({ status: 401, headers, json: { code: 'zen-auth', error: 'Дзен-мани не принял токен.' } });
+      assert.equal(token, sampleToken);
+      connected.add(uid);
+      data = { connected: true, from };
+    }
     if (target.pathname === '/preview' && rateLimit)
       return route.fulfill({ status: 429, json: { error: 'Дзен-мани ограничил частоту запросов. Повторите через несколько минут.', code: 'rate-limit' }, headers });
     if (target.pathname === '/preview' || target.pathname === '/review') {
@@ -100,10 +104,19 @@ try {
   const settings = panel.getByRole('button', { name: 'Настройки Дзен-мани' });
   assert.equal(await settings.getAttribute('aria-expanded'), 'false');
   await settings.tap();
+  const tokenInput = panel.getByLabel('Личный токен Дзен-мани');
+  assert.equal(await tokenInput.getAttribute('type'), 'password');
+  await tokenInput.fill('invalid-fixture-token');
+  await panel.getByRole('button', { name: 'Подключить Дзен-мани' }).tap();
+  await panel.getByRole('alert').getByText(/не принял токен/).waitFor();
+  assert.equal(await tokenInput.inputValue(), '');
+  await tokenInput.fill(sampleToken);
   await panel.getByRole('button', { name: 'Подключить Дзен-мани' }).tap();
   const preview = panel.getByRole('region', { name: 'Предпросмотр импорта' });
   await preview.getByText(/Возможные дубли/).waitFor();
   await preview.getByText(/переводы — 1/).waitFor();
+  assert.equal(await tokenInput.count(), 0, 'поле токена закрыто после подключения');
+  assert.equal(await page.evaluate(token => JSON.stringify(localStorage).includes(token) || JSON.stringify(sessionStorage).includes(token), sampleToken), false);
   assert.equal(await imported.count(), 0, 'предпросмотр ещё не добавил операции');
   await preview.getByRole('button', { name: 'Импортировать вместе с возможными дублями' }).tap();
   await imported.waitFor();

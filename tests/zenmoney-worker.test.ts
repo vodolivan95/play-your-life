@@ -24,6 +24,7 @@ test('OAuth Дзен-мани изолирован по Firebase UID, прове
   const ref = (id: string) => ({ toString: () => id });
   const env: Env = {
     APP_URL: app + '/game/',
+    SECONDARY_APP_URL: 'https://playyourlife.ru/',
     FIREBASE_PROJECT_ID: project,
     ZENMONEY_CALLBACK_URL: bridge + '/callback',
     ZENMONEY_CLIENT_ID: 'test-id',
@@ -48,7 +49,7 @@ test('OAuth Дзен-мани изолирован по Firebase UID, прове
     },
   };
   const api = (path: string, user: string, method = 'GET', body?: object, origin = app) => worker.fetch(new Request(bridge + path, {
-    method, headers: { Origin: origin, Authorization: 'Bearer ' + signIn(user) },
+    method, headers: { Origin: origin, Authorization: 'Bearer ' + signIn(user), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   }), env);
   const original = globalThis.fetch;
@@ -74,7 +75,11 @@ test('OAuth Дзен-мани изолирован по Firebase UID, прове
       return Response.json({ access_token: 'old-provider', refresh_token: 'server-refresh', expires_in: 1 });
     }
     assert.equal(url, addr + '/v8/diff/');
-    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer fresh-provider');
+    const authHeader = new Headers(init?.headers).get('Authorization');
+    assert.equal(init?.redirect, 'error');
+    if (authHeader === 'Bearer rejected-fixture') return Response.json({ error: 'rejected-fixture' }, { status: 401 });
+    if (authHeader === 'Bearer broken-payload') return Response.json({ raw: 'broken-payload' });
+    assert.ok(authHeader === 'Bearer fresh-provider' || authHeader === 'Bearer personal-fixture');
     assert.deepEqual(Object.keys(JSON.parse(String(init?.body))).sort(), ['currentClientTimestamp', 'serverTimestamp']);
     calls++;
     return Response.json({ serverTimestamp: 123, user: [{ id: 1 }], instrument: [{ id: 2, shortTitle: 'RUB' }], transaction: [{ date: today, id: 'purchase', income: 0, outcome: 50, outcomeInstrument: 2 }] });
@@ -107,6 +112,36 @@ test('OAuth Дзен-мани изолирован по Firebase UID, прове
   assert.doesNotMatch(JSON.stringify(snapshot), /provider|server-refresh/);
   assert.equal(refreshes, 1);
   assert.equal(calls, 1);
+  assert.equal((await api('/connection', 'one', 'DELETE')).status, 200);
+  assert.deepEqual(await (await api('/status', 'one')).json(), { connected: false });
+  delete env.ZENMONEY_CLIENT_ID;
+  delete env.ZENMONEY_CLIENT_SECRET;
+  delete env.ZENMONEY_CALLBACK_URL;
+  const webOrigin = 'https://playyourlife.ru';
+  const preflight = await worker.fetch(new Request(bridge + '/connect-token', { method: 'OPTIONS', headers: { Origin: webOrigin } }), env);
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), webOrigin);
+  const attempt = (token: string, from = today) => api('/connect-token', 'one', 'POST', { token, from }, webOrigin);
+  assert.equal((await api('/connect', 'one', 'POST', { from: today })).status, 503);
+  assert.equal((await attempt('token with spaces')).status, 400);
+  assert.equal((await attempt('a'.repeat(4100))).status, 413);
+  assert.equal((await worker.fetch(new Request(bridge + '/connect-token', { method: 'POST', headers: { Origin: webOrigin } }), env)).status, 401);
+  const linked = await attempt('personal-fixture');
+  assert.equal(linked.status, 200);
+  assert.deepEqual(await linked.json(), { connected: true, from: today });
+  const denied = await attempt('rejected-fixture', '2026-12-01');
+  assert.equal(denied.status, 401);
+  assert.doesNotMatch(await denied.text(), /rejected-fixture/);
+  const malformed = await attempt('broken-payload', '2026-12-01');
+  assert.equal(malformed.status, 502);
+  assert.doesNotMatch(await malformed.text(), /broken-payload/);
+  assert.deepEqual(await (await api('/status', 'one')).json(), { connected: true, from: today });
+  assert.deepEqual(await (await api('/status', 'two')).json(), { connected: false });
+  const firstPreview = await (await api('/preview', 'one', 'POST', { from: today })).json();
+  assert.equal(firstPreview.reviewRequired, true);
+  assert.equal(firstPreview.operations[0].amount, 50);
+  assert.doesNotMatch(JSON.stringify(firstPreview), /personal-fixture/);
+  assert.equal(refreshes, 1, 'личный токен не запускает OAuth refresh');
   assert.equal((await api('/connection', 'one', 'DELETE')).status, 200);
   assert.deepEqual(await (await api('/status', 'one')).json(), { connected: false });
 });

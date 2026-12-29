@@ -405,7 +405,7 @@ export default function FinancePage({
             ledger.current?.focus({ preventScroll: true });
             ledger.current?.scrollIntoView({ block: 'start' });
           }}>К операциям ↓</button>)}
-      <ZenMoneyConnection ownerId={ownerId} state={state} onChange={onChange} accountToken={accountToken} hideAmounts={hideAmounts} />
+      <ZenMoneyConnection key={ownerId} ownerId={ownerId} state={state} onChange={onChange} accountToken={accountToken} hideAmounts={hideAmounts} />
 
       {view === 'month' ? (
         <>

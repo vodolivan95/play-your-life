@@ -30,11 +30,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          ZENMONEY_CLIENT_ID: ${{ secrets.ZENMONEY_CLIENT_ID }}
-          ZENMONEY_CLIENT_SECRET: ${{ secrets.ZENMONEY_CLIENT_SECRET }}
           BRIDGE_URL: ${{ vars.VITE_ZENMONEY_BRIDGE_URL }}
         run: |
-          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID ZENMONEY_CLIENT_ID ZENMONEY_CLIENT_SECRET; do
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
             if [ -z "${!name}" ]; then
               echo "::error::Добавьте секрет $name в настройках репозитория."
               exit 1
@@ -47,17 +45,11 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: node --experimental-strip-types --test tests/zenmoney*.test.ts
-      - name: Deploy OAuth server
+      - name: Deploy private finance bridge
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4.147.0'
           workingDirectory: integrations/zenmoney
-          command: deploy --var ZENMONEY_CALLBACK_URL:${{ vars.VITE_ZENMONEY_BRIDGE_URL }}/callback
-          secrets: |
-            ZENMONEY_CLIENT_ID
-            ZENMONEY_CLIENT_SECRET
-        env:
-          ZENMONEY_CLIENT_ID: ${{ secrets.ZENMONEY_CLIENT_ID }}
-          ZENMONEY_CLIENT_SECRET: ${{ secrets.ZENMONEY_CLIENT_SECRET }}
+          command: deploy --keep-vars

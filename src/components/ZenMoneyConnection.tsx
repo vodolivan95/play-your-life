@@ -32,6 +32,8 @@ export default function ZenMoneyConnection({ state, onChange, accountToken, owne
   const latest = useRef({ state, onChange, accountToken });
   useEffect(() => { latest.current = { state, onChange, accountToken }; }, [state, onChange, accountToken]);
   const pending = useRef<AbortController | null>(null);
+  const personalToken = useRef<HTMLInputElement>(null);
+  const [replaceToken, setReplaceToken] = useState(false);
   const last = useRef(0);
   const waitingForReview = useRef(false);
   const [from, setFrom] = useState(() => monthKey() + '-01');
@@ -48,6 +50,10 @@ export default function ZenMoneyConnection({ state, onChange, accountToken, owne
   const run = useCallback(async (action: 'refresh' | 'connect' | 'sync' | 'disconnect' | 'review', date?: string, review?: ZenPreview) => {
     if (action === 'refresh' && waitingForReview.current) return;
     if (!bridge || !available || !navigator.onLine || pending.current || !latest.current.accountToken) return;
+    const tokenInput = action === 'connect' ? personalToken.current : null;
+    const providerToken = tokenInput?.value.trim();
+    if (action === 'connect' && (!tokenInput || !providerToken || !date || !zenDate(date))) return;
+    if (tokenInput) tokenInput.value = '';
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
@@ -79,6 +85,7 @@ export default function ZenMoneyConnection({ state, onChange, accountToken, owne
         await request('/connection', 'DELETE');
         if (controller.signal.aborted) return;
         setConnected(false);
+        setReplaceToken(false);
         setSuccess(null);
         setHistory({});
         setPreview(null);
@@ -87,12 +94,13 @@ export default function ZenMoneyConnection({ state, onChange, accountToken, owne
         return;
       }
       if (action === 'connect') {
-        const { url } = await request<{ url: string }>('/connect', 'POST', { from: date });
+        const status = await request<ZenStatus>('/connect-token', 'POST', { token: providerToken, from: date });
         if (controller.signal.aborted) return;
-        const auth = new URL(url);
-        if (auth.origin !== 'https://api.zenmoney.ru' || auth.pathname !== '/oauth2/authorize/') throw new Error('Ссылка Дзен-мани недоступна.');
-        window.location.assign(auth.href);
-        return;
+        if (!status.connected || status.from !== date) throw new Error('Сервер не подтвердил подключение Дзен-мани.');
+        setConnected(true);
+        setReplaceToken(false);
+        setDisclosure(true);
+        setSuccess(null);
       }
       if (action === 'refresh') {
         const status = await request<ZenStatus>('/status', 'GET');
@@ -114,7 +122,7 @@ export default function ZenMoneyConnection({ state, onChange, accountToken, owne
       };
       const current = latest.current.state;
       const updated = applySnapshot(current);
-      if (!review && (action === 'sync' || result.reviewRequired || possibleZenDuplicates(current, result.operations).length > 0)) {
+      if (!review && (action === 'connect' || action === 'sync' || result.reviewRequired || possibleZenDuplicates(current, result.operations).length > 0)) {
         waitingForReview.current = true;
         setChanges(zenChanges(current, updated));
         setPreview(result);
@@ -193,9 +201,9 @@ export default function ZenMoneyConnection({ state, onChange, accountToken, owne
   const amount = (value: number) => hideAmounts ? '••• ₽' : formatRubles(value);
 
   return <section className="panel fin-zenmoney" aria-label="Дзен-мани">
-    <button type="button" className="fin-zenmoney-toggle" aria-label="Настройки Дзен-мани" aria-expanded={expanded} aria-controls="fin-zenmoney-settings" onClick={() => setDisclosure(!expanded)}>
+    <button type="button" className="fin-zenmoney-toggle" aria-label="Настройки Дзен-мани" aria-expanded={expanded} aria-controls="fin-zenmoney-settings" onClick={() => { if (expanded && personalToken.current) personalToken.current.value = ''; setDisclosure(!expanded); }}>
       <strong>Дзен-мани</strong>
-      <span className="count-chip">{!online ? 'Офлайн' : busy ? 'Обновляем…' : problem?.code === 'zen-auth' ? 'Нужен повторный вход' : connected ? 'Подключён' : 'Не подключён'}</span>
+      <span className="count-chip">{!online ? 'Офлайн' : busy ? 'Обновляем…' : problem?.code === 'zen-auth' ? 'Проверьте токен' : connected ? 'Подключён' : 'Не подключён'}</span>
       <span className="fin-zenmoney-chevron" aria-hidden="true">⌄</span>
     </button>
     <div id="fin-zenmoney-settings" className="fin-zenmoney-settings" hidden={!expanded}>
@@ -210,18 +218,26 @@ export default function ZenMoneyConnection({ state, onChange, accountToken, owne
             waitingForReview.current = true;
             setFrom(event.target.value);
           }} /></label>
-          {!connected
-            ? <button className="primary-button" disabled={!online || busy || !zenDate(from)} onClick={() => void run('connect', from)}>Подключить Дзен-мани</button>
-            : <>
+          {connected && !replaceToken && <>
               <button className="secondary-button" disabled={!online || busy || !!preview || !zenDate(from)} onClick={() => void run('sync', from)}>Синхронизировать сейчас</button>
               <button className="text-button" disabled={!online || busy || !!preview || !zenDate(from)} onClick={() => {
-                if (window.confirm('При подключении другого аккаунта загруженные операции с выбранной даты будут заменены. Продолжить?')) void run('connect', from);
+                setReplaceToken(true);
               }}>Переподключить</button>
               <button className="text-button" disabled={!online || busy} onClick={() => {
                 if (window.confirm('Отключить Дзен-мани? Загруженные операции останутся в Финансах.')) void run('disconnect');
               }}>Отключить</button>
             </>}
         </div>
+        {(!connected || replaceToken) && <form className="fin-zenmoney-controls" onSubmit={event => {
+          event.preventDefault();
+          void run('connect', from);
+        }}>
+          <label>Личный токен Дзен-мани <input ref={personalToken} type="password" autoComplete="off"
+            autoCapitalize="none" spellCheck={false} required maxLength={2048} disabled={busy} /></label>
+          <button type="submit" className="primary-button" disabled={!online || busy || !zenDate(from)}>Подключить Дзен-мани</button>
+          {replaceToken && <button type="button" className="text-button" disabled={busy} onClick={() => setReplaceToken(false)}>Отмена</button>}
+          <p className="score-note">Токен хранится на сервере подключения для твоего аккаунта. Приложение только читает Дзен-мани. Перед первым импортом ты увидишь, какие записи изменятся.</p>
+        </form>}
       </>}
     </div>
     {preview && <section className="fin-zenmoney-preview" aria-label="Предпросмотр импорта">
@@ -257,7 +273,10 @@ export default function ZenMoneyConnection({ state, onChange, accountToken, owne
     {problem && <div className="fin-zenmoney-controls">
       <p role="alert">{problem.message}</p>
       {problem.code === 'app-auth' ? <a href="#profile">Открыть профиль</a>
-        : problem.code === 'zen-auth' || problem.code === 'not-connected' ? <button className="secondary-button" disabled={!online || busy || !zenDate(from)} onClick={() => void run('connect', from)}>Войти в Дзен-мани</button>
+        : problem.code === 'zen-auth' || problem.code === 'not-connected' ? <button className="secondary-button" disabled={busy} onClick={() => {
+          setDisclosure(true);
+          if (connected) setReplaceToken(true);
+        }}>Ввести токен заново</button>
         : problem.code !== 'not-configured' && <button className="secondary-button" disabled={!online || busy || !zenDate(from)} onClick={() => void (preview ? run('review', preview.from, preview) : connected ? run('sync', from) : run('refresh'))}>Повторить</button>}
     </div>}
   </section>;

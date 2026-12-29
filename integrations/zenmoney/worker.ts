@@ -16,6 +16,7 @@ export type Env = {
   ZENMONEY_CLIENT_SECRET?: string;
   ZENMONEY_CALLBACK_URL?: string;
   APP_URL: string;
+  SECONDARY_APP_URL?: string;
   FIREBASE_PROJECT_ID: string;
   ZEN_ACCOUNTS: {
     idFromName(name: string): Id;
@@ -68,6 +69,56 @@ async function syncInput(request: Request) {
   return { from: input.from, previewId: input.previewId };
 }
 
+const oauthConfigured = (env: Env) => !!(env.ZENMONEY_CLIENT_ID && env.ZENMONEY_CLIENT_SECRET && env.ZENMONEY_CALLBACK_URL);
+
+async function personalTokenInput(request: Request) {
+  const limit = 4096;
+  if (Number(request.headers.get('Content-Length') ?? 0) > limit) throw new ServiceError('Запрос слишком большой.', 413);
+  if (!request.body || !/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type') ?? ''))
+    throw new ServiceError('Проверьте токен и дату начала.', 400);
+  const reader = request.body.getReader();
+  const buffer = new Uint8Array(limit);
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (length + value.byteLength > limit) {
+        void reader.cancel().catch(() => undefined);
+        throw new ServiceError('Запрос слишком большой.', 413);
+      }
+      buffer.set(value, length);
+      length += value.byteLength;
+    }
+  } finally { reader.releaseLock(); }
+  let input: { token?: unknown; from?: unknown };
+  try { input = JSON.parse(new TextDecoder().decode(buffer.subarray(0, length))); }
+  catch { throw new ServiceError('Проверьте токен и дату начала.', 400); }
+  if (!input || typeof input.token !== 'string' || !zenDate(input.from))
+    throw new ServiceError('Проверьте токен и дату начала.', 400);
+  const token = input.token.trim();
+  if (token.length > 2048 || !/^[A-Za-z0-9._~+\/-]+={0,2}$/.test(token))
+    throw new ServiceError('Вставьте личный токен Дзен-мани целиком, без Bearer и пробелов.', 400);
+  return { token, from: input.from };
+}
+
+const readDiff = (access: string) => fetch(provider + '/v8/diff/', {
+  method: 'POST',
+  headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+  // Read only: never include operations, deletions or any client-supplied fields.
+  body: JSON.stringify({ currentClientTimestamp: Math.floor(Date.now() / 1000), serverTimestamp: 0 }),
+  redirect: 'error',
+  signal: AbortSignal.timeout(25000),
+});
+
+async function parseDiff(response: Response, from: string) {
+  if (response.status === 401 || response.status === 403)
+    throw new ServiceError('Дзен-мани не принял токен. Проверьте его или получите новый.', 401, 'zen-auth');
+  if (response.status === 429) throw new ServiceError('Дзен-мани ограничил частоту запросов. Повторите через несколько минут.', 429, 'rate-limit');
+  if (!response.ok) throw new ServiceError('Сервер Дзен-мани не отдал операции. Повторите попытку позже.', 502);
+  return { ...zenSnapshot(await response.json(), from), previewId: crypto.randomUUID() };
+}
+
 async function obtainToken(env: Env, input: { code: string } | { refresh: string }) {
   const form = new URLSearchParams({ client_id: env.ZENMONEY_CLIENT_ID!, client_secret: env.ZENMONEY_CLIENT_SECRET! });
   if ('code' in input) {
@@ -115,7 +166,17 @@ export class ZenMoneyAccount {
   private async run(request: Request) {
     const url = new URL(request.url);
     const method = request.method;
+    if (method === 'POST' && url.pathname === '/connect-token') {
+      const { token, from } = await personalTokenInput(request);
+      const snapshot = await parseDiff(await readDiff(token), from);
+      await this.storage.delete('pending');
+      await this.storage.put<Connection>('connection', { access: token, refresh: '', expires: 0, from, reviewed: false });
+      this.snapshot = snapshot;
+      return json(status(true, from));
+    }
     if (method === 'POST' && url.pathname === '/connect') {
+      if (!oauthConfigured(this.env))
+        throw new ServiceError('Используйте личный токен Дзен-мани.', 503, 'not-configured');
       const { from } = await syncInput(request);
       const state = request.headers.get('X-Account-Id') + '.' + crypto.randomUUID();
       await this.storage.put<Pending>('pending', { state, expires: Date.now() + oauthLifetime, from });
@@ -166,16 +227,9 @@ export class ZenMoneyAccount {
     if (from === this.snapshot?.from && Date.now() - Date.parse(this.snapshot.syncedAt) < 30_000)
       return respond(connection, this.snapshot);
 
-    const sync = (token: string) => fetch(provider + '/v8/diff/', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentClientTimestamp: Math.floor(Date.now() / 1000), serverTimestamp: 0 }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(25000),
-    });
     try {
       const refresh = async (value: Connection) => {
-        if (!value.refresh) throw new ServiceError('Доступ Дзен-мани истёк. Подключите аккаунт заново.', 401, 'zen-auth');
+        if (!value.refresh || !oauthConfigured(this.env)) throw new ServiceError('Доступ Дзен-мани истёк. Подключите аккаунт заново.', 401, 'zen-auth');
         const token = await obtainToken(this.env, { refresh: value.refresh });
         const updated = { ...value, ...token };
         await this.storage.put('connection', updated);
@@ -183,16 +237,12 @@ export class ZenMoneyAccount {
       };
       const refreshed = !!connection.expires && connection.expires < Date.now() + 30000;
       if (refreshed) connection = await refresh(connection);
-      let response = await sync(connection.access);
-      if (response.status === 401 && !refreshed) {
+      let response = await readDiff(connection.access);
+      if (response.status === 401 && !refreshed && connection.refresh) {
         connection = await refresh(connection);
-        response = await sync(connection.access);
+        response = await readDiff(connection.access);
       }
-      if (response.status === 401 || response.status === 403)
-        throw new ServiceError('Доступ Дзен-мани истёк. Подключите аккаунт заново.', 401, 'zen-auth');
-      if (response.status === 429) throw new ServiceError('Дзен-мани ограничил частоту запросов. Повторите через несколько минут.', 429, 'rate-limit');
-      if (!response.ok) throw new ServiceError('Сервер Дзен-мани не отдал операции. Повторите попытку позже.', 502);
-      const snapshot = { ...zenSnapshot(await response.json(), from), previewId: crypto.randomUUID() };
+      const snapshot = await parseDiff(response, from);
       this.snapshot = snapshot;
       return respond(connection, snapshot);
     } catch (error) {
@@ -208,14 +258,16 @@ export class ZenMoneyAccount {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const origin = new URL(env.APP_URL).origin;
+    const origin = request.headers.get('Origin');
     if (url.pathname === '/callback' && request.method === 'GET') {
+      if (!oauthConfigured(env)) return redirect(env, 'failed');
       const id = url.searchParams.get('state')?.split('.')[0];
       if (!id || !/^[a-f0-9]{64}$/.test(id)) return redirect(env, 'failed');
       try { return await env.ZEN_ACCOUNTS.get(env.ZEN_ACCOUNTS.idFromString(id)).fetch(request); }
       catch { return redirect(env, 'failed'); }
     }
-    if (request.headers.get('Origin') !== origin) return json({ error: 'Нет доступа с этого сайта.' }, 403);
+    const allowedOrigins = [new URL(env.APP_URL).origin, ...(env.SECONDARY_APP_URL ? [new URL(env.SECONDARY_APP_URL).origin] : [])];
+    if (!origin || !allowedOrigins.includes(origin)) return json({ error: 'Нет доступа с этого сайта.' }, 403);
     const cors = {
       ...noStore, 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Authorization, Content-Type', Vary: 'Origin',
@@ -223,8 +275,6 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     let response: Response;
     try {
-      if (!env.ZENMONEY_CLIENT_ID || !env.ZENMONEY_CLIENT_SECRET || !env.ZENMONEY_CALLBACK_URL)
-        throw new ServiceError('Подключение Дзен-мани для Play Your Life ещё настраивается.', 503, 'not-configured');
       const token = request.headers.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1];
       if (!token) throw new ServiceError('Войдите в аккаунт Play Your Life.', 401, 'app-auth');
       let uid: string;

@@ -201,22 +201,19 @@ export default function QuestBoard({
       notify('Задача удалена', { label: 'Отменить', run: () => onChange(current => restoreRemovedQuest(current, q)) });
     }
   }
+  const syncAction = mode !== "plan" && connected && manager && (
+    <button type="button" className="secondary-button pyl-tasks-sync"
+      aria-label={mode === "calendar" ? "Синхронизировать календарь с TickTick" : "Синхронизировать задачи с TickTick"}
+      title={mode === "calendar" ? "Обновить связанные задачи и календарные записи TickTick" : "Сверить статусы и сроки связанных задач"}
+      disabled={manager.busy || manager.dirty || manager.offline}
+      onClick={() => void (mode === "calendar" ? manager.refreshAll() : manager.sync())}
+    >{manager.busy ? "Синхронизация…" : mode === "calendar" ? "Обновить календарь" : "Синхронизировать"}</button>
+  );
   const actions = (
     <div className="pyl-tasks-actions">
           {mode !== "plan" && <button className="primary-button" onClick={() => onCreate()}>＋ Новая задача</button>}
           <button type="button" className="text-button app-quick-task" onClick={onQuickTask}>Быстрая задача</button>
-          {mode !== "plan" && connected && manager && (
-            <button
-              type="button"
-              className="secondary-button pyl-tasks-sync"
-              aria-label={mode === "calendar" ? "Синхронизировать календарь с TickTick" : "Синхронизировать задачи с TickTick"}
-              title={mode === "calendar" ? "Обновить связанные задачи и календарные записи TickTick" : "Сверить статусы и сроки связанных задач"}
-              disabled={manager.busy || manager.dirty || manager.offline}
-              onClick={() => void (mode === "calendar" ? manager.refreshAll() : manager.sync())}
-            >
-              {manager.busy ? "Синхронизация…" : mode === "calendar" ? "Обновить календарь" : "Синхронизировать"}
-            </button>
-          )}
+          {syncAction}
         </div>
   );
   const standalone = inAndroidApp && mode === "calendar";
@@ -327,6 +324,7 @@ export default function QuestBoard({
           syncNotice={cachedCalendar ? "Офлайн · последние загруженные записи TickTick."
             : connected && manager?.inboxError ? "Календарь не обновился. " + manager.inboxError : undefined}
           actions={standalone ? actions : undefined}
+          sharedSpace={state.profile.sharedTaskSpaceId} quick={onQuickTask} syncAction={syncAction}
           goals={state.goals}
           onAdd={day => onCreate({ dueAt: day })}
           onComplete={q => (q.targetValue ?? 1) > 1 ? startProgress(q) : finish(q, 1)}
@@ -357,6 +355,11 @@ export default function QuestBoard({
           }}
           onResize={(q, day, start, end) => {
             try {
+              const current=state.quests.find(item=>item.id===q.id);
+              if (!current || current.done || current.wontDo || current.planning?.archivedAt || current.startsAt!==q.startsAt || current.dueAt!==q.dueAt) {
+                notify('Задача уже изменилась. Проверьте расписание.');
+                return;
+              }
               onChange(updateTaskSettings(state, q.id, { startsAt: `${day}T${start}`, dueAt: `${day}T${end}` }));
             } catch (e) {
               notify((e as Error).message);

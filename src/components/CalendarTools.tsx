@@ -18,7 +18,7 @@ export type CalendarPanelProps = {
   all: CalendarItem[]; results: CalendarItem[]; query: CalendarSearch; change: (f: CalendarSearch)=>void;
   settings: AgendaSettings; save: (prefs: AgendaSettings)=>void;
   select: (day: string)=>void; pick: (day: string)=>void; open: (item: CalendarItem)=>void; edit: (q: Quest)=>void;
-  schedule?: Schedule; create?: (day:string,start:string,end:string)=>void; close: ()=>void;
+  schedule?: Schedule; create?: (day:string,start:string,end:string)=>void; close: ()=>void; reset?:()=>void;
 };
 const caption = (day: string) => parseDay(day).toLocaleDateString('ru-RU',{day:'numeric', month:'short',year:'numeric'});
 const windowText = ({start,end}:{start:number;end:number}) => clockText(start)+' – '+clockText(end);
@@ -28,7 +28,7 @@ function Choice({title,value,options,change}: {title:string; value:string; optio
     {options.map(([id,text])=><option key={id} value={id}>{text}</option>)}
   </select></label>;
 }
-function Find({query:f,change,context,results,pick,open,today,ownerId}: CalendarPanelProps) {
+function Find({query:f,reset,change,context,results,pick,open,today,ownerId}: CalendarPanelProps) {
   const [saved,save] = useDeviceSetting('pyl-calendar-filter:'+ownerId,emptySearch,isSavedSearch);
   const hasSaved = Object.values(saved).some(Boolean);
   const same = JSON.stringify(saved)===JSON.stringify(f);
@@ -52,9 +52,9 @@ function Find({query:f,change,context,results,pick,open,today,ownerId}: Calendar
     {f.period==='custom' && f.to && f.from>f.to && <p role="alert">Конец периода раньше начала.</p>}
     <details><summary>Уточнить поиск</summary>
       <div className="ct-grid">
-        {select('source','Источник',[['','Все'],['local','Только игра'],['linked','Связаны с TickTick'],['remote','Входящие TickTick']])}
+        {select('source','Источник',[['','Все'],['local','Play Your Life'],['linked','Связаны с TickTick'],['remote','Входящие TickTick']])}
         {select('priority','Приоритет',[['','Любой'],...Object.entries(priorityNames)])}
-        {select('sphere','Сфера',[['','Все сферы'],...spheres.map((s):[string,string]=>[s.id,s.name])])}
+        {select('sphere','Сфера',[['','Все сферы'],['sport-health','Спорт и здоровье'],...spheres.map((s):[string,string]=>[s.id,s.name])])}
         {select('project','Проект',[['','Все проекты'],['-','Без проекта'],...context.goals.map((g):[string,string]=>[g.id,g.name])])}
         {!!stage?.length && select('stage','Этап',[['','Все этапы'],...stage.map((s):[string,string]=>[s.id,s.name])])}
         {select('label','Метка',[['','Любая'],['-','Без метки'],...context.labels.map((l):[string,string]=>[l.id,l.name])])}
@@ -72,7 +72,7 @@ function Find({query:f,change,context,results,pick,open,today,ownerId}: Calendar
       {Object.values(f).some(Boolean) && !same && <button type="button" onClick={()=>save(f)}>{hasSaved?'Заменить мой фильтр':'Сохранить фильтр'}</button>}
       {hasSaved && <button type="button" onClick={()=>save(emptySearch)}>Удалить мой фильтр</button>}
     </div>}
-    <div className="ct-split"><strong role="status">Найдено · {results.length}</strong><button type="button" onClick={()=>patch(emptySearch)}>Сбросить фильтры</button></div>
+    <div className="ct-split"><strong role="status">Найдено · {results.length}</strong><button type="button" onClick={()=>reset?reset():patch(emptySearch)}>Сбросить фильтры</button></div>
     <div className="ct-rows">
       {sorted.slice(0,limit).map(i=>{
         const day = startDay(i)<=ref && endDay(i)>=ref ? ref : startDay(i);

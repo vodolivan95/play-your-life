@@ -53,7 +53,7 @@ export function findEvents(items: CalendarItem[], f: CalendarSearch, ctx: Agenda
     const goal = q.goalId ? goals.get(q.goalId) : undefined;
     if (f.source && f.source !== (i.source === 'ticktick' ? 'remote' : q.tickTickSharedAt ? 'linked' : 'local')) return false;
     if (f.status && f.status !== (q.wontDo ? 'skip' : q.done ? 'done' : 'open')) return false;
-    if (f.sphere && f.sphere!==q.sphere) return false;
+    if (f.sphere && (f.sphere==='sport-health' ? !['sport','health'].includes(q.sphere) : f.sphere!==q.sphere)) return false;
     if (f.project && (f.project==='-' ? !!goal : f.project!==q.goalId)) return false;
     if (f.stage && f.stage!==q.stageId) return false;
     if (f.label && (f.label==='-' ? !!q.labelId : f.label!==q.labelId)) return false;

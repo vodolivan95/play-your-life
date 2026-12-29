@@ -28,7 +28,7 @@ export type CalendarItem = {
   spanEndTime?: string;
   spanPart?: 'start' | 'middle' | 'end';
   /** Входящая запись TickTick показывается без создания локальной задачи. */
-  source?: 'game' | 'ticktick';
+  source?: 'game' | 'ticktick' | 'shared';
   remoteId?: string;
 };
 

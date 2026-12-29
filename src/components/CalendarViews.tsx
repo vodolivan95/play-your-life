@@ -68,7 +68,7 @@ export function ViewMenu({view, change, actions, standalone, goToday, board, tog
     {menu === 'more' && <div className="cal-popover" onClick={event => {
       if ((event.target as Element).closest('button')) setMenu(null);
     }}>
-      {standalone && <button type="button" onClick={goToday}>Сегодня</button>}
+      {standalone && view!=='day' && <button type="button" onClick={goToday}>Сегодня</button>}
       {view === 'week' && <button type="button" onClick={toggle}>{board ? 'Показать часы' : 'Показать дни'}</button>}
       <button type="button" onClick={() => {
         const panel = root.current?.closest('.tcal')?.querySelector<HTMLDetailsElement>('.cal-summary');

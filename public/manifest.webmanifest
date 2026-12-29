@@ -1,14 +1,18 @@
 {
-  "id": "./",
+  "id": "/",
   "name": "PLAY YOUR LIFE 2.0",
-  "short_name": "PLAY YOUR LIFE 2.0",
-  "description": "PLAY YOUR LIFE 2.0 — твоя жизнь и наши общие моменты.",
+  "short_name": "PLAY YOUR LIFE",
+  "description": "PLAY YOUR LIFE — игровая система развития жизни, проектов, привычек и достижений.",
   "lang": "ru",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
   "theme_color": "#edf8ff",
   "background_color": "#edf8ff",
+  "categories": ["productivity", "lifestyle", "utilities"],
   "icons": [
     {
       "src": "brand/emblem-2cbb824a5f8b/icon-192.png",
@@ -27,6 +31,20 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Мои задачи",
+      "short_name": "Задачи",
+      "url": "./#/tasks",
+      "icons": [{ "src": "brand/emblem-2cbb824a5f8b/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Новая задача",
+      "short_name": "Добавить",
+      "url": "./#/tasks?new=1",
+      "icons": [{ "src": "brand/emblem-2cbb824a5f8b/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

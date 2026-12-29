@@ -52,6 +52,7 @@ const projectTabs = [
   ['all', 'Все'], ['active', 'Активные'], ['persistent', 'Постоянные'],
   ['paused', 'На паузе'], ['done', 'Завершённые'],
 ] as const;
+const shortSort: Record<GoalSort, string> = { due: 'По сроку', progress: 'По прогрессу', created: 'Новые' };
 const projectViews = [['cards', 'Карточки'], ['list', 'Список'], ['board', 'Канбан']] as const;
 type ProjectView = typeof projectViews[number][0];
 type Metric = 'open' | 'overdue';
@@ -68,13 +69,13 @@ function TileIcon({
   kind: 'target' | 'pause' | 'check' | 'list' | 'checkBadge' | 'alert' | 'stats';
 }) {
   const paths = {
-    target: <><path d="M3 19V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v10z" /><path d="m10 11 5 3-5 3z" fill="currentColor" stroke="none" /></>,
+    target: <><path d="M2 19V6q0-2 2-2h5l3 3h8v12z" fill="#33ddff" stroke="none" /><path d="M3 10h19l-2 9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="#147cf1" stroke="#52b7ff" strokeWidth="1" /><path d="m10 12 5 3-5 3z" fill="#e1faff" stroke="none" /></>,
     pause: <><rect x="7" y="5" width="4" height="14" rx="1.5" /><rect x="14" y="5" width="4" height="14" rx="1.5" /></>,
     check: <><circle cx="12" cy="12" r="9" /><path d="M8 12.5l2.5 2.5L16 9" /></>,
-    list: <><rect x="4" y="4" width="16" height="18" rx="3" /><path d="M9 3h6v4H9zM8 11l1 1 2-2m2 1h3m-8 5 1 1 2-2m2 1h3" /></>,
+    list: <><rect x="4" y="4" width="16" height="18" rx="3" fill="#b9fff0" stroke="#1cba9a" /><path d="M9 3h6v4H9z" fill="#6ba6c7" stroke="#d7efff" /><path d="m7 11 1 1 2-2m3 1h4m-10 5 1 1 2-2m3 1h4" stroke="#119a83" strokeWidth="1.5" /></>,
     stats: <><path d="M3 16h4v5H3z" fill="#35d8ff"/><path d="M10 12h4v9h-4z" fill="#359dff"/><path d="M17 8h4v13h-4z" fill="#9d67ff"/><path d="M3 11q9 0 17-8m-5 0h5v5" stroke="#bfdfff" /></>,
     checkBadge: <><rect x="4" y="4" width="16" height="16" rx="5" /><path d="M8 12.5l2.5 2.5L16 9" /></>,
-    alert: <><circle cx="12" cy="13" r="7" /><path d="m3 7 3-3m12 0 3 3m-14 12-2 2m12-2 2 2m-7-12v5l3 1" /></>,
+    alert: <><path d="m3 7 3-3m12 0 3 3m-14 12-2 2m12-2 2 2" stroke="#ff6c78" /><circle cx="12" cy="13" r="7" fill="#d7efff" stroke="#eb4d63" /><path d="M12 9v4l3 1" stroke="#29446e" /><circle cx="19" cy="19" r="4" fill="#ffd34e" stroke="none"/><path d="M19 17v2m0 1.8v.1" stroke="#674509" strokeWidth="1.3"/></>,
   };
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -306,7 +307,7 @@ export default function GoalsBoard({
         <div className="gl-card-facts">
           <div><small>Начало</small><b>{g.startsAt ? projectDate.format(new Date(g.startsAt)) : 'Не задано'}</b></div>
           <div><small>Окончание</small><b>{g.dueAt ? projectDate.format(new Date(g.dueAt)) : 'Без срока'}</b></div>
-          <div className={late ? 'is-late' : undefined}><small>{late ? 'Просрочено' : 'Осталось'}</small><b>{g.paused ? 'На паузе' : !done && days !== undefined ? pluralDays(Math.abs(days)) : deadlineLabel(g)}</b></div>
+          <div className={late ? 'is-late' : undefined}><small>{late ? 'Просрочено' : 'Осталось'}</small><b>{g.paused ? 'На паузе' : !done && days !== undefined ? pluralDays(Math.abs(days)) : done ? deadlineLabel(g) : '—'}</b></div>
         </div>
         <div className="gl-card-stages">
           {([['Текущий этап', currentStage], ['Следующий этап', nextStage]] as const).map(([label, stage]) => (
@@ -552,7 +553,7 @@ export default function GoalsBoard({
             <label className="gl-picker">
               <Icon name="plan" size={17} />
               <select aria-label="Сортировка проектов" value={sort} onChange={e => setSort(e.target.value as GoalSort)}>
-                {(Object.keys(goalSortNames) as GoalSort[]).map(id => <option key={id} value={id}>{goalSortNames[id]}</option>)}
+                {(Object.keys(goalSortNames) as GoalSort[]).map(id => <option key={id} value={id} title={goalSortNames[id]}>{shortSort[id]}</option>)}
               </select>
             </label>
           </div>

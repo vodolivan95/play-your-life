@@ -1,4 +1,7 @@
 export const rootName = '01. PLAY YOUR LIFE';
+/** Folder reserved for versioned Android installers owned by the user. */
+export const apkFolderName = 'Приложение APK';
+export const apkVersionPattern = /^\d+\.\d+\.\d+(?:\.\d+)?\.apk$/i;
 export const scope = 'Files.ReadWrite';
 export const noAccess = 'Проверьте вход в связанный аккаунт Microsoft и доступ к папке «01. PLAY YOUR LIFE» в корне OneDrive. Файлы остаются на устройстве.';
 export const unavailable = 'Подключение Microsoft для этой сборки ещё не настроено. Файлы остаются на устройстве.';
@@ -12,6 +15,7 @@ export const defaults = [
 export type Sphere = { id: string; name: string };
 export type Binding = { id: string; name: string; number: number; folderId: string; archived: boolean };
 export type Folder = { id: string; path: string };
+export type ApkVersion = { id: string; name: string; size: number; modifiedAt: string; eTag: string };
 export type Target = { kind: 'task' | 'project' | 'note' | 'article' | 'sphere'; key: string; sphere: string };
 export type Meta = Target & {
   id: string; name: string; mime: string; size: number; checksum: string;
@@ -208,6 +212,43 @@ export class OneDrive {
       if (!binding.archived) folders.set(binding.id, await this.folder(this.root, binding.name, binding.folderId));
     }
     return folders;
+  }
+  /** Create or resolve the user's private APK folder under 01. PLAY YOUR LIFE. */
+  async ensureApkFolder() {
+    if (!this.root) throw new DriveError(403, noAccess);
+    await this.verifyRoot();
+    return this.folder(this.root, apkFolderName);
+  }
+  async listApkVersions(): Promise<ApkVersion[]> {
+    const folder = await this.ensureApkFolder();
+    const data = await (await this.request(childrenPath(folder))).json() as { value?: Item[] };
+    return (data.value ?? [])
+      .filter(row => row.file && !row.folder && apkVersionPattern.test(row.name) && row.parentReference?.id === folder.id && row.parentReference.driveId === this.drive)
+      .map(row => ({ id: row.id, name: row.name, size: row.size, modifiedAt: row.lastModifiedDateTime ?? '', eTag: row.eTag }))
+      .sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
+  }
+  async downloadApk(name: string) {
+    if (!apkVersionPattern.test(name)) throw denied();
+    const folder = await this.ensureApkFolder();
+    const row = await this.find(byName(folder, name));
+    if (!row || !row.file || row.folder || row.name !== name || !row.eTag || row.parentReference?.id !== folder.id || row.parentReference.driveId !== this.drive)
+      throw new DriveError(404, 'Версия APK не найдена в OneDrive.');
+    const meta = { id: 'apk', name, mime: 'application/vnd.android.package-archive', size: row.size, checksum: '', status: 'synced' as const,
+      itemId: row.id, path: folder.path + '/' + row.name, eTag: row.eTag, driveId: this.drive,
+      kind: 'note' as const, key: 'apk', sphere: 'tasks' } satisfies Meta;
+    return new Blob([await this.content(row, folder, meta)], { type: meta.mime });
+  }
+  async uploadApk(name: string, blob: Blob) {
+    if (!apkVersionPattern.test(name)) throw new DriveError(400, 'Имя APK должно быть вида 0.99.40.1.apk.');
+    if (blob.size > 100 * 1024 * 1024) throw new DriveError(413, 'APK больше 100 МБ.');
+    const folder = await this.ensureApkFolder();
+    const path = byName(folder, name);
+    if (await this.find(path)) throw new DriveError(409, 'Такая версия APK уже есть в OneDrive.');
+    const row = await (await this.request(path + ':/content?@microsoft.graph.conflictBehavior=fail', {
+      method: 'PUT', headers: { 'If-None-Match': '*', 'Content-Type': 'application/vnd.android.package-archive' }, body: blob,
+    })).json() as Item;
+    if (!row.file || row.name !== name || !row.eTag || row.size !== blob.size) throw conflict();
+    return { id: row.id, name: row.name, size: row.size, modifiedAt: row.lastModifiedDateTime ?? '', eTag: row.eTag } satisfies ApkVersion;
   }
   // Всегда заново разрешаем путь. Не передаём Graph идентификаторы из кэша или Firestore вслепую.
   private async resolve(path: string) {

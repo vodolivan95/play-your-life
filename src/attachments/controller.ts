@@ -4,7 +4,7 @@ import { backupText } from '../backup.ts';
 import { fingerprint } from '../stateFingerprint.ts';
 import { androidSaveMaterial, inAndroidApp } from '../androidBridge.ts';
 import { cache, describe, drain, isRef, retry, stage, type Job } from './queue.ts';
-import { DriveError, noAccess, unavailable, signedOut, system, type Meta, type Session, type Target } from './drive.ts';
+import { DriveError, noAccess, unavailable, signedOut, system, type ApkVersion, type Meta, type Session, type Target } from './drive.ts';
 import { configured, connect } from './session.ts';
 import { prepare, publish, reader, watch } from './cloud.ts';
 
@@ -168,6 +168,19 @@ export class Attachments {
       this.update({ backupError: message, message });
       throw error;
     } finally { this.update({ connecting: false }); }
+  }
+  private async apkGraph() {
+    const session = await this.ensureSession();
+    return prepare(this.uid, session, spheres, this.lifetime.signal).then(result => result.graph);
+  }
+  async listApkVersions(): Promise<ApkVersion[]> {
+    return (await this.apkGraph()).listApkVersions();
+  }
+  async downloadApkVersion(name: string) {
+    return (await this.apkGraph()).downloadApk(name);
+  }
+  async uploadApkVersion(file: File) {
+    return (await this.apkGraph()).uploadApk(file.name, file);
   }
   async restoreBackup() {
     const session = await this.ensureSession();

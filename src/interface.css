@@ -2816,6 +2816,10 @@ body {
 :root[data-theme='dark'] .app-shell .profile-page .profile-rewards > * { background: #0f1a33; border-color: #22325a; box-shadow: none; }
 .app-shell .profile-page .profile-section { display: flex; flex-direction: column; gap: 8px; }
 .app-shell .profile-page .profile-section-label { padding-left: 6px; }
+.app-shell .profile-page .pyl-apk-downloads { display: grid; gap: 10px; padding: 14px 18px; border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.app-shell .profile-page .pyl-apk-downloads h3 { margin: 0; font-size: 17px; }
+.app-shell .profile-page .pyl-apk-downloads p { margin: 0; line-height: 1.45; font-size: 13px; }
+.app-shell .profile-page .pyl-apk-downloads code { font-size: 12px; }
 .app-shell .profile-page .profile-settings { padding: 4px 0; overflow: hidden; }
 .app-shell .profile-page .profile-settings-row { padding: 14px 20px; font-size: 14px; }
 .app-shell .profile-page .profile-menu > button { padding: 16px 20px; }

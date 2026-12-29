@@ -28,6 +28,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   const storage = 'pyl-task-alerts:' + owner;
   const [active, setActive] = useState<string[]>([]);
   const memory = useRef(new Map<string, number>());
+  const vibratedAt = useRef(new Map<string, number>());
   useEffect(() => {
     if (inAndroidApp) return;
     memory.current = readMemory(storage);
@@ -54,7 +55,12 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
       const preferences = readNotificationSettings();
       if (inQuietHours(new Date(), preferences)) return;
       setActive(items => [...new Set([...items, ...next.active.map(r => r.key)])]);
-      if (document.visibilityState === 'visible') navigator.vibrate?.([220, 100, 300]);
+      const pulseAt = Date.now();
+      const shouldVibrate = next.active.some(item => pulseAt - (vibratedAt.current.get(item.key) ?? Number.NEGATIVE_INFINITY) > 1000);
+      if (shouldVibrate && document.visibilityState === 'visible') {
+        next.active.forEach(item => vibratedAt.current.set(item.key, pulseAt));
+        navigator.vibrate?.([220, 100, 300]);
+      }
       for (const r of next.active) {
         void showSystemNotification(r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, preferences.lockScreen === 'full' ? r.description : undefined].filter(Boolean).join(' · '), '#' + taskRoute(r.taskId), owner + r.key);
       }

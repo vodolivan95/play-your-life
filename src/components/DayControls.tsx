@@ -144,7 +144,7 @@ export function DaySettings({panel,close,p,save,list,all,ownerId,search,change,f
       <strong>{clock(p.from*60)}–{clock(p.until*60)} · занято {load.percent}%</strong>
       <progress value={load.percent} max={100}/>
       <span>В плане {duration(load.busy)} · свободно {duration(load.free)}</span>
-      <small>По задачам выбранной даты с учётом времени. {p.countBackground?'Фон и полосы учтены.':'Фон и полосы исключены.'}</small>
+      <small>По всей выбранной дате без поисковых фильтров. {p.countBackground?'Фон и полосы учтены.':'Фон и полосы исключены.'}</small>
       {load.gaps.map(g=><button type="button" key={g.start} disabled={g.start>=1439} onClick={()=>{close();slot(clock(g.start),clock(Math.min(1439,g.end,g.start+30)));}}>
         {clock(g.start)}–{clock(g.end)} · {duration(g.end-g.start)} ＋</button>)}
       {load.conflicts.size>0 && <strong>Пересекаются</strong>}

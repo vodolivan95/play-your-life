@@ -262,6 +262,7 @@ try {
     };
     await dayPanelOpen('Длинные задачи');
     await daySheet.getByRole('button',{name:/^Полоса/}).tap();
+    await snap('day-long');
     await button(daySheet,'Готово').tap();
     await dayPanelOpen('Пересечение задач');
     await daySheet.locator('select').first().selectOption('group');
@@ -281,6 +282,21 @@ try {
     await dayPanelOpen('Загрузка и свободное время');
     await daySheet.locator('progress').waitFor();
     await button(daySheet,'Готово').tap();
+    if (width===412) {
+      await calendar.locator('.dy-root .cal-add').tap();
+      await button(daySheet,'Быстрая задача').waitFor();
+      await page.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
+      await daySheet.waitFor({state:'detached'});
+      const area=await calendar.locator('.dy-scroll').boundingBox();
+      await page.mouse.move(area.x+area.width-22,area.y+100);
+      await page.mouse.down();
+      await page.mouse.move(area.x+35,area.y+100,{steps:10});
+      await page.mouse.up();
+      await calendar.locator('.dy-group').tap();
+      await daySheet.getByText(/^Прогулка/).waitFor();
+      await button(daySheet,'Готово').tap();
+      await button(calendar,'Сегодня').tap();
+    }
     await choose('3 дня');
     assert.equal(await calendar.locator('.tcal-col').count(),3);
     const boxes = await calendar.locator('.tcal-col').nth(1).locator('.tcal-event').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect()));

@@ -80,7 +80,7 @@ export default function DayTimeline({list,date,today,now,jump,p,save,open,move,c
     const g:Gesture={id:e.pointerId,x:e.clientX,y:e.clientY,scroll:e.currentTarget.scrollTop,
       block,edge,dragging:false,scrolled:false};
     gesture.current=g;
-    if(!block || block.item.source==='ticktick' || block.item.source==='shared' || block.item.quest.done || block.item.quest.wontDo) return;
+    if(!block || block.end>1439 || block.item.source==='ticktick' || block.item.source==='shared' || block.item.quest.done || block.item.quest.wontDo) return;
     const host=e.currentTarget;
     const begin=()=>{
       if(gesture.current!==g || g.scrolled || pinch.current) return;
@@ -128,7 +128,7 @@ export default function DayTimeline({list,date,today,now,jump,p,save,open,move,c
   }
   function eventBox(b:Block,style:CSSProperties,compact=false){
     const item=b.item;
-    const editable=item.source!=='ticktick' && item.source!=='shared' && !item.quest.done && !item.quest.wontDo;
+    const editable=b.end<=1439 && item.source!=='ticktick' && item.source!=='shared' && !item.quest.done && !item.quest.wontDo;
     const height=Number(style.height);
     return <button type="button" className={'tcal-event dy-block'+(height<42?' ct-short':'')+(compact?' dy-cascade':'')+
       (item.quest.done && p.done==='dim'?' is-done':'')+(p.warn && conflicts.has(item.quest.id)?' dy-conflict':'')}
@@ -140,10 +140,10 @@ export default function DayTimeline({list,date,today,now,jump,p,save,open,move,c
       {editable && <i className="dy-grip" data-edge="end" aria-hidden="true"/>}
     </button>;
   }
-  return <div className="dy-root">
+  return <div className="dy-root" data-done={p.done}>
     {allDay}
     {!!pinned.length && <div className="dy-pinned">{pinned.map(b=>
-      <button type="button" key={b.item.quest.id} onClick={()=>open(b.item)} style={{'--c':color(b.item)} as CSSProperties}>{label(b)}</button>)}</div>}
+      <button type="button" key={b.item.quest.id} data-completed={b.item.quest.done} onClick={()=>open(b.item)} style={{'--c':color(b.item)} as CSSProperties}>{label(b)}</button>)}</div>}
     {p.warn && conflicts.size>0 && <button type="button" className="dy-warning" onClick={load}>Пересекаются задачи · {conflicts.size} ›</button>}
     <div className="tcal-hours dy-scroll" ref={scroll} style={{gridTemplateRows:y[24]+62}}
       onContextMenu={e=>e.preventDefault()} onPointerDown={down} onPointerMove={track} onPointerUp={finish}
@@ -154,14 +154,14 @@ export default function DayTimeline({list,date,today,now,jump,p,save,open,move,c
         if(e.touches.length!==2) return;
         cancel();ignore.current=true;
         if(!p.zoom) return;
-        const [a,b]=e.touches, el=e.currentTarget;
+        const a=e.touches[0],b=e.touches[1], el=e.currentTarget;
         const focus=(a.clientY+b.clientY)/2-el.getBoundingClientRect().top;
         pinch.current={distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),height:p.height,minute:scale.time(el.scrollTop+focus),focus};
       }}
       onTouchMove={e=>{
         const z=pinch.current;
         if(!z || e.touches.length!==2) return;
-        const [a,b]=e.touches;
+        const a=e.touches[0],b=e.touches[1];
         const height=Math.min(150,Math.max(24,Math.round(z.height*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/z.distance)));
         if(height!==p.height){zoomAnchor.current=z;save({...p,height});}
       }}
@@ -171,7 +171,7 @@ export default function DayTimeline({list,date,today,now,jump,p,save,open,move,c
       </div>
       <div className="tcal-col" data-day={date}>
         {y.slice(0,24).map((v,h)=><i key={h} className="dy-line" style={{top:v,height:y[h+1]-v,backgroundSize:'100% '+(y[h+1]-v)*p.step/60+'px'}}/>)}
-        {background.map((b,i)=><div key={b.item.quest.id}>
+        {background.map((b,i)=><div key={b.item.quest.id} data-completed={b.item.quest.done}>
           {b.mode==='background' && <i className="dy-tint" style={{top:position(b.start),height:position(b.end)-position(b.start),background:color(b.item),opacity:p.opacity/100}}/>}
           <button type="button" className="dy-rail" data-block={b.item.quest.id} aria-label={label(b)} title={label(b)} onClick={()=>open(b.item)}
             style={{'--c':color(b.item),left:i*offset/background.length,top:position(b.start),height:Math.max(18,position(b.end)-position(b.start)),width:offset/background.length} as CSSProperties}/>
@@ -179,7 +179,7 @@ export default function DayTimeline({list,date,today,now,jump,p,save,open,move,c
             style={{top:position(b.start),left:offset+3}} onClick={()=>open(b.item)}>{label(b)} · {duration(b.end-b.start)}</button>}
         </div>)}
         <button type="button" className="tcal-free-slot" aria-label="Добавить задачу по времени" onClick={e=>{
-          if(e.detail===1 && e.currentTarget.dataset.tap && e.timeStamp-Number(e.currentTarget.dataset.tap)<350){
+          if(e.detail && e.currentTarget.dataset.tap && e.timeStamp-Number(e.currentTarget.dataset.tap)<350){
             const y=e.clientY-e.currentTarget.getBoundingClientRect().top;
             if(Math.abs(y-Number(e.currentTarget.dataset.y))<22){
               e.currentTarget.dataset.tap='';
@@ -190,9 +190,6 @@ export default function DayTimeline({list,date,today,now,jump,p,save,open,move,c
           if(!e.detail){create(clock(p.from*60),clock(p.from*60+30));return;}
           e.currentTarget.dataset.tap=String(e.timeStamp);
           e.currentTarget.dataset.y=String(e.clientY-e.currentTarget.getBoundingClientRect().top);
-        }} onDoubleClick={e=>{
-          const start=Math.min(1409,Math.round(scale.time(e.clientY-e.currentTarget.getBoundingClientRect().top)/5)*5);
-          create(clock(start),clock(start+30));
         }}/>
         <div className="dy-events" style={{left:offset}}>
           {groups.map(g=>{

@@ -19,7 +19,9 @@ export function useSharedCalendar(enabled:boolean,owner:string,space?:string){
       unsubscribe=api.subscribeSharedTasks(database,id,tasks=>{
         const items=tasks.flatMap<CalendarItem>(task=>{
           if(task.archived || !(task.dueAt || task.startsAt)) return [];
-          const item=calendarItem({...task,id:'shared:'+id+':'+task.id,xp:0,difficulty:'Simple'});
+          const {name,notes,startsAt,dueAt,done,priority,subtasks,deadlineAt}=task;
+          const item=calendarItem({id:'shared:'+id+':'+task.id,name,notes,startsAt,dueAt,done,priority,subtasks,
+            deadlineAt,sphere:'together',xp:0,difficulty:'Simple'});
           return item?[{...item,source:'shared'}]:[];
         });
         publish(items,items.length?'':'В общем пространстве нет задач с датой.');

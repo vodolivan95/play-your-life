@@ -88,3 +88,6 @@
   .dy-block.ct-short .dy-grip[data-edge=start] {right:1px}
   .dy-block.ct-short .dy-grip {height:50%;width:21px}
 }
+
+.dy-root[data-done=dim] [data-completed=true] {opacity:.55}
+.dy-root[data-done=show] .tcal-allday .tcal-chip.is-done {opacity:1;text-decoration:none}

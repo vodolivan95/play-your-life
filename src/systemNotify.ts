@@ -4,6 +4,7 @@ import { BRAND_ASSET_ROOT } from './brandAssets.ts';
 /* PLAY YOUR LIFE 2.0 — системные уведомления телефона и компьютера (без сервера):
  * приходят, пока игра открыта или свёрнута. На Android их показывает сервис-воркер public/sw.js. */
 const base = () => (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || './';
+const openedNotification = (tag?: string) => { if (tag) window.dispatchEvent(new CustomEvent('pyl-notification-opened', { detail: tag })); };
 const icon = () => `${base()}${BRAND_ASSET_ROOT}icon-192.png`;
 
 export const notificationsSupported = () => inAndroidApp || typeof window !== 'undefined' && 'Notification' in window;
@@ -20,22 +21,22 @@ export function registerNotificationWorker() {
   navigator.serviceWorker.register(`${base()}sw.js`).catch(() => undefined);
   // Нажатие на уведомление при открытой игре: переходим по ссылке внутри приложения.
   navigator.serviceWorker.addEventListener('message', (event) => {
-    const data = event.data as { type?: string; url?: string } | undefined;
-    if (data?.type === 'pyl-open' && data.url) { const hash = new URL(data.url).hash; if (hash) location.hash = hash; }
+    const data = event.data as { type?: string; url?: string; tag?: string } | undefined;
+    if (data?.type === 'pyl-open' && data.url) { openedNotification(data.tag); const hash = new URL(data.url).hash; if (hash) location.hash = hash; }
   });
 }
 
 /** Показать системное уведомление. hash — раздел игры, который откроется по нажатию (например, «#our/chat»). */
-export async function showSystemNotification(title: string, body: string, hash = '', tag?: string): Promise<boolean> {
+export async function showSystemNotification(title: string, body: string, hash = '', tag?: string, silent?: boolean): Promise<boolean> {
   if (inAndroidApp) return androidReminder(title, body, hash, tag);
   if (notificationPermission() !== 'granted') return false;
   const url = new URL(hash || '', location.href).toString();
-  const options: NotificationOptions = { body, icon: icon(), badge: icon(), tag, data: { url } };
+  const options: NotificationOptions = { body, icon: icon(), badge: icon(), tag, silent, data: { url } };
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
     if (reg) { await reg.showNotification(title, options); return true; }
     const n = new Notification(title, options);
-    n.onclick = () => { window.focus(); if (hash) location.hash = hash; n.close(); };
+    n.onclick = () => { openedNotification(tag); window.focus(); if (hash) location.hash = hash; n.close(); };
     return true;
   } catch { return false; }
 }

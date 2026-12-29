@@ -144,9 +144,9 @@ export function setAlarmOwner(owner: string) {
   alarms = undefined;
   port?.postMessage(JSON.stringify({ type: 'alarm-owner', owner }));
 }
-export function syncAndroidAlarms(owner: string, items: import('./taskReminders').TaskAlarm[]) {
+export function syncAndroidAlarms(owner: string, items: import('./taskReminders').TaskAlarm[], visibility: import('./notificationSettings').NotificationSettings['lockScreen'] = 'full') {
   setAlarmOwner(owner);
-  const message = JSON.stringify({ type: 'alarm-sync', owner, items });
+  const message = JSON.stringify({ type: 'alarm-sync', owner, items: items.map(item => ({ ...item, visibility })) });
   if (schedule !== message) {
     schedule = message;
     port?.postMessage(message);

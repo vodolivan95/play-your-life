@@ -196,6 +196,7 @@ jobs:
         run: |
           node tests/task-alerts-ui.mjs
           node tests/task-alerts-ui.mjs --android
+          node tests/notification-settings-ui.mjs
       - name: Verify personal ZenMoney sync on a phone (mock services)
         run: node --experimental-strip-types --no-warnings tests/zenmoney-ui.mjs
       - name: Verify room exit remains available while loading

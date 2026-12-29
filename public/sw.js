@@ -55,7 +55,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     for (const client of list) {
       if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
-        client.postMessage({ type: 'pyl-open', url });
+        client.postMessage({ type: 'pyl-open', url, tag: event.notification.tag });
         return client.focus();
       }
     }

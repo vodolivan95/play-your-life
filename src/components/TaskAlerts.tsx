@@ -9,7 +9,7 @@ import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, 
 import { reminderTime, snoozeChoices, taskSchedule, webAlarmQueue } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
 import { showSystemNotification } from '../systemNotify';
-import { inQuietHours, quietUntil, readNotificationSettings } from '../notificationSettings';
+import { notificationText, quietUntil, readNotificationSettings } from '../notificationSettings';
 import { taskRoute } from '../taskRoutes';
 import Icon from './Icon';
 import './TaskAlerts.css';
@@ -34,7 +34,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
     const changed = (event: StorageEvent) => {
       if (event.key !== storage) return;
       memory.current = readMemory(storage);
-      setActive(items => items.filter(key => !memory.current.get(key)));
+      setActive(items => items.filter(key => !memory.current.has(key)));
     };
     window.addEventListener('storage', changed);
     return () => window.removeEventListener('storage', changed);
@@ -43,25 +43,24 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
     if (inAndroidApp) return;
     function check() {
       const now = Date.now();
-      const next = webAlarmQueue(schedule, memory.current, now);
+      const preferences = readNotificationSettings();
+      const next = webAlarmQueue(schedule, memory.current, now, preferences.repeatUnacknowledged);
       const old = JSON.stringify([...memory.current]);
       memory.current = next.memory;
+      const quietEnd = quietUntil(new Date(now), preferences);
+      if (quietEnd) next.active.forEach(r => memory.current.set(r.key, quietEnd));
+      else if (preferences.repeatUnacknowledged) next.active.forEach(r => memory.current.set(r.key, -(now + preferences.repeatMinutes * 60000)));
       const saved = JSON.stringify([...next.memory]);
       if (saved !== old) {
         try { localStorage.setItem(storage, saved); } catch { /* session only */ }
       }
-      if (!next.active.length) return;
-      const preferences = readNotificationSettings();
-      const quietEnd = inQuietHours(new Date(), preferences) ? quietUntil(new Date(), preferences) : 0;
-      if (quietEnd) {
-        next.active.forEach(r => memory.current.set(r.key, quietEnd));
-        try { localStorage.setItem(storage, JSON.stringify([...memory.current])); } catch { /* session only */ }
-        return;
-      }
+      if (!next.active.length || quietEnd) return;
       setActive(items => [...new Set([...items, ...next.active.map(r => r.key)])]);
-      if (document.visibilityState === 'visible') navigator.vibrate?.([220, 100, 300]);
+      if (preferences.vibrate && document.visibilityState === 'visible') navigator.vibrate?.([220, 100, 300]);
       for (const r of next.active) {
-        void showSystemNotification(r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, preferences.lockScreen === 'full' ? r.description : undefined].filter(Boolean).join(' · '), '#' + taskRoute(r.taskId), owner + r.key);
+        const { title, body } = notificationText(preferences.lockScreen, r.name,
+          [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, r.description].filter(Boolean).join(' · '));
+        void showSystemNotification(title, body, '#' + taskRoute(r.taskId), owner + r.key, preferences.sound ? undefined : true);
       }
     }
     const timer = window.setInterval(check, 5000);
@@ -69,11 +68,38 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
     window.addEventListener('focus', check);
     return () => { clearInterval(timer); window.removeEventListener('focus', check); };
   }, [schedule, storage, owner]);
-  function dismiss(key: string, minutes: number) {
-    if (minutes) {
-      memory.current.set(key, Date.now() + minutes * 60000);
+  useEffect(() => {
+    if (inAndroidApp) return;
+    const opened = (event: Event) => {
+      const tag = (event as CustomEvent<unknown>).detail;
+      const alarm = schedule.find(item => owner + item.key === tag);
+      if (alarm) acknowledge(alarm.key, 0);
+    };
+    let visibility = readNotificationSettings().lockScreen;
+    const privacyChanged = () => {
+      const mode = readNotificationSettings().lockScreen;
+      if (visibility === mode) return;
+      visibility = mode;
+      if (!('serviceWorker' in navigator)) return;
+      const tags = new Set(schedule.map(item => owner + item.key));
+      void navigator.serviceWorker.getRegistration().then(reg => reg?.getNotifications())
+        .then(notes => notes?.filter(note => tags.has(note.tag)).forEach(note => note.close())).catch(() => undefined);
+    };
+    window.addEventListener('pyl-notification-opened', opened);
+    window.addEventListener('pyl-notification-settings', privacyChanged);
+    return () => {
+      window.removeEventListener('pyl-notification-opened', opened);
+      window.removeEventListener('pyl-notification-settings', privacyChanged);
+    };
+    function acknowledge(key: string, minutes: number) {
+      memory.current.set(key, minutes ? Date.now() + minutes * 60000 : 0);
       try { localStorage.setItem(storage, JSON.stringify([...memory.current])); } catch { /* session only */ }
+      setActive(items => items.filter(k => k !== key));
     }
+  }, [storage, schedule, owner]);
+  function dismiss(key: string, minutes: number) {
+    memory.current.set(key, minutes ? Date.now() + minutes * 60000 : 0);
+    try { localStorage.setItem(storage, JSON.stringify([...memory.current])); } catch { /* session only */ }
     setActive(items => items.filter(k => k !== key));
     if ('serviceWorker' in navigator) {
       void navigator.serviceWorker.getRegistration().then(reg => reg?.getNotifications({ tag: owner + key }))
@@ -97,8 +123,8 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
   const [focusKey, setFocusKey] = useState<string>();
   const [failure, setFailure] = useState<{ key: string; message: string }>();
   useEffect(() => {
-    if (inAndroidApp) syncAndroidAlarms(owner, schedule);
-  }, [owner, schedule]);
+    if (inAndroidApp) syncAndroidAlarms(owner, schedule, preferences.lockScreen);
+  }, [owner, schedule, preferences.lockScreen]);
   const native = useSyncExternalStore(listenAndroidAlarms, androidAlarms);
   const web = useWebAlerts(owner, schedule);
   const handled = useRef(new Set<string>());

@@ -127,11 +127,16 @@ final class TaskScheduler {
                 row.put("at", at);
             }
             if (row.has("dismissed") && at <= now - 5 * MINUTE) continue;
+            String visibility = item.optString("visibility", "full");
+            if (row.has("token") && !visibility.equals(row.optString("visibility", "full"))) {
+                row.put("refreshVisibility", true);
+                TaskOverlay.remove(row.optString("token"));
+            }
             row.put("key", key).put("name", item.getString("name")).put("start", item.getLong("start"))
                 .put("sphere", item.optString("sphere")).put("project", item.optString("project"))
                 .put("sphereIcon", item.optString("sphereIcon")).put("stage", item.optString("stage"))
                 .put("priority", item.optString("priority")).put("priorityColor", item.optString("priorityColor"))
-                .put("description", item.optString("description"))
+                .put("description", item.optString("description")).put("visibility", visibility)
                 .put("end", item.optLong("end")).put("localStart", item.opt("localStart"))
                 .put("localEnd", item.opt("localEnd")).put("advance", item.getLong("start") - at);
             updated.put(key, row);
@@ -191,7 +196,12 @@ final class TaskScheduler {
                     if (at > now) { next = Math.min(next, at); continue; }
                     if (at < now - 24 * 60 * MINUTE) { it.remove(); continue; }
                     row.put("token", UUID.randomUUID().toString());
-                    post(row);
+                    if (!post(row, false)) row.put("deliveryPending", true);
+                } else if (row.optBoolean("refreshVisibility") || row.optBoolean("deliveryPending")) {
+                    if (post(row, row.optBoolean("refreshVisibility"))) {
+                        row.remove("refreshVisibility");
+                        row.remove("deliveryPending");
+                    }
                 }
                 active.put(new JSONObject().put("key", row.getString("key")).put("token", row.getString("token"))
                     .put("command", row.opt("command")));
@@ -291,11 +301,11 @@ final class TaskScheduler {
         catch (IllegalArgumentException ignored) { return 0xffffdb44; }
     }
 
-    private void post(JSONObject row) {
-        if (!ReminderReceiver.permitted(context)) return;
+    private boolean post(JSONObject row, boolean replace) {
+        if (!ReminderReceiver.permitted(context)) return false;
         String token = row.optString("token"), name = row.optString("name"), when = time(row);
         var channel = channel(context);
-        if (channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return;
+        if (channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
         var finish = new Notification.Action.Builder(null, "Завершить", open(token, "finish"));
         if (Build.VERSION.SDK_INT >= 31) finish.setAuthenticationRequired(true);
         String summary = when + " · " + row.optString("sphere");
@@ -306,7 +316,7 @@ final class TaskScheduler {
         var note = new Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setColor(priorityColor(row))
-            .setCategory(Notification.CATEGORY_REMINDER)
+            .setCategory(Notification.CATEGORY_REMINDER).setOnlyAlertOnce(true)
             .setContentTitle(name).setContentText(summary)
             .setStyle(new Notification.BigTextStyle().bigText(detail))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
@@ -315,12 +325,19 @@ final class TaskScheduler {
             .addAction(new Notification.Action.Builder(null, "Завтра", dismiss(token, 1440)).build())
             .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(context, R.drawable.focus_rocket), "Фокус", open(token, "focus")).build())
             .addAction(finish.build());
+        String visibility = row.optString("visibility", "full");
+        if ("hidden".equals(visibility)) note.setVisibility(Notification.VISIBILITY_SECRET);
+        if ("title".equals(visibility)) {
+            note.setPublicVersion(new Notification.Builder(context, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(name).build());
+        }
         notifications.notify(token, 2, note.build());
-        if (foreground == null && Settings.canDrawOverlays(context)
+        if (!replace && "full".equals(visibility) && foreground == null && Settings.canDrawOverlays(context)
                 && notifications.getCurrentInterruptionFilter() == NotificationManager.INTERRUPTION_FILTER_ALL
                 && channel.getImportance() >= NotificationManager.IMPORTANCE_HIGH) {
             TaskOverlay.show(context, token, when, row);
         }
+        return true;
     }
 
 }

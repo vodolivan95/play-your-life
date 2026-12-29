@@ -34,8 +34,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    private static final String SITE = "https://vodolivan95.github.io";
-    private static final String BASE = "/play-your-life/";
+    private static final String SITE = "https://playyourlife.ru";
+    private static final String BASE = "/";
     private static final String HOME = SITE + BASE;
     private static final int WINDOW_BACKGROUND = Color.rgb(7, 13, 32);
     private static final int EXPORT_DOCUMENT = 1;
@@ -447,7 +447,7 @@ public final class MainActivity extends Activity {
 
     private static boolean isApp(Uri url) {
         String path = url.getPath();
-        return isHttps(url) && "vodolivan95.github.io".equals(url.getHost()) && path != null && path.startsWith(BASE);
+        return isHttps(url) && "playyourlife.ru".equals(url.getHost()) && path != null && path.startsWith(BASE);
     }
 
     private static boolean isTickTick(Uri url) {

@@ -29,6 +29,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- Public domain deep links. Verified App Links need the release certificate in /.well-known/assetlinks.json; until then Android offers this app as a handler. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="playyourlife.ru" android:pathPrefix="/task" />
+                <data android:scheme="https" android:host="playyourlife.ru" android:pathPrefix="/project" />
+                <data android:scheme="https" android:host="playyourlife.ru" android:pathPrefix="/share" />
+                <data android:scheme="https" android:host="playyourlife.ru" android:pathPrefix="/go" />
+            </intent-filter>
         </activity>
         <activity android:name=".OneDriveReturn" android:exported="true" android:noHistory="true"
             android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay">

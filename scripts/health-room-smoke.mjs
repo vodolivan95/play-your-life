@@ -34,9 +34,9 @@ try {
   assert.equal(await page.locator('section[aria-label="3D-комната Здоровье"]').count(), 1);
   assert.equal(await page.locator('.room3d-unavailable').count(), 0, '3D сцена должна загрузиться');
   await setView(page, 'sunset', 'high');
-  await page.screenshot({ path: 'room-preview/health-empty.png' });
+  await page.screenshot({ timeout: 120_000, animations: 'disabled', path: 'room-preview/health-empty.png' });
   await page.getByRole('button', { name: 'Магазин', exact: true }).click();
-  await page.screenshot({ path: 'room-preview/health-shop.png' });
+  await page.screenshot({ timeout: 120_000, animations: 'disabled', path: 'room-preview/health-shop.png' });
   assert.equal(await page.locator('.room3d-catalog article').count(), 6);
   assert.equal(await page.locator('.room3d-catalog article').filter({ hasText: 'Аквариум' }).getByRole('button').isDisabled(), true, 'Аквариум открывается на 3 уровне');
   await page.getByRole('button', { name: 'Закрыть панель' }).click();
@@ -60,18 +60,18 @@ try {
   assert.equal(saved.rooms.health.objects.length, 4);
   assert.equal(saved.coins, 2000 - 150 - 200 - 80 - 120);
   assert.equal(saved.rooms.sport?.objects.length ?? 0, 0, 'Комнаты не смешиваются');
-  await page.screenshot({ path: 'room-preview/health-furnished.png' });
+  await page.screenshot({ timeout: 120_000, animations: 'disabled', path: 'room-preview/health-furnished.png' });
   await page.getByRole('button', { name: 'Левый', exact: true }).click(); await page.waitForTimeout(1800);
-  await page.screenshot({ path: 'room-preview/health-left.png' });
+  await page.screenshot({ timeout: 120_000, animations: 'disabled', path: 'room-preview/health-left.png' });
   await setView(page, 'night', 'high');
-  await page.screenshot({ path: 'room-preview/health-night.png' });
+  await page.screenshot({ timeout: 120_000, animations: 'disabled', path: 'room-preview/health-night.png' });
   await page.reload();
   await enterRoom(page);
   const reloaded = JSON.parse(await page.evaluate(key => localStorage.getItem(key), saveKey));
   assert.deepEqual(reloaded.rooms.health.objects, saved.rooms.health.objects);
   await page.setViewportSize({ width: 390, height: 844 });
   await setView(page, 'day', 'medium');
-  await page.screenshot({ path: 'room-preview/health-mobile.png' });
+  await page.screenshot({ timeout: 120_000, animations: 'disabled', path: 'room-preview/health-mobile.png' });
   assert.deepEqual(errors, []);
   await writeFile('room-preview/health-result.json', JSON.stringify({ passed: true, objects: saved.rooms.health.objects, coins: saved.coins }, null, 2));
 } catch (error) {

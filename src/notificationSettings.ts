@@ -17,7 +17,7 @@ export type NotificationSettings = {
 
 export const defaultNotificationSettings: NotificationSettings = {
   defaultReminders: [0], snoozeMinutes: [5, 15, 30, 60],
-  repeatUnacknowledged: true, repeatMinutes: 15, overdue: true, startOfTask: true,
+  repeatUnacknowledged: true, repeatMinutes: 15, overdue: false, startOfTask: true,
   quietEnabled: false, quietFrom: '22:00', quietTo: '08:00', lockScreen: 'full',
   sound: true, vibrate: true, allowedSpheres: [], allowedProjects: [],
 };

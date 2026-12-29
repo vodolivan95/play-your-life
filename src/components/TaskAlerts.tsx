@@ -30,6 +30,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   const memory = useRef(new Map<string, number>());
   const vibratedAt = useRef(new Map<string, number>());
   const notifiedAt = useRef(new Map<string, number>());
+  const openedKeys = useRef(new Set<string>());
   useEffect(() => {
     if (inAndroidApp) return;
     memory.current = readMemory(storage);
@@ -50,6 +51,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
       const next = readMemory(storage);
       if (!next.has(key)) return;
       next.set(key, 0);
+      openedKeys.current.add(key);
       memory.current = next;
       try { localStorage.setItem(storage, JSON.stringify([...next])); } catch { /* session only */ }
     };
@@ -79,6 +81,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
         navigator.vibrate?.([220, 100, 300]);
       }
       for (const r of next.active) {
+        if (openedKeys.current.has(r.key)) continue;
         const sentAt = notifiedAt.current.get(r.key) ?? Number.NEGATIVE_INFINITY;
         if (now - sentAt < 60000) continue;
         notifiedAt.current.set(r.key, now);

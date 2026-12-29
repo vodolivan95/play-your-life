@@ -53,3 +53,9 @@ export function inQuietHours(now = new Date(), settings = readNotificationSettin
   const from = parse(settings.quietFrom), to = parse(settings.quietTo);
   return from < to ? current >= from && current < to : current >= from || current < to;
 }
+
+export function notificationText(lockScreen: NotificationSettings['lockScreen'], title: string, body: string) {
+  if (lockScreen === 'hidden') return { title: 'Напоминание о задаче', body: '' };
+  if (lockScreen === 'title') return { title, body: '' };
+  return { title, body };
+}

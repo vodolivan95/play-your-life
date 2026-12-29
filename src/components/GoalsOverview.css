@@ -37,46 +37,6 @@
 .gl-filters .goal-tabs {
   margin: 0;
 }
-.gl-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.gl-chips button {
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1.5px solid transparent;
-  border-radius: 18px;
-  background: #fff;
-  color: #3b4c68;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.gl-chips button.selected {
-  border-color: #0f1b33;
-  color: #0f1b33;
-  font-weight: 700;
-}
-.gl-sort {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: #52627d;
-}
-.gl-sort select {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 12px;
-  background: #fff;
-  color: #3b4c68;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-}
 .gl-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -97,11 +57,6 @@
 .gl-list > .empty,
 .gl-list > .gl-list-head {
   grid-column: 1 / -1;
-}
-.gl-section-sub {
-  margin: 4px 0 10px;
-  font-size: 13px;
-  color: #52627d;
 }
 .gl-card {
   display: flex;
@@ -183,25 +138,6 @@
 .gl-tag.is-paused {
   background: #ffe9d6;
   color: #b94a00;
-}
-.gl-deadline {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  text-align: right;
-  font-size: 12px;
-  color: #52627d;
-}
-.gl-deadline b {
-  font-size: 14px;
-  color: #0f1b33;
-}
-.gl-deadline span {
-  font-weight: 700;
-  color: #3b4c68;
-}
-.gl-deadline.is-late span {
-  color: #9b1c1c;
 }
 .gl-progress-label {
   display: flex;
@@ -334,23 +270,8 @@
     width: 44px;
     height: 44px;
   }
-  .gl-deadline {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 8px;
-    text-align: left;
-  }
   .gl-tags {
     padding-left: 56px;
-  }
-  .gl-sort {
-    margin-left: 0;
-    width: 100%;
-  }
-  .gl-sort select {
-    flex: 1;
   }
 }
 
@@ -421,11 +342,6 @@
 }
 .gl-featured-head > div { display: grid; justify-items: start; gap: 4px; }
 .gl-featured-head button { min-height: 48px; }
-.gl-featured-head h3 {
-  margin: 0;
-  font-size: 15px;
-  color: #0f1b33;
-}
 .gl-featured-count {
   padding: 2px 10px;
   border-radius: 10px;
@@ -457,11 +373,7 @@
     padding: 6px;
     flex-wrap: wrap;
   }
-  .app-shell .screen-goals .gl-list-head p { display: none; }
-  .app-shell .screen-goals > .page-toolbar > .primary-button { margin-top: 0; }
   .app-shell .screen-goals .gl-filters .goal-tabs { justify-content: start; width: 100%; gap: 4px; }
-  .app-shell .screen-goals .gl-filters :is(.goal-tabs, .gl-chips) button { flex: 0 0 auto; min-height: 40px; padding: 2px 9px; font-size: .8125rem; }
-  .app-shell .screen-goals .gl-filters :is(.goal-tabs, .gl-chips) button:not(.selected) { background: transparent; }
   .app-shell .screen-goals .gl-filters { gap: 6px; margin-bottom: 10px; }
   .gl-ico {
     width: 34px;
@@ -500,7 +412,7 @@
 }
 
 /* Согласованный мобильный экран проектов (#427). Десктопные стили не меняются. */
-.gl-stat-icon, .gl-stat-chevron, .gl-chip-icon, .gl-sort-icon { display: none; }
+.gl-stat-icon, .gl-stat-chevron { display: none; }
 @media (max-width: 760px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
   :root:not([data-theme='dark']) .app-shell .screen-goals {
     --gl-ui-surface: #fff;
@@ -584,7 +496,7 @@
     list-style: none;
   }
   .gl-summary-extra summary::-webkit-details-marker { display: none; }
-  .gl-stat-icon, .gl-stat-chevron, .gl-chip-icon, .gl-sort-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; }
+  .gl-stat-icon, .gl-stat-chevron { display: inline-flex; flex: none; align-items: center; justify-content: center; }
   .gl-stat-chevron { margin-left: auto; }
   .gl-summary-extra[open] .gl-stat-chevron { transform: rotate(90deg); }
   .app-shell .screen-goals .gl-filters { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
@@ -615,64 +527,6 @@
     font-size: .8125rem;
     box-shadow: none;
     white-space: nowrap;
-  }
-  .app-shell .screen-goals .gl-filters .gl-chips {
-    min-width: 0;
-    max-width: 100%;
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 6px;
-    overflow-x: auto;
-    padding: 2px 3px 4px;
-    scrollbar-width: thin;
-    overscroll-behavior-inline: contain;
-  }
-  .app-shell .screen-goals .gl-filters .gl-chips-many {
-    display: grid;
-    grid-template-rows: repeat(2, auto);
-    grid-auto-flow: column;
-    grid-auto-columns: max-content;
-    justify-content: start;
-  }
-  .app-shell .screen-goals .gl-filters .gl-chips button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 4px 10px;
-    font-size: .8125rem;
-    white-space: nowrap;
-    background: var(--gl-ui-surface);
-    border: 1px solid var(--gl-ui-divider);
-    color: var(--gl-ui-text);
-    border-radius: 16px;
-  }
-  .app-shell .screen-goals .gl-filters .gl-chips button:not(.selected) { background: var(--gl-ui-surface); }
-  .app-shell .screen-goals .gl-filters .gl-chips button.selected {
-    background: var(--gl-ui-soft);
-    color: var(--gl-ui-text);
-    border-color: var(--gl-ui-blue);
-  }
-  .app-shell .screen-goals .gl-filters .gl-chip-icon { width: 20px; height: 20px; color: var(--gl-ui-blue); }
-  .app-shell .screen-goals .gl-filters .gl-chip-icon .game-art { width: 20px; height: 20px; max-width: 20px; padding: 0; }
-  .app-shell .screen-goals .gl-filters .gl-sort {
-    border: 1px solid var(--gl-ui-divider);
-    background: var(--gl-ui-surface);
-    border-radius: 12px;
-    color: var(--gl-ui-muted);
-    padding: 0 8px;
-    gap: 5px;
-    width: 100%;
-    margin: 0;
-  }
-  .app-shell .screen-goals .gl-filters .gl-sort select {
-    min-width: 0;
-    min-height: 44px;
-    flex: 1;
-    background: transparent;
-    color: var(--gl-ui-text);
-    padding: 0 4px;
   }
   .app-shell .screen-goals .gl-featured { margin-bottom: 14px; }
   .app-shell .screen-goals .gl-featured-head { gap: 8px; padding: 10px; }

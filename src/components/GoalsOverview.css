@@ -589,7 +589,7 @@
 .gl-list.gl-view-list, .gl-list.gl-view-board { grid-template-columns: minmax(0, 1fr); }
 .gl-view-list .gl-card { gap: 6px; }
 .gl-view-list .gl-card .gl-card-stages { display: none; }
-.gl-board { display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 10px; overflow-x: auto; }
+.gl-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 10px; overflow-x: auto; }
 .gl-board-lane { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 7px; border: 1px solid var(--gl-divider); border-radius: 12px; }
 .gl-board-lane h4 { margin: 4px; color: var(--gl-text); }
 .gl-board-lane h4 span { color: var(--gl-muted); font-weight: normal; }
@@ -624,7 +624,7 @@
   .gl-topbar { flex-wrap: wrap; }
   .gl-topbar-actions button { gap: 3px; }
   .gl-featured-toggle { font-size: .86rem; flex-wrap: wrap; }
-  .gl-board { grid-template-columns: repeat(4,minmax(235px,82%)); }
+  .gl-board { grid-auto-columns: minmax(235px,82%); }
   .gl-card-stages .text-button { min-height: 44px; }
 }
 

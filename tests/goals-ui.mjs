@@ -199,7 +199,10 @@ try {
     await view.selectOption('list');
     await page.locator('.gl-view-list').waitFor();
     await view.selectOption('board');
-    assert.equal(await page.locator('.gl-board-lane').count(), 4);
+    assert.equal(await page.locator('.gl-board-lane').count(), 3);
+    assert.equal(await cards.filter({ hasText: 'Мои подписки' }).count(), 0);
+    await projectTab('Постоянные');
+    assert.deepEqual(await cards.allTextContents(), ['Мои подписки']);
     await view.selectOption('cards');
     await projectTab('Активные');
     const monthly = page.getByRole('button', { name: /Главные проекты месяца/ });

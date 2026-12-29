@@ -199,7 +199,7 @@ export default function GoalsBoard({
         (metric ? !isGoalDone(g) && !g.paused && state.quests.some(task =>
           task.goalId === g.id && (metric === 'overdue' ? matchesTaskStatus(task, 'overdue', today)
             : !task.done && !task.wontDo && !task.planning?.archivedAt))
-          : (view === 'board' && goalFilter === 'all' || matchesGoalTab(g, goalFilter))) &&
+          : (view === 'board' && goalFilter === 'all' ? !isPersistentGoal(g) : matchesGoalTab(g, goalFilter))) &&
         // A collapsed monthly shortlist must not hide a project from search or filters.
         (goalFilter === 'done' || view === 'board' || !!metric || !!query.trim() ||
           sphereFilter !== 'all' || !featuredOpen || !featuredGoals.some(item => item.id === g.id)),
@@ -585,7 +585,7 @@ export default function GoalsBoard({
             </label>
           </div>
           {view === 'board' && visibleGoals.length > 0 ? <div className="gl-board">
-            {projectTabs.slice(1).map(([id, label]) => {
+            {projectTabs.slice(1).filter(([id]) => id !== 'persistent' || goalFilter !== 'all').map(([id, label]) => {
               const goals = visibleGoals.filter(g => matchesGoalTab(g, id));
               return <section className="gl-board-lane" key={id} aria-label={label}>
                 <h4>{label} <span>{goals.length}</span></h4>

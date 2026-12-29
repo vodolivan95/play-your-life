@@ -8,7 +8,7 @@ import FocusGlass from './FocusGlass';
 import { androidAlarms, inAndroidApp, listenAndroidAlarms, resolveAndroidAlarm, syncAndroidAlarms } from '../androidBridge';
 import { reminderTime, snoozeChoices, taskSchedule, webAlarmQueue } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
-import { acknowledgeSystemClicks, showSystemNotification } from '../systemNotify';
+import { takeNotificationClick, showSystemNotification } from '../systemNotify';
 import { notificationText, quietUntil, readNotificationSettings } from '../notificationSettings';
 import { taskRoute } from '../taskRoutes';
 import Icon from './Icon';
@@ -41,12 +41,10 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
   }, [storage]);
   useEffect(() => {
     if (inAndroidApp) return;
-    const tags = new Map(schedule.map(alarm => [owner + alarm.key, alarm.key]));
     function check() {
-      const queuedClicks = acknowledgeSystemClicks(new Set(tags.keys()));
-      for (const tag of queuedClicks) memory.current.set(tags.get(tag)!, 0);
-      if (queuedClicks.length) {
-        try { localStorage.setItem(storage, JSON.stringify([...memory.current])); } catch { /* session only */ }
+      if (schedule.length) {
+        const opened = takeNotificationClick(owner);
+        if (opened && memory.current.has(opened)) dismiss(opened, 0);
       }
       const now = Date.now();
       const preferences = readNotificationSettings();
@@ -72,37 +70,26 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
     const timer = window.setInterval(check, 5000);
     check();
     window.addEventListener('focus', check);
-    return () => { clearInterval(timer); window.removeEventListener('focus', check); };
-  }, [schedule, storage, owner]);
-  useEffect(() => {
-    if (inAndroidApp) return;
-    const opened = (event: Event) => {
-      const tag = (event as CustomEvent<unknown>).detail;
-      const alarm = schedule.find(item => owner + item.key === tag);
-      if (alarm) { acknowledgeSystemClicks(new Set([owner + alarm.key])); acknowledge(alarm.key, 0); }
-    };
-    let visibility = readNotificationSettings().lockScreen;
-    const privacyChanged = () => {
-      const mode = readNotificationSettings().lockScreen;
-      if (visibility === mode) return;
-      visibility = mode;
-      if (!('serviceWorker' in navigator)) return;
-      const prefix = owner + '[';
-      void navigator.serviceWorker.getRegistration().then(reg => reg?.getNotifications())
-        .then(notes => notes?.filter(note => note.tag.startsWith(prefix)).forEach(note => note.close())).catch(() => undefined);
-    };
-    window.addEventListener('pyl-notification-opened', opened);
-    window.addEventListener('pyl-notification-settings', privacyChanged);
+    window.addEventListener('pyl-notification-opened', check);
     return () => {
-      window.removeEventListener('pyl-notification-opened', opened);
-      window.removeEventListener('pyl-notification-settings', privacyChanged);
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('pyl-notification-opened', check);
     };
-    function acknowledge(key: string, minutes: number) {
-      memory.current.set(key, minutes ? Date.now() + minutes * 60000 : 0);
-      try { localStorage.setItem(storage, JSON.stringify([...memory.current])); } catch { /* session only */ }
-      setActive(items => items.filter(k => k !== key));
+  // dismiss uses the same storage and owner as this scheduler.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schedule, storage, owner]);
+  const privacy = readNotificationSettings().lockScreen;
+  useEffect(() => {
+    if (inAndroidApp || !('serviceWorker' in navigator)) return;
+    function closeOld() {
+      if (readNotificationSettings().lockScreen === privacy) return;
+      void navigator.serviceWorker.getRegistration().then(reg => reg?.getNotifications())
+        .then(notes => notes?.filter(note => note.tag.startsWith(owner + '[')).forEach(note => note.close())).catch(() => undefined);
     }
-  }, [storage, schedule, owner]);
+    window.addEventListener('pyl-notification-settings', closeOld);
+    return () => window.removeEventListener('pyl-notification-settings', closeOld);
+  }, [owner, privacy]);
   function dismiss(key: string, minutes: number) {
     memory.current.set(key, minutes ? Date.now() + minutes * 60000 : 0);
     try { localStorage.setItem(storage, JSON.stringify([...memory.current])); } catch { /* session only */ }

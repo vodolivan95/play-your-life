@@ -10,16 +10,18 @@ const reminders = [[0, 'В момент начала'], [15, 'За 15 минут
 export default function NotificationSettingsPanel({ projects }: { projects: Pick<Goal, 'id' | 'name'>[] }) {
   const [settings, setSettings] = useState<NotificationSettings>(() => readNotificationSettings());
   const [native, setNative] = useState(androidAlarmSettings());
-  useEffect(() => { const refresh = () => { setSettings(readNotificationSettings()); setNative(androidAlarmSettings()); }; window.addEventListener('pyl-notification-settings', refresh); window.addEventListener('pyl-alarms', refresh); return () => { window.removeEventListener('pyl-notification-settings', refresh); window.removeEventListener('pyl-alarms', refresh); }; }, []);
   const patch = (p: Partial<NotificationSettings>) => setSettings(writeNotificationSettings({ ...settings, ...p }));
   const toggleReminder = (n: number) => patch({ defaultReminders: settings.defaultReminders.includes(n) ? settings.defaultReminders.filter(x => x !== n) : [...settings.defaultReminders, n] });
   const [delivery, setDelivery] = useState('');
   const [permission, setPermission] = useState(notificationPermission);
   useEffect(() => {
-    const refresh = () => setPermission(notificationPermission());
-    window.addEventListener('focus', refresh);
-    window.addEventListener('pyl-alarms', refresh);
-    return () => { window.removeEventListener('focus', refresh); window.removeEventListener('pyl-alarms', refresh); };
+    const events = ['focus', 'pyl-alarms', 'pyl-notification-settings'];
+    const refresh = () => {
+      setPermission(notificationPermission());
+      setNative(androidAlarmSettings());
+    };
+    for (const event of events) window.addEventListener(event, refresh);
+    return () => { for (const event of events) window.removeEventListener(event, refresh); };
   }, []);
   const toggle = (field: 'allowedSpheres' | 'allowedProjects', id: string) => {
     const selected = settings[field];
@@ -40,15 +42,15 @@ export default function NotificationSettingsPanel({ projects }: { projects: Pick
     <label><input type="checkbox" disabled={inAndroidApp} checked={settings.quietEnabled} onChange={e => patch({ quietEnabled: e.target.checked })} />Тихие часы (на сайте)</label>
     {!inAndroidApp && settings.quietEnabled && <div className="notification-time-grid"><label>С <input type="time" value={settings.quietFrom} onChange={e => patch({ quietFrom: e.target.value })} /></label><label>До <input type="time" value={settings.quietTo} onChange={e => patch({ quietTo: e.target.value })} /></label></div>}
     <label>Экран блокировки<select value={settings.lockScreen} onChange={e => patch({ lockScreen: e.target.value as NotificationSettings['lockScreen'] })}><option value="full">Показывать текст</option><option value="title">Только название</option><option value="hidden">Скрывать содержание</option></select></label>
-    {inAndroidApp ? <p className="account-passkey-note">Звуком и вибрацией управляет канал Android. Для тихих часов используй системный режим «Не беспокоить».</p>
+    {inAndroidApp ? <p className="account-passkey-note">Звук и вибрация: настройки Android. Тихие часы: «Не беспокоить».</p>
       : <><label><input type="checkbox" checked={settings.sound} onChange={e => patch({ sound: e.target.checked })} />Звук системного уведомления</label><label><input type="checkbox" checked={settings.vibrate} onChange={e => patch({ vibrate: e.target.checked })} />Вибрация на открытой странице</label></>}
     <details><summary>Фильтр по сферам и проектам</summary>
-      <p className="account-passkey-note">Если в списке ничего не выбрано, действуют все значения. При выборе в обоих списках задача должна подходить под оба фильтра.</p>
+      <p className="account-passkey-note">Пустой список не ограничивает доставку. Если заполнены оба списка, действуют оба фильтра.</p>
       <fieldset><legend>Сферы</legend>{spheres.map(({ id, name }) => <label key={id}><input type="checkbox" checked={settings.allowedSpheres.includes(id)} onChange={() => toggle('allowedSpheres', id)} />{name}</label>)}</fieldset>
       <fieldset><legend>Проекты</legend>{projects.length ? projects.map(({ id, name }) => <label key={id}><input type="checkbox" checked={settings.allowedProjects.includes(id)} onChange={() => toggle('allowedProjects', id)} />{name}</label>) : <p>Нет проектов.</p>}</fieldset>
     </details>
     <h3>Проверка доставки</h3>
-    <p className="account-passkey-note">Настройки сохраняются на этом устройстве. Сервер и платные сервисы не нужны.</p>
+    <p className="account-passkey-note">Настройки сохраняются на устройстве.</p>
     <div className="notification-actions">
       {permission === 'default' && <button type="button" onClick={async () => { await askNotificationPermission(); setPermission(notificationPermission()); }}>Разрешить уведомления</button>}
       {permission === 'denied' && (inAndroidApp ? <button type="button" onClick={() => alarmSetting('channel')}>Открыть настройки уведомлений</button> : <p>Уведомления заблокированы в настройках сайта в браузере.</p>)}

@@ -6,24 +6,18 @@ import { BRAND_ASSET_ROOT } from './brandAssets.ts';
 const base = () => (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || './';
 const clickKey = 'pyl-task-alarm-clicks';
 const clickSuffix = '~pyl-ack=';
-function pendingClicks(): { tag: string; at: number }[] {
+export function takeNotificationClick(owner: string) {
   try {
-    const rows: unknown = JSON.parse(sessionStorage.getItem(clickKey) || '[]');
-    return Array.isArray(rows) ? rows.filter(row => row && typeof row.tag === 'string' && row.at > Date.now() - 86400000) : [];
-  } catch { return []; }
-}
-export function acknowledgeSystemClicks(tags: ReadonlySet<string>) {
-  const rows = pendingClicks();
-  const hits = rows.filter(row => tags.has(row.tag));
-  if (hits.length) {
-    try { sessionStorage.setItem(clickKey, JSON.stringify(rows.filter(row => !tags.has(row.tag)))); } catch { /* one-shot only */ }
-  }
-  return hits.map(row => row.tag);
+    const tag = sessionStorage.getItem(clickKey);
+    if (!tag?.startsWith(owner + '[')) return;
+    sessionStorage.removeItem(clickKey);
+    return tag.slice(owner.length);
+  } catch { return; }
 }
 const openedNotification = (tag?: string) => {
-  if (tag && tag.length <= 2048) {
-    try { sessionStorage.setItem(clickKey, JSON.stringify([...pendingClicks(), { tag, at: Date.now() }].slice(-32))); } catch { /* live event fallback */ }
-    window.dispatchEvent(new CustomEvent('pyl-notification-opened', { detail: tag }));
+  if (tag) {
+    try { sessionStorage.setItem(clickKey, tag); } catch { /* session storage is optional */ }
+    window.dispatchEvent(new Event('pyl-notification-opened'));
   }
 };
 const icon = () => `${base()}${BRAND_ASSET_ROOT}icon-192.png`;

@@ -137,8 +137,9 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
   const breakSeconds = breakEnd === undefined ? breakPaused ?? breakMinutes * 60 : Math.min(breakMinutes*60, Math.max(0, Math.ceil((breakEnd - now.getTime()) / 1000)));
   const expiredBreak = rest && breakEnd !== undefined && breakSeconds === 0;
   const seconds = snap ? (snap.stopwatch ? snap.focusedSeconds : snap.remainingSeconds) : rest ? breakSeconds : stopwatch ? 0 : minutes * 60;
-  const ratio = snap ? (snap.stopwatch ? (snap.focusedSeconds % 60) / 60 : snap.remainingSeconds / snap.plannedSeconds) : rest ? breakSeconds / (breakMinutes * 60) : stopwatch ? 0 : 1;
-  const rimAngle = Math.max(0, Math.min(1, ratio)) * Math.PI * 2;
+  // Заполнение показывает прошедшее время, а не остаток; источник — тот же снимок, что у часов.
+  const elapsedRatio = snap ? (snap.stopwatch ? (snap.focusedSeconds % 60) / 60 : snap.focusedSeconds / snap.plannedSeconds) : rest ? 1 - breakSeconds / (breakMinutes * 60) : 0;
+  const dialProgress = Math.max(0, Math.min(1, elapsedRatio)) * 100;
   const today = visible ? dayFocus(state, dateKey(now)) : {sessions:0,totalSeconds:0};
   const progress = Math.min(100, Math.floor(today.totalSeconds / (prefs.goal * 60) * 100));
   const signal = expiredBreak ? 'rest:'+breakEnd : snap?.status === 'expired' && session?.id === sessionId ? 'work:'+sessionId : '';
@@ -267,8 +268,17 @@ export default function FocusPage({ visible, created, onRest, state, onChange, n
       </div>
       {!stopwatch && <div className="gf-presets"><div className="gf-preset-scroll" role="group" aria-label="Быстрые интервалы">{prefs.presets.map(m => <button key={m} type="button" disabled={active || rest} aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m} мин</button>)}</div><button type="button" disabled={active || rest} aria-label="Добавить интервал" onClick={() => { setError(''); setHours(String(Math.floor(minutes / 60))); setCustom(String(minutes % 60)); setDialog('duration'); }}><Icon name="plus" size={26}/></button></div>}
       <div className="gf-dial">
-        <svg viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="gf-rim" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#dbe8ff"/><stop offset=".45" stopColor="#83a9ee"/><stop offset="1" stopColor="#416fc4"/></linearGradient></defs><circle cx="150" cy="150" r="141" fill="none" stroke="#5d83c4" strokeWidth="2"/><circle cx="150" cy="150" r="137" fill="none" stroke="#23477e" strokeWidth="7"/><circle cx="150" cy="150" r="137" fill="none" className="gf-progress-ring" stroke="url(#gf-rim)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={Math.max(0, Math.min(1, ratio)) * 100 + ' 100'} transform="rotate(-90 150 150)"/>{inAndroidApp && <circle className="gf-rim-marker" cx={150 + 137 * Math.sin(rimAngle)} cy={150 - 137 * Math.cos(rimAngle)} r="5" fill="#e6efff"/>}</svg>
-        <div className={'gf-clock'+(seconds>=3600?' gf-hours':'')}><BrandLogo size={76} decorative/><strong role="timer" aria-live="off">{formatClock(seconds).padStart(seconds>=3600 ? 8 : 5, '0')}</strong><span>{rest ? 'Время перерыва' : stopwatch ? 'Секундомер' : 'Время фокуса'}</span><small>{snap?.status === 'paused' ? 'На паузе' : snap?.status === 'expired' || expiredBreak ? 'Время вышло' : ''}</small></div>
+        <svg viewBox="0 0 300 300" aria-hidden="true">
+          <defs><linearGradient id="gf-rim" x1="0" x2="0" y1="0" y2="1">
+            <stop className="gf-rim-start" offset="0" />
+            <stop className="gf-rim-end" offset="1" />
+          </linearGradient></defs>
+          <circle cx="150" cy="150" r="141" fill="none" className="gf-dial-track" strokeWidth="16"/>
+          <path d="M150 9 A141 141 0 1 1 150 291 A141 141 0 1 1 150 9" fill="none"
+            className="gf-progress-ring" stroke="url(#gf-rim)" strokeWidth="16" strokeLinecap="round"
+            pathLength="100" strokeDasharray={dialProgress + ' 100'} strokeOpacity={dialProgress === 0 ? 0 : 1}/>
+        </svg>
+        <div className={'gf-clock'+(seconds>=3600?' gf-hours':'')}><BrandLogo size={108} decorative/><strong role="timer" aria-live="off">{formatClock(seconds).padStart(seconds>=3600 ? 8 : 5, '0')}</strong><span>{rest ? 'Время перерыва' : stopwatch ? 'Секундомер' : 'Время фокуса'}</span><small>{snap?.status === 'paused' ? 'На паузе' : snap?.status === 'expired' || expiredBreak ? 'Время вышло' : ''}</small></div>
       </div>
       {!stopwatch && <div className="gf-phases"><button type="button" disabled={active} aria-pressed={!rest} onClick={() => { if (rest) nextFocus(); }}>Фокус</button><button type="button" disabled={active} aria-pressed={rest} onClick={() => { if (rest) return; setPhase('break'); setBreakMinutes(cycle >= prefs.cycles ? prefs.long : prefs.short); resetBreak(); }}>Перерыв</button><span>{cycle} из {prefs.cycles}</span></div>}
       <div className="gf-actions"><button type="button" className="gf-start" disabled={!active && !rest && !task} onClick={start}>{action === 'Пауза' ? <span aria-hidden="true">Ⅱ</span> : <Icon name="playFill" size={23}/>}{action}</button><button type="button" className="gf-reset" aria-label={active ? 'Отменить без учёта' : 'Сбросить'} onClick={reset}><Icon name="history" size={25}/></button></div>

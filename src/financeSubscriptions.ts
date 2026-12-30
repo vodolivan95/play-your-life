@@ -45,12 +45,24 @@ export function subscriptionDetail(q: Quest): Detail {
     skipDay: false,
   };
 }
-export type Subscription = { task: Quest; day: string; price: number; match?: FinanceTransaction; paid: boolean };
+export type Subscription = {
+  task: Quest;
+  day: string;
+  price: number;
+  suggestion: number;
+  match?: FinanceTransaction;
+  paid: boolean;
+};
 export function subscriptionView(original: GameState, book: Book, owner: string, today: string) {
   const projects = subscriptionProjects(original);
   const goals = new Set(projects.map((g) => g.id));
   const tasks = original.quests.filter(
-    (q) => q.goalId && goals.has(q.goalId) && !q.wontDo && (!q.ownerId || q.ownerId === owner),
+    (q) =>
+      q.goalId &&
+      goals.has(q.goalId) &&
+      !q.wontDo &&
+      (q.done || !q.planning?.archivedAt) &&
+      (!q.ownerId || q.ownerId === owner),
   );
   const list: Subscription[] = [];
   const links = new Map<string, Detail>();
@@ -88,7 +100,7 @@ export function subscriptionView(original: GameState, book: Book, owner: string,
     );
     if (payment) reserved.add(payment.id);
     const template = task.repeatParentId ? byId.get(subscriptionId(task.repeatParentId)) : undefined;
-    const price = byId.get(detail.id)?.price ?? (cost(task) || template?.price || cents(payment?.amount ?? 0));
+    const price = byId.get(detail.id)?.price ?? template?.price ?? cost(task);
     const match =
       assigned.get(task.id) ??
       byName
@@ -115,7 +127,7 @@ export function subscriptionView(original: GameState, book: Book, owner: string,
         group: 'subs',
         name: task.name,
         icon: '📱',
-        amount: price ? price / 100 : null,
+        amount: price ? price / 100 : (payment?.amount ?? null),
         autopay: false,
         interval: 'once',
         nextDate: day,
@@ -126,6 +138,7 @@ export function subscriptionView(original: GameState, book: Book, owner: string,
       task,
       day: match?.date || day,
       price: match ? cents(match.amount) : price,
+      suggestion: cents(payment?.amount ?? 0),
       match,
       paid: !!match || !!(task.done && day && day <= today && price),
     });

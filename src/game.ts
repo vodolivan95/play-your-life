@@ -772,7 +772,8 @@ export function completeQuest(state: GameState, id: string): GameState {
     // A moved/edited occurrence is independent from the series. Always calculate
     // the next occurrence from the original template, otherwise moving one item
     // would silently move every following item as well.
-    const seriesRoot = quest.repeatParentId
+    // В старых сохранениях повтор ссылался на предыдущий экземпляр без номера в серии.
+    const seriesRoot = quest.repeatParentId && quest.repeatSequence !== undefined
       ? (state.quests.find((candidate) => candidate.id === quest.repeatParentId) ?? quest)
       : quest;
     const repeat = seriesRoot.repeat ?? quest.repeat;

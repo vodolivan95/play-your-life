@@ -12,7 +12,7 @@ import { zenDate } from '../zenMoneyProtocol';
 
 export type SubscriptionActions = { original: GameState; owner: string; update: (state: GameState) => void };
 function Price({ c, item }: { c: Context; item: Subscription }) {
-  const [price, set] = useState(item.price);
+  const [price, set] = useState(item.price || item.suggestion);
   const seed = subscriptionDetail(item.task);
   const meta = c.book.details.find((x) => x.id === seed.id) ?? seed;
   return (
@@ -24,7 +24,7 @@ function Price({ c, item }: { c: Context; item: Subscription }) {
           c.commit({ ...c.book, details: [...c.book.details.filter((x) => x.id !== seed.id), { ...meta, price }] })
         }
       >
-        Сохранить сумму
+        {item.suggestion && !item.price && price === item.suggestion ? 'Взять сумму из платежей' : 'Сохранить сумму'}
       </button>
     </div>
   );

@@ -91,3 +91,39 @@ test('Оплата в конце месяца оставляет одно нап
   assert.equal(transactions(view(next).state).length, 1);
   assert.equal(payments(view(next).state).length, 1);
 });
+test('Архив не резервирует деньги. Изменение реестра не меняет подтверждённый расход', () => {
+  const s = fixture(),
+    book = freshBook(),
+    task = s.quests[0];
+  task.name = 'Музыка';
+  task.planning = { archivedAt: '2026-01-30T12:00:00Z' };
+  assert.equal(view(s).list.length, 0);
+  delete task.planning;
+  s.financePayments = [
+    {
+      id: 'p',
+      name: 'Музыка',
+      icon: '🎵',
+      amount: 150,
+      interval: 1,
+      group: 'subs',
+      nextDate: today,
+      autopay: true,
+      createdAt: today + 'T10:00:00Z',
+    },
+  ];
+  assert.equal(payments(view(s).state).length, 1);
+  const suggestion = view(s).list[0].suggestion;
+  assert.equal(suggestion, 15000);
+  book.details.push({ ...subscriptionDetail(task), price: suggestion });
+  task.done = true;
+  s.financePayments[0].nextDate = '2026-02-28';
+  assert.equal(transactions(view(s, book).state)[0].amount, 150);
+});
+test('Старое повторение без номера не создаёт второе списание за тот же месяц', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 1, 28, 12).getTime() });
+  const s = fixture();
+  s.quests.push({ ...s.quests[0], id: 'legacy', repeatParentId: 'music', dueAt: '2026-02-28T10:00' });
+  const next = completeQuest(s, 'legacy');
+  assert.equal(next.quests.find((x) => x.repeatParentId === 'legacy')?.dueAt, '2026-03-28T10:00');
+});

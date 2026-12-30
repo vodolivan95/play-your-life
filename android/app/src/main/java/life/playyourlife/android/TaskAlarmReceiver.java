@@ -35,7 +35,9 @@ public final class TaskAlarmReceiver extends BroadcastReceiver {
             ReminderReceiver.send(context, "Проверка уведомления", "Проверь баннер, звук и вибрацию.", "#open=quests", "pyl-test-notification");
         } else if (TaskScheduler.RESOLVE.equals(intent.getAction())) {
             scheduler.resolve(intent.getStringExtra("token"), intent.getIntExtra("minutes", 0));
-        } else scheduler.refresh();
+        } else if (Intent.ACTION_TIME_CHANGED.equals(intent.getAction())
+                || Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction())) scheduler.refresh(true);
+        else scheduler.refresh();
     }
 }
 
@@ -281,7 +283,11 @@ final class TaskScheduler {
             row.optString("quietFrom", "22:00"), row.optString("quietTo", "08:00"), ZoneId.systemDefault());
     }
 
-    void refresh() {
+    void refresh() { refresh(false); }
+
+    void refresh(boolean timeChanged) {
+        String zone = ZoneId.systemDefault().getId();
+        boolean recheckQuiet = timeChanged || !zone.equals(store.getString("deliveryZone", zone));
         long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
         int eligibleMissed = 0;
         for (var it = rows.keys(); it.hasNext();) {
@@ -299,6 +305,13 @@ final class TaskScheduler {
                     if (row.has("token")) active.put(new JSONObject().put("key", row.getString("key"))
                         .put("token", row.getString("token")).put("command", row.opt("command")));
                     continue;
+                }
+                if (recheckQuiet) {
+                    if (row.optBoolean("quietDeferred") && row.optInt("attempt", 0) == 0) row.remove("retryAt");
+                    if (row.optBoolean("quietRepeat")) {
+                        row.put("repeatAt", row.optLong("repeatOriginalAt", now));
+                        row.remove("quietRepeat"); row.remove("repeatOriginalAt");
+                    }
                 }
                 localTimes(row);
                 long at = row.getLong("at");
@@ -398,6 +411,7 @@ final class TaskScheduler {
                 }
             }
             saveRows();
+            if (recheckQuiet || !store.contains("deliveryZone")) store.edit().putString("deliveryZone", zone).apply();
             int grouped = 0;
             for (var it = rows.keys(); it.hasNext();) {
                 var row = rows.optJSONObject(it.next());

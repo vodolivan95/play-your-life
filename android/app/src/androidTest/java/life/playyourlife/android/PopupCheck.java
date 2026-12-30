@@ -206,6 +206,16 @@ public final class PopupCheck extends Instrumentation {
                     "snoozed reminder must not retain missed group");
                 main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
                 waitUntil(() -> notifications.getActiveNotifications().length == 0, "regression cleanup");
+                var zoneRows = new JSONObject().put("zone-regression", new JSONObject().put("key", "zone-regression")
+                    .put("name", "Смена пояса").put("start", System.currentTimeMillis() - 600000)
+                    .put("at", System.currentTimeMillis() - 600000).put("quietDeferred", true)
+                    .put("deliveryPending", true).put("quietEnabled", false)
+                    .put("retryAt", System.currentTimeMillis() + 3600000));
+                check(prefs.edit().putString("rows", zoneRows.toString()).putString("deliveryZone", "old-zone").commit(), "zone fixture");
+                main(() -> { new TaskScheduler(c).refresh(); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 1, "zone deferral not recalculated");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "zone cleanup");
                 main(() -> {
                     var summary = new android.app.Notification.Builder(c, TaskScheduler.CHANNEL)
                         .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("Тест сводки")

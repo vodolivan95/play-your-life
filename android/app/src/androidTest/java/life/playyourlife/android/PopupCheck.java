@@ -151,7 +151,14 @@ public final class PopupCheck extends Instrumentation {
                     .put("start", oldAt).put("at", oldAt).put("quietEnabled", false)
                     .put("missedHours", 6).put("repeatEnabled", true).put("repeatMinutes", 15);
                 main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(released)); return null; });
-                waitUntil(() -> notifications.getActiveNotifications().length == 1, "quiet deferral not released");
+                try {
+                    waitUntil(() -> notifications.getActiveNotifications().length > 0, "quiet deferral not released");
+                } catch (AssertionError error) {
+                    throw new AssertionError("quiet fixture rows=" + prefs.getString("rows", "{}")
+                        + " journal=" + prefs.getString("journal", "[]") + " active="
+                        + notifications.getActiveNotifications().length, error);
+                }
+                check(notifications.getActiveNotifications().length == 1, "duplicate quiet notification");
                 var activeNote = notifications.getActiveNotifications()[0];
                 long postedAt = activeNote.getPostTime();
                 var savedRows = new JSONObject(prefs.getString("rows", "{}"));

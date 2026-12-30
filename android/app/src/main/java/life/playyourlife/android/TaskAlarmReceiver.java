@@ -331,7 +331,7 @@ final class TaskScheduler {
                     if (!saveRows()) { next = Math.min(next, now + 30000); continue; }
                     boolean posted = false;
                     try { posted = post(row, row.optBoolean("refreshVisibility")); }
-                    catch (RuntimeException ignored) { /* retry transient system failures with the same token */ }
+                    catch (RuntimeException error) { journal("post_error_" + error.getClass().getSimpleName()); }
                     row.remove("alertAgain");
                     if (posted) {
                         row.remove("deliveryPending"); row.remove("refreshVisibility");

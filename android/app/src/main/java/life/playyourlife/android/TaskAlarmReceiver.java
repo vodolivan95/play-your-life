@@ -343,6 +343,10 @@ final class TaskScheduler {
                         row.put("attempt", attempt).put("deliveryPending", true).put("retryAt", retryTime);
                         next = Math.min(next, retryTime);
                         journal("delivery_unavailable");
+                        // The system can reject a post while the app is open. Keep the
+                        // in-app card actionable independently of the transport retry.
+                        active.put(new JSONObject().put("key", row.getString("key"))
+                            .put("token", row.getString("token")).put("command", row.opt("command")));
                         continue;
                     }
                 }
@@ -510,7 +514,8 @@ final class TaskScheduler {
             .addAction(new Notification.Action.Builder(null, "Завтра", dismiss(token, 1440)).build())
             .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(context, R.drawable.focus_rocket), "Фокус", open(token, "focus")).build())
             .addAction(finish.build());
-        if (row.optBoolean("missed")) note.setGroup("pyl-missed").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
+        if (row.optBoolean("missed")) note.setGroup("pyl-missed").setGroupAlertBehavior(
+            row.optBoolean("alertAgain") ? Notification.GROUP_ALERT_ALL : Notification.GROUP_ALERT_SUMMARY);
         String visibility = row.optString("visibility", "full");
         // PRIVATE lets Android reveal full content only when the user allows sensitive lock-screen content.
         if ("hidden".equals(visibility)) note.setVisibility(Notification.VISIBILITY_SECRET);

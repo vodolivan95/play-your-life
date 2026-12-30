@@ -162,6 +162,17 @@ public final class PopupCheck extends Instrumentation {
                 SystemClock.sleep(300);
                 check(notifications.getActiveNotifications().length == 1
                     && notifications.getActiveNotifications()[0].getPostTime() == postedAt, "disabled repeat buzzed");
+                savedRows = new JSONObject(prefs.getString("rows", "{}"));
+                savedRows.getJSONObject(probeKey).put("missed", true)
+                    .put("repeatAt", System.currentTimeMillis() - 1).put("repeatCount", 0);
+                check(prefs.edit().putString("rows", savedRows.toString()).commit(), "missed repeat fixture");
+                main(() -> {
+                    new TaskScheduler(c).sync(OWNER, new JSONArray().put(released.put("repeatEnabled", true)));
+                    return null;
+                });
+                waitUntil(() -> notifications.getActiveNotifications().length == 1
+                    && notifications.getActiveNotifications()[0].getNotification().getGroupAlertBehavior()
+                        == android.app.Notification.GROUP_ALERT_ALL, "missed repeat must alert");
                 main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
                 waitUntil(() -> notifications.getActiveNotifications().length == 0, "regression cleanup");
                 main(() -> { ReminderReceiver.send(c, "Проверка из профиля", "Доставка", "#open=quests", "pyl-test-notification"); return null; });

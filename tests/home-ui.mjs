@@ -73,7 +73,7 @@ try {
       const start = page.getByRole('button', { name: 'Начать без аккаунта' });
       if (await start.count()) await start.click();
       if (!(await home.isVisible().catch(() => false))) {
-        const homeButton = page.getByRole('button', { name: /^Главная/ }).first();
+        const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
         if (await homeButton.count()) await homeButton.click();
       }
       await home.waitFor({ state: 'attached' });

@@ -311,6 +311,10 @@ public final class PopupCheck extends Instrumentation {
                     "wrong title-only payload");
                 check(redacted.extras.getCharSequence(android.app.Notification.EXTRA_TEXT) == null,
                     "title-only payload leaked details");
+                var pendingRows = new JSONObject(prefs.getString("rows", "{}"));
+                pendingRows.getJSONObject(key).put("deliveryPending", true).put("attempt", 1)
+                    .put("retryAt", System.currentTimeMillis() + 3600000);
+                check(prefs.edit().putString("rows", pendingRows.toString()).commit(), "visibility retry fixture");
                 main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(row.put("visibility", "hidden"))); return null; });
                 waitUntil(() -> {
                     var active = notifications.getActiveNotifications();

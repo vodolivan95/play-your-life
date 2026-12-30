@@ -151,6 +151,7 @@ final class TaskScheduler {
             String visibility = item.optString("visibility", "full");
             if (row.has("token") && !visibility.equals(row.optString("visibility", "full"))) {
                 row.put("refreshVisibility", true);
+                row.remove("visibilityRetryAt");
                 TaskOverlay.remove(row.optString("token"));
             }
             row.put("key", key).put("name", item.getString("name")).put("start", item.getLong("start"))
@@ -310,14 +311,40 @@ final class TaskScheduler {
                             row.optBoolean("quietDeferred"), row.has("lastPostedAt") || row.optBoolean("retryRepeat"))) {
                     cancel(row); row.put("dismissed", true); journal("expired"); continue;
                 }
-                boolean pending = !row.has("token") || row.optBoolean("deliveryPending") || row.optBoolean("refreshVisibility");
+                // Privacy changes must not wait behind a delivery retry or quiet hours.
+                // If replacement fails, remove the old, potentially more revealing notification.
+                if (row.optBoolean("refreshVisibility") && row.has("token")) {
+                    long visibilityRetry = row.optLong("visibilityRetryAt", 0);
+                    if (visibilityRetry > now) {
+                        next = Math.min(next, visibilityRetry);
+                        active.put(new JSONObject().put("key", row.getString("key")).put("token", row.getString("token")));
+                        continue;
+                    }
+                    boolean replaced = false;
+                    try { replaced = post(row, true); } catch (RuntimeException error) { journal("visibility_error_" + error.getClass().getSimpleName()); }
+                    if (!replaced) {
+                        cancel(row);
+                        long retry = now + TaskDeliveryPolicy.retryDelay(Math.max(1, row.optInt("attempt", 1)));
+                        row.put("visibilityRetryAt", retry);
+                        next = Math.min(next, retry);
+                        active.put(new JSONObject().put("key", row.getString("key")).put("token", row.getString("token")));
+                        continue;
+                    }
+                    row.remove("refreshVisibility"); row.remove("visibilityRetryAt");
+                }
+                boolean pending = !row.has("token") || row.optBoolean("deliveryPending");
                 long retryAt = row.optLong("retryAt", 0);
-                if (pending && retryAt > now) { next = Math.min(next, retryAt); continue; }
+                if (pending && retryAt > now) {
+                    next = Math.min(next, retryAt);
+                    if (row.has("token")) active.put(new JSONObject().put("key", row.getString("key")).put("token", row.getString("token")));
+                    continue;
+                }
                 long quiet = quietUntil(row, now);
                 if (pending && quiet > now && !row.optBoolean("refreshVisibility")) {
                     row.put("deliveryPending", true);
                     row.put("retryAt", quiet).put("quietDeferred", true);
                     next = Math.min(next, quiet);
+                    if (row.has("token")) active.put(new JSONObject().put("key", row.getString("key")).put("token", row.getString("token")));
                     continue;
                 }
                 long repeat = row.optLong("repeatAt", Long.MAX_VALUE);

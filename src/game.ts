@@ -789,7 +789,7 @@ export function completeQuest(state: GameState, id: string): GameState {
     const copy = Object.fromEntries(Object.entries({
       ...seriesRoot,
       id: repeatId,
-      repeatParentId: quest.id,
+      repeatParentId: seriesRoot.id,
       repeatSequence: sequence,
       done: false,
       completedAt: undefined,

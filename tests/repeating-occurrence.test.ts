@@ -26,7 +26,7 @@ test('перенос отдельного экземпляра не сдвига
   assert.equal(first.repeatSequence, 1);
   assert.notEqual(first.dueAt, originalDate);
   assert.equal(next.dueAt, new Date(Date.parse(originalDate!) + 86400000).toISOString().slice(0, 10));
-  assert.equal(next.repeatParentId, first.id);
+  assert.equal(next.repeatParentId, root.id);
 });
 
 test('редактирование экземпляра сохраняется только у него', () => {

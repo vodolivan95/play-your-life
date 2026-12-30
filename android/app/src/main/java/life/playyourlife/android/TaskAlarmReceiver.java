@@ -316,6 +316,12 @@ final class TaskScheduler {
                         row.remove("quietRepeat"); row.remove("repeatOriginalAt");
                     }
                 }
+                // Older releases persisted a token after a successful post, but
+                // did not record lastPostedAt. A failed first post instead has
+                // deliveryPending=true. Migrate before processing privacy changes.
+                if (row.has("token") && !row.has("lastPostedAt") && !row.optBoolean("deliveryPending")) {
+                    row.put("lastPostedAt", Math.min(now, row.optLong("at", now)));
+                }
                 localTimes(row);
                 long at = row.getLong("at");
                 if (!row.has("token") && at > now) { next = Math.min(next, at); continue; }

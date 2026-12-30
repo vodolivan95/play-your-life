@@ -211,6 +211,28 @@ public final class PopupCheck extends Instrumentation {
                     "snoozed reminder must not retain missed group");
                 main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
                 waitUntil(() -> notifications.getActiveNotifications().length == 0, "regression cleanup");
+                // Upgrading from a release that did not persist lastPostedAt
+                // must retain and redact an already posted notification.
+                long legacyAt = System.currentTimeMillis() - 60000;
+                var legacy = new JSONObject().put("key", "legacy-privacy").put("name", "Старая задача")
+                    .put("start", legacyAt).put("at", legacyAt).put("token", "legacy-token")
+                    .put("visibility", "full");
+                check(prefs.edit().putString("rows", new JSONObject().put("legacy-privacy", legacy).toString()).commit(), "legacy fixture");
+                main(() -> {
+                    var note = new android.app.Notification.Builder(c, TaskScheduler.CHANNEL)
+                        .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("Старая задача").build();
+                    notifications.notify("legacy-token", 2, note);
+                    new TaskScheduler(c).sync(OWNER, new JSONArray().put(new JSONObject()
+                        .put("key", "legacy-privacy").put("name", "Старая задача")
+                        .put("start", legacyAt).put("at", legacyAt).put("visibility", "hidden")));
+                    return null;
+                });
+                waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
+                    .anyMatch(note -> "legacy-token".equals(note.getTag())
+                        && note.getNotification().visibility == android.app.Notification.VISIBILITY_SECRET),
+                    "legacy notification lost on privacy change");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "legacy cleanup");
                 // A token may exist after a failed first post. A privacy change
                 // must not bypass quiet hours or publish that first alert early.
                 var clock = java.time.ZonedDateTime.now();

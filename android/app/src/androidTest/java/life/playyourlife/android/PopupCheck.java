@@ -191,6 +191,11 @@ public final class PopupCheck extends Instrumentation {
                 waitUntil(() -> notifications.getActiveNotifications().length == 1
                     && notifications.getActiveNotifications()[0].getNotification().getGroupAlertBehavior()
                         == android.app.Notification.GROUP_ALERT_ALL, "missed repeat must alert");
+                savedRows = new JSONObject(prefs.getString("rows", "{}"));
+                String token = savedRows.getJSONObject(probeKey).getString("token");
+                main(() -> { new TaskScheduler(c).resolve(token, 15); return null; });
+                check(!new JSONObject(prefs.getString("rows", "{}")).getJSONObject(probeKey).has("missed"),
+                    "snoozed reminder must not retain missed group");
                 main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
                 waitUntil(() -> notifications.getActiveNotifications().length == 0, "regression cleanup");
                 main(() -> { ReminderReceiver.send(c, "Проверка из профиля", "Доставка", "#open=quests", "pyl-test-notification"); return null; });

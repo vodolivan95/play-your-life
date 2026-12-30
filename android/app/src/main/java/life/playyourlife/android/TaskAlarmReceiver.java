@@ -281,10 +281,10 @@ final class TaskScheduler {
 
     void refresh() {
         long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
-        int missedPosted = 0, eligibleMissed = 0;
+        int eligibleMissed = 0;
         for (var it = rows.keys(); it.hasNext();) {
             var row = rows.optJSONObject(it.next());
-            if (row != null && !row.has("dismissed") && !row.has("token")
+            if (row != null && !row.has("dismissed") && !row.has("token") && !row.optBoolean("quietDeferred")
                     && now - row.optLong("at", now) > 5 * MINUTE
                     && now - row.optLong("at", now) <= row.optInt("missedHours", 24) * 60L * MINUTE) eligibleMissed++;
         }
@@ -333,7 +333,7 @@ final class TaskScheduler {
                         row.put("deliveryPending", true);
                     }
                     if (repeatNow) row.put("alertAgain", true);
-                    if (!repeatNow && eligibleMissed > 1 && now - at > 5 * MINUTE) row.put("missed", true);
+                    if (!repeatNow && !row.optBoolean("quietDeferred") && eligibleMissed > 1 && now - at > 5 * MINUTE) row.put("missed", true);
                     if (!saveRows()) { next = Math.min(next, now + 30000); continue; }
                     boolean posted = false;
                     try { posted = post(row, row.optBoolean("refreshVisibility")); }
@@ -347,7 +347,6 @@ final class TaskScheduler {
                         long nextRepeat = TaskDeliveryPolicy.nextRepeat(now, row.optBoolean("repeatEnabled"),
                             row.optInt("repeatMinutes", 15), count);
                         row.put("repeatAt", nextRepeat);
-                        if (row.optBoolean("missed") && !repeatNow) missedPosted++;
                         journal(repeatNow ? "repeat_posted" : "posted_to_android");
                     } else {
                         if (repeatNow) row.put("retryRepeat", true);
@@ -370,7 +369,18 @@ final class TaskScheduler {
                 }
             }
             saveRows();
-            if (missedPosted > 0) postMissedSummary(eligibleMissed);
+            int grouped = 0;
+            for (var it = rows.keys(); it.hasNext();) {
+                var row = rows.optJSONObject(it.next());
+                if (row != null && row.optBoolean("missed") && row.has("token")
+                        && !row.has("dismissed") && !row.has("command") && !row.optBoolean("deliveryPending")) grouped++;
+            }
+            int previousGroupCount = store.getInt("missedSummaryCount", 0);
+            if (grouped != previousGroupCount) {
+                if (grouped > 0) postMissedSummary(grouped);
+                else notifications.cancel("pyl-missed-summary", 3);
+                store.edit().putInt("missedSummaryCount", grouped).apply();
+            }
             arm(next);
             if (foreground != null) foreground.sendAlarms(new JSONObject().put("type", "alarms")
                 .put("owner", owner).put("active", active).toString());
@@ -405,6 +415,7 @@ final class TaskScheduler {
         try {
             if (minutes == 0) row.put("dismissed", true);
             else if (minutes == 5 || minutes == 15 || minutes == 30 || minutes == 60 || minutes == 1440) {
+                row.remove("missed"); row.remove("quietDeferred");
                 row.put("at", System.currentTimeMillis() + minutes * MINUTE).put("snoozed", true);
             } else return;
             cancel(row);

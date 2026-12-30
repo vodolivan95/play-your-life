@@ -24,24 +24,15 @@ export function validRepeatAnchor(v: unknown): boolean {
   const a=v as RepeatAnchor;
   return !!(a.startsAt||a.dueAt) && [a.startsAt,a.dueAt].every(s=>s===undefined || (typeof s==='string'&&Number.isFinite(Date.parse(s))));
 }
-export function repeatRoot(quests: readonly Quest[], quest: Quest): Quest {
+export function repeatSeries(quests: readonly Quest[], quest: Quest) {
   const byId=new Map(quests.map(q=>[q.id,q])); const seen=new Set([quest.id]);
-  let root=quest;
-  while(root.repeatParentId && !seen.has(root.repeatParentId)) {
-    const parent=byId.get(root.repeatParentId); if(!parent) break;
-    seen.add(parent.id); root=parent;
+  let root=quest,index=quest.repeatSequence,depth=0;
+  while(root.repeatParentId&&!seen.has(root.repeatParentId)){
+    const parent=byId.get(root.repeatParentId);if(!parent)break;
+    seen.add(parent.id);root=parent;depth++;
+    if(index===undefined&&parent.repeatSequence!==undefined)index=depth+parent.repeatSequence;
   }
-  return root;
-}
-export function repeatIndex(quests: readonly Quest[], quest: Quest): number {
-  if(quest.repeatSequence!==undefined) return quest.repeatSequence;
-  const byId=new Map(quests.map(q=>[q.id,q])); const seen=new Set([quest.id]); let n=0, q=quest;
-  while(q.repeatParentId&&!seen.has(q.repeatParentId)) {
-    const parent=byId.get(q.repeatParentId); if(!parent) break;
-    seen.add(parent.id); n++; q=parent;
-    if(q.repeatSequence!==undefined) return n+q.repeatSequence;
-  }
-  return n;
+  return {root,sequence:(index??depth)+1};
 }
 export function occurrenceDay(base: string, repeat: NonNullable<Quest['repeat']>, sequence: number, rule?: RepeatRule): string {
   const every=rule?.every??1;

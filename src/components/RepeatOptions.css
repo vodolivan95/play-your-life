@@ -1,10 +1,2 @@
-.pyl-repeat-options { display:grid; gap:10px; min-width:0; margin:12px 0; padding:12px; border:1px solid currentColor; border-radius:14px; }
-.pyl-repeat-options legend { font-weight:700; padding:0 6px; }
-.pyl-repeat-options label { display:grid; gap:4px; min-width:0; }
-.pyl-repeat-options input,.pyl-repeat-options select { min-width:0; width:100%; min-height:40px; }
-.pyl-repeat-interval { display:flex; align-items:center; gap:8px; }
-.pyl-repeat-interval input { max-width:110px; }
-.pyl-repeat-weekdays { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
-.pyl-repeat-weekdays button { min-width:0; padding:6px 1px; border:1px solid currentColor; border-radius:8px; }
-.pyl-repeat-weekdays button[aria-pressed=true] { color:white; background:#2862be; }
-.pyl-repeat-options small { line-height:1.35; }
+.pyl-repeat-options{display:grid;grid-template-columns:1fr;min-width:0}.pyl-repeat-interval{display:flex;align-items:center;gap:8px}.pyl-repeat-interval input{max-width:100px}.pyl-repeat-weekdays{display:flex;flex-wrap:wrap;gap:4px}
+.pyl-repeat-weekdays [aria-pressed=true]{background:#176bd0;color:white}

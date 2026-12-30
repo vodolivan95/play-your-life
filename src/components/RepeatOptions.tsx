@@ -13,7 +13,7 @@ export default function RepeatOptions({task, disabled, onChange}: {task: Quest; 
     const next={...rule,...patch};
     onChange(Object.fromEntries(Object.entries(next).filter(([,v])=>v!==undefined)) as RepeatRule);
   }
-  return <fieldset className="pyl-repeat-options" disabled={disabled}>
+  return <fieldset className="twin-reminders pyl-repeat-options" disabled={disabled}>
     <legend>Настройки повтора</legend>
     {task.repeatParentId && <small>Изменение правила создаёт новую серию с этого экземпляра.</small>}
     <label>Интервал

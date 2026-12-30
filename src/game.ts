@@ -3,7 +3,7 @@ import { SPHERE_PROGRESSION_MODEL, MAX_SPHERE_LEVEL, sphereProgress } from './sp
 import { repairState, validateState } from './stateValidation.ts';
 import { questCoins, recordQuestReward } from './personalQuests.ts';
 import { dependencyBlockMessage } from './taskDependencies.ts';
-import { nextOccurrence, repeatIndex, repeatRoot } from './recurrence.ts';
+import { nextOccurrence, repeatSeries } from './recurrence.ts';
 import type { RepeatAnchor, RepeatRule } from './recurrence.ts';
 import { hash53 } from './stateFingerprint.ts';
 export const spheres = [
@@ -775,8 +775,7 @@ export function completeQuest(state: GameState, id: string): GameState {
     // A moved/edited occurrence is independent from the series. Always calculate
     // the next occurrence from the original template, otherwise moving one item
     // would silently move every following item as well.
-    const seriesRoot = repeatRoot(state.quests, quest);
-    const sequence = repeatIndex(state.quests, quest) + 1;
+    const {root:seriesRoot, sequence} = repeatSeries(state.quests, quest);
     const fallback = seriesRoot.createdAt ? dateKey(new Date(seriesRoot.createdAt)) : today;
     const template = !seriesRoot.repeatAnchor && !seriesRoot.startsAt && !seriesRoot.dueAt
       ? { ...seriesRoot, repeatAnchor: { dueAt: fallback } }

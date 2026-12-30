@@ -1,46 +1,38 @@
-.pyl-time-field{display:block;position:relative;width:100%;min-width:0;}
-.pyl-time-field>input{width:100%;min-width:0;cursor:pointer;box-sizing:border-box;}
-.pyl-time-field>input:disabled{cursor:default}
+.pyl-time-field{display:block;width:100%;min-width:0}
+.pyl-time-field>input{width:100%;min-width:0;cursor:pointer}
 .pyl-time-dialog{
- --tp-text:#102657;--tp-soft:#425c86;--tp-line:rgba(89,139,220,.28);--tp-card:linear-gradient(145deg,#f3f8ff,#d6e5fa);--tp-face:radial-gradient(circle at 30% 20%,#f2f8ff,#d0e2fa);--tp-tile:linear-gradient(145deg,#e9f3ff,#cbdff9);--tp-selected:linear-gradient(145deg,#198dff,#0959d9);--tp-accent:#075ef1;--tp-glow:0 10px 24px #3869ad2b;
- color:var(--tp-text);background:var(--tp-card);border:1px solid #ffffffa6;border-radius:26px;padding:0;width:min(420px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 24px);margin:auto;box-shadow:0 24px 70px #112c5b61,inset 0 1px 1px #fff9;overflow:auto;overscroll-behavior:contain;color-scheme:light;
+ --t:#102657;--soft:#425c86;--line:#8aaee64d;--card:linear-gradient(145deg,#f3f8ff,#d6e5fa);--face:radial-gradient(circle at 30% 20%,#f2f8ff,#d0e2fa);--tile:#dceafd;--active:linear-gradient(145deg,#198dff,#0959d9);--blue:#075ef1;
+ color:var(--t);background:var(--card);border:1px solid var(--line);border-radius:26px;padding:0;width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 24px);margin:auto;box-shadow:0 24px 70px #112c5b61;overflow:auto;color-scheme:light
 }
-.pyl-time-dialog::backdrop{background:rgba(12,26,53,.43);backdrop-filter:blur(5px)}
+.pyl-time-dialog::backdrop{background:#0c1a356e;backdrop-filter:blur(5px)}
 :root[data-theme='dark'] .pyl-time-dialog{
- --tp-text:#f2f6ff;--tp-soft:#9fb9dc;--tp-line:rgba(123,181,255,.25);--tp-card:linear-gradient(145deg,#233e65,#101f39);--tp-face:radial-gradient(circle at 35% 20%,#304f78,#122643);--tp-tile:linear-gradient(145deg,#314a6e,#20334e);--tp-selected:linear-gradient(145deg,#33aaff,#0755c7);--tp-accent:#39aaff;--tp-glow:0 12px 30px #030e26a6;
- border-color:#80b5fc48;box-shadow:0 24px 75px #020816aa,inset 0 1px 1px #88b9ff40;color-scheme:dark;
+ --t:#f2f6ff;--soft:#9fb9dc;--line:#7bb5ff40;--card:linear-gradient(145deg,#233e65,#101f39);--face:radial-gradient(circle at 35% 20%,#304f78,#122643);--tile:#2c4364;--active:linear-gradient(145deg,#33aaff,#0755c7);--blue:#39aaff;color-scheme:dark
 }
-.pyl-time-dialog,.pyl-time-dialog *{box-sizing:border-box;}
-.pyl-time-card{display:grid;gap:14px;padding:20px;align-content:start;}
-.pyl-time-title{display:flex;align-items:center;gap:10px;min-width:0;}
-.pyl-time-title h2{flex:1;margin:0;font:700 clamp(17px,4.7vw,23px)/1.2 system-ui,sans-serif;color:var(--tp-text);overflow-wrap:anywhere;}
-.pyl-time-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:12px;background:var(--tp-tile);color:var(--tp-accent);font-size:30px;font-weight:600;line-height:1;}
-.pyl-time-clear{font-size:12px;color:var(--tp-soft);background:transparent;border:0;padding:5px 0;}
-.pyl-time-date{display:grid;gap:4px;color:var(--tp-soft);font-size:13px;font-weight:600;}
-.pyl-time-date input{width:100%;min-height:40px;padding:5px 10px;color:var(--tp-text);background:var(--tp-tile);border:1px solid var(--tp-line);border-radius:11px;font-size:16px;}
-.pyl-time-digits{display:flex;align-items:start;justify-content:center;gap:11px;}
-.pyl-time-digits label{display:grid;justify-items:center;gap:4px;width:min(37%,108px);min-width:0;}
-.pyl-time-digits label>span{font-size:13px;font-weight:600;color:var(--tp-soft);}
-.pyl-time-digits button,.pyl-time-digits input{width:100%;height:64px;text-align:center;border-radius:15px;background:var(--tp-tile);border:1px solid var(--tp-line);color:var(--tp-text);font:700 clamp(27px,8vw,40px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:0;}
-.pyl-time-digits button[aria-pressed='true']{background:var(--tp-selected);border:2px solid #6ac2ff;color:white;box-shadow:0 5px 14px #1874e945;}
-.pyl-time-digits>b{font-size:34px;line-height:64px;color:var(--tp-text);}
-.pyl-time-dial{width:min(100%,320px);aspect-ratio:1;position:relative;margin:0 auto;border-radius:50%;background:var(--tp-face);box-shadow:var(--tp-glow),inset 0 0 0 1px var(--tp-line),inset 0 3px 12px #fff2;touch-action:none;user-select:none;-webkit-user-select:none;}
-.pyl-time-inner{position:absolute;inset:18%;border-radius:50%;border:1px solid var(--tp-line);pointer-events:none;}
-.pyl-time-dial.is-minutes .pyl-time-inner{display:none;}
-.pyl-time-dial i{position:absolute;width:1px;height:3px;background:var(--tp-line);pointer-events:none;}
-.pyl-time-dial i.major{height:7px;width:2px;background:var(--tp-soft);opacity:.55;}
-.pyl-time-hand{position:absolute;top:50%;left:50%;height:3px;background:var(--tp-accent);border-radius:8px;transform-origin:left center;pointer-events:none;z-index:1;}
-.pyl-time-hub{position:absolute;left:50%;top:50%;width:15px;height:15px;transform:translate(-50%,-50%);border:3px solid var(--tp-accent);background:var(--tp-face);border-radius:50%;z-index:2;pointer-events:none;}
-.pyl-time-dial button,.pyl-time-exact{position:absolute;transform:translate(-50%,-50%);width:12.5%;height:12.5%;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;font:600 clamp(12px,4vw,17px)/1 system-ui,sans-serif;color:var(--tp-text);z-index:3;white-space:nowrap;touch-action:none;}
-.pyl-time-dial button[aria-pressed='true'],.pyl-time-exact{background:var(--tp-selected);color:white;box-shadow:0 4px 11px #0968dc61,inset 0 1px 1px #a5e0ff88;}
-.pyl-time-actions{display:grid;grid-template-columns:1fr auto auto;gap:7px;align-items:center;}
-.pyl-time-actions button{min-height:44px;border-radius:12px;border:1px solid transparent;padding:8px 12px;font:650 15px/1.1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;}
-.pyl-time-actions .pyl-time-key{background:transparent;color:var(--tp-text);text-align:left;padding-left:0;}
-.pyl-time-key span{font-size:21px;vertical-align:middle;}
-.pyl-time-cancel{background:var(--tp-tile);color:var(--tp-text);border-color:var(--tp-line)!important;}
-.pyl-time-confirm{background:linear-gradient(155deg,#ffe4a3,#dfae38 62%,#bd8b28);box-shadow:0 5px 12px #9a6b3440,inset 0 1px 1px #fff5c3;color:#251b03;border-color:#ffe8a3!important;}
-.pyl-time-confirm:disabled{opacity:.5;cursor:default;}
-.pyl-time-error{margin:0;color:#d34343;font-size:13px;}
-.pyl-time-dialog button:focus-visible,.pyl-time-dialog input:focus-visible{outline:2px solid var(--tp-accent);outline-offset:3px;}
-@media(max-width:360px){.pyl-time-card{padding:14px;gap:10px}.pyl-time-actions button{padding:8px;font-size:13px}.pyl-time-digits button,.pyl-time-digits input{height:54px}.pyl-time-digits>b{line-height:54px}}
-@media(max-height:680px){.pyl-time-card{gap:9px;padding:14px}.pyl-time-dial{width:min(100%,270px,46vh)}.pyl-time-digits button,.pyl-time-digits input{height:50px}.pyl-time-digits>b{line-height:50px}}
+.pyl-time-dialog :is(button,input){box-sizing:border-box;color:inherit}
+.pyl-time-card{display:grid;gap:12px;padding:16px}
+.pyl-time-title,.pyl-time-digits{display:flex;align-items:center;gap:10px}
+.pyl-time-title h2{flex:1;margin:0;font-size:clamp(17px,4.7vw,23px);line-height:1.2;color:var(--t)}
+.pyl-time-icon{width:34px;height:34px;border-radius:12px;background:var(--tile);color:var(--blue);font-size:30px;text-align:center;line-height:34px}
+.pyl-time-clear,.pyl-time-key{background:none;border:0;color:var(--soft);padding:4px;font-size:12px}
+.pyl-time-date,.pyl-time-digits label{display:grid;gap:4px;color:var(--soft);font-size:13px;font-weight:600;min-width:0}
+.pyl-time-date input,.pyl-time-digits :is(button,input){width:100%;background:var(--tile);border:1px solid var(--line);border-radius:13px;padding:5px}
+.pyl-time-date input{min-height:40px;font-size:16px}
+.pyl-time-digits{justify-content:center;align-items:start}
+.pyl-time-digits label{width:28%;text-align:center}
+.pyl-time-digits :is(button,input){height:clamp(48px,8vh,64px);font-size:clamp(27px,8vw,40px);font-weight:700;text-align:center}
+.pyl-time-digits button[aria-pressed=true],.pyl-time-dial button[aria-pressed=true],.pyl-time-dial .pyl-time-exact{background:var(--active);color:white;box-shadow:0 4px 11px #0968dc61}
+.pyl-time-digits label+label{margin-left:18px;position:relative}.pyl-time-digits label+label:before{content:':';position:absolute;left:-23px;top:3px;font-size:34px;color:var(--t)}
+.pyl-time-dial{width:min(100%,320px,47vh);aspect-ratio:1;position:relative;margin:auto;border-radius:50%;background:var(--face);box-shadow:inset 0 0 0 1px var(--line);touch-action:none;user-select:none}
+.pyl-time-dial.is-hours:before{content:'';position:absolute;inset:18%;border-radius:50%;border:1px solid var(--line);pointer-events:none}
+.pyl-time-hand,.pyl-time-dial:after{position:absolute;left:50%;top:50%;background:var(--blue);pointer-events:none}
+.pyl-time-hand{height:3px;transform-origin:left center;border-radius:8px}
+.pyl-time-dial:after{content:'';width:15px;height:15px;transform:translate(-50%,-50%);border:3px solid var(--blue);background:var(--face);border-radius:50%}
+.pyl-time-dial button,.pyl-time-exact{position:absolute;transform:translate(-50%,-50%);width:12.5%;height:12.5%;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;font-size:15px;font-weight:600}
+.pyl-time-actions{display:grid;grid-template-columns:1fr auto auto;gap:7px;align-items:center}
+.pyl-time-actions button{min-height:44px;border-radius:12px;padding:8px;white-space:nowrap;font-size:14px;font-weight:650}
+.pyl-time-key{text-align:left}
+.pyl-time-cancel{background:var(--tile);border:1px solid var(--line)}
+.pyl-time-confirm{background:linear-gradient(155deg,#ffe4a3,#dfae38 62%,#bd8b28);box-shadow:0 5px 12px #9a6b3440;color:#251b03;border:1px solid #ffe8a3}
+.pyl-time-confirm:disabled{opacity:.5}
+.pyl-time-error{margin:0;color:#d34343;font-size:13px}
+.pyl-time-dialog :is(button,input):focus-visible{outline:2px solid var(--blue);outline-offset:3px}

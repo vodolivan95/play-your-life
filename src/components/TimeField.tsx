@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { InputHTMLAttributes, PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { dialPoint, dialValue, localToday, twoDigits, validClock } from '../timeDial';
@@ -16,7 +16,6 @@ export default function TimeField({type='time',value,defaultValue='',onValueChan
   const current=value??uncontrolled;
   const [opened,setOpened]=useState(false);
   const inputRef=useRef<HTMLInputElement>(null);
-  const headingId=useId();
   const dialogRef=useRef<HTMLDialogElement>(null);
   const hoursRef=useRef<HTMLButtonElement>(null);
   const [day,setDay]=useState('');
@@ -69,7 +68,7 @@ export default function TimeField({type='time',value,defaultValue='',onValueChan
     if(Math.hypot(x,y)<.08)return;
     select(dialValue(x,y,mode),advance);
   }
-  const numbers=mode==='hours'?[...Array.from({length:12},(_,i)=>i+1),0,...Array.from({length:11},(_,i)=>i+13)]:Array.from({length:12},(_,i)=>i*5);
+  const numbers=Array.from({length:mode==='hours'?24:12},(_,i)=>mode==='hours'?i:i*5);
   const selected=Number(mode==='hours'?hours:minutes);
   const clockPoint=(n:number)=>dialPoint(n,mode==='hours'?12:60,mode==='hours'&&n>=1&&n<=12?29:42);
   const pos=clockPoint(selected);
@@ -77,37 +76,31 @@ export default function TimeField({type='time',value,defaultValue='',onValueChan
   return <span className="pyl-time-field" data-time-type={type}>
     <input {...rest} ref={inputRef} type={type} name={name} value={current} disabled={disabled} readOnly={readOnly} required={required}
       onChange={e=>commit(e.currentTarget.value)}
-      onPointerDown={e=>{if(!disabled&&!readOnly&&e.button===0){e.preventDefault();show();}}}
+      onPointerDown={e=>{if(!disabled&&!readOnly&&e.button===0){e.preventDefault();}}}
       onClick={e=>{if(!disabled&&!readOnly){e.preventDefault();show();}}}
       onKeyDown={e=>{if(!disabled&&!readOnly&&(e.key==='Enter'||e.key===' '||(e.altKey&&e.key==='ArrowDown'))){e.preventDefault();e.stopPropagation();show();}}}
       aria-haspopup="dialog" aria-expanded={opened}/>
-    {opened&&createPortal(<dialog className="pyl-time-dialog" ref={dialogRef} aria-labelledby={headingId}
+    {opened&&createPortal(<dialog className="pyl-time-dialog" ref={dialogRef} aria-label={caption}
       onCancel={e=>{e.preventDefault();e.stopPropagation();setOpened(false);}}
       onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget)setOpened(false);}} onKeyDown={e=>e.stopPropagation()}>
       <div className="pyl-time-card">
-        <header className="pyl-time-title"><span className="pyl-time-icon" aria-hidden="true">◷</span><h2 id={headingId}>{caption}</h2>
+        <header className="pyl-time-title"><span className="pyl-time-icon" aria-hidden="true">◷</span><h2>{caption}</h2>
           {!required&&current&&<button type="button" className="pyl-time-clear" onClick={()=>{commit('');setOpened(false);}}>Очистить</button>}</header>
         {withDate&&<label className="pyl-time-date">Дата<input type="date" aria-label="Дата выбора времени" value={day} onChange={e=>setDay(e.target.value)}/></label>}
-        {keyboard?<div className="pyl-time-digits pyl-time-keyboard">
-          <label><input type="text" inputMode="numeric" pattern="[0-9]{1,2}" maxLength={2} aria-label="Часы вручную" value={hours} onChange={e=>setHours(e.target.value.replace(/\D/g,''))}/><span>Часы</span></label>
-          <b aria-hidden="true">:</b>
-          <label><input type="text" inputMode="numeric" pattern="[0-9]{1,2}" maxLength={2} aria-label="Минуты вручную" value={minutes} onChange={e=>setMinutes(e.target.value.replace(/\D/g,''))}/><span>Минуты</span></label>
-        </div>:<>
-          <div className="pyl-time-digits">
-            <label><button ref={hoursRef} type="button" aria-label="Выбрать часы" aria-pressed={mode==='hours'} onClick={()=>setMode('hours')}>{twoDigits(Number(hours)||0)}</button><span>Часы</span></label>
-            <b aria-hidden="true">:</b>
-            <label><button type="button" aria-label="Выбрать минуты" aria-pressed={mode==='minutes'} onClick={()=>setMode('minutes')}>{twoDigits(Number(minutes)||0)}</button><span>Минуты</span></label>
-          </div>
+        <div className="pyl-time-digits">
+          {(['hours','minutes'] as const).map(slot=>{
+            const h=slot==='hours',n=h?hours:minutes,label=h?'Часы':'Минуты';
+            return <label key={slot}>{keyboard?<input inputMode="numeric" maxLength={2} aria-label={label+' вручную'} value={n} onChange={e=>(h?setHours:setMinutes)(e.target.value.replace(/\D/g,''))}/>:<button ref={h?hoursRef:undefined} type="button" aria-label={h?'Выбрать часы':'Выбрать минуты'} aria-pressed={mode===slot} onClick={()=>setMode(slot)}>{twoDigits(Number(n)||0)}</button>}<span>{label}</span></label>;
+          })}
+        </div>
+        {!keyboard&&<>
           <div className={'pyl-time-dial is-'+mode} aria-label={mode==='hours'?'Циферблат часов':'Циферблат минут'}
             onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);pointer.current=e.pointerId;pickPointer(e,false);}}
             onPointerMove={e=>{if(pointer.current===e.pointerId)pickPointer(e,false);}}
             onPointerUp={e=>{if(pointer.current!==e.pointerId)return;pointer.current=null;pickPointer(e,true);if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}}
             onPointerCancel={()=>{pointer.current=null;}}>
-            <span className="pyl-time-inner" aria-hidden="true"/>
-            {Array.from({length:60},(_,i)=>{const tick=dialPoint(i,60,35);return <i aria-hidden="true" key={i} className={i%5===0?'major':''} style={{left:tick.x+'%',top:tick.y+'%',transform:`translate(-50%,-50%) rotate(${i*6}deg)`}}/>;})}
             <span className="pyl-time-hand" aria-hidden="true" style={{width:Math.hypot(pos.x-50,pos.y-50)+'%',transform:`rotate(${Math.atan2(pos.y-50,pos.x-50)*180/Math.PI}deg)`}}/>
-            <span className="pyl-time-hub" aria-hidden="true"/>
-            {numbers.map(n=>{const p=clockPoint(n);return <button key={n} type="button" tabIndex={0} aria-label={mode==='hours'?twoDigits(n)+' часов':twoDigits(n)+' минут'} aria-pressed={selected===n} style={{left:p.x+'%',top:p.y+'%'}} onClick={()=>select(n,mode==='hours')}>{mode==='minutes'||n===0?twoDigits(n):n}</button>;})}
+            {numbers.map(n=>{const p=clockPoint(n);return <button key={n} type="button" aria-label={mode==='hours'?twoDigits(n)+' часов':twoDigits(n)+' минут'} aria-pressed={selected===n} style={{left:p.x+'%',top:p.y+'%'}} onClick={()=>select(n,mode==='hours')}>{mode==='minutes'||n===0?twoDigits(n):n}</button>;})}
             {mode==='minutes'&&selected%5!==0&&<span className="pyl-time-exact" style={{left:pos.x+'%',top:pos.y+'%'}}>{twoDigits(selected)}</span>}
           </div>
         </>}

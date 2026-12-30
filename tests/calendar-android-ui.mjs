@@ -292,6 +292,7 @@ try {
       await timeField.tap();
       const timeDialog=page.getByRole('dialog',{name:'Время окончания',exact:true});
       await timeDialog.waitFor();
+      await timeDialog.getByRole('button',{name:'Выбрать часы',exact:true,pressed:true}).waitFor();
       const fit=await timeDialog.boundingBox();
       assert.ok(fit&&fit.x>=0&&fit.y>=0&&fit.x+fit.width<=width+1&&fit.y+fit.height<=height+1);
       await timeDialog.getByRole('button',{name:'14 часов',exact:true}).tap();

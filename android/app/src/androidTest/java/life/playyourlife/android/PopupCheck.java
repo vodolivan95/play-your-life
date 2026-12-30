@@ -155,6 +155,9 @@ public final class PopupCheck extends Instrumentation {
             trace.append("overlay=").append(overlay).append(", delayMs=").append(System.currentTimeMillis() - trigger).append(", ");
             var note = notifications.getActiveNotifications()[0].getNotification();
             check(note.actions.length == 4, "missing actions");
+            check(note.visibility == android.app.Notification.VISIBILITY_PUBLIC, "full lock-screen visibility");
+            check(channel.getSound() != null && channel.shouldVibrate()
+                && channel.getImportance() >= NotificationManager.IMPORTANCE_HIGH, "alert channel");
             var fmt = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).withZone(ZoneId.systemDefault());
             String from = fmt.format(Instant.ofEpochMilli(start)), to = fmt.format(Instant.ofEpochMilli(end));
             String summary = note.extras.getString(android.app.Notification.EXTRA_TEXT, "");

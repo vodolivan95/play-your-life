@@ -86,6 +86,10 @@ final class TaskScheduler {
         var channel = manager.getNotificationChannel(CHANNEL);
         if (channel == null) {
             channel = new NotificationChannel(CHANNEL, "Напоминания о задачах", NotificationManager.IMPORTANCE_HIGH);
+            channel.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+                new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
             channel.setVibrationPattern(new long[]{0, 220, 100, 300});
             channel.enableVibration(true);
             manager.createNotificationChannel(channel);
@@ -316,7 +320,8 @@ final class TaskScheduler {
         var note = new Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setColor(priorityColor(row))
-            .setCategory(Notification.CATEGORY_REMINDER).setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_REMINDER).setPriority(Notification.PRIORITY_HIGH)
+            .setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE).setOnlyAlertOnce(true)
             .setContentTitle(name).setContentText(summary)
             .setStyle(new Notification.BigTextStyle().bigText(detail))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
@@ -326,6 +331,8 @@ final class TaskScheduler {
             .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(context, R.drawable.focus_rocket), "Фокус", open(token, "focus")).build())
             .addAction(finish.build());
         String visibility = row.optString("visibility", "full");
+        // The user explicitly chose full text; Android still applies its lock-screen policy.
+        if ("full".equals(visibility)) note.setVisibility(Notification.VISIBILITY_PUBLIC);
         if ("hidden".equals(visibility)) note.setVisibility(Notification.VISIBILITY_SECRET);
         if ("title".equals(visibility)) {
             note.setPublicVersion(new Notification.Builder(context, CHANNEL)

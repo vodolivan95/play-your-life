@@ -245,9 +245,13 @@ public final class MainActivity extends Activity {
     private void deliverPermission(boolean initial) {
         if (nativePort == null) return;
         String value = ReminderReceiver.permitted(this) ? "granted" : initial && Build.VERSION.SDK_INT >= 33 ? "default" : "denied";
-        boolean enabled = TaskScheduler.channel(this).getImportance() != android.app.NotificationManager.IMPORTANCE_NONE;
+        var taskChannel = TaskScheduler.channel(this);
+        boolean enabled = taskChannel.getImportance() != android.app.NotificationManager.IMPORTANCE_NONE;
+        boolean headsUp = taskChannel.getImportance() >= android.app.NotificationManager.IMPORTANCE_HIGH;
+        boolean sound = taskChannel.getSound() != null;
+        boolean vibrate = taskChannel.shouldVibrate();
         nativePort.postMessage(new WebMessage("{\"overlay\":" + Settings.canDrawOverlays(this)
-            + ",\"enabled\":" + enabled + ",\"exact\":" + TaskScheduler.exact(this)
+            + ",\"enabled\":" + enabled + ",\"headsUp\":" + headsUp + ",\"sound\":" + sound + ",\"vibrate\":" + vibrate + ",\"exact\":" + TaskScheduler.exact(this)
             + ",\"battery\":" + batteryOptimizationIgnored() + ",\"type\":\"permission\",\"initial\":" + initial + ",\"value\":\"" + value + "\"}"));
     }
 

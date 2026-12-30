@@ -17,7 +17,7 @@ if (android) window.addEventListener('message', event => {
         window.dispatchEvent(new Event('pyl-android-share'));
       } else if (data.type === 'permission' && ['default', 'granted', 'denied'].includes(data.value)) {
         permission = data.value;
-        settings = { permission, overlay: !!data.overlay, exact: !!data.exact, enabled: !!data.enabled, battery: !!data.battery };
+        settings = { permission, overlay: !!data.overlay, exact: !!data.exact, enabled: !!data.enabled, battery: !!data.battery, headsUp: !!data.headsUp, sound: !!data.sound, vibrate: !!data.vibrate };
         window.dispatchEvent(new Event('pyl-alarms'));
         if (!data.initial) { permissionResponse?.(permission === 'granted'); permissionResponse = undefined; }
       } else if (data.type === 'guest-reminder' && alarmOwner === '') {
@@ -133,8 +133,8 @@ export type NativeAlarm = { key: string; token: string; command?: 'open' | 'plan
 let alarmOwner: string | undefined;
 let schedule: string | undefined;
 let alarms: { owner: string; active: NativeAlarm[] } | undefined;
-let settings = { permission, overlay: false, exact: false, enabled: false, battery: false } as {
-  permission: NotificationPermission; overlay: boolean; exact: boolean; enabled: boolean; battery: boolean;
+let settings = { permission, overlay: false, exact: false, enabled: false, battery: false, headsUp: false, sound: false, vibrate: false } as {
+  permission: NotificationPermission; overlay: boolean; exact: boolean; enabled: boolean; battery: boolean; headsUp: boolean; sound: boolean; vibrate: boolean;
 };
 
 export function setAlarmOwner(owner: string) {

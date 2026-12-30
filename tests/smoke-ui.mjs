@@ -152,6 +152,10 @@ try {
     }
     const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
     if (await page.locator('main h1').count() === 0 && await homeButton.count()) await homeButton.click();
+    if (!(await page.locator('.home-dashboard').count())) {
+      const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
+      if (await homeButton.count()) await homeButton.click();
+    }
     await page.locator('.home-dashboard').waitFor({ state: 'attached' });
     await settle(500);
     assert.equal(cityChunkRequests.length, 0, 'страница города не загружается при первом открытии приложения');

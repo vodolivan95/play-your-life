@@ -186,7 +186,12 @@ public final class PopupCheck extends Instrumentation {
                 SystemClock.sleep(300);
                 check(notifications.getActiveNotifications().length == 1
                     && notifications.getActiveNotifications()[0].getPostTime() == postedAt, "disabled repeat buzzed");
+                long enabledAt = System.currentTimeMillis();
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(released.put("repeatEnabled", true))); return null; });
                 savedRows = new JSONObject(prefs.getString("rows", "{}"));
+                long enabledRepeatAt = savedRows.getJSONObject(probeKey).getLong("repeatAt");
+                check(enabledRepeatAt >= enabledAt + 15 * 60000 && enabledRepeatAt < enabledAt + 15 * 60000 + 10000,
+                    "enabling repeat must schedule the next alert");
                 savedRows.getJSONObject(probeKey).put("missed", true)
                     .put("repeatAt", System.currentTimeMillis() - 1).put("repeatCount", 0);
                 check(prefs.edit().putString("rows", savedRows.toString()).commit(), "missed repeat fixture");

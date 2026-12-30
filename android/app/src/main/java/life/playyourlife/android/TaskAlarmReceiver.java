@@ -140,6 +140,7 @@ final class TaskScheduler {
             }
             if (row.has("dismissed") && at <= now - 5 * MINUTE) continue;
             int previousRepeatMinutes = row.optInt("repeatMinutes", 15);
+            boolean previousRepeatEnabled = row.optBoolean("repeatEnabled");
             // Quiet deferral and transport retry have different clocks. Re-evaluate only
             // the former when the user changes quiet hours.
             boolean quietChanged = row.optBoolean("quietEnabled") != item.optBoolean("quietEnabled")
@@ -173,6 +174,8 @@ final class TaskScheduler {
                 if (row.optBoolean("retryRepeat")) {
                     row.remove("retryRepeat"); row.remove("deliveryPending"); row.remove("retryAt"); row.remove("attempt");
                 }
+            } else if (row.has("token") && !previousRepeatEnabled && !row.optBoolean("deliveryPending")) {
+                row.put("repeatAt", TaskDeliveryPolicy.nextRepeat(now, true, row.optInt("repeatMinutes", 15), row.optInt("repeatCount")));
             } else if (row.has("token") && previousRepeatMinutes != row.optInt("repeatMinutes", 15)) {
                 if (row.optBoolean("retryRepeat")) {
                     row.remove("retryRepeat"); row.remove("deliveryPending"); row.remove("retryAt"); row.remove("attempt");

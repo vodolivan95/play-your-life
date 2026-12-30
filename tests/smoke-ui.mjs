@@ -145,7 +145,7 @@ try {
     await page.goto(url);
     const start = page.getByRole('button', { name: 'Начать без аккаунта' });
     if (await start.count()) await start.click();
-    const homeButton = page.getByRole('button', { name: /^Главная/ }).first();
+    const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
     if (await page.locator('main h1').count() === 0 && await homeButton.count()) await homeButton.click();
     await page.waitForSelector('main h1', { state: 'attached' });
     await settle(500);

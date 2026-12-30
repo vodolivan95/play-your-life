@@ -188,6 +188,8 @@ export type Quest = {
   tickTickRepeatFlag?: string;
   repeat?: 'daily' | 'weekdays' | 'weekly' | 'monthly';
   repeatParentId?: string;
+  /** Порядковый номер экземпляра локальной повторяющейся серии. Перенос экземпляра его не меняет. */
+  repeatSequence?: number;
   subtasks?: { id: string; title: string; done: boolean }[];
   /** Закреплена в меню «⋯» задачи — показывается первой в списках задач. */
   pinned?: boolean;
@@ -766,13 +768,22 @@ export function completeQuest(state: GameState, id: string): GameState {
     }
   }
   if (quest.repeat && !quest.tickTickRepeatFlag && !questRepeatAncestors(state.quests, quest).some(task => task.tickTickRepeatFlag)) {
-    const { day, startsAt, dueAt } = repeatDates(quest, quest.repeat, today);
-    const repeatId = `pyl-repeat-${hash53(quest.id).toString(36)}-${day}`;
+    // A moved/edited occurrence is independent from the series. Always calculate
+    // the next occurrence from the original template, otherwise moving one item
+    // would silently move every following item as well.
+    const seriesRoot = quest.repeatParentId
+      ? (state.quests.find((candidate) => candidate.id === quest.repeatParentId) ?? quest)
+      : quest;
+    const repeat = seriesRoot.repeat ?? quest.repeat;
+    const sequence = (quest.repeatSequence ?? 0) + 1;
+    const { day, startsAt, dueAt } = repeatDatesAtSequence(seriesRoot, repeat, sequence);
+    const repeatId = `pyl-repeat-${hash53(seriesRoot.id).toString(36)}-${day}`;
     if (next.quests.some(task => task.id === repeatId)) return next;
     const copy = Object.fromEntries(Object.entries({
-      ...quest,
+      ...seriesRoot,
       id: repeatId,
-      repeatParentId: quest.id,
+      repeatParentId: seriesRoot.id,
+      repeatSequence: sequence,
       done: false,
       completedAt: undefined,
       currentValue: 0,
@@ -814,28 +825,29 @@ export function reopenQuest(state: GameState, id: string): GameState {
   };
   return quest.goalId ? syncGoalTasks(next, quest.goalId) : next;
 }
-// Repeat timed tasks by their local start day, including overnight intervals.
-function repeatDates(quest: Quest, repeat: NonNullable<Quest['repeat']>, today: string) {
-  const anchor = quest.startsAt?.includes('T') ? quest.startsAt : quest.dueAt;
-  if (!anchor?.includes('T') || !Number.isFinite(Date.parse(anchor))) {
-    const day = nextRepeatDay(quest.dueAt?.slice(0, 10) ?? today, repeat, today);
-    return { day, dueAt: day, startsAt: undefined };
-  }
-  const clock = new Date(anchor);
-  const localDay = dateKey(clock);
-  const cutoff = new Date();
-  // Completing yesterday's shift this morning must not skip tonight's shift.
-  if (cutoff.toTimeString().slice(0, 8) < clock.toTimeString().slice(0, 8)) cutoff.setDate(cutoff.getDate() - 1);
-  const day = nextRepeatDay(localDay, repeat, dateKey(cutoff));
-  const delta = (Date.parse(day) - Date.parse(localDay)) / 86400000;
-  const move = (value?: string) => {
-    if (!value) return undefined;
-    const date = new Date(value.length === 10 ? value + 'T12:00' : value);
-    date.setDate(date.getDate() + delta);
-    if (value.length === 10) return dateKey(date);
-    return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? date.toISOString() : dateKey(date) + value.slice(10);
-  };
+/** Calculates a series occurrence from its fixed template. The occurrence's
+ * own dueAt is intentionally ignored so moving one instance cannot move the
+ * cadence of later instances. */
+function repeatDatesAtSequence(quest: Quest, repeat: NonNullable<Quest['repeat']>, sequence: number) {
+  const base = (quest.startsAt?.slice(0, 10) ?? quest.dueAt?.slice(0, 10));
+  if (!base) return { day: dateKey(), startsAt: undefined, dueAt: undefined };
+  let day = base;
+  for (let i = 0; i < sequence; i += 1) day = nextRepeatOccurrence(day, repeat);
+  const move = (value?: string) => value
+    ? (value.length === 10 ? day : day + value.slice(10))
+    : undefined;
   return { day, startsAt: move(quest.startsAt), dueAt: move(quest.dueAt) };
+}
+
+function nextRepeatOccurrence(base: string, repeat: NonNullable<Quest['repeat']>): string {
+  const date = new Date(`${base}T12:00:00`);
+  if (repeat === 'monthly') date.setMonth(date.getMonth() + 1);
+  else if (repeat === 'weekly') date.setDate(date.getDate() + 7);
+  else {
+    date.setDate(date.getDate() + 1);
+    if (repeat === 'weekdays') while (date.getDay() === 0 || date.getDay() === 6) date.setDate(date.getDate() + 1);
+  }
+  return dateKey(date);
 }
 
 export function nextRepeatDay(base: string, repeat: NonNullable<Quest['repeat']>, today: string): string {

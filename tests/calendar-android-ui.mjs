@@ -195,7 +195,7 @@ try {
     await choose('Список');
     await calendar.locator('.cal-task').first().waitFor();
     assert.equal(await calendar.locator('.cal-art').count(),3);
-    assert.equal(await nav.locator('[aria-current=page] > span:last-child').innerText(),'Календарь');
+    assert.equal(await nav.getByRole('button', { name: 'Календарь', exact: true }).getAttribute('aria-current'), 'page');
     await snap('list');
     const tools = button(calendar,'Поиск и план дня');
     await tools.tap();

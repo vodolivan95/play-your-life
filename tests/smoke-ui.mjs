@@ -278,6 +278,10 @@ try {
       const fallback = page.getByRole('button', { name: label, exact: true });
       if (await fallback.isVisible({ timeout: 500 }).catch(() => false)) { await fallback.click(); break; }
     }
+    if (!(await page.locator('.home-dashboard').count())) {
+      const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
+      if (await homeButton.count()) await homeButton.click();
+    }
     await page.locator('.home-dashboard').waitFor({ state: 'attached' });
     await settle(500);
     await context.close();

@@ -302,8 +302,7 @@ try {
     await snap('year');
     await calendar.locator('.cal-year>button').last().tap();
     await snap('month');
-    await button(calendar,'20 декабря, задач 4').tap();
-    await calendar.locator('.cal-add').tap();
+     await calendar.locator('.cal-add-top').tap();
     const draft=page.locator('.task-editor-draft .twin');
     await draft.getByLabel('Название задачи').fill('Из календаря');
     await button(draft,'Создать задачу').tap();

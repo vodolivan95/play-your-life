@@ -50,6 +50,11 @@ import ScreenDialog from './ScreenDialog';
 import ZenMoneyConnection from './ZenMoneyConnection';
 import { isBoolean, useDeviceSetting } from './useDeviceSetting';
 import './FinancePage.css';
+import { zenDate } from '../zenMoneyProtocol';
+import FinanceHub from './FinanceHub';
+import { freshBook, validBook, applyCategories } from '../financeBook';
+import type { Book } from '../financeBook';
+import { readDeviceSetting } from './useDeviceSetting';
 
 const dayLabel = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
@@ -120,13 +125,31 @@ export default function FinancePage({
   notify,
   accountToken,
   ownerId,
+  onProject,
 }: {
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
   notify: (message: string, action?: { label: string; run: () => void }) => void;
   accountToken?: () => Promise<string>;
   ownerId: string;
+  onProject?: (id: string) => void;
 }) {
+  const [classic, setClassic] = useState(false);
+  const localKey = 'pyl-finance-book:' + ownerId;
+  const [book, setBook] = useState(() => readDeviceSetting(localKey, freshBook(), validBook));
+  function commit(next: Book) {
+    if (!validBook(next)) { notify('Проверьте значения и лимиты записей. Изменения не сохранены.'); return false; }
+    try {
+      const current = localStorage.getItem(localKey);
+      if (current !== null && JSON.stringify(JSON.parse(current)) !== JSON.stringify(book)) {
+        notify('Данные на устройстве изменились. Откройте раздел заново.');
+        return false;
+      }
+      localStorage.setItem(localKey, JSON.stringify(next));
+      setBook(next);
+      return true;
+    } catch { notify('Не удалось сохранить данные на устройстве. Проверьте свободное место.'); return false; }
+  }
   const [view, setView] = useDeviceSetting<View>(`pyl-finance-view:${ownerId}`, 'month', isFinanceView);
   const [compareSlot, setCompareSlot] = useState<HTMLDivElement | null>(null);
   const [month, setMonth] = useDeviceSetting(`pyl-finance-month:${ownerId}`, monthKey(), isFinanceMonth);
@@ -219,7 +242,7 @@ export default function FinancePage({
     const firstOfType = categories.find((c) => c.type === type);
     setEditId(null);
     const today = todayKey();
-    const defaultDate = view === 'month' && month !== monthKey() ? `${month}-01` : today;
+    const defaultDate = (!classic || view === 'month') && month !== monthKey() ? `${month}-01` : today;
     initialForm.current = blankForm(type, defaultDate, firstOfType?.id ?? '');
     setForm(draft?.id === null ? draft.form : initialForm.current);
   }
@@ -247,6 +270,18 @@ export default function FinancePage({
       amountField.current?.focus();
       return;
     }
+    if (!zenDate(form.date) || form.date < '1900-01-01' || form.date > '2200-12-31') {
+      setAmountError('Выберите корректную дату.');
+      return;
+    }
+    if (!categories.some(c => c.id === form.categoryId && c.type === form.type)) {
+      setAmountError('Выберите категорию.');
+      return;
+    }
+    if (!editId && (state.financeTransactions?.length ?? 0) >= MAX_FINANCE_TRANSACTIONS) {
+      setAmountError('Достигнут лимит записей.');
+      return;
+    }
     const input: TransactionInput = {
       type: form.type,
       amount,
@@ -255,7 +290,14 @@ export default function FinancePage({
       note: form.note.trim() || undefined,
     };
     try {
+      if (editId && book.details.some(d => d.id === editId && d.category !== input.categoryId)) {
+        if (!commit({ ...book, details: book.details.map(d => d.id === editId ? { ...d, category: input.categoryId } : d) })) {
+          setAmountError('Не удалось сохранить категорию. Проверьте память устройства и откройте раздел заново.');
+          return;
+        }
+      }
       onChange((s) => (editId ? updateTransaction(s, editId, input) : addTransaction(s, input)));
+      if (!classic) setMonth(input.date.slice(0, 7));
       notify(editId ? 'Запись обновлена' : 'Запись добавлена');
       if (draft?.id === editId) setDraft(null);
       closeForm();
@@ -358,6 +400,16 @@ export default function FinancePage({
 
   return (
     <div className="fin">
+      {!classic ? (
+        <FinanceHub state={state} owner={ownerId} book={book} commit={commit} notify={notify}
+          month={month} change={setMonth} hidden={hideAmounts} hide={() => setHideAmounts(!hideAmounts)}
+          actions={{ edit: t => openEdit(applyCategories([t], book, categories)[0]), remove, createCategory, openProject: onProject }}
+          add={() => openCreate('expense')} legacy={next => { setView(next); setClassic(true); }}
+          zen={<ZenMoneyConnection ownerId={ownerId} state={state} onChange={onChange} accountToken={accountToken} hideAmounts={hideAmounts} />}
+        />
+      ) : <>
+      <button className="text-button" onClick={() => setClassic(false)}>← К обзору финансов</button>
+      <small>В прежних отчётах показаны исходные категории без локальной разбивки.</small>
       <div className="fin-top">
         <div className="fin-tabs" role="tablist" aria-label="Раздел">
           <button type="button" role="tab" aria-label="Помесячно" aria-selected={view === 'month'} className={view === 'month' ? 'active' : ''} onClick={() => setView('month')}><span className="fin-wide-label">Помесячно</span><span className="fin-short-label">Месяц</span></button>
@@ -664,6 +716,7 @@ export default function FinancePage({
         </>
       )}
 
+      </>}
       {form && (
         <ScreenDialog className="fin-modal-backdrop" label={editId ? 'Изменить запись' : 'Новая запись'} onClose={requestClose}>
           <section className="panel fin-modal">

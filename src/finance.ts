@@ -83,7 +83,7 @@ function slugify(name: string) {
     .toLowerCase()
     .replace(/[^a-zа-я0-9]+/gi, '-')
     .replace(/^-+|-+$/g, '');
-  return (base || 'category').slice(0, 40);
+  return /^[a-z0-9-]+$/.test(base) ? base.slice(0, 40) : 'category-' + crypto.randomUUID().slice(0, 12);
 }
 
 export function addCategory(
@@ -654,3 +654,4 @@ export function cagr(first: number, last: number, years: number): number | null 
   if (years < 1 || first <= 0 || last <= 0) return null;
   return (Math.pow(last / first, 1 / years) - 1) * 100;
 }
+

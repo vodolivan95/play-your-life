@@ -269,7 +269,11 @@ try {
     where = 'перезагрузка';
     await page.reload();
     const restart = page.getByRole('button', { name: 'Начать без аккаунта' });
-    if (await restart.count()) await restart.click();
+    if (await restart.isVisible({ timeout: 5000 }).catch(() => false)) await restart.click();
+    for (const label of ['Сначала посмотреть демо', 'Вернуться к текущей игре', 'Настроить позже']) {
+      const fallback = page.getByRole('button', { name: label, exact: true });
+      if (await fallback.isVisible({ timeout: 500 }).catch(() => false)) { await fallback.click(); break; }
+    }
     await page.locator('.home-dashboard').waitFor({ state: 'attached' });
     await settle(500);
     await context.close();
@@ -290,7 +294,12 @@ try {
     const uncaught = [];
     page.on('pageerror', (error) => uncaught.push(error.message));
     await page.goto(url);
-    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
+    const brokenStart = page.getByRole('button', { name: 'Начать без аккаунта' });
+    if (await brokenStart.isVisible({ timeout: 5000 }).catch(() => false)) await brokenStart.click();
+    for (const label of ['Сначала посмотреть демо', 'Вернуться к текущей игре', 'Настроить позже']) {
+      const fallback = page.getByRole('button', { name: label, exact: true });
+      if (await fallback.isVisible({ timeout: 500 }).catch(() => false)) { await fallback.click(); break; }
+    }
     const menu = page.locator('.sidebar');
     await menu.getByRole('button', { name: /^Привычки/ }).click();
     await page.locator('.error-boundary').waitFor({ timeout: 5000 });

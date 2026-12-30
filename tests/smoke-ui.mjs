@@ -105,6 +105,9 @@ try {
 
     const shot = (name) => page.screenshot({ path: `work/smoke/${mobile ? 'mobile' : 'desktop'}-${name}.png` });
     const settle = async (pause = 250) => {
+      // Lazy sections can briefly show a short loading placeholder after navigation.
+      // Wait for real content rather than treating that transient frame as a blank screen.
+      await page.waitForFunction(() => (document.querySelector('main')?.innerText.trim().length ?? 0) >= 60 || !!document.querySelector('.error-boundary'), null, { timeout: 10000 });
       await page.waitForTimeout(pause);
       const state = await page.evaluate(() => {
         const main = document.querySelector('main');
@@ -142,7 +145,7 @@ try {
       await shot(String(Math.max(0, [...desktopMenu].indexOf(label)) + 1).padStart(2, '0'));
     };
 
-    await page.goto(url);
+    await page.goto(url + (preview ? '' : '?local-preview=1'));
     const start = page.getByRole('button', { name: 'Начать без аккаунта' });
     if (await start.count()) await start.click();
     const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();

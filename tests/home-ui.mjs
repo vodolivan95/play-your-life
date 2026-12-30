@@ -78,7 +78,7 @@ try {
       }
       await home.waitFor({ state: 'attached' });
     };
-    await page.goto(url);
+    await page.goto(url + '?local-preview=1');
     await enter();
     const tiles = await page.locator('.dashboard-header').locator(
       ':is(.dashboard-clock, .dashboard-date, .dashboard-search, .home-weather, .dashboard-metric, .dashboard-profile, .dashboard-theme .pyl-theme):visible',
@@ -87,7 +87,7 @@ try {
       return { top, left, right, height };
     }));
     const mobile = width <= 760;
-    assert.equal(tiles.length, mobile ? 5 : 7);
+    assert.equal(tiles.length, mobile ? 6 : 8);
     assert.ok(tiles.every(tile => tile.height === (mobile ? 44 : 52) && tile.left >= 0 && tile.right <= width + 1), `Размеры плиток верхней панели (${width}px)`);
     const rows = [...new Set(tiles.map(tile => tile.top))].sort((a, b) => a - b);
     if (width >= 1280) assert.equal(rows.length, 1);
@@ -209,7 +209,7 @@ try {
     });
     assert.deepEqual(geometryAfterSwitch, geometryBeforeSwitch, `Hero и карточка не меняют положение/высоту при выборе проекта (${width}px)`);
     await page.getByRole('link', { name: /Открыть этап/ }).click();
-    await page.waitForURL(`**/#/goals/${ids[1]}/stages/${stageIds[ids[1]]}`);
+    await page.waitForURL(url => url.hash === `#/goals/${ids[1]}/stages/${stageIds[ids[1]]}`);
     await page.locator('.ss-hero h2').filter({ hasText: 'Этап с очень длинным названием' }).waitFor();
     await page.locator('.gw-banner-tools summary').click();
     await page.getByRole('button', { name: 'Убрать из главных проектов месяца', exact: true }).click();
@@ -235,7 +235,7 @@ try {
     await page.locator('.home-dashboard').waitFor();
     await page.locator('.peak-focus-switch button:not(.is-empty)').first().click();
     await page.getByRole('link', { name: /Открыть этап/ }).click();
-    await page.waitForURL(`**/#/goals/${ids[0]}/stages/${stageIds[ids[0]]}`);
+    await page.waitForURL(url => url.hash === `#/goals/${ids[0]}/stages/${stageIds[ids[0]]}`);
     await page.locator('.ss-hero h2').filter({ hasText: 'Этап Фокус А' }).waitFor();
     for (const theme of ['light', 'dark']) {
       await page.evaluate(async theme => {

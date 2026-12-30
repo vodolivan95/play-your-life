@@ -104,6 +104,37 @@ public final class PopupCheck extends Instrumentation {
         Bundle report = new Bundle();
         int result = Activity.RESULT_CANCELED;
         try {
+            check(TaskScheduler.priorityColor(new JSONObject().put("priorityColor", "")) == 0xffffdb44,
+                "empty priority color fallback");
+            check(TaskScheduler.priorityColor(new JSONObject().put("priorityColor", "#ff9d49")) == 0xffff9d49,
+                "valid priority color");
+            var zone = java.time.ZoneId.of("Europe/Moscow");
+            long late = java.time.ZonedDateTime.of(2026, 12, 30, 23, 0, 0, 0, zone).toInstant().toEpochMilli();
+            long morning = java.time.ZonedDateTime.of(2026, 12, 31, 8, 0, 0, 0, zone).toInstant().toEpochMilli();
+            check(TaskDeliveryPolicy.quietUntil(late, true, "22:00", "08:00", zone) == morning, "overnight quiet");
+            check(TaskDeliveryPolicy.quietUntil(morning, true, "22:00", "08:00", zone) == morning, "quiet boundary");
+            check(TaskDeliveryPolicy.rescheduleRepeat(late, late + 60000, 60, 0) == late + 3600000, "repeat interval changed");
+            check(TaskDeliveryPolicy.rescheduleRepeat(late, late + 60000, 1, 0) == late + 60000, "repeat due now");
+            check(TaskDeliveryPolicy.retryDelay(1) == 30000 && TaskDeliveryPolicy.retryDelay(20) == 1800000, "backoff bounds");
+            check(TaskDeliveryPolicy.nextRepeat(late, true, 15, 3) == Long.MAX_VALUE
+                && TaskDeliveryPolicy.nextRepeat(late, false, 15, 0) == Long.MAX_VALUE, "repeat bounds");
+            check(TaskDeliveryPolicy.expired(morning, late, 6, false), "offline missed limit");
+            check(!TaskDeliveryPolicy.expired(morning, late, 6, true), "quiet deferral must survive missed limit");
+            check(!TaskDeliveryPolicy.expireFailedDelivery(morning, late, 1, false, true), "repeat must survive missed limit");
+            check(TaskDeliveryPolicy.expireFailedDelivery(morning, late, 1, false, false), "old initial delivery expires");
+            var dst = java.time.ZoneId.of("Europe/Berlin");
+            long dstStart = java.time.ZonedDateTime.of(2026, 3, 29, 1, 30, 0, 0, dst).toInstant().toEpochMilli();
+            long dstEnd = java.time.ZonedDateTime.of(2026, 3, 29, 8, 0, 0, 0, dst).toInstant().toEpochMilli();
+            check(TaskDeliveryPolicy.quietUntil(dstStart, true, "22:00", "08:00", dst) == dstEnd, "DST quiet");
+            var overlapStart = java.time.LocalDateTime.of(2026, 10, 25, 2, 15);
+            var overlapEnd = java.time.LocalDateTime.of(2026, 10, 25, 2, 30);
+            for (int offsetHours : new int[]{2, 1}) {
+                var offset = java.time.ZoneOffset.ofHours(offsetHours);
+                long before = overlapStart.toInstant(offset).toEpochMilli();
+                long until = overlapEnd.toInstant(offset).toEpochMilli();
+                check(TaskDeliveryPolicy.quietUntil(before, true, "22:00", "02:30", dst) == until,
+                    "DST quiet overlap " + offset);
+            }
             Context c = getTargetContext();
             check(android.os.Build.MODEL.contains("sdk") || android.os.Build.HARDWARE.startsWith("ranchu")
                 || android.os.Build.FINGERPRINT.contains("generic"), "Use a fresh emulator");
@@ -116,6 +147,167 @@ public final class PopupCheck extends Instrumentation {
             var notifications = c.getSystemService(NotificationManager.class);
             check(ReminderReceiver.permitted(c), "notifications disabled");
             if (!overlay) {
+                // A quiet-hours deferral is not an offline missed reminder. Turning quiet hours
+                // off must release it immediately even when its original time is outside the window.
+                main(() -> {
+                    var scheduler = new TaskScheduler(c);
+                    scheduler.selectOwner(OWNER);
+                    return null;
+                });
+                long oldAt = System.currentTimeMillis() - 9 * 60 * 60000L;
+                String probeKey = "quiet-regression";
+                var stored = new JSONObject().put(probeKey, new JSONObject().put("key", probeKey)
+                    .put("name", "Тихие часы").put("start", oldAt).put("at", oldAt)
+                    .put("quietEnabled", true).put("quietFrom", "22:00").put("quietTo", "08:00")
+                    .put("quietDeferred", true).put("deliveryPending", true)
+                    .put("missedHours", 6).put("retryAt", System.currentTimeMillis() + 3600000));
+                check(prefs.edit().putString("rows", stored.toString()).commit(), "quiet fixture");
+                var released = new JSONObject().put("key", probeKey).put("name", "Тихие часы")
+                    .put("start", oldAt).put("at", oldAt).put("quietEnabled", false)
+                    .put("missedHours", 6).put("repeatEnabled", true).put("repeatMinutes", 15);
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(released)); return null; });
+                try {
+                    waitUntil(() -> notifications.getActiveNotifications().length > 0, "quiet deferral not released");
+                } catch (AssertionError error) {
+                    throw new AssertionError("quiet fixture rows=" + prefs.getString("rows", "{}")
+                        + " journal=" + prefs.getString("journal", "[]") + " active="
+                        + notifications.getActiveNotifications().length, error);
+                }
+                check(notifications.getActiveNotifications().length == 1, "duplicate quiet notification");
+                var activeNote = notifications.getActiveNotifications()[0];
+                long postedAt = activeNote.getPostTime();
+                var savedRows = new JSONObject(prefs.getString("rows", "{}"));
+                savedRows.getJSONObject(probeKey).put("quietRepeat", true).put("quietEnabled", true)
+                    .put("repeatOriginalAt", System.currentTimeMillis() - 1000)
+                    .put("repeatAt", System.currentTimeMillis() + 3600000);
+                check(prefs.edit().putString("rows", savedRows.toString()).commit(), "quiet repeat fixture");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(released)); return null; });
+                waitUntil(() -> new JSONObject(prefs.getString("rows", "{}")).getJSONObject(probeKey)
+                    .optInt("repeatCount") == 1, "quiet repeat not released");
+                postedAt = notifications.getActiveNotifications()[0].getPostTime();
+                savedRows = new JSONObject(prefs.getString("rows", "{}"));
+                savedRows.getJSONObject(probeKey).put("repeatAt", System.currentTimeMillis() - 1);
+                check(prefs.edit().putString("rows", savedRows.toString()).commit(), "repeat fixture");
+                main(() -> {
+                    new TaskScheduler(c).sync(OWNER, new JSONArray().put(released.put("repeatEnabled", false)));
+                    return null;
+                });
+                SystemClock.sleep(300);
+                check(notifications.getActiveNotifications().length == 1
+                    && notifications.getActiveNotifications()[0].getPostTime() == postedAt, "disabled repeat buzzed");
+                long enabledAt = System.currentTimeMillis();
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(released.put("repeatEnabled", true))); return null; });
+                savedRows = new JSONObject(prefs.getString("rows", "{}"));
+                long enabledRepeatAt = savedRows.getJSONObject(probeKey).getLong("repeatAt");
+                check(enabledRepeatAt >= enabledAt + 15 * 60000 && enabledRepeatAt < enabledAt + 15 * 60000 + 10000,
+                    "enabling repeat must schedule the next alert");
+                savedRows.getJSONObject(probeKey).put("missed", true)
+                    .put("repeatAt", System.currentTimeMillis() - 1).put("repeatCount", 0);
+                check(prefs.edit().putString("rows", savedRows.toString()).commit(), "missed repeat fixture");
+                main(() -> {
+                    new TaskScheduler(c).sync(OWNER, new JSONArray().put(released.put("repeatEnabled", true)));
+                    return null;
+                });
+                String childToken = new JSONObject(prefs.getString("rows", "{}")).getJSONObject(probeKey).getString("token");
+                waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
+                    .anyMatch(note -> childToken.equals(note.getTag())
+                        && note.getNotification().getGroupAlertBehavior() == android.app.Notification.GROUP_ALERT_ALL),
+                    "missed repeat must alert");
+                savedRows = new JSONObject(prefs.getString("rows", "{}"));
+                String token = savedRows.getJSONObject(probeKey).getString("token");
+                main(() -> { new TaskScheduler(c).resolve(token, 15); return null; });
+                check(!new JSONObject(prefs.getString("rows", "{}")).getJSONObject(probeKey).has("missed"),
+                    "snoozed reminder must not retain missed group");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "regression cleanup");
+                // Upgrading from a release that did not persist lastPostedAt
+                // must retain and redact an already posted notification.
+                long legacyAt = System.currentTimeMillis() - 60000;
+                var legacy = new JSONObject().put("key", "legacy-privacy").put("name", "Старая задача")
+                    .put("start", legacyAt).put("at", legacyAt).put("token", "legacy-token")
+                    .put("visibility", "full");
+                check(prefs.edit().putString("rows", new JSONObject().put("legacy-privacy", legacy).toString()).commit(), "legacy fixture");
+                main(() -> {
+                    var note = new android.app.Notification.Builder(c, TaskScheduler.CHANNEL)
+                        .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("Старая задача").build();
+                    notifications.notify("legacy-token", 2, note);
+                    new TaskScheduler(c).sync(OWNER, new JSONArray().put(new JSONObject()
+                        .put("key", "legacy-privacy").put("name", "Старая задача")
+                        .put("start", legacyAt).put("at", legacyAt).put("visibility", "hidden")));
+                    return null;
+                });
+                waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
+                    .anyMatch(note -> "legacy-token".equals(note.getTag())
+                        && note.getNotification().visibility == android.app.Notification.VISIBILITY_SECRET),
+                    "legacy notification lost on privacy change");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "legacy cleanup");
+                // A token may exist after a failed first post. A privacy change
+                // must not bypass quiet hours or publish that first alert early.
+                var clock = java.time.ZonedDateTime.now();
+                var hhmm = DateTimeFormatter.ofPattern("HH:mm");
+                String quietFrom = clock.minusHours(1).format(hhmm), quietTo = clock.plusHours(1).format(hhmm);
+                long firstAt = System.currentTimeMillis() - 600000;
+                var firstRow = new JSONObject().put("key", "privacy-first").put("name", "Первая доставка")
+                    .put("start", firstAt).put("at", firstAt).put("token", "unposted-token")
+                    .put("visibility", "full").put("deliveryPending", true).put("attempt", 1)
+                    .put("quietDeferred", true).put("retryAt", System.currentTimeMillis() + 3600000);
+                check(prefs.edit().putString("rows", new JSONObject().put("privacy-first", firstRow).toString()).commit(), "first privacy fixture");
+                var firstItem = new JSONObject().put("key", "privacy-first").put("name", "Первая доставка")
+                    .put("start", firstAt).put("at", firstAt).put("visibility", "hidden")
+                    .put("quietEnabled", true).put("quietFrom", quietFrom).put("quietTo", quietTo);
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(firstItem)); return null; });
+                SystemClock.sleep(300);
+                check(notifications.getActiveNotifications().length == 0
+                    && !new JSONObject(prefs.getString("rows", "{}")).getJSONObject("privacy-first").has("lastPostedAt"),
+                    "privacy change delivered first alert during quiet hours");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(firstItem.put("quietEnabled", false))); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 1, "first alert not released");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "privacy fixture cleanup");
+                var zoneRows = new JSONObject().put("zone-regression", new JSONObject().put("key", "zone-regression")
+                    .put("name", "Смена пояса").put("start", System.currentTimeMillis() - 600000)
+                    .put("at", System.currentTimeMillis() - 600000).put("quietDeferred", true)
+                    .put("deliveryPending", true).put("quietEnabled", false)
+                    .put("retryAt", System.currentTimeMillis() + 3600000));
+                check(prefs.edit().putString("rows", zoneRows.toString()).putString("deliveryZone", "old-zone").commit(), "zone fixture");
+                main(() -> { new TaskScheduler(c).refresh(); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 1, "zone deferral not recalculated");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "zone cleanup");
+                var groupedRows = new JSONObject();
+                long missedAt = System.currentTimeMillis() - 600000;
+                for (String id : new String[]{"missed-a", "missed-b"}) {
+                    groupedRows.put(id, new JSONObject().put("key", id).put("name", "Пропущено")
+                        .put("start", missedAt).put("at", missedAt).put("missedHours", 24));
+                }
+                check(prefs.edit().putString("rows", groupedRows.toString()).commit(), "group fixture");
+                main(() -> { new TaskScheduler(c).refresh(); return null; });
+                waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
+                    .anyMatch(note -> "pyl-missed-summary".equals(note.getTag())), "first missed summary");
+                groupedRows = new JSONObject(prefs.getString("rows", "{}"));
+                for (String id : new String[]{"missed-c", "missed-d"}) {
+                    groupedRows.put(id, new JSONObject().put("key", id).put("name", "Новая группа")
+                        .put("start", missedAt).put("at", missedAt).put("missedHours", 24));
+                }
+                check(prefs.edit().putString("rows", groupedRows.toString()).commit(), "second group fixture");
+                main(() -> { new TaskScheduler(c).refresh(); return null; });
+                waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
+                    .anyMatch(note -> "pyl-missed-summary".equals(note.getTag())
+                        && (note.getNotification().flags & android.app.Notification.FLAG_ONLY_ALERT_ONCE) == 0),
+                    "new missed group must alert");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "group cleanup");
+                main(() -> {
+                    var summary = new android.app.Notification.Builder(c, TaskScheduler.CHANNEL)
+                        .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("Тест сводки")
+                        .setGroup("pyl-missed").setGroupSummary(true).build();
+                    notifications.notify("pyl-missed-summary", 3, summary);
+                    new TaskScheduler(c).selectOwner("other-isolated-emulator");
+                    new TaskScheduler(c).selectOwner(OWNER);
+                    return null;
+                });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "old account summary retained");
                 main(() -> { ReminderReceiver.send(c, "Проверка из профиля", "Доставка", "#open=quests", "pyl-test-notification"); return null; });
                 waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
                     .anyMatch(note -> "pyl-test-notification".equals(note.getTag())), "profile test notification not delivered");
@@ -155,6 +347,9 @@ public final class PopupCheck extends Instrumentation {
             trace.append("overlay=").append(overlay).append(", delayMs=").append(System.currentTimeMillis() - trigger).append(", ");
             var note = notifications.getActiveNotifications()[0].getNotification();
             check(note.actions.length == 4, "missing actions");
+            check(note.visibility == android.app.Notification.VISIBILITY_PRIVATE, "respect system lock-screen privacy");
+            check(channel.getSound() != null && channel.shouldVibrate()
+                && channel.getImportance() >= NotificationManager.IMPORTANCE_HIGH, "alert channel");
             var fmt = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).withZone(ZoneId.systemDefault());
             String from = fmt.format(Instant.ofEpochMilli(start)), to = fmt.format(Instant.ofEpochMilli(end));
             String summary = note.extras.getString(android.app.Notification.EXTRA_TEXT, "");
@@ -208,6 +403,10 @@ public final class PopupCheck extends Instrumentation {
                     "wrong title-only payload");
                 check(redacted.extras.getCharSequence(android.app.Notification.EXTRA_TEXT) == null,
                     "title-only payload leaked details");
+                var pendingRows = new JSONObject(prefs.getString("rows", "{}"));
+                pendingRows.getJSONObject(key).put("deliveryPending", true).put("attempt", 1)
+                    .put("retryAt", System.currentTimeMillis() + 3600000);
+                check(prefs.edit().putString("rows", pendingRows.toString()).commit(), "visibility retry fixture");
                 main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(row.put("visibility", "hidden"))); return null; });
                 waitUntil(() -> {
                     var active = notifications.getActiveNotifications();

@@ -27,7 +27,8 @@ export function validRepeatAnchor(v: unknown): boolean {
 export function repeatSeries(quests: readonly Quest[], quest: Quest) {
   const byId=new Map(quests.map(q=>[q.id,q])); const seen=new Set([quest.id]);
   let root=quest,index=quest.repeatSequence,depth=0;
-  while(root.repeatParentId&&!seen.has(root.repeatParentId)){
+  // Old occurrences without a sequence retain their established cadence. New numbered occurrences keep the fixed anchor.
+  while(root.repeatSequence!==undefined&&root.repeatParentId&&!seen.has(root.repeatParentId)){
     const parent=byId.get(root.repeatParentId);if(!parent)break;
     seen.add(parent.id);root=parent;depth++;
     if(index===undefined&&parent.repeatSequence!==undefined)index=depth+parent.repeatSequence;

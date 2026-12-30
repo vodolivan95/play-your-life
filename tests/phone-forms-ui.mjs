@@ -62,7 +62,8 @@ try {
     }
 
     if (width === 412) {
-      await page.getByRole('tab', { name: 'Платежи', exact: true }).tap();
+      await page.getByRole('button', { name: /Все разделы/ }).tap();
+      await page.getByRole('button', { name: 'Платежи и подписки', exact: true }).tap();
       await page.getByRole('button', { name: 'Добавить платёж' }).tap();
       const payment = page.getByRole('dialog', { name: 'Новый платёж' });
       await payment.getByPlaceholder('Например, VPN').fill('Домашний интернет');
@@ -136,7 +137,7 @@ try {
       const backDate = page.locator('.tcal-nav').getByRole('button', { name: 'Назад', exact: true });
       const backDateBox = await backDate.boundingBox();
       assert.ok(backDateBox && backDateBox.height >= 48 && backDateBox.y + 48 <= (await nav.boundingBox()).y);
-      assert.equal(await page.locator('.pyl-calendar-summary').count(), 0, 'календарь не дублирует сводку и статистику');
+      assert.equal(await page.locator('.pyl-calendar-summary').count(), 0);
       await nav.getByRole('button', { name: 'Ещё', exact: true }).tap();
       await page.locator('.pyl-more').getByRole('button', { name: 'Привычки', exact: true }).tap();
       await page.locator('.hb-page').waitFor();

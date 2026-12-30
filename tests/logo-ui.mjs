@@ -166,7 +166,9 @@ try {
         await page.locator(`main.screen-${id}`).waitFor();
         assert.equal(await button.getAttribute('aria-current'), 'page');
         if (id === 'budget') {
-          await page.locator('.fin-tabs').waitFor();
+          const financeTabs = page.getByRole('group', { name: 'Раздел финансов', exact: true });
+          await financeTabs.waitFor();
+          assert.deepEqual(await financeTabs.getByRole('button').allTextContents(), ['Обзор', 'Операции', 'Планы', 'Аналитика']);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `Вкладки «Финансов» не растягивают экран ${width}px`);
         }
         if (id === 'quests') {

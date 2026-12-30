@@ -50,6 +50,10 @@ import ScreenDialog from './ScreenDialog';
 import ZenMoneyConnection from './ZenMoneyConnection';
 import { isBoolean, useDeviceSetting } from './useDeviceSetting';
 import './FinancePage.css';
+import { zenDate } from '../zenMoneyProtocol';
+import FinanceHub from './FinanceHub';
+import { freshBook, validBook, applyCategories } from '../financeBook';
+import type { Book } from '../financeBook';
 
 const dayLabel = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
@@ -120,13 +124,26 @@ export default function FinancePage({
   notify,
   accountToken,
   ownerId,
+  onProject,
 }: {
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
   notify: (message: string, action?: { label: string; run: () => void }) => void;
   accountToken?: () => Promise<string>;
   ownerId: string;
+  onProject?: (id: string) => void;
 }) {
+  const [financeTab, setFinanceTab] = useState(0);
+  const [classic, setClassic] = useDeviceSetting(`pyl-finance-legacy:${ownerId}`, false, isBoolean);
+  const book = state.financeBook ?? freshBook();
+  function commit(next: Book) {
+    if (!validBook(next)) {
+      notify('Проверьте значения и лимиты записей. Изменения не сохранены.');
+      return false;
+    }
+    onChange(current => ({ ...current, financeBook: next }));
+    return true;
+  }
   const [view, setView] = useDeviceSetting<View>(`pyl-finance-view:${ownerId}`, 'month', isFinanceView);
   const [compareSlot, setCompareSlot] = useState<HTMLDivElement | null>(null);
   const [month, setMonth] = useDeviceSetting(`pyl-finance-month:${ownerId}`, monthKey(), isFinanceMonth);
@@ -219,7 +236,7 @@ export default function FinancePage({
     const firstOfType = categories.find((c) => c.type === type);
     setEditId(null);
     const today = todayKey();
-    const defaultDate = view === 'month' && month !== monthKey() ? `${month}-01` : today;
+    const defaultDate = (!classic || view === 'month') && month !== monthKey() ? `${month}-01` : today;
     initialForm.current = blankForm(type, defaultDate, firstOfType?.id ?? '');
     setForm(draft?.id === null ? draft.form : initialForm.current);
   }
@@ -247,6 +264,18 @@ export default function FinancePage({
       amountField.current?.focus();
       return;
     }
+    if (!zenDate(form.date) || form.date < '1900-01-01' || form.date > '2200-12-31') {
+      setAmountError('Выберите корректную дату.');
+      return;
+    }
+    if (!categories.some(c => c.id === form.categoryId && c.type === form.type)) {
+      setAmountError('Выберите категорию.');
+      return;
+    }
+    if (!editId && (state.financeTransactions?.length ?? 0) >= MAX_FINANCE_TRANSACTIONS) {
+      setAmountError('Достигнут лимит записей.');
+      return;
+    }
     const input: TransactionInput = {
       type: form.type,
       amount,
@@ -255,7 +284,15 @@ export default function FinancePage({
       note: form.note.trim() || undefined,
     };
     try {
-      onChange((s) => (editId ? updateTransaction(s, editId, input) : addTransaction(s, input)));
+      onChange(current => {
+        if (!editId) return addTransaction(current, input);
+        const updated = updateTransaction(current, editId, input);
+        const saved = updated.financeBook;
+        if (!saved || !saved.details.some(d => d.id === editId)) return updated;
+        const details = saved.details.map(d => d.id === editId ? { ...d, category: input.categoryId } : d);
+        return { ...updated, financeBook: { ...saved, details } };
+      });
+      if (!classic) { setMonth(input.date.slice(0, 7)); setFinanceTab(1); }
       notify(editId ? 'Запись обновлена' : 'Запись добавлена');
       if (draft?.id === editId) setDraft(null);
       closeForm();
@@ -266,7 +303,13 @@ export default function FinancePage({
   function remove(id: string) {
     const record = (state.financeTransactions ?? []).find(transaction => transaction.id === id);
     if (!record || record.source === 'zenmoney') return;
-    onChange((s) => removeTransaction(s, id));
+    const detail = book.details.find(d => d.id === id);
+    onChange(current => {
+      const updated = removeTransaction(current, id);
+      const saved = current.financeBook;
+      if (!saved || !detail) return updated;
+      return { ...updated, financeBook: { ...saved, details: saved.details.filter(d => d.id !== id) } };
+    });
     notify('Запись удалена', {
       label: 'Отменить',
       run: () => {
@@ -274,7 +317,9 @@ export default function FinancePage({
           const transactions = current.financeTransactions ?? [];
           return transactions.length >= MAX_FINANCE_TRANSACTIONS || transactions.some(transaction => transaction.id === id)
             ? current
-            : { ...current, financeTransactions: [...transactions, record] };
+            : { ...current, financeTransactions: [...transactions, record],
+                ...(detail && current.financeBook && !current.financeBook.details.some(d => d.id === id)
+                  ? { financeBook: { ...current.financeBook, details: [...current.financeBook.details, detail] } } : {}) };
         });
       },
     });
@@ -358,6 +403,16 @@ export default function FinancePage({
 
   return (
     <div className="fin">
+      {!classic ? (
+        <FinanceHub state={state} update={onChange} tab={financeTab} page={setFinanceTab} owner={ownerId} book={book} commit={commit} notify={notify}
+          month={month} change={setMonth} hidden={hideAmounts} hide={() => setHideAmounts(!hideAmounts)}
+          actions={{ edit: t => openEdit(applyCategories([t], book, categories)[0]), remove, createCategory, openProject: onProject }}
+          add={() => openCreate('expense')} legacy={next => { setView(next); setClassic(true); }}
+          zen={<ZenMoneyConnection ownerId={ownerId} state={state} onChange={onChange} accountToken={accountToken} hideAmounts={hideAmounts} />}
+        />
+      ) : <>
+      <button className="text-button" onClick={() => { setClassic(false); setFinanceTab(0); }}>← К обзору финансов</button>
+      <small>В прежних отчётах показаны исходные категории без разбивки Play Your Life.</small>
       <div className="fin-top">
         <div className="fin-tabs" role="tablist" aria-label="Раздел">
           <button type="button" role="tab" aria-label="Помесячно" aria-selected={view === 'month'} className={view === 'month' ? 'active' : ''} onClick={() => setView('month')}><span className="fin-wide-label">Помесячно</span><span className="fin-short-label">Месяц</span></button>
@@ -664,6 +719,7 @@ export default function FinancePage({
         </>
       )}
 
+      </>}
       {form && (
         <ScreenDialog className="fin-modal-backdrop" label={editId ? 'Изменить запись' : 'Новая запись'} onClose={requestClose}>
           <section className="panel fin-modal">

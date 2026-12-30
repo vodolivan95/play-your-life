@@ -278,7 +278,7 @@ try {
     await daySheet.locator('progress').waitFor();
     await button(daySheet,'Готово').tap();
     if (width===412) {
-      await calendar.locator('.dy-root .cal-add').tap();
+      await calendar.locator('.cal-add-top').tap();
       await button(daySheet,'Быстрая задача').waitFor();
       await page.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
       await daySheet.waitFor({state:'detached'});

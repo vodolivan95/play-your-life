@@ -134,7 +134,7 @@ try {
       await monthPicker.fill(seed.previous);
       await clickTab(page, 'Мои итоги', '.myr');
       assert.equal(await page.getByLabel('Выбрать месяц итогов').inputValue(), seed.previous, 'Месяц сохранён на вкладке «Мои итоги»');
-      await clickTab(page, 'Отчёт месяца', '.mrep');
+      await clickTab(page, 'Итоги месяца', '.mrep');
       await page.locator('.mrep').getByRole('heading', { name: monthLabel(seed.previous) }).waitFor();
       assert.equal(await page.getByLabel('Выбрать месяц итогов').inputValue(), seed.previous, 'Месяц сохранён при возврате в отчёт');
       await page.getByLabel('Выбрать месяц итогов').fill(seed.current);
@@ -231,7 +231,7 @@ try {
       await assertNoDocumentOverflow(page, `${name}: динамика`);
 
       // Победа должна быть видна и в отчёте месяца, который использует тот же выбранный период.
-      await clickTab(page, 'Отчёт месяца', '.mrep');
+      await clickTab(page, 'Итоги месяца', '.mrep');
       assert.equal(await page.getByLabel('Выбрать месяц итогов').inputValue(), seed.current, 'Возврат в отчёт не сбрасывает общий месяц');
       await page.locator('.mrep').getByText('Наладил сон и восстановление', { exact: true }).waitFor();
       await page.screenshot({ path: `work/key-results/${name}-report.png`, fullPage: true });

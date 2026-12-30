@@ -238,7 +238,7 @@ try {
         await click(page.locator('.tcal'), 'Назад');
       }
       if (label === 'Ключевые итоги') {
-        for (const tab of ['Мои итоги', 'Динамика', 'Отчёт месяца']) {
+        for (const tab of ['Мои итоги', 'Динамика', 'Итоги месяца']) {
           where = `Ключевые итоги → ${tab}`;
           await page.getByRole('tab', { name: new RegExp('^' + tab) }).click();
           await settle();

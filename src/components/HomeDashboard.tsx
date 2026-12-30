@@ -9,7 +9,7 @@ import { calendarItem, openTaskCount, questsForCalendarDay } from '../tasksCalen
 import { quoteForDay, quoteForNow } from '../quoteOfDay';
 import { homeGreeting, nextHomeUpdate } from '../homeGreeting';
 import { doneDays, isScheduled } from '../habitsView';
-import { TickTickContext, TickTickHabitsContext } from '../tickTickContext';
+import { TickTickHabitsContext } from '../tickTickContext';
 import { monthlyFocusGoals } from '../monthlyFocus';
 import { goalPeak } from '../nextPeak';
 import { menuIconSrc } from '../menuIcons';
@@ -26,7 +26,6 @@ type Props = {
   onSphere: (id: string | null) => void;
   onQuests: () => void;
   onTaskList: () => void;
-  onIntegration: () => void;
   onCreate: () => void;
   onQuickTask: () => void;
   mobileWeather: ReactNode;
@@ -52,10 +51,9 @@ function TodayProgress({ kind, label, empty, done, total, onClick }: {
 }
 
 export default function HomeDashboard({
-  state, ownerId, onSphere, onQuests, onTaskList, onIntegration, onCreate, onQuickTask, mobileWeather, onStart,
+  state, ownerId, onSphere, onQuests, onTaskList, onCreate, onQuickTask, mobileWeather, onStart,
   onNavigate, onChange, onOpenTask, onOpenHabit, renderQuest,
 }: Props) {
-  const tickTick = useContext(TickTickContext);
   const tickTickHabits = useContext(TickTickHabitsContext);
   const [theme] = useMenuTheme();
   const [focusPicker, setFocusPicker] = useState(false);
@@ -153,10 +151,6 @@ export default function HomeDashboard({
         <div className="home-section-title">
           <h2>Мои задачи на сегодня <span>{tasks.length - tasksDone}</span></h2>
           <button onClick={onCreate}>＋ Добавить задачу</button>
-        </div>
-        <div className="home-ticktick-status">
-          {tickTick?.connected ? 'Задачи твоей игры · TickTick подключён' : 'Задачи твоей игры · TickTick не подключён'}
-          <button onClick={onIntegration}>Настроить</button>
         </div>
         {tasks.map(q => renderQuest(q))}
         {!tasks.length && (

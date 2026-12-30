@@ -61,8 +61,8 @@ try {
         root.querySelector('.twin-cover'), root.querySelector('.twin-sphere-picker'), el];
       return sequence.every((node, i) => i === 0 || !!(sequence[i-1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
     }), "Android main order: name, cover, sphere, tabs");
-    assert.equal(await sphere.getByRole('button').count(), 12);
-    const expectedOrder = ['Основные', 'Планирование', 'Описание', 'Фокус', 'Вложения', 'Заметки', 'История', 'Место', 'Теги', 'Участники', 'Награда', 'TickTick'];
+    assert.equal(await sphere.getByRole('button').count(), 11);
+    const expectedOrder = ['Основные', 'Планирование', 'Описание', 'Фокус', 'Вложения', 'Заметки', 'История', 'Место', 'Теги', 'Участники', 'Награда'];
     assert.deepEqual(await tabs.getByRole('tab').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))), expectedOrder);
     for (const width of [320, 360, 390, 412, 844]) {
       await page.setViewportSize({ width, height: width === 844 ? 412 : 844 });

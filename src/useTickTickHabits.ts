@@ -67,7 +67,7 @@ export function describeError(error: unknown): { message: string; code: string }
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export default function useTickTickHabits(manager: TickTickManager | null, state: GameState, onChange: Dispatch<SetStateAction<GameState>>, ownerId: string, today: string): TickTickHabitsApi {
+function useEnabledTickTickHabits(manager: TickTickManager | null, state: GameState, onChange: Dispatch<SetStateAction<GameState>>, ownerId: string, today: string): TickTickHabitsApi {
   const keys = storageKeys(ownerId);
   const connected = Boolean(manager?.connected);
   const [remote, setRemote] = useState<RemoteHabit[]>([]);
@@ -302,3 +302,18 @@ export default function useTickTickHabits(manager: TickTickManager | null, state
     load, refreshCheckins, importHabits, retry, resolveConflict, unlink, archiveAndUnlink, saveSectionMap,
   };
 }
+
+
+// Привычки теперь хранятся и считаются только в Play Your Life.
+export default function useTickTickHabits(...args: Parameters<typeof useEnabledTickTickHabits>): TickTickHabitsApi {
+  void args;
+  return {
+    connected: false, busy: false, message: '', code: '', loaded: true, candidates: [],
+    remote: [], sections: [], links: emptyHabitLinks(), linksDirty: false, waiting: 0, failed: 0,
+    conflicts: [], external: new Map(), lastSyncAt: '',
+    load: async () => {}, refreshCheckins: async () => {}, importHabits: async () => {}, retry: () => {},
+    resolveConflict: async () => {}, unlink: async () => {}, archiveAndUnlink: async () => {},
+    saveSectionMap: async () => {},
+  };
+}
+export { useEnabledTickTickHabits };

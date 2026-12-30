@@ -232,7 +232,7 @@ try {
       await assertNoDocumentOverflow(page, `${name}: динамика`);
 
       // Победа должна быть видна и в отчёте месяца, который использует тот же выбранный период.
-      await clickTab(page, 'Отчёт месяца', '.mrep');
+      await clickTab(page, 'Итоги месяца', '.mrep');
       assert.equal(await page.getByLabel('Выбрать месяц итогов').inputValue(), seed.current, 'Возврат в отчёт не сбрасывает общий месяц');
       await page.locator('.mrep').getByText('Наладил сон и восстановление', { exact: true }).waitFor();
       await page.screenshot({ path: `work/key-results/${name}-report.png`, fullPage: true });

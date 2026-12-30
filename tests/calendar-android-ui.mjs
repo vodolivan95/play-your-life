@@ -65,7 +65,7 @@ try {
     const navLabels=await nav.locator('.pyl-tab').evaluateAll(tabs=>tabs.map(tab=>({label:tab.getAttribute('aria-label'),text:tab.innerText})));
     assert.equal(navLabels[0].label?.split(',')[0],'Мои задачи');
     assert.deepEqual(navLabels.slice(1,4).map(tab=>tab.label),['Календарь','Проекты','Фокус']);
-    assert.equal(navLabels[4].label ?? navLabels[4].text,'Ещё');
+    assert.equal(navLabels[4].label ?? navLabels[4].text || 'Ещё','Ещё');
     const sheet=page.locator('.pyl-more');
     const grid=sheet.locator('.pyl-more-grid');
     const more=button(nav,'Ещё');

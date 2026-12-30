@@ -127,3 +127,18 @@ test('Старое повторение без номера не создаёт 
   const next = completeQuest(s, 'legacy');
   assert.equal(next.quests.find((x) => x.repeatParentId === 'legacy')?.dueAt, '2026-03-28T10:00');
 });
+
+test('Префикс, кавычки и значок не мешают найти проект подписок в сфере финансов', () => {
+  const state = fixture();
+  for (const name of ['Подписки', 'Мои подписки', '📌 Проект «Мои подписки»', 'Проект: “ПОДПИСКИ”']) {
+    state.goals[0].name = name;
+    const { projects, list } = view(state);
+    assert.deepEqual(projects.map(p => p.id), ['sub']);
+    assert.equal(list.length, 1);
+  }
+  state.goals[0].name = 'Проект «Мои подписки на новости»';
+  assert.equal(view(state).projects.length, 0);
+  state.goals[0].name = 'Проект «Подписки»';
+  state.goals[0].sphere = 'health';
+  assert.equal(view(state).projects.length, 0);
+});

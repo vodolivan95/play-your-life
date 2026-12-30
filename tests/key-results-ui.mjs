@@ -121,20 +121,21 @@ try {
       await page.reload();
       await openKeyResults(page, mobile);
 
-      // Все пять role-вкладок — единая рабочая область.
-      const tabs = page.getByRole('tab');
-      assert.equal(await tabs.count(), 5, 'Ровно пять вкладок ключевых итогов');
-      for (const label of ['Отчёт месяца', 'Мои итоги', 'Ключевой результат', 'Динамика', 'Итоги года']) {
+      // Все шесть role-вкладок — единая рабочая область.
+      const tabs = page.getByRole('tablist', { name: 'Ключевые итоги' }).getByRole('tab');
+      assert.equal(await tabs.count(), 6, 'Ровно шесть вкладок ключевых итогов');
+      for (const label of ['Сравнение периодов', 'Итоги месяца', 'Мои итоги', 'Ключевой результат', 'Динамика', 'Итоги года']) {
         assert.equal(await page.getByRole('tab', { name: new RegExp(`^${label}`) }).count(), 1, `Есть вкладка «${label}»`);
       }
 
       // Переключатель периода относится к контейнеру, а не к отдельной вкладке.
+      await clickTab(page, 'Итоги месяца', '.mrep');
       const monthPicker = page.getByLabel('Выбрать месяц итогов');
       assert.equal(await monthPicker.inputValue(), seed.current);
       await monthPicker.fill(seed.previous);
       await clickTab(page, 'Мои итоги', '.myr');
       assert.equal(await page.getByLabel('Выбрать месяц итогов').inputValue(), seed.previous, 'Месяц сохранён на вкладке «Мои итоги»');
-      await clickTab(page, 'Отчёт месяца', '.mrep');
+      await clickTab(page, 'Итоги месяца', '.mrep');
       await page.locator('.mrep').getByRole('heading', { name: monthLabel(seed.previous) }).waitFor();
       assert.equal(await page.getByLabel('Выбрать месяц итогов').inputValue(), seed.previous, 'Месяц сохранён при возврате в отчёт');
       await page.getByLabel('Выбрать месяц итогов').fill(seed.current);
@@ -231,7 +232,7 @@ try {
       await assertNoDocumentOverflow(page, `${name}: динамика`);
 
       // Победа должна быть видна и в отчёте месяца, который использует тот же выбранный период.
-      await clickTab(page, 'Отчёт месяца', '.mrep');
+      await clickTab(page, 'Итоги месяца', '.mrep');
       assert.equal(await page.getByLabel('Выбрать месяц итогов').inputValue(), seed.current, 'Возврат в отчёт не сбрасывает общий месяц');
       await page.locator('.mrep').getByText('Наладил сон и восстановление', { exact: true }).waitFor();
       await page.screenshot({ path: `work/key-results/${name}-report.png`, fullPage: true });

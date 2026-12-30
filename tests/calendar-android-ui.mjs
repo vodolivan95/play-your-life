@@ -62,7 +62,11 @@ try {
     await page.goto(url,{waitUntil:"domcontentloaded",timeout:60000});
     await button(page,'Начать без аккаунта').click();
     await button(nav,'Календарь').waitFor();
-    assert.deepEqual(await nav.locator('.pyl-tab').evaluateAll(tabs=>tabs.map(tab=>tab.getAttribute('aria-label'))),['Мои задачи','Календарь','Проекты','Фокус','Ещё']);
+    const names = ['Мои задачи, на сегодня осталось 3','Календарь','Проекты','Фокус','Ещё'];
+    assert.equal(await nav.locator('.pyl-tab').count(),names.length);
+    for(const [index,name] of names.entries()){
+      assert.equal(await nav.locator('.pyl-tab').nth(index).and(button(nav,name)).count(),1,name);
+    }
     const sheet=page.locator('.pyl-more');
     const grid=sheet.locator('.pyl-more-grid');
     const more=button(nav,'Ещё');
@@ -156,8 +160,10 @@ try {
     await dayButton(31).tap();
     assert.equal(await dayPanel.locator('li').count(),0);
     await page.waitForTimeout(300);
-    const plus=await nav.locator('.cal-add').boundingBox();
-    assert.ok(plus.y>=bounds.y && plus.y+plus.height<=bounds.y+bounds.height+1);
+    const addTask=calendar.locator('.cal-add-top');
+    const plus=await addTask.boundingBox();
+    const toolbar=await calendar.locator('.cal-top').boundingBox();
+    assert.ok(plus.y>=toolbar.y-1 && plus.y+plus.height<=toolbar.y+toolbar.height+1 && plus.x>=0 && plus.x+plus.width<=width);
     const monthBox=await calendar.locator('.tcal-grid').boundingBox();
     const gap=bounds.y-monthBox.y-monthBox.height;
     assert.ok(gap>=0 && gap<=8, 'Отступ до панели '+gap);
@@ -174,7 +180,7 @@ try {
     await page.waitForTimeout(330);
     assert.equal(await dayPanel.locator('li').count(),8);
     assert.ok(Math.abs((await dayButton(11).boundingBox()).y-top)<2);
-    assert.equal(await nav.locator('.cal-add').getAttribute('aria-label'),'Новая задача на 11 декабря');
+    assert.equal(await addTask.getAttribute('aria-label'),'Новая задача на 11 декабря');
     await dayButton(11).tap();
     await page.waitForTimeout(320);
     const toggle=async () => {
@@ -195,7 +201,7 @@ try {
     await choose('Список');
     await calendar.locator('.cal-task').first().waitFor();
     assert.equal(await calendar.locator('.cal-art').count(),3);
-    assert.equal(await nav.locator('[aria-current=page] > span:last-child').innerText(),'Календарь');
+    assert.equal(await button(nav,'Календарь').getAttribute('aria-current'),'page');
     await snap('list');
     const tools = button(calendar,'Поиск и план дня');
     await tools.tap();
@@ -203,7 +209,7 @@ try {
     const backFromTools = async () => {
       assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('pyl-android-back',{cancelable:true}))),true,'нативный Back обработан календарём');
       await panel.waitFor({state:'detached'});
-      assert.equal(await nav.locator('[aria-current=page] > span:last-child').innerText(),'Календарь','Back закрывает панель, а не страницу календаря');
+      assert.equal(await button(nav,'Календарь').getAttribute('aria-current'),'page','Back оставляет открытым календарь');
       assert.equal(await calendar.locator('.cal-switch').getAttribute('aria-label'),'Вид календаря · Список');
     };
     await panel.getByLabel('Поиск по календарю').fill('графиков');
@@ -283,10 +289,11 @@ try {
     await daySheet.locator('progress').waitFor();
     await button(daySheet,'Готово').tap();
     if (width===412) {
-      await calendar.locator('.dy-root .cal-add').tap();
-      await button(daySheet,'Быстрая задача').waitFor();
+      await addTask.tap();
+      const dayDraft=page.locator('.task-editor-draft .twin');
+      await dayDraft.getByLabel('Название задачи').waitFor();
       await page.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
-      await daySheet.waitFor({state:'detached'});
+      await dayDraft.waitFor({state:'detached'});
       const area=await calendar.locator('.dy-scroll').boundingBox();
       await page.mouse.move(area.x+area.width-22,area.y+100);
       await page.mouse.down();
@@ -313,7 +320,7 @@ try {
     await snap('month');
     await choose('Список');
     await button(calendar,'20 декабря, задач 4').tap();
-    await calendar.locator('.cal-add').tap();
+    await addTask.tap();
     const draft=page.locator('.task-editor-draft .twin');
     await draft.getByLabel('Название задачи').fill('Из календаря');
     await button(draft,'Создать задачу').tap();
@@ -327,6 +334,9 @@ try {
     const mobile=page.locator('.mt-root');
     const tabs=mobile.locator('.mt-tabs button');
     assert.equal(await tabs.count(),6);
+    await button(mobile,'Действия с задачами').tap();
+    await button(mobile,'Быстрая задача').waitFor();
+    await button(mobile,'Действия с задачами').tap();
     await snap('tasks-list');
     if(width===412) {
       await mobile.getByLabel('Найти задачу',{exact:true}).fill('Тренировка');

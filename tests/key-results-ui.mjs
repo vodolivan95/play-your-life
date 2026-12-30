@@ -129,6 +129,7 @@ try {
       }
 
       // Переключатель периода относится к контейнеру, а не к отдельной вкладке.
+      await clickTab(page, 'Мои итоги', '.myr');
       const monthPicker = page.getByLabel('Выбрать месяц итогов');
       assert.equal(await monthPicker.inputValue(), seed.current);
       await monthPicker.fill(seed.previous);

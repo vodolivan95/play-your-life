@@ -777,11 +777,17 @@ export function completeQuest(state: GameState, id: string): GameState {
   if (quest.repeat && !quest.tickTickRepeatFlag && !questRepeatAncestors(state.quests, quest).some(task => task.tickTickRepeatFlag)) {
     // Для перенесённого экземпляра берём расписание из канонического слота,
     // а не из новой даты. Поэтому ручной перенос не сдвигает всю серию.
-    const recurrenceTemplate: Quest = {
-      ...quest,
-      ...(quest.repeatScheduledStartsAt !== undefined ? { startsAt: quest.repeatScheduledStartsAt } : {}),
-      ...(quest.repeatScheduledDueAt !== undefined ? { dueAt: quest.repeatScheduledDueAt } : {}),
-    };
+    const hasCanonicalSchedule =
+      quest.repeatScheduledStartsAt !== undefined || quest.repeatScheduledDueAt !== undefined;
+    const recurrenceTemplate: Quest = hasCanonicalSchedule
+      ? {
+          ...quest,
+          // Явно очищаем отсутствующее каноническое поле, чтобы ручное добавление
+          // времени к одному экземпляру не превратило всю серию в timed-повтор.
+          startsAt: quest.repeatScheduledStartsAt,
+          dueAt: quest.repeatScheduledDueAt,
+        }
+      : quest;
     const { day, startsAt, dueAt } = repeatDates(recurrenceTemplate, quest.repeat, today);
     const repeatId = `pyl-repeat-${hash53(quest.id).toString(36)}-${day}`;
     if (next.quests.some(task => task.id === repeatId)) return next;

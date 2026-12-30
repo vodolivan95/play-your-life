@@ -43,7 +43,7 @@ for (const title of ['Вода', 'Прогулка']) {
 seed = completeHabit(seed, seed.habits[0].id, 'local');
 const seedJson = JSON.stringify(seed);
 const port = 5194;
-const url = `http://127.0.0.1:${port}/`;
+const url = `http://127.0.0.1:${port}/?local-preview=1`;
 const viewportWidths = process.env.PYL_VIEWPORTS ? process.env.PYL_VIEWPORTS.split(',').map(Number) : [1920, 1440, 1280, 900, 761, 760, 700, 651, 650, 390, 320];
 if (process.env.PYL_SCREENSHOT_DIR) mkdirSync(process.env.PYL_SCREENSHOT_DIR, { recursive: true });
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -71,7 +71,11 @@ try {
     const enter = async () => {
       const home = page.locator('.home-dashboard');
       const start = page.getByRole('button', { name: 'Начать без аккаунта' });
-      if (await start.count()) await start.click();
+      if (await start.isVisible({ timeout: 5000 }).catch(() => false)) await start.click();
+      for (const label of ['Сначала посмотреть демо', 'Вернуться к текущей игре', 'Настроить позже']) {
+        const fallback = page.getByRole('button', { name: label, exact: true });
+        if (await fallback.isVisible({ timeout: 500 }).catch(() => false)) { await fallback.click(); break; }
+      }
       if (!(await home.isVisible().catch(() => false))) {
         const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
         if (await homeButton.count()) await homeButton.click();

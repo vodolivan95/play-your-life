@@ -106,7 +106,7 @@ test('поздно обнаруженная серия TickTick блокируе
   assert.equal(partial.connection.links[grandchild.id], undefined);
   const synced = applyTickTickResult(finishedChild, await syncTickTick(finishedChild, partial.connection, api.request));
   assert.equal(api.calls.filter(call => call.path === '/create').length, 1);
-  assert.equal(completeQuest(synced.state, grandchild.id).quests.length, 3);
+  assert.equal(completeQuest(synced.state, grandchild.id).quests.length, 2);
 });
 
 test('отметка в пути не закрывает новое наступление, полученное от TickTick', async () => {

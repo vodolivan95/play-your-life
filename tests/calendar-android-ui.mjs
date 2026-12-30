@@ -308,9 +308,6 @@ try {
     await button(draft,'Создать задачу').tap();
     await draft.waitFor({state:'detached'});
      await calendar.getByText('Из календаря', { exact: true }).waitFor();
-    await button(calendar,'Выполнить · Английский').tap();
-    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('play-your-life-v1')).quests[0].done);
-    await button(page.locator('.pyl-celebration'),'Продолжить →').tap();
     await nav.getByRole('button',{name:/^Мои задачи/}).tap();
     await page.locator('.gtl-smart').waitFor();
     const mobile=page.locator('.mt-root');

@@ -32,7 +32,7 @@ export default function NotificationSettingsPanel() {
       <p data-tone={native.headsUp ? 'ok' : 'warn'}>Всплывающий показ: {native.headsUp ? 'высокая важность канала' : 'проверьте важность канала Android'}</p>
       <p>Звук канала: {native.sound ? 'включён' : 'выключен'}. Вибрация: {native.vibrate ? 'включена' : 'выключена'}.</p>
       <p>Для баннера и экрана блокировки откройте «Звук и канал» и разрешите всплывающий показ, вибрацию и показ на экране блокировки в настройках Android. Режим «Не беспокоить» и системные ограничения имеют приоритет.</p>
-    </div>
+    </div>}
     <p className="account-passkey-note">Проверяет разрешение, канал Android, точные будильники и работу батареи. Настройки сервера и платные сервисы не требуются.</p>
     <div className="notification-actions">{permission !== 'granted' && <button type="button" onClick={() => void requestAndroidNotifications()}>Разрешить уведомления</button>}<button type="button" onClick={() => { setStatus('Запрос отправлен'); void showSystemNotification('PLAY YOUR LIFE 2.0', 'Тестовое уведомление доставлено ✅', '#quests', 'pyl-test-notification'); }}>Тестовое уведомление</button>{status && <p role="status">{status}</p>}</div>
     {inAndroidApp && <div className="notification-actions"><button type="button" onClick={() => alarmSetting('channel')}>Звук и канал</button><button type="button" onClick={() => alarmSetting('exact')}>Точные будильники</button><button type="button" onClick={() => alarmSetting('battery')}>Батарея</button><button type="button" onClick={() => alarmSetting('overlay')}>Поверх окон</button></div>}

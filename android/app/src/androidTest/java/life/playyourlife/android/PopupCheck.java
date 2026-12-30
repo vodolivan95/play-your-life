@@ -109,6 +109,8 @@ public final class PopupCheck extends Instrumentation {
             long morning = java.time.ZonedDateTime.of(2026, 12, 31, 8, 0, 0, 0, zone).toInstant().toEpochMilli();
             check(TaskDeliveryPolicy.quietUntil(late, true, "22:00", "08:00", zone) == morning, "overnight quiet");
             check(TaskDeliveryPolicy.quietUntil(morning, true, "22:00", "08:00", zone) == morning, "quiet boundary");
+            check(TaskDeliveryPolicy.rescheduleRepeat(late, late + 60000, 60, 0) == late + 3600000, "repeat interval changed");
+            check(TaskDeliveryPolicy.rescheduleRepeat(late, late + 60000, 1, 0) == late + 60000, "repeat due now");
             check(TaskDeliveryPolicy.retryDelay(1) == 30000 && TaskDeliveryPolicy.retryDelay(20) == 1800000, "backoff bounds");
             check(TaskDeliveryPolicy.nextRepeat(late, true, 15, 3) == Long.MAX_VALUE
                 && TaskDeliveryPolicy.nextRepeat(late, false, 15, 0) == Long.MAX_VALUE, "repeat bounds");

@@ -136,6 +136,7 @@ final class TaskScheduler {
                 row.put("at", at);
             }
             if (row.has("dismissed") && at <= now - 5 * MINUTE) continue;
+            int previousRepeatMinutes = row.optInt("repeatMinutes", 15);
             // Quiet deferral and transport retry have different clocks. Re-evaluate only
             // the former when the user changes quiet hours.
             boolean quietChanged = row.optBoolean("quietEnabled") != item.optBoolean("quietEnabled")
@@ -164,6 +165,12 @@ final class TaskScheduler {
                 if (row.optBoolean("retryRepeat")) {
                     row.remove("retryRepeat"); row.remove("deliveryPending"); row.remove("retryAt"); row.remove("attempt");
                 }
+            } else if (row.has("token") && previousRepeatMinutes != row.optInt("repeatMinutes", 15)) {
+                if (row.optBoolean("retryRepeat")) {
+                    row.remove("retryRepeat"); row.remove("deliveryPending"); row.remove("retryAt"); row.remove("attempt");
+                }
+                row.put("repeatAt", TaskDeliveryPolicy.rescheduleRepeat(row.optLong("lastPostedAt", now), now,
+                    row.optInt("repeatMinutes", 15), row.optInt("repeatCount")));
             } else if (row.has("token") && !row.has("repeatAt") && !row.optBoolean("deliveryPending")) {
                 row.put("repeatAt", TaskDeliveryPolicy.nextRepeat(now, true, row.optInt("repeatMinutes", 15), row.optInt("repeatCount")));
             }
@@ -330,7 +337,7 @@ final class TaskScheduler {
                         row.remove("deliveryPending"); row.remove("refreshVisibility");
                         row.remove("retryAt"); row.remove("attempt"); row.remove("retryRepeat"); row.remove("quietDeferred");
                         int count = row.optInt("repeatCount", 0) + (repeatNow ? 1 : 0);
-                        row.put("repeatCount", count);
+                        row.put("repeatCount", count).put("lastPostedAt", now);
                         long nextRepeat = TaskDeliveryPolicy.nextRepeat(now, row.optBoolean("repeatEnabled"),
                             row.optInt("repeatMinutes", 15), count);
                         row.put("repeatAt", nextRepeat);

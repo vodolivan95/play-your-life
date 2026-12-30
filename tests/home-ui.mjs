@@ -43,7 +43,7 @@ for (const title of ['Вода', 'Прогулка']) {
 seed = completeHabit(seed, seed.habits[0].id, 'local');
 const seedJson = JSON.stringify(seed);
 const port = 5194;
-const url = `http://127.0.0.1:${port}/`;
+const url = `http://127.0.0.1:${port}/?local-preview=1`;
 const viewportWidths = process.env.PYL_VIEWPORTS ? process.env.PYL_VIEWPORTS.split(',').map(Number) : [1920, 1440, 1280, 900, 761, 760, 700, 651, 650, 390, 320];
 if (process.env.PYL_SCREENSHOT_DIR) mkdirSync(process.env.PYL_SCREENSHOT_DIR, { recursive: true });
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'pipe'] });

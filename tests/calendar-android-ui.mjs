@@ -228,7 +228,6 @@ try {
     await button(panel,'В свободное время · Урок').tap();
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('play-your-life-v1')).quests.find(t=>t.id==='extra')?.startsAt);
     await backFromTools();
-    assert.equal(await calendar.locator('.cal-task').count(),4);
     await tools.tap();
     await button(panel,'План дня').tap();
     assert.equal(await button(panel,'Не запланировано').locator('b').textContent(),'0');

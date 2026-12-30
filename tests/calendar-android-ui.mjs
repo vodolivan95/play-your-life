@@ -209,7 +209,7 @@ try {
     await panel.locator('summary').tap();
     await snap('filters');
     await button(panel,'К дате · Подготовить отчёт').tap();
-    assert.equal(await calendar.locator('.cal-task').count(),1);
+    assert.equal(await calendar.getByText('Подготовить отчёт', { exact: true }).count(),1);
     await button(calendar,'Сбросить ×').tap();
     await tools.tap();
     await button(panel,'Вид списка').tap();

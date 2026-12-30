@@ -137,7 +137,8 @@ try {
         await page.locator('.pyl-more').getByRole('button', { name: new RegExp('^' + label) }).first().click();
         await page.locator('.pyl-more').waitFor({ state: 'hidden' });
       }
-      await page.waitForFunction((text) => (document.querySelector('main h1')?.textContent ?? '').startsWith(text), label === 'Главная' ? 'Привет' : label, { timeout: 5000 }).catch(() => fail('заголовок раздела не появился'));
+      if (label === 'Главная') await page.locator('.home-dashboard').waitFor({ state: 'attached' }).catch(() => fail('главная не появилась'));
+      else await page.waitForFunction((text) => (document.querySelector('main h1')?.textContent ?? '').startsWith(text), label, { timeout: 5000 }).catch(() => fail('заголовок раздела не появился'));
       await settle(400);
       await shot(String(Math.max(0, [...desktopMenu].indexOf(label)) + 1).padStart(2, '0'));
     };
@@ -145,9 +146,13 @@ try {
     await page.goto(url);
     const start = page.getByRole('button', { name: 'Начать без аккаунта' });
     if (await start.isVisible({ timeout: 5000 }).catch(() => false)) await start.click();
+    for (const label of ['Сначала посмотреть демо', 'Вернуться к текущей игре', 'Настроить позже']) {
+      const fallback = page.getByRole('button', { name: label, exact: true });
+      if (await fallback.isVisible({ timeout: 500 }).catch(() => false)) { await fallback.click(); break; }
+    }
     const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
     if (await page.locator('main h1').count() === 0 && await homeButton.count()) await homeButton.click();
-    await page.waitForSelector('main h1', { state: 'attached' });
+    await page.locator('.home-dashboard').waitFor({ state: 'attached' });
     await settle(500);
     assert.equal(cityChunkRequests.length, 0, 'страница города не загружается при первом открытии приложения');
 
@@ -265,7 +270,7 @@ try {
     await page.reload();
     const restart = page.getByRole('button', { name: 'Начать без аккаунта' });
     if (await restart.count()) await restart.click();
-    await page.waitForSelector('main h1', { state: 'attached' });
+    await page.locator('.home-dashboard').waitFor({ state: 'attached' });
     await settle(500);
     await context.close();
   }
@@ -297,7 +302,7 @@ try {
     await menu.getByRole('button', { name: /^Проекты/ }).click();
     await page.waitForFunction(() => !document.querySelector('.error-boundary') && (document.querySelector('main h1')?.textContent ?? '').startsWith('Проекты'), null, { timeout: 5000 });
     await menu.getByRole('button', { name: /^Главная/ }).click();
-    await page.waitForFunction(() => (document.querySelector('main h1')?.textContent ?? '').startsWith('Привет'), null, { timeout: 5000 });
+    await page.locator('.home-dashboard').waitFor({ state: 'attached' });
     assert.deepEqual(uncaught, [], 'Ошибка раздела не должна становиться необработанной');
     await context.close();
   }

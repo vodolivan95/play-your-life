@@ -307,7 +307,7 @@ try {
     await draft.getByLabel('Название задачи').fill('Из календаря');
     await button(draft,'Создать задачу').tap();
     await draft.waitFor({state:'detached'});
-    await calendar.locator('.cal-task').getByText('Из календаря').waitFor();
+     await calendar.getByText('Из календаря', { exact: true }).waitFor();
     await button(calendar,'Выполнить · Английский').tap();
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('play-your-life-v1')).quests[0].done);
     await button(page.locator('.pyl-celebration'),'Продолжить →').tap();

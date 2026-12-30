@@ -63,6 +63,7 @@ try {
     await context.route('**/*', route => new URL(route.request().url()).origin === new URL(url).origin ? route.continue() : route.abort());
     await context.addInitScript(json => {
       sessionStorage.setItem('pyl-device-game', '1');
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
       if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1', json);
     }, seedJson);
     const page = await context.newPage();

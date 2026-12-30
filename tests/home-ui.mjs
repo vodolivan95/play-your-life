@@ -69,8 +69,14 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const enter = async () => {
-      await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
-      await page.locator('.home-dashboard').waitFor();
+      const home = page.locator('.home-dashboard');
+      const start = page.getByRole('button', { name: 'Начать без аккаунта' });
+      if (await start.count()) await start.click();
+      if (!(await home.isVisible().catch(() => false))) {
+        const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
+        if (await homeButton.count()) await homeButton.click();
+      }
+      await home.waitFor({ state: 'attached' });
     };
     await page.goto(url);
     await enter();

@@ -136,7 +136,6 @@ try {
       await page.locator('.home-mobile-intro').waitFor();
       await page.screenshot({ path: `work/logo-mobile-home-${suffix}.png`, animations: 'disabled' });
       assert.match(await page.locator('main.screen-home .footer').innerText(), /PLAY YOUR LIFE 2\.0[\s\S]*Версия \d+\.\d+\.\d+[\s\S]*Последнее обновление/);
-      assert.equal(await page.locator('.dashboard-header .dashboard-theme .pyl-theme button').count(), 2);
       const navButtons = page.locator('.pyl-tabbar-quick .pyl-tab');
       assert.equal(await navButtons.count(), 6);
       const cells = await navButtons.evaluateAll(buttons => buttons.map(button => {
@@ -176,6 +175,7 @@ try {
       }
       const more = page.locator('.pyl-tabbar-quick').getByRole('button', { name: 'Ещё', exact: true });
       await more.click();
+      assert.equal(await page.locator('.pyl-more .pyl-theme button').count(), 2);
       const sheet = await page.locator('.pyl-more').boundingBox();
       assert.ok(sheet && sheet.y >= safeArea.top && sheet.y + sheet.height <= cells[0].top, 'Шторка открывается между системной строкой и нижним меню');
       assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 12);

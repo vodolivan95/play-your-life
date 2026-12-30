@@ -46,14 +46,12 @@ try {
     assert.equal(await theme(), 'dark', 'По умолчанию тёмная тема на всём приложении');
 
     for (const name of ['dark', 'light']) {
-      if (mobile) {
-        await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
-        await page.locator('.pyl-more').getByRole('button', { name: name === 'dark' ? 'Тёмная тема' : 'Светлая тема' }).click();
-        await page.locator('.pyl-more-backdrop').click({ position: { x: 20, y: 20 } });
-      } else {
-        // 0.90.8: переключатель темы — в шапке.
-        await page.locator('.dashboard-header .dashboard-theme').getByRole('button', { name: name === 'dark' ? 'Тёмная тема' : 'Светлая тема' }).click();
-      }
+      const viewport = page.viewportSize();
+      if (!mobile) await page.setViewportSize({ width: 390, height: 844 });
+      await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
+      await page.locator('.pyl-more').getByRole('button', { name: name === 'dark' ? 'Тёмная тема' : 'Светлая тема' }).click();
+      await page.locator('.pyl-more-backdrop').click({ position: { x: 2, y: 2 } });
+      if (!mobile) await page.setViewportSize(viewport);
       assert.equal(await theme(), name);
       assert.equal(await bodyLight(), name === 'light', `Фон страницы соответствует теме ${name}`);
       const list = mobile ? ['Главная', 'Мои задачи', 'Проекты', 'Фокус'] : pages;

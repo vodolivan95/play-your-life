@@ -654,4 +654,3 @@ export function cagr(first: number, last: number, years: number): number | null 
   if (years < 1 || first <= 0 || last <= 0) return null;
   return (Math.pow(last / first, 1 / years) - 1) * 100;
 }
-

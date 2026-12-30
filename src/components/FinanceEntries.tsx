@@ -150,7 +150,8 @@ function Entry({ c, row, close, actions }: { c: Context; row: Row; close: () => 
   const initial = book.details.find((d) => d.id === row.id);
   const [draft, set] = useState<Detail>(
     () =>
-      initial ?? {
+      initial ??
+      c.subscriptionLinks.get(row.id) ?? {
         id: row.id,
         category: row.categoryId,
         account: '',
@@ -479,21 +480,29 @@ export function Ledger({ c, list, actions }: { c: Context; list: Row[]; actions:
       {list.map((x) => {
         const d = meta.get(x.id),
           cat = c.categories.find((k) => k.id === x.categoryId);
-        const project = c.state.goals.find((g) => g.id === d?.goal);
+        const project = c.state.goals.find((g) => g.id === (d?.goal || c.subscriptionLinks.get(x.id)?.goal));
         return (
           <div key={x.id} className="fin-row fw-entry">
             <button
               className="fin-row-main fw-cat"
-              onClick={() => (c.hidden ? c.notify('Сначала покажите суммы') : open(x.id))}
+              onClick={() =>
+                c.hidden
+                  ? c.notify('Сначала покажите суммы')
+                  : x.id.startsWith('subscription:')
+                    ? c.subscriptions()
+                    : open(x.id)
+              }
             >
               <span className="fw-ico">{cat?.icon || '🏷️'}</span>
               <span>
                 <b>{x.note || cat?.name || 'Без категории'}</b>
                 <small>
                   {isUnsorted(x) ? 'Выбрать категорию' : cat?.name} ·{' '}
-                  {x.source === 'zenmoney'
-                    ? 'Дзен-мани'
-                    : c.book.accounts.find((a) => a.id === d?.account)?.name || c.book.accounts[0]?.name || 'Вручную'}
+                  {x.id.startsWith('subscription:')
+                    ? 'Оплата по задаче'
+                    : x.source === 'zenmoney'
+                      ? 'Дзен-мани'
+                      : c.book.accounts.find((a) => a.id === d?.account)?.name || c.book.accounts[0]?.name || 'Вручную'}
                 </small>
                 {!!d?.parts.length && (
                   <small className="fw-pill">

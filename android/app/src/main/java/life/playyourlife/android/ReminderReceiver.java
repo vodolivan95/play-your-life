@@ -49,11 +49,14 @@ public final class ReminderReceiver extends BroadcastReceiver {
         String text = details.getStringExtra("text");
         String route = details.getStringExtra(ROUTE);
         var manager = context.getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Напоминания Play Your Life", NotificationManager.IMPORTANCE_DEFAULT));
+        // Profile test uses the same channel as task alarms, not the legacy default channel.
+        String channelId = "pyl-test-notification".equals(tag) ? TaskScheduler.CHANNEL : CHANNEL;
+        if (TaskScheduler.CHANNEL.equals(channelId)) TaskScheduler.channel(context);
+        else manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Напоминания Play Your Life", NotificationManager.IMPORTANCE_DEFAULT));
         var open = PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class)
             .setData(new Uri.Builder().scheme("pyl-reminder").authority("open").appendPath(tag).build())
             .putExtra(ROUTE, route), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        var note = new Notification.Builder(context, CHANNEL)
+        var note = new Notification.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle(details.getStringExtra("title"))
             .setContentText(text)

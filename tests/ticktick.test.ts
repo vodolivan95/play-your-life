@@ -98,7 +98,8 @@ test('поздно обнаруженная серия TickTick блокируе
   const finished = completeQuest(linked.state, task.id);
   const child = finished.quests.find(q => q.repeatParentId === task.id)!;
   const finishedChild = completeQuest(finished, child.id);
-  const grandchild = finishedChild.quests.find(q => q.repeatParentId === child.id)!;
+  const grandchild = finishedChild.quests.find(q => q.repeatParentId === task.id && q.repeatSequence === 2)!;
+  assert.ok(grandchild, 'Второй повтор ссылается на исходную задачу серии');
   const remote = api.tasks.get(linked.connection.links[task.id].remoteId)!;
   remote.repeatFlag = 'RRULE:FREQ=DAILY';
   remote.dueDate = '2026-10-02';

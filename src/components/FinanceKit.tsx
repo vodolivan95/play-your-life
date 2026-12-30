@@ -8,6 +8,8 @@ import { formatRubles } from '../finance';
 import ScreenDialog from './ScreenDialog';
 export type Context = {
   state: GameState;
+  subscriptionLinks: Map<string, import('../financeBook').Detail>;
+  subscriptions: () => void;
   book: Book;
   rows: Row[];
   categories: FinanceCategory[];

@@ -176,7 +176,7 @@ export function LifeStats({ c, period, inspect }: Props) {
   const map = new Map(c.book.details.map((d) => [d.id, d]));
   const buckets = new Map<string, Row[]>();
   for (const row of rows) {
-    const item = map.get(row.id);
+    const item = map.get(row.id) ?? c.subscriptionLinks.get(row.id);
     const id = item?.[(['sphere', 'goal', 'stage'] as const)[view]] || '';
     const bucket = buckets.get(id) ?? [];
     bucket.push(row);

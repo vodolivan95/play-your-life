@@ -133,7 +133,8 @@ export default function FinancePage({
   ownerId: string;
   onProject?: (id: string) => void;
 }) {
-  const [classic, setClassic] = useState(false);
+  const [financeTab, setFinanceTab] = useState(0);
+  const [classic, setClassic] = useDeviceSetting(`pyl-finance-legacy:${ownerId}`, false, isBoolean);
   const book = state.financeBook ?? freshBook();
   function commit(next: Book) {
     if (!validBook(next)) {
@@ -291,7 +292,7 @@ export default function FinancePage({
         const details = saved.details.map(d => d.id === editId ? { ...d, category: input.categoryId } : d);
         return { ...updated, financeBook: { ...saved, details } };
       });
-      if (!classic) setMonth(input.date.slice(0, 7));
+      if (!classic) { setMonth(input.date.slice(0, 7)); setFinanceTab(1); }
       notify(editId ? 'Запись обновлена' : 'Запись добавлена');
       if (draft?.id === editId) setDraft(null);
       closeForm();
@@ -403,14 +404,14 @@ export default function FinancePage({
   return (
     <div className="fin">
       {!classic ? (
-        <FinanceHub state={state} owner={ownerId} book={book} commit={commit} notify={notify}
+        <FinanceHub state={state} update={onChange} tab={financeTab} page={setFinanceTab} owner={ownerId} book={book} commit={commit} notify={notify}
           month={month} change={setMonth} hidden={hideAmounts} hide={() => setHideAmounts(!hideAmounts)}
           actions={{ edit: t => openEdit(applyCategories([t], book, categories)[0]), remove, createCategory, openProject: onProject }}
           add={() => openCreate('expense')} legacy={next => { setView(next); setClassic(true); }}
           zen={<ZenMoneyConnection ownerId={ownerId} state={state} onChange={onChange} accountToken={accountToken} hideAmounts={hideAmounts} />}
         />
       ) : <>
-      <button className="text-button" onClick={() => setClassic(false)}>← К обзору финансов</button>
+      <button className="text-button" onClick={() => { setClassic(false); setFinanceTab(0); }}>← К обзору финансов</button>
       <small>В прежних отчётах показаны исходные категории без разбивки Play Your Life.</small>
       <div className="fin-top">
         <div className="fin-tabs" role="tablist" aria-label="Раздел">

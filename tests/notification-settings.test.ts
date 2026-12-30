@@ -14,3 +14,9 @@ test('quiet hours support schedules crossing midnight', () => {
   assert.equal(inQuietHours(new Date('2026-01-01T07:59:00'), settings), true);
   assert.equal(inQuietHours(new Date('2026-01-01T12:00:00'), settings), false);
 });
+
+test('missed notification window is bounded to supported choices', () => {
+  assert.equal(normalizeNotificationSettings({ missedHours: 6 }).missedHours, 6);
+  assert.equal(normalizeNotificationSettings({ missedHours: -1 }).missedHours, 24);
+  assert.equal(normalizeNotificationSettings({ missedHours: 99999 }).missedHours, 24);
+});

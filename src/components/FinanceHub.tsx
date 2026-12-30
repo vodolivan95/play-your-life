@@ -9,11 +9,16 @@ import type { Context } from './FinanceKit';
 import { Ledger, FinanceAccounts } from './FinanceEntries';
 import { BudgetNotices, DailyCard, FinancePlans } from './FinancePlans';
 import { BalanceTrend, Breakdown, DetailStats, FinanceStats } from './FinanceStats';
+import { subscriptionView } from '../financeSubscriptions';
+import FinanceSubscriptions from './FinanceSubscriptions';
 import './FinanceHub.css';
 
 type Actions = ComponentProps<typeof Ledger>['actions'];
 type Props = Pick<Context, 'state' | 'hidden' | 'book' | 'commit' | 'notify'> & {
   owner: string;
+  tab: number;
+  page: (t: number) => void;
+  update: (state: Context['state']) => void;
   actions: Actions;
   zen: ReactNode;
   month: string;
@@ -38,7 +43,7 @@ function Operations({ c, month, actions }: { c: Context; month: string; actions:
       (!kind || x.type === (kind === 1 ? 'expense' : 'income')) &&
       (!cat || (cat === '?' ? isUnsorted(x) : x.categoryId === cat)) &&
       (!account || (d?.account || book.accounts[0]?.id) === account) &&
-      (!source || source === x.source) &&
+      (!source || source === (x.id.startsWith('subscription:') ? 'subscription' : x.source)) &&
       (!key ||
         [
           x.note,
@@ -85,6 +90,7 @@ function Operations({ c, month, actions }: { c: Context; month: string; actions:
             </select>
             <select aria-label="Источник" value={source} onChange={(e) => filter(e.target.value)}>
               <option value="">Все источники</option>
+              <option value="subscription">Из проекта «Подписки»</option>
               <option value="manual">Вручную</option>
               <option value="zenmoney">Дзен-мани</option>
             </select>
@@ -160,7 +166,10 @@ function Operations({ c, month, actions }: { c: Context; month: string; actions:
 }
 
 export default function FinanceHub({
-  state,
+  state: original,
+  update,
+  tab,
+  page,
   book,
   commit,
   owner,
@@ -174,8 +183,7 @@ export default function FinanceHub({
   add,
   legacy,
 }: Props) {
-  const [tab, page] = useState(0),
-    [daily, dayMode] = useState(false),
+  const [daily, dayMode] = useState(false),
     [mode, stats] = useState(0);
   const today = dateKey();
   const [day, date] = useState(today),
@@ -184,11 +192,26 @@ export default function FinanceHub({
   const [detail, details] = useState<{ title: string; ids: Set<string> } | null>(null);
   const inspect = (title: string, list: Row[]) => details({ title, ids: new Set(list.map((x) => x.id)) });
   const money = (n: number) => (hidden ? '••• ₽' : formatRubles(n / 100));
+  const view = subscriptionView(original, book, owner, today);
+  const { state, links: subscriptionLinks } = view;
+  const subscriptions = () => reveal(() => open('subscriptions'));
   const categories = financeCategories(state);
   const rows = applyCategories(transactions(state), book, categories).sort(
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
   );
-  const c: Context = { state, book, commit, rows, categories, today, hidden, money, notify };
+  const c: Context = {
+    state,
+    subscriptionLinks,
+    subscriptions,
+    book,
+    commit,
+    rows,
+    categories,
+    today,
+    hidden,
+    money,
+    notify,
+  };
   const monthRows = rows.filter((x) => x.date.startsWith(month));
   const isDay = tab === 2 && daily,
     isYear = tab === 3 && mode === 1;
@@ -268,6 +291,14 @@ export default function FinanceHub({
                   date(today);
                 }}
               />
+              <button className="fw-card fw-line" onClick={subscriptions}>
+                <span>
+                  📅 Подписки <small>{view.list.length ? 'Задачи оплаты в календаре' : 'Добавить задачу оплаты'}</small>
+                </span>
+                <b>
+                  {money(view.list.filter((x) => x.paid && x.day.startsWith(month)).reduce((a, x) => a + x.price, 0))} ›
+                </b>
+              </button>
               <BalanceTrend c={c} period={month} inspect={inspect} />
               <button className="fw-card" onClick={openPayments}>
                 <span className="fw-line">
@@ -334,6 +365,16 @@ export default function FinanceHub({
             ? 'Гостевой режим · данные на этом устройстве'
             : 'Планы и подкатегории сохраняются в профиле Play Your Life.'}
         </small>
+        {menu === 'subscriptions' && (
+          <FinanceSubscriptions
+            c={c}
+            view={view}
+            original={original}
+            owner={owner}
+            update={update}
+            close={() => open('')}
+          />
+        )}
         {menu === 'menu' && (
           <Sheet title="Все разделы" close={() => open('')}>
             {['Обзор', 'Операции', 'Планы', 'Аналитика'].map((title, i) => (
@@ -351,6 +392,7 @@ export default function FinanceHub({
             ))}
             <button onClick={() => reveal(() => open('accounts'))}>Счета</button>
             <button onClick={() => reveal(() => open('transfer'))}>Перевод между счетами</button>
+            <button onClick={subscriptions}>Подписки в календаре</button>
             <button onClick={openPayments}>Платежи и подписки</button>
             <button onClick={() => legacy('month')}>Импорт отчёта и прежний вид</button>
           </Sheet>

@@ -15,6 +15,7 @@ export type Detail = {
   comment: string;
   skipDay: boolean;
   receipt?: string;
+  price?: number;
 };
 export type Plan = {
   period: string;
@@ -121,6 +122,7 @@ export function validBook(input: unknown): input is Book {
         [d.id, d.category, d.account, d.sphere, d.goal, d.stage, d.task, d.comment].every(str) &&
         typeof d.skipDay === 'boolean' &&
         validParts(d.parts) &&
+        (d.price === undefined || (cash(d.price) && d.price > 0)) &&
         (d.receipt === undefined || str(d.receipt)),
       (d) => d.id,
     ) &&

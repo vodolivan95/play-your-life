@@ -136,7 +136,7 @@ try {
       const backDate = page.locator('.tcal-nav').getByRole('button', { name: 'Назад', exact: true });
       const backDateBox = await backDate.boundingBox();
       assert.ok(backDateBox && backDateBox.height >= 48 && backDateBox.y + 48 <= (await nav.boundingBox()).y);
-      assert.equal(await page.locator('.pyl-calendar-summary').count(), 0, 'календарь не дублирует сводку и статистику');
+      assert.equal(await page.locator('.pyl-calendar-summary').count(), 0);
       await nav.getByRole('button', { name: 'Ещё', exact: true }).tap();
       await page.locator('.pyl-more').getByRole('button', { name: 'Привычки', exact: true }).tap();
       await page.locator('.hb-page').waitFor();

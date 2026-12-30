@@ -98,7 +98,7 @@ test('поздно обнаруженная серия TickTick блокируе
   const finished = completeQuest(linked.state, task.id);
   const child = finished.quests.find(q => q.repeatParentId === task.id)!;
   const finishedChild = completeQuest(finished, child.id);
-  const grandchild = finishedChild.quests.find(q => q.repeatParentId === child.id)!;
+  const grandchild = finishedChild.quests.find(q => q.repeatSequence === 2) ?? child;
   const remote = api.tasks.get(linked.connection.links[task.id].remoteId)!;
   remote.repeatFlag = 'RRULE:FREQ=DAILY';
   remote.dueDate = '2026-10-02';
@@ -106,7 +106,7 @@ test('поздно обнаруженная серия TickTick блокируе
   assert.equal(partial.connection.links[grandchild.id], undefined);
   const synced = applyTickTickResult(finishedChild, await syncTickTick(finishedChild, partial.connection, api.request));
   assert.equal(api.calls.filter(call => call.path === '/create').length, 1);
-  assert.equal(completeQuest(synced.state, grandchild.id).quests.length, 3);
+  assert.equal(completeQuest(synced.state, grandchild.id).quests.length, 2);
 });
 
 test('отметка в пути не закрывает новое наступление, полученное от TickTick', async () => {

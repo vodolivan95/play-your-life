@@ -833,9 +833,16 @@ function repeatDatesAtSequence(quest: Quest, repeat: NonNullable<Quest['repeat']
   if (!base) return { day: dateKey(), startsAt: undefined, dueAt: undefined };
   let day = base;
   for (let i = 0; i < sequence; i += 1) day = nextRepeatOccurrence(day, repeat);
-  const move = (value?: string) => value
-    ? (value.length === 10 ? day : day + value.slice(10))
-    : undefined;
+  const move = (value?: string) => {
+    if (!value) return undefined;
+    if (value.length === 10) return day;
+    const source = new Date(`${value.slice(0, 10)}T12:00:00`);
+    const anchor = new Date(`${base}T12:00:00`);
+    const offset = Math.round((source.getTime() - anchor.getTime()) / 86400000);
+    const occurrence = new Date(`${day}T12:00:00`);
+    occurrence.setDate(occurrence.getDate() + offset);
+    return dateKey(occurrence) + value.slice(10);
+  };
   return { day, startsAt: move(quest.startsAt), dueAt: move(quest.dueAt) };
 }
 

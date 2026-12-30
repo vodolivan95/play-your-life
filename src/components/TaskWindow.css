@@ -1850,7 +1850,7 @@
 .daily-signals span { display:inline-block; padding:5px 8px; border-radius:10px; background:#729ee320 }
 
 
-/* Android: все двенадцать вкладок доступны в двух рядах без бокового скролла. */
+/* Android: четыре вкладки в одном ряду без бокового скролла. */
 .twin.twin-android:not(.twin-basic) .twin-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1998,3 +1998,9 @@
 .twin .task-materials { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:10px; }
 .twin .task-materials button { display:flex; align-items:center; justify-content:center; gap:5px; background:var(--tw-card); border:1px solid var(--tw-line); color:inherit; border-radius:12px; min-height:44px; }
 .twin .task-materials button[aria-pressed="true"] { border-color:#198cff; }
+
+.twin.twin-android .task-location { min-width:0; overflow-wrap:anywhere; }
+.twin.twin-android .task-location .twin-projects { grid-template-columns: minmax(0,1fr); margin: 8px 0; }
+.twin .task-plan-link { display:flex; align-items:center; gap:10px; text-align:left; color:inherit; width:100%; min-height:46px; padding:10px 12px; margin-bottom:10px; background:var(--tw-card); border:1px solid var(--tw-line); border-radius:14px; }
+.twin .task-plan-link svg:first-child { color:#20abff; flex:none; }
+.twin .task-plan-link svg + svg { margin-left:auto; color:#e7ad24; flex:none; }

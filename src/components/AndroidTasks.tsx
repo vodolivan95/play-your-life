@@ -48,6 +48,9 @@ export default function AndroidTasks(p:TaskProps & {
     {mode==='workspace' && <AndroidPlan p={p}/>}
     {mode==='list' && <AndroidList p={p} search={search}/>}
     {mode==='stats' && <AndroidStats p={p}/>}
-    {mode==='inbox' && <AndroidList key="inbox" p={{...p,quests:inbox}} search={false}/>}
+    {mode==='inbox' && <>
+      <p className="mt-note">{inbox.length ? 'Здесь собраны активные задачи без проекта.' : 'Во входящих пока нет задач.'}</p>
+      <AndroidList key="inbox" p={{...p,quests:inbox}} search={false}/>
+    </>}
   </div>;
 }

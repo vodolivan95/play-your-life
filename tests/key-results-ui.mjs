@@ -128,6 +128,8 @@ try {
         assert.equal(await page.getByRole('tab', { name: new RegExp(`^${label}`) }).count(), 1, `Есть вкладка «${label}»`);
       }
 
+      // Сравнение и год не показывают месячный переключатель.
+      await clickTab(page, 'Итоги месяца', '.mrep');
       // Переключатель периода относится к контейнеру, а не к отдельной вкладке.
       const monthPicker = page.getByLabel('Выбрать месяц итогов');
       assert.equal(await monthPicker.inputValue(), seed.current);

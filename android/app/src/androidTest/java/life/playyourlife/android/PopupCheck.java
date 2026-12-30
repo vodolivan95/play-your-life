@@ -126,6 +126,15 @@ public final class PopupCheck extends Instrumentation {
             long dstStart = java.time.ZonedDateTime.of(2026, 3, 29, 1, 30, 0, 0, dst).toInstant().toEpochMilli();
             long dstEnd = java.time.ZonedDateTime.of(2026, 3, 29, 8, 0, 0, 0, dst).toInstant().toEpochMilli();
             check(TaskDeliveryPolicy.quietUntil(dstStart, true, "22:00", "08:00", dst) == dstEnd, "DST quiet");
+            var overlapStart = java.time.LocalDateTime.of(2026, 10, 25, 2, 15);
+            var overlapEnd = java.time.LocalDateTime.of(2026, 10, 25, 2, 30);
+            for (int offsetHours : new int[]{2, 1}) {
+                var offset = java.time.ZoneOffset.ofHours(offsetHours);
+                long before = overlapStart.toInstant(offset).toEpochMilli();
+                long until = overlapEnd.toInstant(offset).toEpochMilli();
+                check(TaskDeliveryPolicy.quietUntil(before, true, "22:00", "02:30", dst) == until,
+                    "DST quiet overlap " + offset);
+            }
             Context c = getTargetContext();
             check(android.os.Build.MODEL.contains("sdk") || android.os.Build.HARDWARE.startsWith("ranchu")
                 || android.os.Build.FINGERPRINT.contains("generic"), "Use a fresh emulator");

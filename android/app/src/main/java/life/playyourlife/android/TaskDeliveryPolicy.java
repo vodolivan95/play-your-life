@@ -29,8 +29,18 @@ final class TaskDeliveryPolicy {
             if (!quiet) return now;
             var day = local.toLocalDate();
             if (overnight && !time.isBefore(start)) day = day.plusDays(1);
-            // Zone rules resolve gaps/overlaps at daylight-saving transitions.
-            return Math.max(now, day.atTime(end).atZone(zone).toInstant().toEpochMilli());
+            // During an autumn overlap the local end can occur twice. Choose
+            // the first occurrence still in the future, not the earlier offset
+            // unconditionally. For a spring gap, atZone shifts to the valid time.
+            var target = day.atTime(end);
+            var offsets = zone.getRules().getValidOffsets(target);
+            long until = Long.MAX_VALUE;
+            for (var offset : offsets) {
+                long candidate = target.toInstant(offset).toEpochMilli();
+                if (candidate > now) until = Math.min(until, candidate);
+            }
+            if (until == Long.MAX_VALUE) until = target.atZone(zone).toInstant().toEpochMilli();
+            return Math.max(now, until);
         } catch (DateTimeParseException | NullPointerException ignored) { return now; }
     }
 

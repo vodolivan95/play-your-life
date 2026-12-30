@@ -250,7 +250,7 @@ public final class MainActivity extends Activity {
         boolean headsUp = taskChannel.getImportance() >= android.app.NotificationManager.IMPORTANCE_HIGH;
         boolean sound = taskChannel.getSound() != null;
         boolean vibrate = taskChannel.shouldVibrate();
-        nativePort.postMessage(new WebMessage("{\"overlay\":" + Settings.canDrawOverlays(this)
+        nativePort.postMessage(new WebMessage("{\"dnd\":TaskScheduler.dndAccess(this)+",\"overlay\":" + Settings.canDrawOverlays(this)
             + ",\"enabled\":" + enabled + ",\"headsUp\":" + headsUp + ",\"sound\":" + sound + ",\"vibrate\":" + vibrate + ",\"exact\":" + TaskScheduler.exact(this)
             + ",\"battery\":" + batteryOptimizationIgnored() + ",\"type\":\"permission\",\"initial\":" + initial + ",\"value\":\"" + value + "\"}"));
     }
@@ -272,6 +272,13 @@ public final class MainActivity extends Activity {
             return;
         }
         if ("probe".equals(page)) { TaskScheduler.scheduleProbe(this); return; }
+        if ("dnd".equals(page)) {
+            if (Build.VERSION.SDK_INT >= 23) {
+                try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)); }
+                catch (ActivityNotFoundException | SecurityException error) { Toast.makeText(this, "Откройте доступ к режиму «Не беспокоить» в настройках Android", Toast.LENGTH_LONG).show(); }
+            }
+            return;
+        }
         Uri app = Uri.parse("package:" + getPackageName());
         Intent target;
         if ("overlay".equals(page)) target = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app);

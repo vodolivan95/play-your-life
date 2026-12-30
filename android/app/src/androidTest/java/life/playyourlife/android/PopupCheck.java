@@ -192,9 +192,11 @@ public final class PopupCheck extends Instrumentation {
                     new TaskScheduler(c).sync(OWNER, new JSONArray().put(released.put("repeatEnabled", true)));
                     return null;
                 });
-                waitUntil(() -> notifications.getActiveNotifications().length == 1
-                    && notifications.getActiveNotifications()[0].getNotification().getGroupAlertBehavior()
-                        == android.app.Notification.GROUP_ALERT_ALL, "missed repeat must alert");
+                String childToken = new JSONObject(prefs.getString("rows", "{}")).getJSONObject(probeKey).getString("token");
+                waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
+                    .anyMatch(note -> childToken.equals(note.getTag())
+                        && note.getNotification().getGroupAlertBehavior() == android.app.Notification.GROUP_ALERT_ALL),
+                    "missed repeat must alert");
                 savedRows = new JSONObject(prefs.getString("rows", "{}"));
                 String token = savedRows.getJSONObject(probeKey).getString("token");
                 main(() -> { new TaskScheduler(c).resolve(token, 15); return null; });

@@ -162,6 +162,15 @@ public final class PopupCheck extends Instrumentation {
                 var activeNote = notifications.getActiveNotifications()[0];
                 long postedAt = activeNote.getPostTime();
                 var savedRows = new JSONObject(prefs.getString("rows", "{}"));
+                savedRows.getJSONObject(probeKey).put("quietRepeat", true).put("quietEnabled", true)
+                    .put("repeatOriginalAt", System.currentTimeMillis() - 1000)
+                    .put("repeatAt", System.currentTimeMillis() + 3600000);
+                check(prefs.edit().putString("rows", savedRows.toString()).commit(), "quiet repeat fixture");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(released)); return null; });
+                waitUntil(() -> new JSONObject(prefs.getString("rows", "{}")).getJSONObject(probeKey)
+                    .optInt("repeatCount") == 1, "quiet repeat not released");
+                postedAt = notifications.getActiveNotifications()[0].getPostTime();
+                savedRows = new JSONObject(prefs.getString("rows", "{}"));
                 savedRows.getJSONObject(probeKey).put("repeatAt", System.currentTimeMillis() - 1);
                 check(prefs.edit().putString("rows", savedRows.toString()).commit(), "repeat fixture");
                 main(() -> {

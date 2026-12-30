@@ -128,13 +128,14 @@ try {
         assert.equal(await page.getByRole('tab', { name: new RegExp(`^${label}`) }).count(), 1, `Есть вкладка «${label}»`);
       }
 
-      // Переключатель периода относится к контейнеру, а не к отдельной вкладке.
+      // Переключатель периода появляется в отчёте месяца и сохраняется между вкладками.
+      await clickTab(page, 'Итоги месяца', '.mrep');
       const monthPicker = page.getByLabel('Выбрать месяц итогов');
       assert.equal(await monthPicker.inputValue(), seed.current);
       await monthPicker.fill(seed.previous);
       await clickTab(page, 'Мои итоги', '.myr');
       assert.equal(await page.getByLabel('Выбрать месяц итогов').inputValue(), seed.previous, 'Месяц сохранён на вкладке «Мои итоги»');
-      await clickTab(page, 'Отчёт месяца', '.mrep');
+      await clickTab(page, 'Итоги месяца', '.mrep');
       await page.locator('.mrep').getByRole('heading', { name: monthLabel(seed.previous) }).waitFor();
       assert.equal(await page.getByLabel('Выбрать месяц итогов').inputValue(), seed.previous, 'Месяц сохранён при возврате в отчёт');
       await page.getByLabel('Выбрать месяц итогов').fill(seed.current);

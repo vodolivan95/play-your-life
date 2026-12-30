@@ -177,7 +177,7 @@ try {
     await page.waitForTimeout(330);
     assert.equal(await dayPanel.locator('li').count(),8);
     assert.ok(Math.abs((await dayButton(11).boundingBox()).y-top)<2);
-    assert.equal(await nav.locator('.cal-add').getAttribute('aria-label'),'Новая задача на 11 декабря');
+    assert.equal(await calendar.locator('.cal-add').getAttribute('aria-label'),'Новая задача на 11 декабря');
     await dayButton(11).tap();
     await page.waitForTimeout(320);
     const toggle=async () => {

@@ -62,6 +62,7 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 900 }, timezoneId: 'Europe/Moscow', reducedMotion: 'reduce' });
     await context.route('**/*', route => new URL(route.request().url()).origin === new URL(url).origin ? route.continue() : route.abort());
     await context.addInitScript(json => {
+      sessionStorage.setItem('pyl-device-game', '1');
       if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1', json);
     }, seedJson);
     const page = await context.newPage();

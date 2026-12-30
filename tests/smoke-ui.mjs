@@ -82,7 +82,7 @@ try {
     // Только свой сайт: всё чужое недоступно.
     await context.route('**/*', (route) => (sameOrigin(route.request().url()) ? route.continue() : route.abort()));
     await context.addInitScript((json) => {
-      try { if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1', json); } catch { /* хранилище недоступно */ }
+      try { sessionStorage.setItem('pyl-device-game', '1'); if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1', json); } catch { /* хранилище недоступно */ }
     }, seedJson);
     const page = await context.newPage();
     let where = 'запуск';

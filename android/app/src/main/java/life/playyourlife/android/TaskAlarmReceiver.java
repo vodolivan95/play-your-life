@@ -472,7 +472,9 @@ final class TaskScheduler {
     }
 
     static int priorityColor(JSONObject row) {
-        try { return android.graphics.Color.parseColor(row.optString("priorityColor", "#ffdb44")); }
+        String color = row.optString("priorityColor", "");
+        if (!color.matches("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")) return 0xffffdb44;
+        try { return android.graphics.Color.parseColor(color); }
         catch (IllegalArgumentException ignored) { return 0xffffdb44; }
     }
 

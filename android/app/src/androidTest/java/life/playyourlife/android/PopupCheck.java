@@ -104,6 +104,10 @@ public final class PopupCheck extends Instrumentation {
         Bundle report = new Bundle();
         int result = Activity.RESULT_CANCELED;
         try {
+            check(TaskScheduler.priorityColor(new JSONObject().put("priorityColor", "")) == 0xffffdb44,
+                "empty priority color fallback");
+            check(TaskScheduler.priorityColor(new JSONObject().put("priorityColor", "#ff9d49")) == 0xffff9d49,
+                "valid priority color");
             var zone = java.time.ZoneId.of("Europe/Moscow");
             long late = java.time.ZonedDateTime.of(2026, 12, 30, 23, 0, 0, 0, zone).toInstant().toEpochMilli();
             long morning = java.time.ZonedDateTime.of(2026, 12, 31, 8, 0, 0, 0, zone).toInstant().toEpochMilli();

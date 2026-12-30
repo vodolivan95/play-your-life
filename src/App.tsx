@@ -18,7 +18,6 @@ import { initialWeatherPlace, isWeatherPlace } from './liveWeather';
 import type { WeatherPlace } from './liveWeather';
 import footerEmblem from './assets/brand/emblem-128.png';
 import AppSidebar from './components/AppSidebar';
-import ThemeSwitch from './components/ThemeSwitch';
 import MobileNav from './components/MobileNav';
 import { navigation } from './navigation';
 import { isOwnerEmail } from './privateAccess';
@@ -64,7 +63,6 @@ import GameArt from './components/GameArt';
 import Avatar from './components/Avatar';
 import DataBackup from './components/DataBackup';
 import AccountDataControls from './components/AccountDataControls';
-import NotificationSettingsPanel from './components/NotificationSettingsPanel';
 import MaintenanceNotice from './components/MaintenanceNotice';
 const SharedTasksPanel = lazy(() => import('./components/SharedTasksPanel'));
 import { database } from './firebaseClient';
@@ -823,7 +821,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               <div className="profile-page">
                 <StoragePanel />
                 <AccountDataControls state={state} ownerId={ownerId} />
-                <NotificationSettingsPanel />
                 {accountTools && <section className="panel profile-account" aria-label="Аккаунт и сохранение">{accountTools}</section>}
                 {sharedPanel}
                 <WeatherSettings place={weatherPlace} onChange={setWeatherPlace} />
@@ -900,10 +897,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 )}
                 <div className="profile-section">
                   <section className="panel profile-menu profile-settings">
-                    <div className="profile-settings-row">
-                      <span>Тема оформления</span>
-                      <ThemeSwitch />
-                    </div>
                     <button onClick={() => setModal('profile')}>
                       <Icon name="settings" />
                       <strong>Настройки персонажа</strong>

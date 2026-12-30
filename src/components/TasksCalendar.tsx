@@ -21,11 +21,10 @@ import {
 } from '../tasksCalendar';
 import type { CalendarItem, CalendarView } from '../tasksCalendar';
 import type { IncomingTask } from '../ticktickInbox';
-import { createPortal } from 'react-dom';
 import { monthLayout, monthTasks } from '../androidMonth';
 import { useMonthSpace } from './useMonthSpace';
 import { isBoolean, useDeviceSetting } from './useDeviceSetting';
-import { Agenda, DateStrip, ViewMenu, WeekCards, YearGrid } from './CalendarViews';
+import { Agenda, DateStrip, QuarterGrid, ViewMenu, WeekCards, YearGrid } from './CalendarViews';
 import './TasksCalendar.css';
 import './CalendarViews.css';
 import './CalendarTools.css';
@@ -140,7 +139,7 @@ export default function TasksCalendar({
   const [jump,setJump]=useState(0);
   const mobileMonth = standalone && view === 'month';
   const swipe = useRef<number | null>(null);
-  const { gridRef, height, dock } = useMonthSpace(mobileMonth);
+  const { gridRef, height } = useMonthSpace(mobileMonth);
   const [hideDone, setHideDone] = useDeviceSetting('pyl-month-hide-done:'+ownerId, false, isBoolean);
   const [showNotice, setShowNotice] = useState(false);
   const [cards, setCards] = useDeviceSetting<boolean>('pyl-calendar-cards:'+ownerId, standalone, (v): v is boolean => typeof v === 'boolean');
@@ -292,6 +291,7 @@ export default function TasksCalendar({
   const maxLoad = Math.max(1, ...load.map((x) => x.count));
   const selected = items.find((item) => item.quest.id === selectedId);
   const grid = view === 'month' || view === 'twoWeeks';
+  const hideCalendarSummary = view === 'list' || view === 'week' || view === 'twoWeeks';
   const lists = grid ? days.map(day => {
     const list = calendarSegmentsForDay(items, day);
     return mobileMonth ? monthTasks(list, hideDone) : list;
@@ -347,8 +347,8 @@ export default function TasksCalendar({
     return date.getDate() === 1 ? `${date.getDate()} ${monthGenitive[date.getMonth()].slice(0, 3)}` : String(date.getDate());
   };
 
-  const addButton = onAdd && <button type="button" className="cal-add" aria-label={'Новая задача на '+longDate(focus || anchor)}
-    onClick={()=>dayView?setSheet('add'):onAdd(focus || anchor)}>+</button>;
+  const topAddButton = onAdd && <button type="button" className="cal-add cal-add-top" aria-label={'Новая задача на '+longDate(focus || anchor)}
+    onClick={()=>onAdd(focus || anchor)}>+</button>;
   const dayMenu=<><DayActions p={prefs} show={setSheet} sync={syncAction}
     jump={()=>{goToday();setJump(n=>n+1);}}/>
     <button type="button" onClick={event=>{
@@ -379,6 +379,7 @@ export default function TasksCalendar({
         </button>
         {dayView && standalone && <button type="button" className="dy-today" onClick={goToday}>Сегодня</button>}
         {!mobileMonth && (!standalone || !dayView) && <button type="button" className="cal-icon" aria-label="Вперёд"  onClick={()=>move(1)}>›</button>}
+        {topAddButton}
         <button hidden={mobileMonth} ref={trigger} type="button" className="cal-icon ct-toggle" aria-label="Поиск и план дня" aria-expanded={tools} onClick={()=>setTools(!tools)}>
           <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
@@ -390,7 +391,7 @@ export default function TasksCalendar({
             <path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1-1 9ZM12 9v4m0 3v.1"/>
           </svg>
         </button>}
-        <ViewMenu view={view} change={changeView} actions={dayView?dayMenu:monthActions} standalone={standalone} goToday={goToday} board={board} toggle={()=>setCards(!cards)}/>
+        <ViewMenu view={view} change={changeView} actions={dayView?dayMenu:monthActions} standalone={standalone} goToday={goToday} board={board} toggle={()=>setCards(!cards)} hideSummary={hideCalendarSummary}/>
       </div>
       {dayView && sheet && <DaySettings panel={sheet} close={()=>setSheet(null)} p={prefs} save={savePrefs}
         list={sheet==='load'?entireDay:dayList} all={all} ownerId={ownerId} search={search} change={setSearch}
@@ -427,8 +428,8 @@ export default function TasksCalendar({
       </>}
       {view === 'day' && <DateStrip weekOnly anchor={anchor} today={today} items={items} select={showDate}/>}
       {view === 'year' && <YearGrid anchor={anchor} today={today} items={items} select={day=>{showDate(day);setView('month');}}/>}
-      {board && <WeekCards anchor={anchor} today={today} items={items} select={showDate} open={pickItem} showDay={day=>{showDate(day);setView('day');}}/>}
-      {view !== 'year' && view !== 'list' && !board && <div className="tcal-panel">
+      {view === 'quarter' && <QuarterGrid anchor={anchor} today={today} items={items} select={showDate}/>}      {board && <WeekCards anchor={anchor} today={today} items={items} select={showDate} open={pickItem} showDay={day=>{showDate(day);setView('day');}}/>}
+      {view !== 'year' && view !== 'quarter' && view !== 'list' && !board && <div className="tcal-panel">
         {grid ? (
           <>
             <div className="tcal-weekdays">{weekdays.map((w) => (<div key={w}>{w}</div>))}</div>
@@ -523,7 +524,7 @@ export default function TasksCalendar({
         ) : dayView ? (
           <DayTimeline list={dayList} date={anchor} today={today} now={now} jump={jump} p={prefs} save={savePrefs}
             open={pickItem} move={move} create={(a,b)=>onCreate?.(anchor,a,b)} change={(item,a,b)=>onResize?.(item.quest,anchor,a,b)}
-            add={addButton} conflicts={loadInfo.conflicts} load={()=>setSheet('load')}
+            add={undefined} conflicts={loadInfo.conflicts} load={()=>setSheet('load')}
             allDay={prefs.allDay!=='hide' && (!!untimed.length || prefs.allDay==='always') && <div className="tcal-allday">
               <small>Весь день</small><div data-day={anchor}>
                 {untimed.map(item=><Chip key={item.quest.id} item={item} selected={selectedId===item.quest.id}
@@ -633,11 +634,7 @@ export default function TasksCalendar({
           </div>
         )}
       </div>}
-      {dayView ? null : dock && addButton ? createPortal(addButton, dock) : onAdd && <div className="cal-add-row">
-        {standalone && !mobileMonth && anchor !== today && <button type="button" className="text-button" onClick={goToday}>Сегодня</button>}
-        {addButton}
-      </div>}
-      <details className="cal-summary">
+      {!hideCalendarSummary && <details className="cal-summary">
         <summary>Сводка и цвета</summary>
       {dayView && <button type="button" className="dy-summary" onClick={()=>setSheet('load')}>
         Загрузка · {longDate(anchor)} · {loadInfo.percent}% · Свободное время ›
@@ -693,8 +690,8 @@ export default function TasksCalendar({
         </div>
       </details>
 
-      </details>
-      {dayView ? null : selected && !mobileMonth && view !== 'list' && !board && view !== 'year' ? (
+      </details>}
+      {dayView ? null : selected && !mobileMonth && view !== 'list' && view !== 'twoWeeks' && !board && view !== 'year' && view !== 'quarter' ? (
         <div className="tcal-detail" style={{ '--c': colorOf(selected.quest) } as CSSProperties}>
           <span className="tcal-detail-bar" />
           <div>
@@ -704,7 +701,7 @@ export default function TasksCalendar({
           <b>{selected.source === 'ticktick' ? 'TickTick' : `+${questReward(selected.quest)} XP`}</b>
           <button type="button" onClick={() => openItem(selected)}>Открыть задачу</button>
         </div>
-      ) : !standalone ? (
+      ) : !standalone && view !== 'twoWeeks' ? (
         <p className="tcal-empty">{items.length ? 'Нажмите на задачу, чтобы увидеть подробности.' : 'В календаре пока нет задач со сроком. Добавьте срок задаче, и она появится здесь.'}</p>
       ) : null}
     </section>

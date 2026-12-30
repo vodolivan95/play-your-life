@@ -41,9 +41,9 @@ export function Row({p,q,label,action,detail,tools,tone=''}:{
       <span>{q.done && <Icon name="check" size={16}/>}</span></button>)}
     <button className="mt-entry" onClick={()=>p.onOpen(q.id)}>
       <span><strong>{q.name}</strong>
-      {!q.done && context && <small><i className={'mt-dot mt-'+q.sphere}/>{context}</small>}
+      {!q.done && context && <small><i className={'mt-dot mt-'+q.sphere}/>{context}{detail && <> <span aria-hidden="true">•</span> {label}</>}</small>}
       {p.pendingTaskIds?.has(q.id) && <small>Ждёт отправки</small>}</span>
-      <time>{label}</time>
+      {!detail && <time>{label}</time>}
     </button>{tools}
   </div>;
 }

@@ -228,17 +228,20 @@
   .pyl-more-backdrop { position: fixed; inset: 0; display: block; width: 100%; padding: 0; border: 0; background: rgba(3, 6, 18, .6); z-index: 36; }
   .pyl-more-backdrop[data-theme='light'] { background: rgba(30, 55, 100, .3); }
   .pyl-more { position: fixed; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: calc(var(--pyl-tabbar-clearance) + 10px); max-width: 544px; margin: 0 auto; max-height: calc(100dvh - env(safe-area-inset-top) - var(--pyl-tabbar-clearance) - 30px); overflow-y: auto; box-sizing: border-box; padding: 10px 16px 18px; border-radius: 30px; background: var(--m-sheet); border: 1.5px solid var(--m-line); box-shadow: 0 -18px 50px var(--m-shadow); color: var(--m-text); display: flex; flex-direction: column; gap: 14px; z-index: 38; }
-  .pyl-more-heading { position: sticky; top: -10px; z-index: 1; display: flex; align-items: center; justify-content: space-between; flex: none; min-width: 0; background: var(--m-sheet); }
-  .pyl-more-heading h2 { margin: 0; font-size: 1.125rem; }
+  .pyl-more-heading { position: sticky; top: -10px; z-index: 1; display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; background: var(--m-sheet); }
+  .pyl-more-heading h2 { margin: 0 auto 0 0; font-size: 1.125rem; }
+  .pyl-more-theme-inline { flex: none; width: 104px; }
+  .pyl-more-theme-inline .pyl-theme-compact { height: 42px; }
   .pyl-more-close { display: grid; place-items: center; min-width: 48px; min-height: 48px; padding: 0; border: 1px solid var(--m-card-line); border-radius: 12px; background: var(--m-card); color: inherit; font: inherit; font-size: 24px; cursor: pointer; }
   .pyl-more-pins summary { display: list-item; padding: 13px 10px; min-height: 48px; box-sizing: border-box; border: 1px solid var(--m-card-line); border-radius: 12px; cursor: pointer; }
-  .pyl-more-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pyl-more-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .pyl-more-item, .pyl-more-theme { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px; border-radius: 20px; background: var(--m-card); border: 1.5px solid var(--m-card-line); color: var(--m-text); font: inherit; font-size: 12px; font-weight: 700; text-align: center; line-height: 1.15; box-sizing: border-box; }
   .pyl-more-item { cursor: pointer; }
   .pyl-more-item[aria-current='page'] { border-color: var(--m-accent); box-shadow: 0 0 0 2px var(--m-pill); }
-  .pyl-more-item img { display: block; width: 48px; height: 48px; filter: drop-shadow(0 3px 4px rgba(20, 40, 90, .3)); }
+  .pyl-more-item img { display: block; width: 40px; height: 40px; filter: drop-shadow(0 3px 4px rgba(20, 40, 90, .3)); }
   .pyl-more-theme { justify-content: center; padding-left: 8px; padding-right: 8px; }
   .pyl-more .pyl-player-meta { font-size: 11px; }
+  .pyl-more .pyl-space { margin: 0; }
   .pyl-more details > label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
   :is(.modal-close, .pyl-dialog-top button, .fin-modal .icon-button, .peak-card-controls button, .hb-link) { min-width: 48px; min-height: 48px; }
   :is(.pyl-screen-dialog, .pyl-more) :is(input, select, button) { max-inline-size: 100%; }
@@ -254,6 +257,9 @@
   .pyl-more .pyl-player-name small { flex: none; }
   .pyl-more .pyl-xp { display: block; height: 5px; }
   .pyl-more .pyl-player-meta { display: flex; }
+  .pyl-more-theme-inline { width: 88px; }
+  .pyl-more-grid { gap: 6px; }
+  .pyl-more-item { padding-inline: 2px; font-size: 11px; }
 }
 
 @media (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {

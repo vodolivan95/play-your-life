@@ -16,6 +16,7 @@ const glyphs = {
   threeDays: 'M9 3V21M15 3V21',
   day: 'M3 3H21M3 21H21M3 10Q3 7 6 7H18Q21 7 21 10V14Q21 17 18 17H6Q3 17 3 14Z',
   twoWeeks: 'M3 12H21M7 3V21M12 3V21M17 3V21',
+  quarter: 'M3 3H21M3 10H21M3 17H21M8 3V21M16 3V21',
 };
 function Glyph({view}: {view: CalendarView}) {
   return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -24,9 +25,9 @@ function Glyph({view}: {view: CalendarView}) {
   </svg>;
 }
 
-export function ViewMenu({view, change, actions, standalone, goToday, board, toggle}: {
+export function ViewMenu({view, change, actions, standalone, goToday, board, toggle, hideSummary = false}: {
   view: CalendarView; change: (view: CalendarView) => void; actions?: ReactNode; standalone: boolean;
-  goToday: () => void; board: boolean; toggle: () => void;
+  goToday: () => void; board: boolean; toggle: () => void; hideSummary?: boolean;
 }) {
   const [menu, setMenu] = useState<'views'|'more'|null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -70,10 +71,10 @@ export function ViewMenu({view, change, actions, standalone, goToday, board, tog
     }}>
       {standalone && view!=='day' && <button type="button" onClick={goToday}>Сегодня</button>}
       {view === 'week' && <button type="button" onClick={toggle}>{board ? 'Показать часы' : 'Показать дни'}</button>}
-      <button type="button" onClick={() => {
+      {!hideSummary && <button type="button" onClick={() => {
         const panel = root.current?.closest('.tcal')?.querySelector<HTMLDetailsElement>('.cal-summary');
         if (panel) { panel.open = true; panel.scrollIntoView({block:'center'}); }
-      }}>Сводка и цвета</button>
+      }}>Сводка и цвета</button>}
       {actions}
     </div>}
   </div>;
@@ -176,6 +177,31 @@ export function YearGrid({anchor,today,items,select}: Dates) {
           {calendarDays('month',month).map(d=><span key={d} aria-current={d===today?'date':undefined} className={busy.has(d)&&d.startsWith(key)?'has-events':''}>{d.startsWith(key)?Number(d.slice(-2)):''}</span>)}
         </span>
       </button>;
+    })}
+  </div>;
+}
+
+export function QuarterGrid({anchor,today,items,select}: Dates) {
+  const date = parseDay(anchor.slice(0, 8) + '01');
+  const quarterStart = new Date(date.getFullYear(), Math.floor(date.getMonth() / 3) * 3, 1);
+  return <div className="cal-quarter">
+    {Array.from({length: 3}, (_, offset) => {
+      const month = new Date(quarterStart.getFullYear(), quarterStart.getMonth() + offset, 1);
+      const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-01`;
+      const days = calendarDays('month', key);
+      return <section key={key} className="cal-quarter-month" aria-label={monthName(key)}>
+        <button type="button" className="cal-quarter-title" onClick={() => select(key)}>{monthName(key)} <span>{month.getFullYear()}</span></button>
+        <div className="cal-quarter-weekdays">{names.map(name => <small key={name}>{name}</small>)}</div>
+        <div className="cal-quarter-days">
+          {days.map(day => {
+            const muted = day.slice(0, 7) !== key.slice(0, 7);
+            const has = items.some(item => item.day === day || item.spanStartDay === day || item.spanEndDay === day);
+            return <button type="button" key={day} className={muted ? 'cal-muted' : undefined} aria-current={day === today ? 'date' : undefined} onClick={() => select(day)}>
+              {muted ? '' : Number(day.slice(-2))}{has && <i aria-hidden="true" />}
+            </button>;
+          })}
+        </div>
+      </section>;
     })}
   </div>;
 }

@@ -250,7 +250,8 @@ public final class MainActivity extends Activity {
         boolean headsUp = taskChannel.getImportance() >= android.app.NotificationManager.IMPORTANCE_HIGH;
         boolean sound = taskChannel.getSound() != null;
         boolean vibrate = taskChannel.shouldVibrate();
-        nativePort.postMessage(new WebMessage("{\"dnd\":TaskScheduler.dndAccess(this)+",\"overlay\":" + Settings.canDrawOverlays(this)
+        nativePort.postMessage(new WebMessage("{\"dnd\":" + TaskScheduler.dndAccess(this)
+            + ",\"overlay\":" + Settings.canDrawOverlays(this)
             + ",\"enabled\":" + enabled + ",\"headsUp\":" + headsUp + ",\"sound\":" + sound + ",\"vibrate\":" + vibrate + ",\"exact\":" + TaskScheduler.exact(this)
             + ",\"battery\":" + batteryOptimizationIgnored() + ",\"type\":\"permission\",\"initial\":" + initial + ",\"value\":\"" + value + "\"}"));
     }

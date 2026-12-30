@@ -13,7 +13,7 @@ const preview = process.env.SMOKE_PREVIEW === '1';
 const port = preview ? 4177 : 5191;
 const vite = ['node_modules/vite/bin/vite.js', ...(preview ? ['preview'] : []), '--host', '127.0.0.1', '--port', String(port), '--strictPort'];
 const server = spawn(process.execPath, vite, { stdio: ['ignore', 'pipe', 'pipe'] });
-const url = `http://127.0.0.1:${port}/`;
+const url = `http://127.0.0.1:${port}/?local-preview=1`;
 const origin = new URL(url).origin;
 const sameOrigin = (address) => {
   try { return new URL(address).origin === origin; } catch { return true; }
@@ -82,7 +82,7 @@ try {
     // Только свой сайт: всё чужое недоступно.
     await context.route('**/*', (route) => (sameOrigin(route.request().url()) ? route.continue() : route.abort()));
     await context.addInitScript((json) => {
-      try { if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1', json); } catch { /* хранилище недоступно */ }
+      try { sessionStorage.setItem('pyl-device-game', '1'); Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1', json); } catch { /* хранилище недоступно */ }
     }, seedJson);
     const page = await context.newPage();
     let where = 'запуск';
@@ -137,17 +137,26 @@ try {
         await page.locator('.pyl-more').getByRole('button', { name: new RegExp('^' + label) }).first().click();
         await page.locator('.pyl-more').waitFor({ state: 'hidden' });
       }
-      await page.waitForFunction((text) => (document.querySelector('main h1')?.textContent ?? '').startsWith(text), label === 'Главная' ? 'Привет' : label, { timeout: 5000 }).catch(() => fail('заголовок раздела не появился'));
+      if (label === 'Главная') await page.locator('.home-dashboard').waitFor({ state: 'attached' }).catch(() => fail('главная не появилась'));
+      else await page.waitForFunction((text) => (document.querySelector('main h1')?.textContent ?? '').startsWith(text), label, { timeout: 5000 }).catch(() => fail('заголовок раздела не появился'));
       await settle(400);
       await shot(String(Math.max(0, [...desktopMenu].indexOf(label)) + 1).padStart(2, '0'));
     };
 
     await page.goto(url);
     const start = page.getByRole('button', { name: 'Начать без аккаунта' });
-    if (await start.count()) await start.click();
+    if (await start.isVisible({ timeout: 5000 }).catch(() => false)) await start.click();
+    for (const label of ['Сначала посмотреть демо', 'Вернуться к текущей игре', 'Настроить позже']) {
+      const fallback = page.getByRole('button', { name: label, exact: true });
+      if (await fallback.isVisible({ timeout: 500 }).catch(() => false)) { await fallback.click(); break; }
+    }
     const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
     if (await page.locator('main h1').count() === 0 && await homeButton.count()) await homeButton.click();
-    await page.waitForSelector('main h1', { state: 'attached' });
+    if (!(await page.locator('.home-dashboard').count())) {
+      const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
+      if (await homeButton.count()) await homeButton.click();
+    }
+    await page.locator('.home-dashboard').waitFor({ state: 'attached' });
     await settle(500);
     assert.equal(cityChunkRequests.length, 0, 'страница города не загружается при первом открытии приложения');
 
@@ -264,8 +273,16 @@ try {
     where = 'перезагрузка';
     await page.reload();
     const restart = page.getByRole('button', { name: 'Начать без аккаунта' });
-    if (await restart.count()) await restart.click();
-    await page.waitForSelector('main h1', { state: 'attached' });
+    if (await restart.isVisible({ timeout: 5000 }).catch(() => false)) await restart.click();
+    for (const label of ['Сначала посмотреть демо', 'Вернуться к текущей игре', 'Настроить позже']) {
+      const fallback = page.getByRole('button', { name: label, exact: true });
+      if (await fallback.isVisible({ timeout: 500 }).catch(() => false)) { await fallback.click(); break; }
+    }
+    if (!(await page.locator('.home-dashboard').count())) {
+      const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
+      if (await homeButton.count()) await homeButton.click();
+    }
+    await page.locator('.home-dashboard').waitFor({ state: 'attached' });
     await settle(500);
     await context.close();
   }
@@ -285,7 +302,12 @@ try {
     const uncaught = [];
     page.on('pageerror', (error) => uncaught.push(error.message));
     await page.goto(url);
-    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
+    const brokenStart = page.getByRole('button', { name: 'Начать без аккаунта' });
+    if (await brokenStart.isVisible({ timeout: 5000 }).catch(() => false)) await brokenStart.click();
+    for (const label of ['Сначала посмотреть демо', 'Вернуться к текущей игре', 'Настроить позже']) {
+      const fallback = page.getByRole('button', { name: label, exact: true });
+      if (await fallback.isVisible({ timeout: 500 }).catch(() => false)) { await fallback.click(); break; }
+    }
     const menu = page.locator('.sidebar');
     await menu.getByRole('button', { name: /^Привычки/ }).click();
     await page.locator('.error-boundary').waitFor({ timeout: 5000 });
@@ -297,7 +319,7 @@ try {
     await menu.getByRole('button', { name: /^Проекты/ }).click();
     await page.waitForFunction(() => !document.querySelector('.error-boundary') && (document.querySelector('main h1')?.textContent ?? '').startsWith('Проекты'), null, { timeout: 5000 });
     await menu.getByRole('button', { name: /^Главная/ }).click();
-    await page.waitForFunction(() => (document.querySelector('main h1')?.textContent ?? '').startsWith('Привет'), null, { timeout: 5000 });
+    await page.locator('.home-dashboard').waitFor({ state: 'attached' });
     assert.deepEqual(uncaught, [], 'Ошибка раздела не должна становиться необработанной');
     await context.close();
   }

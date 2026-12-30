@@ -20,6 +20,7 @@
     max-width: 480px; border: 0; border-radius: 999px;
     grid-template: minmax(0, 1fr) / repeat(5, minmax(0, 1fr));
     gap: 0; padding: 3px 4px; --m-accent-soft: #ffe19c;
+    border-radius: 999px !important;
     background: radial-gradient(ellipse at 22% 0%, #fff3, transparent 60%),
       linear-gradient(116deg, #2869a8b8, #142954cf 48%, #784171b5 76%, #152852cc), #08173170;
     backdrop-filter: blur(16px) saturate(155%);
@@ -36,7 +37,7 @@
   }
   .pyl-tab-lens {
     position: absolute; inset: 3px auto 3px 4px; width: calc((100% - 8px) / 5);
-    border-radius: inherit; pointer-events: none;
+    border-radius: 999px; pointer-events: none;
     background: radial-gradient(ellipse at 24% 3%,#ffffff36,transparent 58%),linear-gradient(152deg,#e7f2ff40,#cbdcff19 54%,#ffffff32);
     box-shadow: inset 0 1px 2px #ffffff80,inset 0 -1px 2px #ddedff61,0 2px 6px #03173b4d;
   }
@@ -51,6 +52,7 @@
     font-size: clamp(10px, 2.9vw, 11.5px); letter-spacing: -.32px; font-weight: 550;
   }
   .pyl-tabbar[data-compact][data-theme='light'] .pyl-tab { color: #263d60; text-shadow: none; }
+  .pyl-tabbar[data-compact] .pyl-tab > span:not(.pyl-tab-icon) { display: none; }
   .pyl-tabbar[data-compact] .pyl-tab-icon { width: 42px; height: 42px; border-radius: 0; background: transparent; overflow: visible; }
    .pyl-crystal-icon { position: relative; display: grid; place-items: center; width: 40px; height: 40px; filter: drop-shadow(0 1px 1px #09233940); overflow: visible; }
   [data-compact] .pyl-crystal-icon img { display: block; width: 40px; height: 40px; object-fit: contain; object-position: center; overflow: visible; filter: drop-shadow(0 2px 3px #09233955); }

@@ -9,21 +9,21 @@ import PlayerCard from './PlayerCard';
 import ThemeSwitch from './ThemeSwitch';
 import SpaceSwitch from './SpaceSwitch';
 import { ourMenuIcon } from './ourIcons';
-import { lifeModeOf, ourNavigation } from '../ourLife';
-import type { LifeMode } from '../ourLife';
+import { isOurPage, lifeModeOf, ourNavigation } from '../ourLife';
+import type { LifeMode, OurPageId } from '../ourLife';
 import AndroidNavIcon, { type AndroidSection } from './AndroidNavIcon';
 import { useDeviceSetting } from './useDeviceSetting';
 import './AppMenu.css';
 
 if (import.meta.env.VITE_ANDROID_APP === 'true') void import('./AndroidNav.css');
 
-const moreIds: readonly MenuIconId[] = ['tasks', 'calendar', 'focus', 'spheres', 'budget', 'city', 'tree', 'achievements', 'future', 'shop', 'statistics', 'knowledge', 'notes', 'quests'];
+const moreIds: readonly MenuIconId[] = ['tasks', 'calendar', 'focus', 'spheres', 'budget', 'city', 'tree', 'achievements', 'shop', 'statistics', 'knowledge', 'notes', 'quests'];
 
 const firstSections: AndroidSection[] = ['tasks', 'calendar', 'goals', 'focus', 'home', 'budget', 'quests'];
-const shortLabels: Partial<Record<AndroidSection, string>> = {
-  tree: 'Навыки', spheres: 'Сферы', statistics: 'Итоги', knowledge: 'Знания', future: 'Будущее',
-};
-const labelOf = (id: AndroidSection) => id === 'calendar' ? 'Календарь' : id === 'focus' ? 'Фокус' : navigation.find(item => item.id === id)?.label;
+type MenuSection = AndroidSection | OurPageId;
+const labelOf = (id: MenuSection) => isOurPage(id)
+  ? ourNavigation.find(item => item.id === id)?.short
+  : id === 'calendar' ? 'Календарь' : id === 'focus' ? 'Фокус' : navigation.find(item => item.id === id)?.label;
 const isOrder = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 32 && new Set(value).size === value.length && value.every(id => typeof id === 'string');
 
 const isPinnedList = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 16 && value.every(id => typeof id === 'string');
@@ -44,7 +44,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
   const androidMore = inAndroidApp;
   const [order, setOrder] = useDeviceSetting<string[]>(`pyl-android-menu:${ownerId}`, [], isOrder);
   // Сохранённый порядок не даёт доступа к скрытым разделам. Новые разделы добавляются в конец.
-  const available = compact ? [...firstSections, ...visibleNavigation(owner).map(item => item.id).filter(id => !firstSections.includes(id))] : [];
+  const available = compact ? [...firstSections, ...visibleNavigation(owner).map(item => item.id).filter(id => !firstSections.includes(id) && id !== 'future')] : [];
   const rank = (id: AndroidSection) => order.includes(id) ? order.indexOf(id) : order.length;
   const android = available.sort((a, b) => rank(a) - rank(b));
   const quickSections: readonly AndroidSection[] = compact ? android.slice(0, 4) : mobileQuickSections;
@@ -53,12 +53,14 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
   const sections = moreIds.filter(id => !quickSections.includes(id));
   const [pinned, setPinned] = useDeviceSetting<string[]>(`pyl-more-pins:${ownerId}:${mode}`, [], isPinnedList);
   const [visited, setVisited] = useDeviceSetting<string[]>(`pyl-more-recent:${ownerId}:${mode}`, [], isPinnedList);
-  const more: AndroidSection[] = compact ? android.slice(4) : [...sections, ...(owner ? ['psychology' as const] : []), 'profile'];
+  const more: MenuSection[] = mode === 'our'
+    ? ourNavigation.map(item => item.id)
+    : compact ? android.slice(4) : [...sections, ...(owner ? ['psychology' as const] : []), 'profile'];
   const ordered = [...more].sort((a, b) => Number(pinned.includes(b)) - Number(pinned.includes(a)));
-  const [theme, setTheme] = useMenuTheme();
+  const [theme] = useMenuTheme();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [picked, setPicked] = useState<AndroidSection | null>(null);
+  const [picked, setPicked] = useState<MenuSection | null>(null);
   const dragStart = useRef<number | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const close = () => {
@@ -100,11 +102,13 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
       trigger?.focus({ preventScroll: true });
     };
   }, [open, compact]);
-  const go = (id: AndroidSection) => {
+  const go = (id: MenuSection) => {
     if (editing) {
       if (!picked) { setPicked(id); return; }
       if (picked !== id) {
-        setOrder(android.map(item => item === picked ? id : item === id ? picked : item));
+        if (!isOurPage(picked) && !isOurPage(id)) {
+          setOrder(android.map(item => item === picked ? id : item === id ? picked : item));
+        }
         // Закрепление фиксирует место в начале сетки, поэтому при обмене переносим и его.
         setPinned(pinned.map(item => item === picked ? id : item === id ? picked : item));
       }
@@ -115,31 +119,23 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
     close();
     onNavigate(id);
   };
-  const recent = visited.filter((id): id is AndroidSection => more.some(section => section === id));
+  const recent = visited.filter((id): id is MenuSection => more.some(section => section === id));
   const currentTab = quickSections.findIndex(id => id === page);
   const day = Number(today.slice(-2));
-  const badgeFor = (id: AndroidSection) => id === 'tasks' && todayTaskCount > 0 &&
+  const badgeFor = (id: MenuSection) => id === 'tasks' && todayTaskCount > 0 &&
     <span className="pyl-tab-badge" aria-hidden="true">{todayTaskCount}</span>;
   const grid = open && (
     <div className="pyl-more-grid">
       {ordered.map(id => (
         <button key={id} type="button" className="pyl-more-item" aria-pressed={editing ? picked === id : undefined}
           aria-current={!editing && page === id ? 'page' : undefined} onClick={() => go(id)}>
-          {androidMore ? <span className="pyl-mini-icon" data-section={id}><AndroidNavIcon id={id} day={day} />{badgeFor(id)}</span>
-            : <img src={menuIconSrc(id)} alt="" width={48} height={48} />}
+          {androidMore ? <span className="pyl-mini-icon" data-section={id}>{isOurPage(id)
+            ? <img className="pyl-crystal-art" src={menuIconSrc(ourMenuIcon[id], true)} width="40" height="40" alt="" />
+            : <><AndroidNavIcon id={id} day={day} />{badgeFor(id)}</>}</span>
+            : <img src={menuIconSrc(isOurPage(id) ? ourMenuIcon[id] : id)} alt="" width={48} height={48} />}
           <span>{labelOf(id)}</span>
         </button>
       ))}
-      {androidMore ? (
-        <button type="button" className="pyl-more-item" aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-          <span className="pyl-mini-icon"><AndroidNavIcon id="theme" day={day} /></span>
-          <span>Тема</span>
-        </button>
-      ) : <div className="pyl-more-theme">
-        <ThemeSwitch compact />
-        <span>Тема</span>
-      </div>}
     </div>
   );
   return (
@@ -159,6 +155,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
               dragStart.current = null;
             }}>
             <h2>Ещё</h2>
+            <div className="pyl-more-theme-inline"><ThemeSwitch compact /></div>
             {compact && <button className="pyl-edit-tabs" type="button" aria-pressed={editing} onClick={() => {
               setEditing(!editing);
               setPicked(null);
@@ -167,8 +164,8 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
             <button type="button" className="pyl-more-close" aria-label="Закрыть" onClick={close}>×</button>
           </div>
           {androidMore && grid}
-          <SpaceSwitch mode={mode} onChange={(m) => { close(); onMode(m); }} />
           <PlayerCard state={state} />
+          <SpaceSwitch mode={mode} onChange={(m) => { close(); onMode(m); }} />
           <details className="pyl-more-pins">
             <summary>Закрепить разделы</summary>
             {more.map(id => <label key={id}><input type="checkbox" checked={pinned.includes(id)} onChange={event => setPinned(event.target.checked ? [...pinned, id] : pinned.filter(item => item !== id))} /> {labelOf(id)}</label>)}
@@ -180,18 +177,13 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
               return <button key={id} type="button" className="text-button" aria-label={`Снова открыть ${label}`} onClick={() => go(id)}>{label}</button>;
             })}
           </div>}
-          {!compact && grid}
+          {!androidMore && grid}
         </section>
       )}
       <nav ref={navRef} data-compact={compact || undefined} className={`pyl-tabbar ${mode === 'our' ? 'pyl-tabbar-our' : 'pyl-tabbar-quick'}`} data-theme={theme} aria-label={mode === 'our' ? 'Разделы' : 'Быстрый доступ'}>
         {compact && <span className="pyl-tab-lens" aria-hidden="true"
           style={{ transform: `translateX(${(open || currentTab < 0 ? 4 : currentTab) * 100}%)` }} />}
-        {mode === 'our' ? ourNavigation.map((item) => (
-          <button key={item.id} type="button" className="pyl-tab pyl-our-tab" aria-current={!open && page === item.id ? 'page' : undefined} onClick={() => { close(); onNavigate(item.id); }}>
-            <span className="pyl-tab-icon"><img className="pyl-tab-art" src={menuIconSrc(ourMenuIcon[item.id], true)} alt="" width={28} height={28} /></span>
-            {item.short}
-          </button>
-        )) : quickSections.map(id => {
+        {mode === 'our' ? null : quickSections.map(id => {
           const label = labelOf(id);
           const badge = id === 'tasks' ? todayTaskCount : 0;
           return (
@@ -201,7 +193,7 @@ export default function MobileNav({ page, state, today, todayTaskCount, onNaviga
                   : <img className="pyl-tab-art" src={menuIconSrc(id, true)} alt="" width={28} height={28} />}
                 {badgeFor(id)}
               </span>
-              <span>{compact ? shortLabels[id] ?? label : label}</span>
+              {!compact && <span>{label}</span>}
             </button>
           );
         })}

@@ -83,6 +83,18 @@
 .key-results .kr-month-picker { position: relative; min-width: 180px; text-align: center; padding: 8px; font-size: 15px; font-weight: 750; text-transform: capitalize; cursor: pointer; }
 .key-results .kr-month-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .key-results .kr-period-note { color: var(--kr-muted); font-size: 12px; font-weight: 500; }
+.key-results .kr-comparison-years { display:flex; align-items:center; gap:9px; padding:18px 22px; border:1px solid var(--kr-line); border-radius:22px; background:var(--kr-field); color:var(--kr-text); white-space:nowrap; }
+.key-results .kr-comparison-years b { font-size:25px; }
+.key-results .kr-comparison-years span { color:var(--kr-muted); font-size:12px; text-transform:uppercase; }
+.key-results .kr-comparison-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; }
+.key-results .kr-comparison-card { position:relative; display:grid; gap:16px; min-height:150px; padding:19px; border:1px solid var(--kr-line); border-radius:21px; background:var(--kr-field); }
+.key-results .kr-comparison-card > strong { font-size:14px; }
+.key-results .kr-comparison-values { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.key-results .kr-comparison-values span { display:grid; gap:3px; }
+.key-results .kr-comparison-values b { font-size:24px; font-variant-numeric:tabular-nums; }
+.key-results .kr-comparison-values small { color:var(--kr-muted); font-size:10px; }
+.key-results .kr-comparison-card em { color:var(--kr-blue); font-size:12px; font-style:normal; font-weight:800; }
+.key-results .kr-comparison-highlight h3 { margin:8px 0; font-size:clamp(22px,3vw,34px); }
 .key-results .kr-panel { min-width: 0; animation: kr-reveal .45s cubic-bezier(.2, .7, .2, 1) both; }
 .key-results .kr-card, .key-results .kr-hero {
   padding: clamp(22px, 3vw, 36px);

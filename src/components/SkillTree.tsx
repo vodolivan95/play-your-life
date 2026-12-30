@@ -38,7 +38,7 @@ export default function SkillTree({
   state: GameState;
   onOpenSphere?: (sphere: string) => void;
 }) {
-  const [theme, chooseTheme] = useMenuTheme();
+  const [theme] = useMenuTheme();
   const [sphere, setSphere] = useState('english');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const tree = skillTreeOf(state, sphere);
@@ -102,10 +102,6 @@ export default function SkillTree({
         <div>
           <h2>Дерево навыков</h2>
           <p>Навыки появляются после завершения проектов и растут от повторной практики.</p>
-        </div>
-        <div className="skt-theme" role="group" aria-label="Тема дерева навыков">
-          <button type="button" className={theme === 'light' ? 'selected' : ''} onClick={() => chooseTheme('light')}>Светлая</button>
-          <button type="button" className={theme === 'dark' ? 'selected' : ''} onClick={() => chooseTheme('dark')}>Тёмная</button>
         </div>
       </header>
       <div className="skt-spheres" role="tablist" aria-label="Сферы">

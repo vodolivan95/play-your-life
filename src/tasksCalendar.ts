@@ -5,13 +5,14 @@ import { remoteFields } from './ticktick.ts';
 import type { IncomingTask } from './ticktickInbox.ts';
 
 export const calendarViews = [
-  { id: 'list', label: 'Список' },
-  { id: 'year', label: 'Год' },
-  { id: 'month', label: 'Месяц' },
-  { id: 'week', label: 'Неделя' },
-  { id: 'threeDays', label: '3 дня' },
   { id: 'day', label: 'День' },
+  { id: 'threeDays', label: '3 дня' },
+  { id: 'week', label: 'Неделя' },
   { id: 'twoWeeks', label: '2 недели' },
+  { id: 'month', label: 'Месяц' },
+  { id: 'quarter', label: 'Квартал' },
+  { id: 'year', label: 'Год' },
+  { id: 'list', label: 'Список' },
 ] as const;
 export type CalendarView = typeof calendarViews[number]['id'];
 
@@ -66,6 +67,18 @@ export function calendarDays(view: CalendarView, anchor: string): string[] {
     const start = mondayOf(anchor);
     return Array.from({ length: 14 }, (_, i) => addDays(start, i));
   }
+  if (view === 'quarter') {
+    const date = parseDay(anchor.slice(0, 8) + '01');
+    const quarterStart = new Date(date.getFullYear(), Math.floor(date.getMonth() / 3) * 3, 1);
+    const first = dateKey(quarterStart);
+    const last = new Date(quarterStart.getFullYear(), quarterStart.getMonth() + 3, 0);
+    const end = dateKey(last);
+    const start = mondayOf(first);
+    const finish = addDays(mondayOf(end), 6);
+    const days: string[] = [];
+    for (let day = start; day <= finish; day = addDays(day, 1)) days.push(day);
+    return days;
+  }
   const first = anchor.slice(0, 8) + '01';
   const start = mondayOf(first);
   const date = parseDay(first);
@@ -85,6 +98,11 @@ export function shiftAnchor(view: CalendarView, anchor: string, direction: 1 | -
   if (view === 'month' || view === 'list') {
     const date = parseDay(anchor.slice(0, 8) + '01');
     date.setMonth(date.getMonth() + direction);
+    return dateKey(date);
+  }
+  if (view === 'quarter') {
+    const date = parseDay(anchor.slice(0, 8) + '01');
+    date.setMonth(date.getMonth() + direction * 3);
     return dateKey(date);
   }
   const step = view === 'day' ? 1 : view === 'threeDays' ? 3 : view === 'week' ? 7 : 14;

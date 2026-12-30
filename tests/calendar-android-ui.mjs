@@ -156,8 +156,7 @@ try {
     await dayButton(31).tap();
     assert.equal(await dayPanel.locator('li').count(),0);
     await page.waitForTimeout(300);
-    const plus=await nav.locator('.cal-add').boundingBox();
-    assert.ok(plus.y>=bounds.y && plus.y+plus.height<=bounds.y+bounds.height+1);
+    assert.equal(await nav.locator('.cal-add').count(), 0);
     const monthBox=await calendar.locator('.tcal-grid').boundingBox();
     const gap=bounds.y-monthBox.y-monthBox.height;
     assert.ok(gap>=0 && gap<=8, 'Отступ до панели '+gap);

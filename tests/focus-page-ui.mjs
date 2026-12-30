@@ -68,9 +68,16 @@ try {
     await page.screenshot({path:'work/focus-page/'+(android?'android-':'')+width+'.png',fullPage:true});
     if (width===1440) {
       assert.equal(await focus.evaluate(el=>getComputedStyle(el).colorScheme),'dark');
-      const lightTheme = page.locator('.dashboard-theme .pyl-theme button').nth(1);
-      await lightTheme.waitFor({ state: 'attached' });
-      await lightTheme.click();
+      const dashboardLight = page.locator('.dashboard-theme .pyl-theme button').nth(1);
+      if (await dashboardLight.count()) {
+        await dashboardLight.click();
+      } else {
+        const moreButton = page.getByRole('button', { name: 'Ещё', exact: true });
+        if (await moreButton.count()) await moreButton.click();
+        const lightTheme = page.locator('.pyl-more-theme-inline .pyl-theme button').nth(1);
+        if (await lightTheme.count()) await lightTheme.click();
+        else await page.locator('.pyl-theme button').nth(1).click();
+      }
       await page.screenshot({path:'work/focus-page/light-1440.png',fullPage:true});
     }
     if (width===390 || width===1440) {

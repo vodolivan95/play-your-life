@@ -20,6 +20,9 @@ if (android) window.addEventListener('message', event => {
         settings = { permission, overlay: !!data.overlay, exact: !!data.exact, enabled: !!data.enabled, battery: !!data.battery, headsUp: !!data.headsUp, sound: !!data.sound, vibrate: !!data.vibrate };
         window.dispatchEvent(new Event('pyl-alarms'));
         if (!data.initial) { permissionResponse?.(permission === 'granted'); permissionResponse = undefined; }
+      } else if (data.type === 'diagnostics') {
+        diagnostics = data;
+        window.dispatchEvent(new Event('pyl-android-diagnostics'));
       } else if (data.type === 'guest-reminder' && alarmOwner === '') {
         window.dispatchEvent(new Event('pyl-guest-reminder'));
       } else if (data.type === 'alarms' && data.owner === alarmOwner && Array.isArray(data.active)) {
@@ -144,9 +147,12 @@ export function setAlarmOwner(owner: string) {
   alarms = undefined;
   port?.postMessage(JSON.stringify({ type: 'alarm-owner', owner }));
 }
-export function syncAndroidAlarms(owner: string, items: import('./taskReminders').TaskAlarm[], visibility: import('./notificationSettings').NotificationSettings['lockScreen'] = 'full') {
+export function syncAndroidAlarms(owner: string, items: import('./taskReminders').TaskAlarm[], preferences: import('./notificationSettings').NotificationSettings) {
   setAlarmOwner(owner);
-  const message = JSON.stringify({ type: 'alarm-sync', owner, items: items.map(item => ({ ...item, visibility })) });
+  const message = JSON.stringify({ type: 'alarm-sync', owner, items: items.map(item => ({ ...item, visibility: preferences.lockScreen,
+    quietEnabled: preferences.quietEnabled, quietFrom: preferences.quietFrom, quietTo: preferences.quietTo,
+    repeatEnabled: preferences.repeatUnacknowledged, repeatMinutes: preferences.repeatMinutes,
+    missedHours: preferences.missedHours ?? 24 })) });
   if (schedule !== message) {
     schedule = message;
     port?.postMessage(message);
@@ -158,7 +164,7 @@ export function listenAndroidAlarms(listener: () => void) {
 }
 export const androidAlarms = () => alarms;
 export const androidAlarmSettings = () => settings;
-export function alarmSetting(page: 'overlay' | 'exact' | 'channel' | 'battery') {
+export function alarmSetting(page: 'overlay' | 'exact' | 'channel' | 'battery' | 'probe' | 'diagnostics' | 'important-channel') {
   port?.postMessage(JSON.stringify({ type: 'alarm-settings', page }));
 }
 export function resolveAndroidAlarm(token: string, minutes = 0, retry = false) {
@@ -192,3 +198,7 @@ export function dictateTask(signal: AbortSignal): Promise<string> {
     bridge.postMessage(JSON.stringify({type: 'task-dictation', token}));
   });
 }
+
+export type AlarmDiagnostics = { type: 'diagnostics'; pending: number; nextAt: number; journal: { at: number; event: string }[] };
+let diagnostics: AlarmDiagnostics | undefined;
+export const androidAlarmDiagnostics = () => diagnostics;

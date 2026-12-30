@@ -104,6 +104,18 @@ public final class PopupCheck extends Instrumentation {
         Bundle report = new Bundle();
         int result = Activity.RESULT_CANCELED;
         try {
+            var zone = java.time.ZoneId.of("Europe/Moscow");
+            long late = java.time.ZonedDateTime.of(2026, 12, 30, 23, 0, 0, 0, zone).toInstant().toEpochMilli();
+            long morning = java.time.ZonedDateTime.of(2026, 12, 31, 8, 0, 0, 0, zone).toInstant().toEpochMilli();
+            check(TaskDeliveryPolicy.quietUntil(late, true, "22:00", "08:00", zone) == morning, "overnight quiet");
+            check(TaskDeliveryPolicy.quietUntil(morning, true, "22:00", "08:00", zone) == morning, "quiet boundary");
+            check(TaskDeliveryPolicy.retryDelay(1) == 30000 && TaskDeliveryPolicy.retryDelay(20) == 1800000, "backoff bounds");
+            check(TaskDeliveryPolicy.nextRepeat(late, true, 15, 3) == Long.MAX_VALUE
+                && TaskDeliveryPolicy.nextRepeat(late, false, 15, 0) == Long.MAX_VALUE, "repeat bounds");
+            var dst = java.time.ZoneId.of("Europe/Berlin");
+            long dstStart = java.time.ZonedDateTime.of(2026, 3, 29, 1, 30, 0, 0, dst).toInstant().toEpochMilli();
+            long dstEnd = java.time.ZonedDateTime.of(2026, 3, 29, 8, 0, 0, 0, dst).toInstant().toEpochMilli();
+            check(TaskDeliveryPolicy.quietUntil(dstStart, true, "22:00", "08:00", dst) == dstEnd, "DST quiet");
             Context c = getTargetContext();
             check(android.os.Build.MODEL.contains("sdk") || android.os.Build.HARDWARE.startsWith("ranchu")
                 || android.os.Build.FINGERPRINT.contains("generic"), "Use a fresh emulator");

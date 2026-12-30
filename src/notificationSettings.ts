@@ -11,6 +11,7 @@ export type NotificationSettings = {
   lockScreen: 'full' | 'title' | 'hidden';
   sound: boolean;
   vibrate: boolean;
+  missedHours?: number;
   allowedSpheres: string[];
   allowedProjects: string[];
 };
@@ -19,7 +20,7 @@ export const defaultNotificationSettings: NotificationSettings = {
   defaultReminders: [0], snoozeMinutes: [5, 15, 30, 60],
   repeatUnacknowledged: true, repeatMinutes: 15, overdue: false, startOfTask: true,
   quietEnabled: false, quietFrom: '22:00', quietTo: '08:00', lockScreen: 'full',
-  sound: true, vibrate: true, allowedSpheres: [], allowedProjects: [],
+  sound: true, vibrate: true, missedHours: 24, allowedSpheres: [], allowedProjects: [],
 };
 const KEY = 'pyl-notification-settings-v1';
 const int = (v: unknown, fallback: number, min: number, max: number) => Number.isInteger(v) ? Math.min(max, Math.max(min, v as number)) : fallback;
@@ -32,6 +33,7 @@ export function normalizeNotificationSettings(value: unknown): NotificationSetti
     repeatUnacknowledged: typeof v.repeatUnacknowledged === 'boolean' ? v.repeatUnacknowledged : true,
     repeatMinutes: int(v.repeatMinutes, 15, 1, 1440), overdue: v.overdue !== false, startOfTask: v.startOfTask !== false,
     quietEnabled: v.quietEnabled === true, quietFrom: typeof v.quietFrom === 'string' ? v.quietFrom.slice(0, 5) : '22:00', quietTo: typeof v.quietTo === 'string' ? v.quietTo.slice(0, 5) : '08:00',
+    missedHours: [1, 6, 24].includes(Number(v.missedHours)) ? Number(v.missedHours) : 24,
     lockScreen: v.lockScreen === 'title' || v.lockScreen === 'hidden' ? v.lockScreen : 'full', sound: v.sound !== false, vibrate: v.vibrate !== false,
     allowedSpheres: Array.isArray(v.allowedSpheres) ? v.allowedSpheres.filter(x => typeof x === 'string').slice(0, 50) as string[] : [],
     allowedProjects: Array.isArray(v.allowedProjects) ? v.allowedProjects.filter(x => typeof x === 'string').slice(0, 50) as string[] : [],

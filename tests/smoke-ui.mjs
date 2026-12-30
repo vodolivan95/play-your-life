@@ -142,7 +142,7 @@ try {
       await shot(String(Math.max(0, [...desktopMenu].indexOf(label)) + 1).padStart(2, '0'));
     };
 
-    await page.goto(url);
+    await page.goto(url + (preview ? '' : '?local-preview=1'));
     const start = page.getByRole('button', { name: 'Начать без аккаунта' });
     if (await start.count()) await start.click();
     const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();

@@ -78,7 +78,7 @@ try {
       }
       await home.waitFor({ state: 'attached' });
     };
-    await page.goto(url);
+    await page.goto(url + '?local-preview=1');
     await enter();
     const tiles = await page.locator('.dashboard-header').locator(
       ':is(.dashboard-clock, .dashboard-date, .dashboard-search, .home-weather, .dashboard-metric, .dashboard-profile, .dashboard-theme .pyl-theme):visible',

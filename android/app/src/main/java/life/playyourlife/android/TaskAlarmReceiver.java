@@ -31,7 +31,9 @@ import java.util.UUID;
 public final class TaskAlarmReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
         var scheduler = new TaskScheduler(context);
-        if (TaskScheduler.RESOLVE.equals(intent.getAction())) {
+        if (TaskScheduler.PROBE.equals(intent.getAction())) {
+            ReminderReceiver.send(context, "Проверка уведомления", "Проверь баннер, звук и вибрацию.", "#open=quests", "pyl-test-notification");
+        } else if (TaskScheduler.RESOLVE.equals(intent.getAction())) {
             scheduler.resolve(intent.getStringExtra("token"), intent.getIntExtra("minutes", 0));
         } else scheduler.refresh();
     }
@@ -43,6 +45,7 @@ final class TaskScheduler {
     static final String ACTION = "pyl.task.action";
     private static final String WAKE = "pyl.task.wake";
     static final String RESOLVE = "pyl.task.resolve";
+    static final String PROBE = "pyl.task.probe";
     private static final int FLAGS = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
     private static final long MINUTE = 60000L;
     private static final Handler timer = new Handler(Looper.getMainLooper());
@@ -118,6 +121,7 @@ final class TaskScheduler {
     void sync(String account, JSONArray items) throws JSONException {
         if (owner.isEmpty() || !owner.equals(account)) return;
         var updated = new JSONObject();
+        int added = 0;
         long now = System.currentTimeMillis();
         for (int i = 0; i < items.length(); i++) {
             JSONObject item = items.getJSONObject(i);
@@ -127,6 +131,7 @@ final class TaskScheduler {
             if (row == null) {
                 if (at <= now - 5 * MINUTE) continue;
                 row = new JSONObject().put("at", at);
+                added++;
             } else if (!row.has("snoozed") && !row.has("token") && !row.has("dismissed")) {
                 row.put("at", at);
             }
@@ -142,14 +147,23 @@ final class TaskScheduler {
                 .put("priority", item.optString("priority")).put("priorityColor", item.optString("priorityColor"))
                 .put("description", item.optString("description")).put("visibility", visibility)
                 .put("end", item.optLong("end")).put("localStart", item.opt("localStart"))
-                .put("localEnd", item.opt("localEnd")).put("advance", item.getLong("start") - at);
+                .put("localEnd", item.opt("localEnd")).put("advance", item.getLong("start") - at)
+                .put("quietEnabled", item.optBoolean("quietEnabled"))
+                .put("quietFrom", item.optString("quietFrom", "22:00")).put("quietTo", item.optString("quietTo", "08:00"))
+                .put("repeatEnabled", item.optBoolean("repeatEnabled"))
+                .put("repeatMinutes", Math.min(1440, Math.max(1, item.optInt("repeatMinutes", 15))))
+                .put("missedHours", Math.min(24, Math.max(0, item.optInt("missedHours", 24))));
             updated.put(key, row);
         }
-        for (var it = rows.keys(); it.hasNext();) {
-            String key = it.next();
-            if (!updated.has(key)) cancel(rows.optJSONObject(key));
-        }
+        JSONObject previous = rows;
         rows = updated;
+        if (!saveRows()) { rows = previous; throw new JSONException("Не удалось сохранить расписание"); }
+        if (added > 0) journal("scheduled");
+        // Cancel obsolete alarms only after the replacement schedule is durable.
+        for (var it = previous.keys(); it.hasNext();) {
+            String key = it.next();
+            if (!updated.has(key)) cancel(previous.optJSONObject(key));
+        }
         refresh();
     }
 
@@ -187,32 +201,144 @@ final class TaskScheduler {
         } catch (DateTimeParseException ignored) { /* use the WebView timestamp */ }
     }
 
+    private boolean saveRows() {
+        // Persist the token before posting, so a process restart reuses the same notification identity.
+        if (!owner.isEmpty() || store.contains("rows"))
+            return store.edit().putString("rows", rows.toString()).commit();
+        return true;
+    }
+
+    private void journal(String event) {
+        JSONArray log;
+        try { log = new JSONArray(store.getString("journal", "[]")); }
+        catch (JSONException ignored) { log = new JSONArray(); }
+        JSONArray next = new JSONArray();
+        for (int i = Math.max(0, log.length() - 98); i < log.length(); i++) next.put(log.opt(i));
+        try { next.put(new JSONObject().put("at", System.currentTimeMillis()).put("event", event)); }
+        catch (JSONException ignored) { return; }
+        // No task titles, account IDs or descriptions in the journal.
+        store.edit().putString("journal", next.toString()).apply();
+    }
+
+    JSONObject diagnostics() throws JSONException {
+        int pending = 0;
+        long next = Long.MAX_VALUE;
+        for (var it = rows.keys(); it.hasNext();) {
+            var row = rows.optJSONObject(it.next());
+            if (row == null || row.has("dismissed") || row.has("command")) continue;
+            if (row.optBoolean("deliveryPending")) pending++;
+            if (!row.has("token")) next = Math.min(next, row.optLong("at", Long.MAX_VALUE));
+            else next = Math.min(next, Math.min(row.optLong("retryAt", Long.MAX_VALUE), row.optLong("repeatAt", Long.MAX_VALUE)));
+        }
+        JSONArray log;
+        try { log = new JSONArray(store.getString("journal", "[]")); }
+        catch (JSONException ignored) { log = new JSONArray(); }
+        return new JSONObject().put("type", "diagnostics").put("pending", pending)
+            .put("nextAt", next == Long.MAX_VALUE ? 0 : next).put("journal", log);
+    }
+
+    static void scheduleProbe(Context context) {
+        var alarm = context.getSystemService(AlarmManager.class);
+        var intent = PendingIntent.getBroadcast(context, 1, new Intent(context, TaskAlarmReceiver.class).setAction(PROBE), FLAGS);
+        long when = System.currentTimeMillis() + MINUTE;
+        if (exact(context)) {
+            try { alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, intent); return; }
+            catch (SecurityException ignored) { }
+        }
+        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, intent);
+    }
+
+    private long quietUntil(JSONObject row, long now) {
+        return TaskDeliveryPolicy.quietUntil(now, row.optBoolean("quietEnabled"),
+            row.optString("quietFrom", "22:00"), row.optString("quietTo", "08:00"), ZoneId.systemDefault());
+    }
+
     void refresh() {
         long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
+        int missedPosted = 0, eligibleMissed = 0;
+        for (var it = rows.keys(); it.hasNext();) {
+            var row = rows.optJSONObject(it.next());
+            if (row != null && !row.has("dismissed") && !row.has("token")
+                    && now - row.optLong("at", now) > 5 * MINUTE
+                    && now - row.optLong("at", now) <= row.optInt("missedHours", 24) * 60L * MINUTE) eligibleMissed++;
+        }
         JSONArray active = new JSONArray();
         try {
             for (var it = rows.keys(); it.hasNext();) {
                 var row = rows.getJSONObject(it.next());
                 if (row.has("dismissed")) continue;
+                if (row.has("command")) {
+                    if (row.has("token")) active.put(new JSONObject().put("key", row.getString("key"))
+                        .put("token", row.getString("token")).put("command", row.opt("command")));
+                    continue;
+                }
                 localTimes(row);
                 long at = row.getLong("at");
-                if (!row.has("token")) {
-                    if (at > now) { next = Math.min(next, at); continue; }
-                    if (at < now - 24 * 60 * MINUTE) { it.remove(); continue; }
-                    row.put("token", UUID.randomUUID().toString());
-                    if (!post(row, false)) row.put("deliveryPending", true);
-                } else if (row.optBoolean("refreshVisibility") || row.optBoolean("deliveryPending")) {
-                    if (post(row, row.optBoolean("refreshVisibility"))) {
-                        row.remove("refreshVisibility");
-                        row.remove("deliveryPending");
+                if (!row.has("token") && at > now) { next = Math.min(next, at); continue; }
+                if (!row.has("token") && now - at > row.optInt("missedHours", 24) * 60L * MINUTE) {
+                    row.put("dismissed", true); journal("expired"); continue;
+                }
+                if (row.optBoolean("deliveryPending") && row.optInt("attempt") > 0
+                        && now - at > row.optInt("missedHours", 24) * 60L * MINUTE) {
+                    cancel(row); row.put("dismissed", true); journal("expired"); continue;
+                }
+                boolean pending = !row.has("token") || row.optBoolean("deliveryPending") || row.optBoolean("refreshVisibility");
+                long retryAt = row.optLong("retryAt", 0);
+                if (pending && retryAt > now) { next = Math.min(next, retryAt); continue; }
+                long quiet = quietUntil(row, now);
+                if (pending && quiet > now && !row.optBoolean("refreshVisibility")) {
+                    row.put("deliveryPending", true);
+                    row.put("retryAt", quiet);
+                    next = Math.min(next, quiet);
+                    continue;
+                }
+                long repeat = row.optLong("repeatAt", Long.MAX_VALUE);
+                boolean repeatNow = (!pending && repeat <= now) || row.optBoolean("retryRepeat");
+                if (repeatNow && quiet > now) {
+                    row.put("repeatAt", quiet);
+                    next = Math.min(next, quiet);
+                    repeatNow = false;
+                }
+                if (pending || repeatNow) {
+                    if (!row.has("token")) {
+                        row.put("token", UUID.randomUUID().toString());
+                        row.put("deliveryPending", true);
+                    }
+                    if (repeatNow) row.put("alertAgain", true);
+                    if (!repeatNow && eligibleMissed > 1 && now - at > 5 * MINUTE) row.put("missed", true);
+                    if (!saveRows()) { next = Math.min(next, now + 30000); continue; }
+                    boolean posted = false;
+                    try { posted = post(row, row.optBoolean("refreshVisibility")); }
+                    catch (RuntimeException ignored) { /* retry transient system failures with the same token */ }
+                    row.remove("alertAgain");
+                    if (posted) {
+                        row.remove("deliveryPending"); row.remove("refreshVisibility");
+                        row.remove("retryAt"); row.remove("attempt"); row.remove("retryRepeat");
+                        int count = row.optInt("repeatCount", 0) + (repeatNow ? 1 : 0);
+                        row.put("repeatCount", count);
+                        long nextRepeat = TaskDeliveryPolicy.nextRepeat(now, row.optBoolean("repeatEnabled"),
+                            row.optInt("repeatMinutes", 15), count);
+                        row.put("repeatAt", nextRepeat);
+                        if (row.optBoolean("missed") && !repeatNow) missedPosted++;
+                        journal(repeatNow ? "repeat_posted" : "posted_to_android");
+                    } else {
+                        if (repeatNow) row.put("retryRepeat", true);
+                        int attempt = Math.min(20, row.optInt("attempt", 0) + 1);
+                        long retryTime = now + TaskDeliveryPolicy.retryDelay(attempt);
+                        row.put("attempt", attempt).put("deliveryPending", true).put("retryAt", retryTime);
+                        next = Math.min(next, retryTime);
+                        journal("delivery_unavailable");
+                        continue;
                     }
                 }
-                active.put(new JSONObject().put("key", row.getString("key")).put("token", row.getString("token"))
-                    .put("command", row.opt("command")));
+                if (row.has("token")) {
+                    next = Math.min(next, row.optLong("repeatAt", Long.MAX_VALUE));
+                    active.put(new JSONObject().put("key", row.getString("key")).put("token", row.getString("token"))
+                        .put("command", row.opt("command")));
+                }
             }
-            // Android can notify us about exact alarm access before the first launch.
-            if (!owner.isEmpty() || store.contains("rows"))
-                store.edit().putString("rows", rows.toString()).apply();
+            saveRows();
+            if (missedPosted > 0) postMissedSummary(eligibleMissed);
             arm(next);
             if (foreground != null) foreground.sendAlarms(new JSONObject().put("type", "alarms")
                 .put("owner", owner).put("active", active).toString());
@@ -251,7 +377,9 @@ final class TaskScheduler {
             } else return;
             cancel(row);
             row.remove("token");
-            row.remove("command");
+            row.remove("command"); row.remove("repeatAt"); row.remove("repeatCount");
+            row.remove("retryAt"); row.remove("deliveryPending"); row.remove("attempt"); row.remove("retryRepeat");
+            journal(minutes == 0 ? "acknowledged" : "snoozed");
             refresh();
         } catch (JSONException ignored) { }
     }
@@ -305,10 +433,47 @@ final class TaskScheduler {
         catch (IllegalArgumentException ignored) { return 0xffffdb44; }
     }
 
+    private void postMissedSummary(int count) {
+        if (!ReminderReceiver.permitted(context) || channel(context).getImportance() == NotificationManager.IMPORTANCE_NONE) return;
+        try {
+            var open = PendingIntent.getActivity(context, 3, new Intent(context, MainActivity.class)
+                .setData(Uri.parse("pyl-missed://tasks")).putExtra(ReminderReceiver.ROUTE, "#open=quests"), FLAGS);
+            var note = new Notification.Builder(context, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("Пропущенные напоминания")
+                .setContentText("Напоминаний: " + count).setContentIntent(open).setAutoCancel(true)
+                .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true)
+                .setGroup("pyl-missed").setGroupSummary(true).build();
+            notifications.notify("pyl-missed-summary", 3, note);
+        } catch (RuntimeException ignored) { journal("summary_unavailable"); }
+    }
+
+    static NotificationChannel importantChannel(Context context) {
+        var base = channel(context);
+        if (base.getImportance() < NotificationManager.IMPORTANCE_HIGH
+                || base.getSound() == null || !base.shouldVibrate()) return base;
+        var manager = context.getSystemService(NotificationManager.class);
+        String id = "pyl-task-important-v1";
+        var important = manager.getNotificationChannel(id);
+        if (important == null) {
+            important = new NotificationChannel(id, "Важные задачи", NotificationManager.IMPORTANCE_HIGH);
+            important.setSound(base.getSound(), base.getAudioAttributes());
+            important.setVibrationPattern(new long[]{0, 300, 120, 400, 120, 300});
+            important.enableVibration(base.shouldVibrate());
+            manager.createNotificationChannel(important);
+        }
+        return important;
+    }
+
+    private NotificationChannel deliveryChannel(JSONObject row) {
+        String priority = row.optString("priority");
+        return "Высокий".equals(priority) || "Критичный".equals(priority)
+            ? importantChannel(context) : channel(context);
+    }
+
     private boolean post(JSONObject row, boolean replace) {
         if (!ReminderReceiver.permitted(context)) return false;
         String token = row.optString("token"), name = row.optString("name"), when = time(row);
-        var channel = channel(context);
+        var channel = deliveryChannel(row);
         if (channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
         var finish = new Notification.Action.Builder(null, "Завершить", open(token, "finish"));
         if (Build.VERSION.SDK_INT >= 31) finish.setAuthenticationRequired(true);
@@ -317,11 +482,11 @@ final class TaskScheduler {
         if (!row.optString("project").isEmpty()) detail += "\n📁 " + row.optString("project");
         if (!row.optString("stage").isEmpty()) detail += "\nЭтап · " + row.optString("stage");
         if (!row.optString("description").isEmpty()) detail += "\n" + row.optString("description");
-        var note = new Notification.Builder(context, CHANNEL)
+        var note = new Notification.Builder(context, channel.getId())
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setColor(priorityColor(row))
             .setCategory(Notification.CATEGORY_REMINDER).setPriority(Notification.PRIORITY_HIGH)
-            .setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE).setOnlyAlertOnce(true)
+            .setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE).setOnlyAlertOnce(!row.optBoolean("alertAgain"))
             .setContentTitle(name).setContentText(summary)
             .setStyle(new Notification.BigTextStyle().bigText(detail))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
@@ -330,6 +495,7 @@ final class TaskScheduler {
             .addAction(new Notification.Action.Builder(null, "Завтра", dismiss(token, 1440)).build())
             .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(context, R.drawable.focus_rocket), "Фокус", open(token, "focus")).build())
             .addAction(finish.build());
+        if (row.optBoolean("missed")) note.setGroup("pyl-missed").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
         String visibility = row.optString("visibility", "full");
         // The user explicitly chose full text; Android still applies its lock-screen policy.
         if ("full".equals(visibility)) note.setVisibility(Notification.VISIBILITY_PUBLIC);

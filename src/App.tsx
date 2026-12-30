@@ -37,6 +37,7 @@ const QuickTaskForm = lazy(() => import('./components/QuickTaskForm'));
 const LifeCity = lazy(() => import('./components/LifeCity'));
 const OurBackground = lazy(() => import('./components/OurBackground'));
 const TaskAlerts = lazy(() => import('./components/TaskAlerts'));
+const NotificationSettingsPanel = lazy(() => import('./components/NotificationSettingsPanel'));
 const FocusPage = lazy(() => import('./components/FocusPage'));
 const FocusBar = import.meta.env.VITE_ANDROID_APP === 'true' ? lazy(() => import('./components/FocusBar')) : null;
 // Страницы разделов грузятся по требованию: при первом открытии сайта виден
@@ -63,7 +64,7 @@ import GameArt from './components/GameArt';
 import Avatar from './components/Avatar';
 import DataBackup from './components/DataBackup';
 import AccountDataControls from './components/AccountDataControls';
-import NotificationSettingsPanel from './components/NotificationSettingsPanel';
+
 import MaintenanceNotice from './components/MaintenanceNotice';
 const SharedTasksPanel = lazy(() => import('./components/SharedTasksPanel'));
 import { database } from './firebaseClient';

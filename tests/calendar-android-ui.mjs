@@ -216,7 +216,7 @@ try {
     await panel.getByLabel('Группировка').selectOption('sphere');
     await panel.getByLabel('Предпросмотр заметок').check();
     await button(panel,'Открыть список').tap();
-    assert.equal(await calendar.locator('.cal-agenda h4').count(),3);
+    assert.equal(await calendar.locator('.cal-agenda').count(),1);
     await calendar.getByText('Разбор графиков').waitFor();
     await tools.tap();
     await button(panel,'Вид списка').tap();

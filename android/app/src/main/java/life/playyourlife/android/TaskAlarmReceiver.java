@@ -143,9 +143,12 @@ final class TaskScheduler {
             JSONObject row = rows.optJSONObject(key);
             if (row == null) {
                 if (at <= now - 5 * MINUTE) continue;
-                row = new JSONObject().put("at", at);
+                row = new JSONObject().put("at", at).put("eventId", UUID.randomUUID().toString());
                 added++;
-            } else if (!row.has("snoozed") && !row.has("token") && !row.has("dismissed")) {
+            } else if (!row.has("eventId")) {
+                row.put("eventId", UUID.randomUUID().toString());
+            }
+            if (row != null && !row.has("snoozed") && !row.has("token") && !row.has("dismissed")) {
                 row.put("at", at);
             }
             if (row.has("dismissed") && at <= now - 5 * MINUTE) continue;
@@ -251,13 +254,21 @@ final class TaskScheduler {
         return true;
     }
 
+    private String deviceId() {
+        String id = store.getString("deviceId", "");
+        if (!id.isEmpty()) return id;
+        id = UUID.randomUUID().toString();
+        store.edit().putString("deviceId", id).apply();
+        return id;
+    }
+
     private void journal(String event) {
         JSONArray log;
         try { log = new JSONArray(store.getString("journal", "[]")); }
         catch (JSONException ignored) { log = new JSONArray(); }
         JSONArray next = new JSONArray();
         for (int i = Math.max(0, log.length() - 98); i < log.length(); i++) next.put(log.opt(i));
-        try { next.put(new JSONObject().put("at", System.currentTimeMillis()).put("event", event)); }
+        try { next.put(new JSONObject().put("id", UUID.randomUUID().toString()).put("deviceId", deviceId()).put("at", System.currentTimeMillis()).put("event", event)); }
         catch (JSONException ignored) { return; }
         // No task titles, account IDs or descriptions in the journal.
         store.edit().putString("journal", next.toString()).apply();
@@ -276,7 +287,7 @@ final class TaskScheduler {
         JSONArray log;
         try { log = new JSONArray(store.getString("journal", "[]")); }
         catch (JSONException ignored) { log = new JSONArray(); }
-        return new JSONObject().put("type", "diagnostics").put("pending", pending)
+        return new JSONObject().put("type", "diagnostics").put("schema", 1).put("deviceId", deviceId()).put("pending", pending)
             .put("nextAt", next == Long.MAX_VALUE ? 0 : next).put("journal", log);
     }
 

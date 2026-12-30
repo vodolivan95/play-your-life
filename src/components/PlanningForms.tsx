@@ -1,3 +1,4 @@
+import TimeField from './TimeField';
 import TaskCreationForm from './TaskCreationForm';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -181,18 +182,18 @@ export function GoalForm({
       <div className="planning-dates">
         <label>
           Начало
-          <input
+          <TimeField pickerTitle="Начало проекта"
             type="datetime-local"
             value={start}
-            onChange={(e) => setStart(e.target.value)}
+            onValueChange={newTime => setStart(newTime)}
           />
         </label>
         <label>
           Закончить до
-          <input
+          <TimeField pickerTitle="Окончание проекта"
             type="datetime-local"
             value={end}
-            onChange={(e) => setEnd(e.target.value)}
+            onValueChange={newTime => setEnd(newTime)}
           />
         </label>
       </div>
@@ -391,7 +392,7 @@ export function StageForm({
       <div className="planning-dates">
         <label>
           Начало этапа
-          <input
+          <TimeField pickerTitle="Начало этапа"
             type="datetime-local"
             name="start"
             defaultValue={
@@ -401,7 +402,7 @@ export function StageForm({
         </label>
         <label>
           Закончить этап до
-          <input
+          <TimeField pickerTitle="Окончание этапа"
             type="datetime-local"
             name="end"
             defaultValue={

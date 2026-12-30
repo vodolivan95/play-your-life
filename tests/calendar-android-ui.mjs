@@ -127,23 +127,6 @@ try {
     assert.equal(await page.locator('footer.footer').count(),0);
     assert.equal(await calendar.locator('.cal-title').innerText(),'Декабрь 2026');
     await snap('default-month');
-    // Real touch input in Chromium, not HTML5 mouse drag. Move a task and restore it.
-    const touchSession=await page.context().newCDPSession(page);
-    const dragMonthTask=async(from,to)=>{
-      const source=calendar.locator('.tcal-cell[data-day="'+from+'"] .tcal-chip').filter({hasText:'Семья'});
-      const destination=calendar.locator('.tcal-cell[data-day="'+to+'"]');
-      const a=await source.boundingBox(),b=await destination.boundingBox();
-      assert.ok(a && b);
-      const x=a.x+a.width/2,y=a.y+a.height/2,tx=b.x+b.width/2,ty=b.y+b.height/2;
-      await touchSession.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-      for(let i=1;i<=5;i++)await touchSession.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+(tx-x)*i/5,y:y+(ty-y)*i/5}]});
-      await touchSession.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-      await destination.locator('.tcal-chip').filter({hasText:'Семья'}).waitFor();
-      assert.equal(await page.locator('.twin').count(),0);
-    };
-    await dragMonthTask('2026-12-19','2026-12-18');
-    await dragMonthTask('2026-12-18','2026-12-19');
-    await touchSession.detach();
     const dayButton=d=>calendar.locator('[data-day="2026-12-'+d+'"] .tcal-num');
     const dayPanel=calendar.locator('.month-day');
     const startY=(await dayButton(20).boundingBox()).y;
@@ -304,6 +287,20 @@ try {
       await calendar.locator('.cal-add-top').tap();
       const draft=page.locator('.task-editor-draft .twin');
       await draft.getByLabel('Название задачи').waitFor();
+      await draft.getByRole('tab',{name:'Планирование',exact:true}).tap();
+      const timeField=draft.getByLabel('Время окончания',{exact:true});
+      await timeField.tap();
+      const timeDialog=page.getByRole('dialog',{name:'Время окончания',exact:true});
+      await timeDialog.waitFor();
+      const fit=await timeDialog.boundingBox();
+      assert.ok(fit&&fit.x>=0&&fit.y>=0&&fit.x+fit.width<=width+1&&fit.y+fit.height<=height+1);
+      await timeDialog.getByRole('button',{name:'14 часов',exact:true}).tap();
+      await timeDialog.getByRole('button',{name:'35 минут',exact:true}).tap();
+      await timeDialog.getByRole('button',{name:'Готово',exact:true}).tap();
+      assert.equal(await timeField.inputValue(),'14:35');
+      await timeField.tap();
+      await timeDialog.getByRole('button',{name:'Очистить',exact:true}).tap();
+      assert.equal(await timeField.inputValue(),'');
       await button(draft,'Отмена').tap();
       await draft.waitFor({state:'detached'});
       const area=await calendar.locator('.dy-scroll').boundingBox();
@@ -411,6 +408,29 @@ try {
     await calendar.locator('.cal-agenda').waitFor();
     assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('pyl-android-back',{cancelable:true}))),true);
     await page.locator('.hb-page').waitFor();
+    // Touch gestures run last, so CDP touch injection does not interfere with later tap fixtures.
+    await button(nav,'Календарь').tap();
+    await choose('Месяц');
+    await calendar.locator('.tcal-grid').waitFor();
+    // Real touch input in Chromium, not HTML5 mouse drag. Move a task and restore it.
+    const touchSession=await page.context().newCDPSession(page);
+    const dragMonthTask=async(from,to)=>{
+      const source=calendar.locator('.tcal-cell[data-day="'+from+'"] .tcal-chip').filter({hasText:'Семья'});
+      const destination=calendar.locator('.tcal-cell[data-day="'+to+'"]');
+      const a=await source.boundingBox(),b=await destination.boundingBox();
+      assert.ok(a && b);
+      const x=a.x+a.width/2,y=a.y+a.height/2,tx=b.x+b.width/2,ty=b.y+b.height/2;
+      await touchSession.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      for(let i=1;i<=5;i++)await touchSession.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+(tx-x)*i/5,y:y+(ty-y)*i/5}]});
+      await touchSession.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await destination.locator('.tcal-chip').filter({hasText:'Семья'}).waitFor();
+      assert.equal(await page.locator('.twin').count(),0);
+    };
+    await dragMonthTask('2026-12-19','2026-12-18');
+    await dragMonthTask('2026-12-18','2026-12-19');
+
+
+    await touchSession.detach();
     assert.deepEqual(errors,[]);
     console.log('Android calendar views OK',width);
     await page.close();

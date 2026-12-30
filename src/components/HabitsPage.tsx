@@ -1,3 +1,4 @@
+import TimeField from './TimeField';
 import { Fragment, useContext, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { spheres } from '../game';
@@ -316,7 +317,7 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
                 const data = new FormData(event.currentTarget);
                 run(() => setHabitReminder(state, open.id, ownerId, String(data.get('time') ?? ''), data.get('source') === 'ticktick' ? 'ticktick' : 'pyl'), 'Настройка напоминания сохранена');
               }}>
-                <label>Время <input type="time" name="time" defaultValue={open.reminder?.time ?? ''} /></label>
+                <label>Время <TimeField pickerTitle="Время напоминания о привычке" type="time" name="time" defaultValue={open.reminder?.time ?? ''} /></label>
                 <label>Источник <select name="source" defaultValue={open.reminder?.source ?? 'pyl'}><option value="pyl">Play Your Life</option>{linkOf(open) && <option value="ticktick">TickTick</option>}</select></label>
                 <p>Play Your Life напоминает при открытой игре. Для TickTick время уведомления настраивается в TickTick.</p>
                 <button className="hb-btn" type="submit">Сохранить напоминание</button>

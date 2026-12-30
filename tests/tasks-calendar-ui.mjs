@@ -123,6 +123,23 @@ try {
   assert.equal(await win.getByRole("switch").isDisabled(), false);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("play-your-life-v1")).quests.filter((q) => q.dueAt));
   assert.ok(saved.some((q) => q.dueAt === tomorrow));
+  // Common clock dial: hour -> minutes, confirm, cancel and clear.
+  const timeField=win.getByLabel("Время окончания",{exact:true});
+  await timeField.click();
+  const clock=page.getByRole("dialog",{name:"Время окончания",exact:true});
+  await clock.waitFor();
+  await clock.getByRole("button",{name:"14 часов",exact:true}).click();
+  await clock.getByRole("button",{name:"35 минут",exact:true}).click();
+  await clock.getByRole("button",{name:"Готово",exact:true}).click();
+  assert.equal(await timeField.inputValue(),"14:35");
+  await timeField.click();
+  await clock.getByRole("button",{name:"Ввод"}).click();
+  await clock.getByLabel("Часы вручную").fill("21");
+  await clock.getByRole("button",{name:"Отмена",exact:true}).click();
+  assert.equal(await timeField.inputValue(),"14:35");
+  await timeField.click();
+  await clock.getByRole("button",{name:"Очистить",exact:true}).click();
+  assert.equal(await timeField.inputValue(),"");
   await win.getByLabel("Повтор", { exact: true }).selectOption("daily");
   await win.getByLabel("Интервал повторения", {exact:true}).fill("2");
   await win.getByLabel("Окончание повтора", {exact:true}).selectOption("count");

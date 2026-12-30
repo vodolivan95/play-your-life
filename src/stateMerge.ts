@@ -24,6 +24,7 @@
  * самооценка «Жизненного счёта» 0–9 (`changeScore()`), которую игрок один раз
  * выставляет заново — сливается обычным правилом скаляров.
  */
+import { mergeBooks } from './financeBook.ts';
 import { canonical } from './stateFingerprint.ts';
 import type { GameState } from './game.ts';
 import { focusEventId, normalizeFocusState } from './focusCore.ts';
@@ -194,6 +195,10 @@ function mergeObject(
 
 function mergeValue(base: unknown, local: unknown, remote: unknown, path: string[]): unknown {
   if (sameValue(local, remote)) return local;
+  if (path.length === 1 && path[0] === 'financeBook' && isPlainObject(local) && isPlainObject(remote)) {
+    type Book = NonNullable<GameState['financeBook']>;
+    return mergeBooks(base as Book | undefined, local as Book, remote as Book, sameValue);
+  }
   if (Array.isArray(local) && Array.isArray(remote)) return mergeArray(base, local, remote, path);
   if (isPlainObject(local) && isPlainObject(remote)) return mergeObject(base, local, remote, path);
   if (typeof local === 'number' && typeof remote === 'number' && isAdditive(path)) {

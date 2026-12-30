@@ -366,6 +366,7 @@ export type GameState = {
   financeTransactions?: import('./finance').FinanceTransaction[];
   financeCategories?: import('./finance').FinanceCategory[];
   financePayments?: import('./finance').PaymentEntry[];
+  financeBook?: import('./financeBook').Book;
   goals: Goal[];
   spheres: Record<string, SphereState>;
   events: Event[];
@@ -771,7 +772,8 @@ export function completeQuest(state: GameState, id: string): GameState {
     // A moved/edited occurrence is independent from the series. Always calculate
     // the next occurrence from the original template, otherwise moving one item
     // would silently move every following item as well.
-    const seriesRoot = quest.repeatParentId
+    // В старых сохранениях повтор ссылался на предыдущий экземпляр без номера в серии.
+    const seriesRoot = quest.repeatParentId && quest.repeatSequence !== undefined
       ? (state.quests.find((candidate) => candidate.id === quest.repeatParentId) ?? quest)
       : quest;
     const repeat = seriesRoot.repeat ?? quest.repeat;
@@ -829,13 +831,26 @@ export function reopenQuest(state: GameState, id: string): GameState {
  * own dueAt is intentionally ignored so moving one instance cannot move the
  * cadence of later instances. */
 function repeatDatesAtSequence(quest: Quest, repeat: NonNullable<Quest['repeat']>, sequence: number) {
-  const base = (quest.startsAt?.slice(0, 10) ?? quest.dueAt?.slice(0, 10));
-  if (!base) return { day: dateKey(), startsAt: undefined, dueAt: undefined };
-  let day = base;
-  for (let i = 0; i < sequence; i += 1) day = nextRepeatOccurrence(day, repeat);
-  const move = (value?: string) => value
-    ? (value.length === 10 ? day : day + value.slice(10))
-    : undefined;
+  const anchor = quest.startsAt ?? quest.dueAt;
+  const localDay = anchor?.includes('T') ? dateKey(new Date(anchor)) : anchor ?? dateKey();
+  let day = localDay;
+  if (repeat === 'monthly') {
+    // Для оплаты 31-го выбираем последний день короткого месяца. В марте снова будет 31-е.
+    const [year, month, number] = localDay.split('-').map(Number);
+    const last = new Date(year, month + sequence, 0, 12).getDate();
+    day = dateKey(new Date(year, month - 1 + sequence, Math.min(number, last), 12));
+  } else {
+    for (let i = 0; i < sequence; i += 1) day = nextRepeatOccurrence(day, repeat);
+  }
+  // Сдвигаем обе границы на одно и то же число календарных дней, сохраняя ночной интервал.
+  const delta = (Date.parse(day) - Date.parse(localDay)) / 86400000;
+  const move = (value?: string) => {
+    if (!value) return undefined;
+    const date = new Date(value.length === 10 ? value + 'T12:00' : value);
+    date.setDate(date.getDate() + delta);
+    if (value.length === 10) return dateKey(date);
+    return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? date.toISOString() : dateKey(date) + value.slice(10);
+  };
   return { day, startsAt: move(quest.startsAt), dueAt: move(quest.dueAt) };
 }
 

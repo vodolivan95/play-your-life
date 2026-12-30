@@ -113,6 +113,17 @@ try {
   assert.equal(await details.getByRole('button', { name: /изменить|удалить/i }).count(), 0);
   await details.getByRole('button', { name: 'Закрыть' }).tap();
   assert.match(await imported.innerText(), /25/);
+  await imported.getByRole('button').tap();
+  await details.getByRole('button', { name: 'Разделить по подкатегориям' }).tap();
+  await details.getByLabel('Подкатегория 1').fill('Первая часть');
+  await details.getByLabel('Сумма 1').fill('10');
+  await details.getByText('＋ Добавить подкатегорию', { exact: true }).tap();
+  await details.getByLabel('Подкатегория 2').fill('Вторая часть');
+  const save = details.getByRole('button', { name: 'Сохранить', exact: true });
+  assert.equal(await save.isDisabled(), true);
+  await details.getByLabel('Сумма 2').fill('15');
+  await save.tap();
+  await imported.getByText('Подкатегории · 2').waitFor();
   amount = 95;
   rateLimit = true;
   await panel.getByRole('button', { name: 'Синхронизировать сейчас' }).tap();
@@ -123,6 +134,7 @@ try {
   await panel.getByRole('button', { name: 'Подтвердить импорт' }).tap();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.fin-row')).some(row => row.textContent.includes('Операция из Дзен-мани') && row.textContent.includes('95')));
   assert.equal(await imported.count(), 1);
+  await imported.getByText('Сверить разбивку').waitFor();
   assert.equal(await page.locator('.fin-list button.fin-row-main').filter({ hasText: 'Ручная операция', hasNotText: 'Дзен-мани' }).count(), 1);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await context.setOffline(true);

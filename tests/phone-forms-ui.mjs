@@ -62,7 +62,8 @@ try {
     }
 
     if (width === 412) {
-      await page.getByRole('tab', { name: 'Платежи', exact: true }).tap();
+      await page.getByRole('button', { name: /Все разделы/ }).tap();
+      await page.getByRole('button', { name: 'Платежи и подписки', exact: true }).tap();
       await page.getByRole('button', { name: 'Добавить платёж' }).tap();
       const payment = page.getByRole('dialog', { name: 'Новый платёж' });
       await payment.getByPlaceholder('Например, VPN').fill('Домашний интернет');

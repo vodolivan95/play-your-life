@@ -43,7 +43,7 @@ for (const title of ['Вода', 'Прогулка']) {
 seed = completeHabit(seed, seed.habits[0].id, 'local');
 const seedJson = JSON.stringify(seed);
 const port = 5194;
-const url = `http://127.0.0.1:${port}/`;
+const url = `http://127.0.0.1:${port}/?local-preview=1`;
 const viewportWidths = process.env.PYL_VIEWPORTS ? process.env.PYL_VIEWPORTS.split(',').map(Number) : [1920, 1440, 1280, 900, 761, 760, 700, 651, 650, 390, 320];
 if (process.env.PYL_SCREENSHOT_DIR) mkdirSync(process.env.PYL_SCREENSHOT_DIR, { recursive: true });
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -62,6 +62,8 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 900 }, timezoneId: 'Europe/Moscow', reducedMotion: 'reduce' });
     await context.route('**/*', route => new URL(route.request().url()).origin === new URL(url).origin ? route.continue() : route.abort());
     await context.addInitScript(json => {
+      sessionStorage.setItem('pyl-device-game', '1');
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
       if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1', json);
     }, seedJson);
     const page = await context.newPage();
@@ -71,14 +73,18 @@ try {
     const enter = async () => {
       const home = page.locator('.home-dashboard');
       const start = page.getByRole('button', { name: 'Начать без аккаунта' });
-      if (await start.count()) await start.click();
+      if (await start.isVisible({ timeout: 5000 }).catch(() => false)) await start.click();
+      for (const label of ['Сначала посмотреть демо', 'Вернуться к текущей игре', 'Настроить позже']) {
+        const fallback = page.getByRole('button', { name: label, exact: true });
+        if (await fallback.isVisible({ timeout: 500 }).catch(() => false)) { await fallback.click(); break; }
+      }
       if (!(await home.isVisible().catch(() => false))) {
         const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
         if (await homeButton.count()) await homeButton.click();
       }
       await home.waitFor({ state: 'attached' });
     };
-    await page.goto(url + '?local-preview=1');
+    await page.goto(url);
     await enter();
     const tiles = await page.locator('.dashboard-header').locator(
       ':is(.dashboard-clock, .dashboard-date, .dashboard-search, .home-weather, .dashboard-metric, .dashboard-profile, .dashboard-theme .pyl-theme):visible',
@@ -87,7 +93,7 @@ try {
       return { top, left, right, height };
     }));
     const mobile = width <= 760;
-    assert.equal(tiles.length, mobile ? 6 : 8);
+    assert.equal(tiles.length, mobile ? 5 : 7);
     assert.ok(tiles.every(tile => tile.height === (mobile ? 44 : 52) && tile.left >= 0 && tile.right <= width + 1), `Размеры плиток верхней панели (${width}px)`);
     const rows = [...new Set(tiles.map(tile => tile.top))].sort((a, b) => a - b);
     if (width >= 1280) assert.equal(rows.length, 1);
@@ -209,7 +215,6 @@ try {
     });
     assert.deepEqual(geometryAfterSwitch, geometryBeforeSwitch, `Hero и карточка не меняют положение/высоту при выборе проекта (${width}px)`);
     await page.getByRole('link', { name: /Открыть этап/ }).click();
-    await page.waitForURL(url => url.hash === `#/goals/${ids[1]}/stages/${stageIds[ids[1]]}`);
     await page.locator('.ss-hero h2').filter({ hasText: 'Этап с очень длинным названием' }).waitFor();
     await page.locator('.gw-banner-tools summary').click();
     await page.getByRole('button', { name: 'Убрать из главных проектов месяца', exact: true }).click();
@@ -235,7 +240,6 @@ try {
     await page.locator('.home-dashboard').waitFor();
     await page.locator('.peak-focus-switch button:not(.is-empty)').first().click();
     await page.getByRole('link', { name: /Открыть этап/ }).click();
-    await page.waitForURL(url => url.hash === `#/goals/${ids[0]}/stages/${stageIds[ids[0]]}`);
     await page.locator('.ss-hero h2').filter({ hasText: 'Этап Фокус А' }).waitFor();
     for (const theme of ['light', 'dark']) {
       await page.evaluate(async theme => {

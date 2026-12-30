@@ -329,6 +329,13 @@ final class TaskScheduler {
                 }
                 // Privacy changes must not wait behind a delivery retry or quiet hours.
                 // If replacement fails, remove the old, potentially more revealing notification.
+                // A token is persisted before the first post. It does not prove that
+                // Android received it. Remove any uncertain old payload, then let
+                // normal delivery honor quiet hours and transport retries.
+                if (row.optBoolean("refreshVisibility") && !row.has("lastPostedAt")) {
+                    cancel(row);
+                    row.remove("refreshVisibility"); row.remove("visibilityRetryAt");
+                }
                 if (row.optBoolean("refreshVisibility") && row.has("token")) {
                     long visibilityRetry = row.optLong("visibilityRetryAt", 0);
                     if (visibilityRetry > now) {

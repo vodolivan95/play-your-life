@@ -211,6 +211,29 @@ public final class PopupCheck extends Instrumentation {
                     "snoozed reminder must not retain missed group");
                 main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
                 waitUntil(() -> notifications.getActiveNotifications().length == 0, "regression cleanup");
+                // A token may exist after a failed first post. A privacy change
+                // must not bypass quiet hours or publish that first alert early.
+                var clock = java.time.ZonedDateTime.now();
+                var hhmm = DateTimeFormatter.ofPattern("HH:mm");
+                String quietFrom = clock.minusHours(1).format(hhmm), quietTo = clock.plusHours(1).format(hhmm);
+                long firstAt = System.currentTimeMillis() - 600000;
+                var firstRow = new JSONObject().put("key", "privacy-first").put("name", "Первая доставка")
+                    .put("start", firstAt).put("at", firstAt).put("token", "unposted-token")
+                    .put("visibility", "full").put("deliveryPending", true).put("attempt", 1)
+                    .put("quietDeferred", true).put("retryAt", System.currentTimeMillis() + 3600000);
+                check(prefs.edit().putString("rows", new JSONObject().put("privacy-first", firstRow).toString()).commit(), "first privacy fixture");
+                var firstItem = new JSONObject().put("key", "privacy-first").put("name", "Первая доставка")
+                    .put("start", firstAt).put("at", firstAt).put("visibility", "hidden")
+                    .put("quietEnabled", true).put("quietFrom", quietFrom).put("quietTo", quietTo);
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(firstItem)); return null; });
+                SystemClock.sleep(300);
+                check(notifications.getActiveNotifications().length == 0
+                    && !new JSONObject(prefs.getString("rows", "{}")).getJSONObject("privacy-first").has("lastPostedAt"),
+                    "privacy change delivered first alert during quiet hours");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(firstItem.put("quietEnabled", false))); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 1, "first alert not released");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "privacy fixture cleanup");
                 var zoneRows = new JSONObject().put("zone-regression", new JSONObject().put("key", "zone-regression")
                     .put("name", "Смена пояса").put("start", System.currentTimeMillis() - 600000)
                     .put("at", System.currentTimeMillis() - 600000).put("quietDeferred", true)

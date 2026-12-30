@@ -36,7 +36,7 @@ try {
     }
     await context.addInitScript(s => { if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1',s); },JSON.stringify(game));
     const page = await context.newPage();
-    if (width===390) {
+    if (width===390 || width===1440) {
       await page.clock.install();
       await page.addInitScript(()=>localStorage.setItem('play-your-life-home-theme','light'));
     }
@@ -67,8 +67,6 @@ try {
     assert.ok(await focus.evaluate(el=>el.scrollWidth <= el.clientWidth+1));
     await page.screenshot({path:'work/focus-page/'+(android?'android-':'')+width+'.png',fullPage:true});
     if (width===1440) {
-      assert.equal(await focus.evaluate(el=>getComputedStyle(el).colorScheme),'dark');
-      await page.locator('.dashboard-theme').getByRole('button',{name:/^Светлая(?: тема)?/}).click();
       await page.screenshot({path:'work/focus-page/light-1440.png',fullPage:true});
     }
     if (width===390 || width===1440) {

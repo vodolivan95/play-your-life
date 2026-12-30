@@ -188,6 +188,15 @@ export type Quest = {
   tickTickRepeatFlag?: string;
   repeat?: 'daily' | 'weekdays' | 'weekly' | 'monthly';
   repeatParentId?: string;
+  /** Стабильная серия повторения: перенос отдельного экземпляра не меняет этот идентификатор. */
+  repeatSeriesId?: string;
+  /** Порядковый номер экземпляра в серии, начиная с 1. */
+  repeatIndex?: number;
+  /** Каноническая дата экземпляра по правилу повторения, отдельно от ручного переноса. */
+  repeatScheduledStartsAt?: string;
+  repeatScheduledDueAt?: string;
+  /** Дата/время этого экземпляра изменены вручную; следующие повторы идут по исходному графику. */
+  repeatOverride?: boolean;
   subtasks?: { id: string; title: string; done: boolean }[];
   /** Закреплена в меню «⋯» задачи — показывается первой в списках задач. */
   pinned?: boolean;
@@ -766,13 +775,32 @@ export function completeQuest(state: GameState, id: string): GameState {
     }
   }
   if (quest.repeat && !quest.tickTickRepeatFlag && !questRepeatAncestors(state.quests, quest).some(task => task.tickTickRepeatFlag)) {
-    const { day, startsAt, dueAt } = repeatDates(quest, quest.repeat, today);
+    // Для перенесённого экземпляра берём расписание из канонического слота,
+    // а не из новой даты. Поэтому ручной перенос не сдвигает всю серию.
+    const hasCanonicalSchedule =
+      quest.repeatScheduledStartsAt !== undefined || quest.repeatScheduledDueAt !== undefined;
+    const recurrenceTemplate: Quest = hasCanonicalSchedule
+      ? {
+          ...quest,
+          // Явно очищаем отсутствующее каноническое поле, чтобы ручное добавление
+          // времени к одному экземпляру не превратило всю серию в timed-повтор.
+          startsAt: quest.repeatScheduledStartsAt,
+          dueAt: quest.repeatScheduledDueAt,
+        }
+      : quest;
+    const { day, startsAt, dueAt } = repeatDates(recurrenceTemplate, quest.repeat, today);
     const repeatId = `pyl-repeat-${hash53(quest.id).toString(36)}-${day}`;
     if (next.quests.some(task => task.id === repeatId)) return next;
     const copy = Object.fromEntries(Object.entries({
       ...quest,
       id: repeatId,
       repeatParentId: quest.id,
+      repeatSeriesId: quest.repeatSeriesId ?? quest.id,
+      repeatIndex: (quest.repeatIndex ?? 0) + 1,
+      repeatScheduledStartsAt: startsAt,
+      repeatScheduledDueAt: dueAt,
+      // Новый экземпляр снова следует каноническому графику.
+      repeatOverride: undefined,
       done: false,
       completedAt: undefined,
       currentValue: 0,

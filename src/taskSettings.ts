@@ -186,6 +186,14 @@ export function updateTaskSettings(state: GameState, id: string, patch: TaskPatc
     if (old.dueAt) q.dueAt = shiftDate(old.dueAt, patch.shiftDays);
     if (old.startsAt) q.startsAt = shiftDate(old.startsAt, patch.shiftDays);
   }
+  // Перенос отдельного экземпляра не меняет канонический слот серии.
+  if (
+    old.repeat &&
+    old.repeatParentId &&
+    (patch.dueAt !== undefined || patch.startsAt !== undefined || patch.shiftDays !== undefined)
+  ) {
+    q.repeatOverride = true;
+  }
   // Проверяем итоговый интервал: начало и конец могут меняться одним действием.
   if ((patch.startsAt !== undefined || patch.dueAt !== undefined || patch.shiftDays !== undefined)
     && q.startsAt && q.dueAt && new Date(q.startsAt) > new Date(q.dueAt)) {
@@ -210,7 +218,16 @@ export function updateTaskSettings(state: GameState, id: string, patch: TaskPatc
     q.tickTickSync = patch.sync ? undefined : false;
   }
   if (patch.repeat && old.tickTickRepeatFlag) throw new Error('Повтор уже настроен в TickTick. Измените его там, чтобы не создавать дубликаты.');
-  if (patch.repeat !== undefined) q.repeat = patch.repeat ?? undefined;
+  if (patch.repeat !== undefined) {
+    q.repeat = patch.repeat ?? undefined;
+    if (patch.repeat === null) {
+      delete q.repeatSeriesId;
+      delete q.repeatIndex;
+      delete q.repeatScheduledStartsAt;
+      delete q.repeatScheduledDueAt;
+      delete q.repeatOverride;
+    }
+  }
   if (patch.subtasks !== undefined) {
     if (patch.subtasks.length > 30 || patch.subtasks.some((t) => !t.title.trim() || t.title.length > 100))
       throw new Error('Проверь подзадачи: не больше 30, название до 100 символов.');

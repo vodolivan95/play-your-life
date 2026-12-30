@@ -62,7 +62,7 @@ try {
     await page.goto(url,{waitUntil:"domcontentloaded",timeout:60000});
     await button(page,'Начать без аккаунта').click();
     await button(nav,'Календарь').waitFor();
-    assert.deepEqual(await nav.locator('.pyl-tab').evaluateAll(tabs=>tabs.map(tab=>tab.getAttribute('aria-label'))),['Мои задачи','Календарь','Проекты','Фокус','Ещё']);
+    assert.deepEqual(await nav.locator('.pyl-tab').evaluateAll(tabs=>tabs.map(tab=>tab.getAttribute('aria-label')?.replace(/, на сегодня осталось \d+$/, ''))),['Мои задачи','Календарь','Проекты','Фокус','Ещё']);
     const sheet=page.locator('.pyl-more');
     const grid=sheet.locator('.pyl-more-grid');
     const more=button(nav,'Ещё');

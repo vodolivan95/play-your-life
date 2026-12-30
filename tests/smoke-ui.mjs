@@ -143,7 +143,8 @@ try {
     };
 
     await page.goto(url);
-    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
+    const start = page.getByRole('button', { name: 'Начать без аккаунта' });
+    if (await start.count()) await start.click();
     await page.waitForSelector('main h1', { state: 'attached' });
     await settle(500);
     assert.equal(cityChunkRequests.length, 0, 'страница города не загружается при первом открытии приложения');

@@ -144,10 +144,15 @@ try {
 
     await page.goto(url);
     const start = page.getByRole('button', { name: 'Начать без аккаунта' });
-    if (await start.count()) await start.click();
+    // Firebase восстанавливает сессию асинхронно. Дождёмся входа или уже открытой игры.
+    await start.or(page.locator('main, .error-boundary')).first().waitFor({ state: 'attached' }).catch(async error => {
+      console.error('Загрузка тестового профиля', (await page.locator('body').innerText()).slice(0, 300), problems);
+      throw error;
+    });
+    if (await start.isVisible()) await start.click();
     const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
     if (await page.locator('main h1').count() === 0 && await homeButton.count()) await homeButton.click();
-    await page.waitForSelector('main h1', { state: 'attached' });
+    await page.waitForSelector('main h1', { state: 'attached' }).catch(error => { console.error(problems); throw error; });
     await settle(500);
     assert.equal(cityChunkRequests.length, 0, 'страница города не загружается при первом открытии приложения');
 
@@ -264,7 +269,12 @@ try {
     where = 'перезагрузка';
     await page.reload();
     const restart = page.getByRole('button', { name: 'Начать без аккаунта' });
-    if (await restart.count()) await restart.click();
+    // Firebase восстанавливает сессию асинхронно. Дождёмся входа или уже открытой игры.
+    await restart.or(page.locator('main, .error-boundary')).first().waitFor({ state: 'attached' }).catch(async error => {
+      console.error('Загрузка тестового профиля', (await page.locator('body').innerText()).slice(0, 300), problems);
+      throw error;
+    });
+    if (await restart.isVisible()) await restart.click();
     await page.waitForSelector('main h1', { state: 'attached' });
     await settle(500);
     await context.close();

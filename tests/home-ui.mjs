@@ -71,12 +71,17 @@ try {
     const enter = async () => {
       const home = page.locator('.home-dashboard');
       const start = page.getByRole('button', { name: 'Начать без аккаунта' });
-      if (await start.count()) await start.click();
+      // Firebase восстанавливает сессию асинхронно. Дождёмся входа или уже открытой игры.
+      await start.or(page.locator('main, .error-boundary')).first().waitFor({ state: 'attached' }).catch(async error => {
+        console.error('Загрузка тестового профиля', (await page.locator('body').innerText()).slice(0, 300), errors);
+        throw error;
+      });
+      if (await start.isVisible()) await start.click();
       if (!(await home.isVisible().catch(() => false))) {
         const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
         if (await homeButton.count()) await homeButton.click();
       }
-      await home.waitFor({ state: 'attached' });
+      await home.waitFor({ state: 'attached' }).catch(error => { console.error(errors); throw error; });
     };
     await page.goto(url);
     await enter();

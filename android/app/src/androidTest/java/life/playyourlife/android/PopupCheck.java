@@ -204,6 +204,16 @@ public final class PopupCheck extends Instrumentation {
                     "snoozed reminder must not retain missed group");
                 main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
                 waitUntil(() -> notifications.getActiveNotifications().length == 0, "regression cleanup");
+                main(() -> {
+                    var summary = new android.app.Notification.Builder(c, TaskScheduler.CHANNEL)
+                        .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("Тест сводки")
+                        .setGroup("pyl-missed").setGroupSummary(true).build();
+                    notifications.notify("pyl-missed-summary", 3, summary);
+                    new TaskScheduler(c).selectOwner("other-isolated-emulator");
+                    new TaskScheduler(c).selectOwner(OWNER);
+                    return null;
+                });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "old account summary retained");
                 main(() -> { ReminderReceiver.send(c, "Проверка из профиля", "Доставка", "#open=quests", "pyl-test-notification"); return null; });
                 waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
                     .anyMatch(note -> "pyl-test-notification".equals(note.getTag())), "profile test notification not delivered");

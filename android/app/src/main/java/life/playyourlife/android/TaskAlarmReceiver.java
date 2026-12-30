@@ -113,6 +113,7 @@ final class TaskScheduler {
         if (owner.equals(next)) return;
         for (var it = rows.keys(); it.hasNext();) cancel(rows.optJSONObject(it.next()));
         alarms.cancel(wake());
+        notifications.cancel("pyl-missed-summary", 3);
         timer.removeCallbacksAndMessages(null);
         TaskOverlay.hide();
         store.edit().clear().putString("owner", next).apply();

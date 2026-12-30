@@ -306,7 +306,8 @@ final class TaskScheduler {
                     row.put("dismissed", true); journal("expired"); continue;
                 }
                 if (row.optBoolean("deliveryPending") && row.optInt("attempt") > 0
-                        && TaskDeliveryPolicy.expired(now, at, row.optInt("missedHours", 24), row.optBoolean("quietDeferred"))) {
+                        && TaskDeliveryPolicy.expireFailedDelivery(now, at, row.optInt("missedHours", 24),
+                            row.optBoolean("quietDeferred"), row.has("lastPostedAt") || row.optBoolean("retryRepeat"))) {
                     cancel(row); row.put("dismissed", true); journal("expired"); continue;
                 }
                 boolean pending = !row.has("token") || row.optBoolean("deliveryPending") || row.optBoolean("refreshVisibility");
@@ -421,7 +422,7 @@ final class TaskScheduler {
             } else return;
             cancel(row);
             row.remove("token");
-            row.remove("command"); row.remove("repeatAt"); row.remove("repeatCount");
+            row.remove("command"); row.remove("repeatAt"); row.remove("repeatCount"); row.remove("lastPostedAt");
             row.remove("retryAt"); row.remove("deliveryPending"); row.remove("attempt"); row.remove("retryRepeat"); row.remove("quietRepeat"); row.remove("repeatOriginalAt");
             journal(minutes == 0 ? "acknowledged" : "snoozed");
             refresh();

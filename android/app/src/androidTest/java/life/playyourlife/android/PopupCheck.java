@@ -120,6 +120,8 @@ public final class PopupCheck extends Instrumentation {
                 && TaskDeliveryPolicy.nextRepeat(late, false, 15, 0) == Long.MAX_VALUE, "repeat bounds");
             check(TaskDeliveryPolicy.expired(morning, late, 6, false), "offline missed limit");
             check(!TaskDeliveryPolicy.expired(morning, late, 6, true), "quiet deferral must survive missed limit");
+            check(!TaskDeliveryPolicy.expireFailedDelivery(morning, late, 1, false, true), "repeat must survive missed limit");
+            check(TaskDeliveryPolicy.expireFailedDelivery(morning, late, 1, false, false), "old initial delivery expires");
             var dst = java.time.ZoneId.of("Europe/Berlin");
             long dstStart = java.time.ZonedDateTime.of(2026, 3, 29, 1, 30, 0, 0, dst).toInstant().toEpochMilli();
             long dstEnd = java.time.ZonedDateTime.of(2026, 3, 29, 8, 0, 0, 0, dst).toInstant().toEpochMilli();

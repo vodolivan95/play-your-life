@@ -38,6 +38,10 @@ final class TaskDeliveryPolicy {
         return !intentionallyDeferred && now - originalTime > Math.min(24, Math.max(0, hours)) * 60L * MINUTE;
     }
 
+    static boolean expireFailedDelivery(long now, long originalTime, int hours, boolean deferred, boolean previouslyPosted) {
+        return !previouslyPosted && expired(now, originalTime, hours, deferred);
+    }
+
     static long rescheduleRepeat(long lastPosted, long now, int minutes, int count) {
         long at = nextRepeat(lastPosted, true, minutes, count);
         return at == Long.MAX_VALUE ? at : Math.max(now, at);

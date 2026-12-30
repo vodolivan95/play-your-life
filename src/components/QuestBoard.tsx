@@ -271,6 +271,10 @@ export default function QuestBoard({
             try {
               const days = Math.round((parseDay(day).getTime() - parseDay(today).getTime()) / 86400000);
               if (!days) return;
+              const current=state.quests.find(item=>item.id===q.id);
+              if(!current || current.done || current.wontDo || current.planning?.archivedAt || current.startsAt!==q.startsAt || current.dueAt!==q.dueAt || pendingTaskIds?.has(q.id)) {
+                notify('Задача уже изменилась. Проверьте расписание.'); return;
+              }
               onChange(updateTaskSettings(state, q.id, { shiftDays: days }));
               notify(`Задача перенесена на ${new Date(`${day}T12:00:00`).toLocaleDateString('ru-RU')}`);
             } catch (error) { notify((error as Error).message); }

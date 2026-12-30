@@ -579,6 +579,11 @@ export function saveTask(
     xp: difficulties[input.difficulty as keyof typeof difficulties],
     difficulty: input.difficulty,
   };
+  if (task.repeat && !task.startsAt && !task.dueAt) {
+    task.dueAt = dateKey();
+    checkRange(task.startsAt, task.dueAt, options.allowOutsidePlanRange ? undefined : goal);
+    if(stage && !options.allowOutsidePlanRange) checkRange(task.startsAt, task.dueAt, { startsAt: stage.startsAt ?? goal?.startsAt, dueAt: stage.dueAt ?? goal?.dueAt });
+  }
   validateTaskEditorFields(task, !options.allowOutsidePlanRange);
   if (!validTaskPlanning(task.planning)) throw new Error('Проверь настройки планирования задачи.');
   let next: GameState = {

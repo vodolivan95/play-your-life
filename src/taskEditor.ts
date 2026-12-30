@@ -1,5 +1,6 @@
 import { completeQuest } from './game.ts';
 import type { GameState, Quest } from './game.ts';
+import { validRepeatRule, validRepeatAnchor } from './recurrence.ts';
 import { validTaskDetails } from './taskDetails.ts';
 import { validProjectImage } from './projectImage.ts';
 
@@ -28,6 +29,7 @@ export function validateTaskEditorFields(task: Partial<Quest>, checkSchedule = t
     throw new Error('Начало и окончание не могут быть позже дедлайна.');
   if (task.repeat !== undefined && !['daily', 'weekdays', 'weekly', 'monthly'].includes(task.repeat))
     throw new Error('Выбери правило повторения.');
+  if (!validRepeatRule(task.repeatRule) || !validRepeatAnchor(task.repeatAnchor)) throw new Error('Проверь интервал и окончание повторения.');
   if (task.subtasks !== undefined && (!Array.isArray(task.subtasks) || task.subtasks.length > 30 ||
       new Set(task.subtasks.map(s => s?.id)).size !== task.subtasks.length ||
       task.subtasks.some(s => !s || typeof s.id !== 'string' || !s.id || s.id.length > 100 ||

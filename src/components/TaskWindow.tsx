@@ -3,6 +3,7 @@ import AlarmSettings from './AlarmSettings';
 import { reminderPlan } from '../taskReminders';
 import TaskSignals from './TaskSignals';
 import { targetDay, withDuration } from '../dailyTools';
+import RepeatOptions from './RepeatOptions';
 import TaskCalendar from './TaskCalendar';
 import TaskPeople from './TaskPeople';
 import GameArt from './GameArt';
@@ -1334,6 +1335,7 @@ function TaskWindowContent({
                     </select>
                   </label>
                 </div>
+                {task.repeat && !task.tickTickRepeatFlag && <RepeatOptions task={task} disabled={locked} onChange={rule => patch({ repeatRule: rule })} />}
                 {!locked && alarmBase?.includes('T') && <div className="daily-length">
                   <small>Длительность от времени начала</small>
                   {[15, 30, 45, 60, 90].map(minutes => <button key={minutes} type="button" onClick={() => patch(current => withDuration(current, minutes))}>{minutes} мин</button>)}

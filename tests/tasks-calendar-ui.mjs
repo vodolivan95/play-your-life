@@ -124,6 +124,9 @@ try {
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("play-your-life-v1")).quests.filter((q) => q.dueAt));
   assert.ok(saved.some((q) => q.dueAt === tomorrow));
   await win.getByLabel("Повтор", { exact: true }).selectOption("daily");
+  await win.getByLabel("Интервал повторения", {exact:true}).fill("2");
+  await win.getByLabel("Окончание повтора", {exact:true}).selectOption("count");
+  await win.getByLabel("Количество повторов", {exact:true}).fill("2");
   await win.getByRole("button", {name:"Добавить пункт",exact:true}).click();
   await win.getByLabel("Новый пункт", { exact: true }).fill("Первый шаг");
   await win.getByRole("button", { name: "Добавить", exact: true }).click();

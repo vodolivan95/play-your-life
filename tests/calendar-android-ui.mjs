@@ -242,7 +242,7 @@ try {
     assert.equal(Date.parse(slot.dueAt)-Date.parse(slot.startsAt),30*60000);
     await page.locator('.toast').waitFor({state:'hidden'});
     await calendar.locator('.cal-switch').tap();
-    assert.equal(await calendar.locator('.cal-popover button').count(),7);
+    assert.equal(await calendar.locator('.cal-popover button').count(),8);
     await snap('menu');
     await page.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
     await calendar.locator('.cal-popover').waitFor({state:'detached'});

@@ -291,7 +291,7 @@ export default function TasksCalendar({
   const maxLoad = Math.max(1, ...load.map((x) => x.count));
   const selected = items.find((item) => item.quest.id === selectedId);
   const grid = view === 'month' || view === 'twoWeeks';
-  const hideCalendarSummary = view === 'list' || view === 'week' || view === 'twoWeeks';
+  // Сводка и цвета удалены из всех представлений календаря по ТЗ.
   const lists = grid ? days.map(day => {
     const list = calendarSegmentsForDay(items, day);
     return mobileMonth ? monthTasks(list, hideDone) : list;
@@ -349,12 +349,8 @@ export default function TasksCalendar({
 
   const topAddButton = onAdd && <button type="button" className="cal-add cal-add-top" aria-label={'Новая задача на '+longDate(focus || anchor)}
     onClick={()=>onAdd(focus || anchor)}>+</button>;
-  const dayMenu=<><DayActions p={prefs} show={setSheet} sync={syncAction}
-    jump={()=>{goToday();setJump(n=>n+1);}}/>
-    <button type="button" onClick={event=>{
-      const stats=event.currentTarget.closest('.pyl-tasks-main')?.querySelector<HTMLDetailsElement>('.pyl-calendar-summary');
-      if(stats){stats.open=true;stats.scrollIntoView({block:'center'});}
-    }}>Статистика</button></>;
+  const dayMenu=<DayActions p={prefs} show={setSheet} sync={syncAction}
+    jump={()=>{goToday();setJump(n=>n+1);}}/>;
   const monthActions = mobileMonth ? <>
     <button type="button" role="switch" aria-checked={hideDone} onClick={()=>setHideDone(!hideDone)}>
       Скрыть выполненные<span className="month-switch" aria-hidden="true"/>
@@ -362,10 +358,6 @@ export default function TasksCalendar({
     <button type="button" onClick={() => setTools(!tools)}>Поиск и план дня</button>
     <button type="button" onClick={() => move(-1)}>Предыдущий месяц</button>
     <button type="button" onClick={() => move(1)}>Следующий месяц</button>
-    <button type="button" onClick={event => {
-      const stats = event.currentTarget.closest('.pyl-tasks-main')?.querySelector<HTMLDetailsElement>('.pyl-calendar-summary');
-      if (stats) { stats.open = true; stats.scrollIntoView({block:'center'}); }
-    }}>Статистика</button>
     {actions}
   </> : actions;
 
@@ -634,63 +626,6 @@ export default function TasksCalendar({
           </div>
         )}
       </div>}
-      {!hideCalendarSummary && <details className="cal-summary">
-        <summary>Сводка и цвета</summary>
-      {dayView && <button type="button" className="dy-summary" onClick={()=>setSheet('load')}>
-        Загрузка · {longDate(anchor)} · {loadInfo.percent}% · Свободное время ›
-      </button>}
-      <div className="tcal-insights">
-        <div className="tcal-card tcal-today">
-          <svg viewBox="0 0 100 100" width="84" height="84" role="img" aria-label={`Выполнено ${summary.done} из ${summary.count}`}>
-            <defs>
-              <linearGradient id="tcal-ring" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#fbd36b" />
-                <stop offset="1" stopColor="#ff9f5a" />
-              </linearGradient>
-            </defs>
-            <circle cx="50" cy="50" r="42" className="tcal-ring-track" />
-            <circle cx="50" cy="50" r="42" className="tcal-ring" stroke="url(#tcal-ring)" strokeDasharray={`${(ringLength * summary.percent) / 100} ${ringLength}`} transform="rotate(-90 50 50)" />
-            <text x="50" y="56" textAnchor="middle">{summary.percent}%</text>
-          </svg>
-          <div>
-            <small>Сегодня</small>
-            <strong>{summary.count} {summary.count === 1 ? 'задача' : summary.count > 1 && summary.count < 5 ? 'задачи' : 'задач'}</strong>
-            <span>{summary.earned} из {summary.plan} XP</span>
-          </div>
-        </div>
-        <div className="tcal-card">
-          <small>Дальше</small>
-          {upcoming ? (
-            <>
-              <strong>{upcoming.quest.name}</strong>
-              <span className="tcal-when"><i style={{ background: colorOf(upcoming.quest) }} />{upcomingWhen}</span>
-            </>
-          ) : (
-            <strong>Свободно</strong>
-          )}
-        </div>
-        <div className="tcal-card">
-          <small>Нагрузка недели</small>
-          <div className="tcal-load" role="img" aria-label="Задач по дням недели">
-            {load.map((x, i) => (
-              <div key={x.day} className={x.day === today ? 'is-today' : ''}>
-                <i style={{ height: `${8 + Math.round((x.count / maxLoad) * 44)}px` }} />
-                <span>{weekdays[i]}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <details className="tcal-legend-toggle">
-        <summary>Цвета и источники</summary>
-        <div className="tcal-legend">
-          {spheres.map((s) => (<span key={s.id}><i style={{ background: s.color }} />{s.name}</span>))}
-          <span className="tcal-sync">⟳ из TickTick</span>
-        </div>
-      </details>
-
-      </details>}
       {dayView ? null : selected && !mobileMonth && view !== 'list' && view !== 'twoWeeks' && !board && view !== 'year' && view !== 'quarter' ? (
         <div className="tcal-detail" style={{ '--c': colorOf(selected.quest) } as CSSProperties}>
           <span className="tcal-detail-bar" />

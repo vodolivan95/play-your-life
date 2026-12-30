@@ -168,6 +168,7 @@ try {
         for (const tab of ['Проекты', 'Задачи', 'Навыки', 'База знаний', 'Заметки', 'История', 'Статистика', 'Обзор']) {
           where = `Сферы жизни → ${tab}`;
           await page.locator('.sph-dock-tabs').getByRole('tab', { name: new RegExp('^' + tab) }).click();
+          if (tab === 'Статистика') await page.locator('.statistics-view').waitFor({ timeout: 5000 });
           await settle();
           if (tab === 'Обзор') {
             const files = page.locator('details').filter({ hasText: 'Личные файлы сферы' });

@@ -62,7 +62,7 @@ export function ViewMenu({view, change, actions, standalone, goToday, board, tog
     </button>
     <button type="button" className="cal-icon" aria-label="Действия календаря" aria-expanded={menu === 'more'} onClick={() => setMenu(menu === 'more' ? null : 'more')}>⋮</button>
     {menu === 'views' && <div className="cal-popover" role="group" aria-label="Выбрать вид календаря">
-      {calendarViews.map(v => <button key={v.id} type="button" aria-pressed={v.id === view} onClick={() => {change(v.id); setMenu(null);}}>
+      {calendarViews.filter(v => v.id !== 'list').map(v => <button key={v.id} type="button" aria-pressed={v.id === view} onClick={() => {change(v.id); setMenu(null);}}>
         <Glyph view={v.id}/>{v.label}{view === v.id && <b aria-hidden="true">✓</b>}
       </button>)}
     </div>}

@@ -63,6 +63,7 @@ import GameArt from './components/GameArt';
 import Avatar from './components/Avatar';
 import DataBackup from './components/DataBackup';
 import AccountDataControls from './components/AccountDataControls';
+import NotificationSettingsPanel from './components/NotificationSettingsPanel';
 import MaintenanceNotice from './components/MaintenanceNotice';
 const SharedTasksPanel = lazy(() => import('./components/SharedTasksPanel'));
 import { database } from './firebaseClient';
@@ -993,6 +994,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                     </>
                   );
                 })()}
+                <section className="panel profile-notifications"><NotificationSettingsPanel /></section>
                 <section className="panel profile-ticktick"><TickTickConnection demo={state.profile.mode === 'demo'} /></section>
                 <DataBackup
                   state={state}

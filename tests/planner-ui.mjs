@@ -181,7 +181,7 @@ try {
         await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();
         await page.locator('.pyl-more').getByRole('button', { name: theme === 'dark' ? 'Тёмная тема' : 'Светлая тема', exact: true }).click();
         await page.locator('.pyl-more-backdrop').click({ position: { x: 20, y: 20 } });
-      } else await page.locator('.dashboard-header .dashboard-theme').getByRole('button', { name: theme === 'dark' ? 'Тёмная тема' : 'Светлая тема', exact: true }).click(); // 0.90.8: тема в шапке
+      } else {\n        await page.locator('.pyl-tabbar').getByRole('button', { name: 'Ещё', exact: true }).click();\n        await page.locator('.pyl-more').getByRole('button', { name: theme === 'dark' ? 'Тёмная тема' : 'Светлая тема', exact: true }).click();\n        await page.locator('.pyl-more-backdrop').click({ position: { x: 20, y: 20 } });\n      }
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), theme);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await page.screenshot({ path: `work/planner/${mobile ? 'mobile' : 'desktop'}-${theme}.png`, fullPage: true });

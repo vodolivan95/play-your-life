@@ -153,6 +153,14 @@ final class TaskScheduler {
                 .put("repeatEnabled", item.optBoolean("repeatEnabled"))
                 .put("repeatMinutes", Math.min(1440, Math.max(1, item.optInt("repeatMinutes", 15))))
                 .put("missedHours", Math.min(24, Math.max(0, item.optInt("missedHours", 24))));
+            if (!row.optBoolean("repeatEnabled")) {
+                row.remove("repeatAt");
+                if (row.optBoolean("retryRepeat")) {
+                    row.remove("retryRepeat"); row.remove("deliveryPending"); row.remove("retryAt"); row.remove("attempt");
+                }
+            } else if (row.has("token") && !row.has("repeatAt") && !row.optBoolean("deliveryPending")) {
+                row.put("repeatAt", TaskDeliveryPolicy.nextRepeat(now, true, row.optInt("repeatMinutes", 15), row.optInt("repeatCount")));
+            }
             updated.put(key, row);
         }
         JSONObject previous = rows;
@@ -275,7 +283,7 @@ final class TaskScheduler {
                 localTimes(row);
                 long at = row.getLong("at");
                 if (!row.has("token") && at > now) { next = Math.min(next, at); continue; }
-                if (!row.has("token") && now - at > row.optInt("missedHours", 24) * 60L * MINUTE) {
+                if (!row.has("token") && TaskDeliveryPolicy.expired(now, at, row.optInt("missedHours", 24), row.optBoolean("quietDeferred"))) {
                     row.put("dismissed", true); journal("expired"); continue;
                 }
                 if (row.optBoolean("deliveryPending") && row.optInt("attempt") > 0
@@ -288,12 +296,13 @@ final class TaskScheduler {
                 long quiet = quietUntil(row, now);
                 if (pending && quiet > now && !row.optBoolean("refreshVisibility")) {
                     row.put("deliveryPending", true);
-                    row.put("retryAt", quiet);
+                    row.put("retryAt", quiet).put("quietDeferred", true);
                     next = Math.min(next, quiet);
                     continue;
                 }
                 long repeat = row.optLong("repeatAt", Long.MAX_VALUE);
-                boolean repeatNow = (!pending && repeat <= now) || row.optBoolean("retryRepeat");
+                boolean repeatNow = row.optBoolean("repeatEnabled")
+                    && ((!pending && repeat <= now) || row.optBoolean("retryRepeat"));
                 if (repeatNow && quiet > now) {
                     row.put("repeatAt", quiet);
                     next = Math.min(next, quiet);
@@ -313,7 +322,7 @@ final class TaskScheduler {
                     row.remove("alertAgain");
                     if (posted) {
                         row.remove("deliveryPending"); row.remove("refreshVisibility");
-                        row.remove("retryAt"); row.remove("attempt"); row.remove("retryRepeat");
+                        row.remove("retryAt"); row.remove("attempt"); row.remove("retryRepeat"); row.remove("quietDeferred");
                         int count = row.optInt("repeatCount", 0) + (repeatNow ? 1 : 0);
                         row.put("repeatCount", count);
                         long nextRepeat = TaskDeliveryPolicy.nextRepeat(now, row.optBoolean("repeatEnabled"),

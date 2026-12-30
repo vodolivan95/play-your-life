@@ -34,6 +34,10 @@ final class TaskDeliveryPolicy {
         } catch (DateTimeParseException | NullPointerException ignored) { return now; }
     }
 
+    static boolean expired(long now, long originalTime, int hours, boolean intentionallyDeferred) {
+        return !intentionallyDeferred && now - originalTime > Math.min(24, Math.max(0, hours)) * 60L * MINUTE;
+    }
+
     static long nextRepeat(long now, boolean enabled, int minutes, int count) {
         if (!enabled || count >= MAX_REPEATS) return Long.MAX_VALUE;
         return now + Math.min(1440, Math.max(1, minutes)) * MINUTE;

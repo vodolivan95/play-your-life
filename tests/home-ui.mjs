@@ -72,6 +72,10 @@ try {
       const home = page.locator('.home-dashboard');
       const start = page.getByRole('button', { name: 'Начать без аккаунта' });
       if (await start.isVisible({ timeout: 5000 }).catch(() => false)) await start.click();
+      for (const label of ['Сначала посмотреть демо', 'Вернуться к текущей игре', 'Настроить позже']) {
+        const fallback = page.getByRole('button', { name: label, exact: true });
+        if (await fallback.isVisible({ timeout: 500 }).catch(() => false)) { await fallback.click(); break; }
+      }
       if (!(await home.isVisible().catch(() => false))) {
         const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
         if (await homeButton.count()) await homeButton.click();

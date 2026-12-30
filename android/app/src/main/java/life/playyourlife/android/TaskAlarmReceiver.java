@@ -497,8 +497,7 @@ final class TaskScheduler {
             .addAction(finish.build());
         if (row.optBoolean("missed")) note.setGroup("pyl-missed").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
         String visibility = row.optString("visibility", "full");
-        // The user explicitly chose full text; Android still applies its lock-screen policy.
-        if ("full".equals(visibility)) note.setVisibility(Notification.VISIBILITY_PUBLIC);
+        // PRIVATE lets Android reveal full content only when the user allows sensitive lock-screen content.
         if ("hidden".equals(visibility)) note.setVisibility(Notification.VISIBILITY_SECRET);
         if ("title".equals(visibility)) {
             note.setPublicVersion(new Notification.Builder(context, CHANNEL)

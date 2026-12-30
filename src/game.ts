@@ -364,6 +364,7 @@ export type GameState = {
   financeTransactions?: import('./finance').FinanceTransaction[];
   financeCategories?: import('./finance').FinanceCategory[];
   financePayments?: import('./finance').PaymentEntry[];
+  financeBook?: import('./financeBook').Book;
   goals: Goal[];
   spheres: Record<string, SphereState>;
   events: Event[];

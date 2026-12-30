@@ -146,7 +146,7 @@ function Editor({ c, period, id, close }: { c: Context; period: string; id: stri
           </button>
         )}
       </details>
-      <small>План и подкатегории сохраняются на этом устройстве. Отправка лимита в Дзен-мани пока недоступна.</small>
+      <small>План и подкатегории сохраняются в Play Your Life. Отправка лимита в Дзен-мани пока недоступна.</small>
       <button
         className="fw-primary"
         disabled={

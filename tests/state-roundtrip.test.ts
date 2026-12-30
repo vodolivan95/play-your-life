@@ -1,3 +1,5 @@
+import { blankPlan, freshBook, savePlan } from '../src/financeBook.ts';
+import { mergeStates } from '../src/stateMerge.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { initialState, migrateState, completeQuest, removeQuest, reopenQuest } from '../src/game.ts';
@@ -121,4 +123,22 @@ test('реальное облачное сохранение до «Психол
   const restored = restoreBackup(JSON.stringify(raw));
   assert.deepEqual(restored.spheres.psychology, { xp: 0, score: 0, highScore: 0, previousScore: 0 });
   assert.equal(restored.monthlyTracking?.scores.psychology, 0);
+});
+
+test('Профиль финансов выдерживает резервное копирование и одновременные правки на двух устройствах', () => {
+  const base = personal();
+  assert.equal(roundtrip(base).financeBook, undefined);
+  const a = { ...blankPlan('2026-01', 'groceries'), limit: 500, parts: [{ name: 'Фрукты', cents: 100 }] };
+  const b = { ...blankPlan('2026-01-20'), limit: 150 };
+  const local = { ...base, financeBook: savePlan(freshBook(), a) };
+  const remote = { ...base, financeBook: savePlan(freshBook(), b) };
+  const merged = roundtrip(mergeStates(base, local, remote));
+  assert.deepEqual(merged.financeBook?.plans.find(x => x.category === 'groceries'), a);
+  assert.deepEqual(merged.financeBook?.plans.find(x => x.period === '2026-01-20'), b);
+  const revised = { ...a, limit: 320, parts: [{ name: 'Хлеб', cents: 300 }] };
+  const other = { ...a, limit: 140, parts: [{ name: 'Молоко', cents: 140 }] };
+  const left = { ...base, financeBook: savePlan(local.financeBook, revised) };
+  const right = { ...base, financeBook: savePlan(local.financeBook, other) };
+  assert.deepEqual(roundtrip(mergeStates(local, left, right)).financeBook?.plans, [revised]);
+  assert.throws(() => validateState({ ...local, financeBook: { ...local.financeBook, plans: [a, a] } }));
 });

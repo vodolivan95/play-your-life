@@ -1,3 +1,4 @@
+import { validBook } from './financeBook.ts';
 import { validProjectMaterials } from './projectMaterials.ts';
 import { validTaskPlanning, validPlanningSettings, validPlanningEvent, validActiveFocus, validDay } from './planningData.ts';
 import { validPersonalState, validQuestExtension } from './questValidation.ts';
@@ -111,6 +112,7 @@ export function validateState(value: unknown): asserts value is SavedState {
     !validFinanceTransactions(value.financeTransactions, financeCategoryIds)
   )
     return fail();
+  if (value.financeBook !== undefined && !validBook(value.financeBook)) return fail();
   if (value.financePayments !== undefined && !validFinancePayments(value.financePayments))
     return fail();
   if (value.rooms !== undefined && !validRooms(value.rooms)) return fail();

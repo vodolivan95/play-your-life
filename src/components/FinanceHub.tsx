@@ -329,7 +329,11 @@ export default function FinanceHub({
             inspect={inspect}
           />
         )}
-        <small>Планы, счета, переводы и разметка операций хранятся на этом устройстве.</small>
+        <small>
+          {owner === 'local'
+            ? 'Гостевой режим · данные на этом устройстве'
+            : 'Планы и подкатегории сохраняются в профиле Play Your Life.'}
+        </small>
         {menu === 'menu' && (
           <Sheet title="Все разделы" close={() => open('')}>
             {['Обзор', 'Операции', 'Планы', 'Аналитика'].map((title, i) => (

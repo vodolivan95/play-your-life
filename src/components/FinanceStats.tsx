@@ -356,7 +356,13 @@ export function FinanceStats({
               <button key={x.key} className="fw-line" onClick={() => choose(x.key)}>
                 <span>
                   {monthName(x.key)}
-                  <small>{all ? '' : x === active[0] ? ' · лучший результат' : ' · наименьший результат'}</small>
+                  <small>
+                    {all || active.length < 2
+                      ? ''
+                      : x === active[0]
+                        ? ' · лучший результат'
+                        : ' · наименьший результат'}
+                  </small>
                 </span>
                 <b className={x.net < 0 ? 'fw-negative' : 'fw-positive'}>{c.money(x.net)} ›</b>
               </button>
@@ -369,8 +375,7 @@ export function FinanceStats({
       )}
       <Breakdown c={c} period={period} inspect={inspect} />
       <button className="fw-card fw-line" onClick={() => inspect('Расходы', out)}>
-        Средний чек · {out.length} операций{' '}
-        <b>{out.length ? c.money(Math.round(cents(expense) / out.length)) : '—'} ›</b>
+        Средний чек <b>{out.length ? c.money(Math.round(cents(expense) / out.length)) : '—'} ›</b>
       </button>
       <button className="fw-card fw-line" onClick={() => show(true)}>
         📚 Сферы жизни и проекты <b>›</b>

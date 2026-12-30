@@ -199,7 +199,7 @@
 }
 .fw .fw-period label {
   position: relative;
-  text-transform: capitalize;
+  text-transform: none;
   font-size: 17px;
   font-weight: 800;
   display: grid;
@@ -320,7 +320,10 @@
   font-size: 11px;
   color: var(--fw-muted);
   text-align: center;
-  min-width: 24px;
+  min-width: 22px;
+  white-space: nowrap;
+  padding-inline: 0;
+  flex-shrink: 0;
 }
 .fw-bars span {
   display: flex;

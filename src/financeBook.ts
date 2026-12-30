@@ -290,3 +290,41 @@ export function series(rows: FinanceTransaction[], periods: string[]) {
   }
   return [...buckets.values()];
 }
+
+// При одновременной правке одного лимита нельзя объединять суммы двух разбивок.
+// Сравниваем целые записи, сохраняя независимые изменения на обоих устройствах.
+export function mergeBooks(
+  base: Book | undefined,
+  local: Book,
+  remote: Book,
+  equal: (a: unknown, b: unknown) => boolean,
+): Book {
+  const before = base ?? freshBook();
+  function reconcile<T>(left: T[], right: T[], old: T[], key: (v: T) => string): T[] {
+    const map = (items: T[]) => new Map(items.map((x) => [key(x), x]));
+    const a = map(left),
+      b = map(right),
+      origin = map(old);
+    const result: T[] = [];
+    for (const id of new Set([...b.keys(), ...a.keys()])) {
+      const l = a.get(id),
+        r = b.get(id),
+        o = origin.get(id);
+      if (l !== undefined && r !== undefined) result.push(o !== undefined && equal(l, o) ? r : l);
+      else {
+        const survivor = l ?? r;
+        if (survivor !== undefined && (o === undefined || !equal(survivor, o))) result.push(survivor);
+      }
+    }
+    return result;
+  }
+  return {
+    plans: reconcile(local.plans, remote.plans, before.plans, (p) => p.period + '|' + p.category),
+    details: reconcile(local.details, remote.details, before.details, (d) => d.id),
+    accounts: reconcile(local.accounts, remote.accounts, before.accounts, (a) => a.id),
+    transfers: reconcile(local.transfers, remote.transfers, before.transfers, (t) => t.id),
+    rules: reconcile(local.rules, remote.rules, before.rules, (r) => r.kind + ':' + r.merchant),
+    favorites: reconcile(local.favorites, remote.favorites, before.favorites, (id) => id),
+    subs: reconcile(local.subs, remote.subs, before.subs, (s) => s.category + '|' + s.name.toLowerCase()),
+  };
+}

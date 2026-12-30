@@ -203,7 +203,7 @@ try {
     const backFromTools = async () => {
       assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('pyl-android-back',{cancelable:true}))),true,'нативный Back обработан календарём');
       await panel.waitFor({state:'detached'});
-      assert.equal(await nav.locator('[aria-current=page] > span:last-child').innerText(),'Календарь','Back закрывает панель, а не страницу календаря');
+      assert.equal(await nav.getByRole('button', { name: 'Календарь', exact: true }).getAttribute('aria-current'),'page','Back закрывает панель, а не страницу календаря');
       assert.equal(await calendar.locator('.cal-switch').getAttribute('aria-label'),'Вид календаря · Список');
     };
     await panel.getByLabel('Поиск по календарю').fill('графиков');

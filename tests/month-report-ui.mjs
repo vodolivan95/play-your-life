@@ -48,6 +48,7 @@ try {
       } else {
         await page.locator('.sidebar').getByRole('button', { name: /^Ключевые итоги/ }).click();
       }
+      await page.getByRole('tab', { name: /^Итоги месяца/ }).click();
       await page.locator('.mrep').waitFor();
       assert.equal(await page.locator('.mrep-sphere').count(), 12, 'Двенадцать сфер в отчёте');
       // Семь показателей: пять исходных плюс «Переносов за месяц» и «Время учтено» (0.76.0, Этап 2).

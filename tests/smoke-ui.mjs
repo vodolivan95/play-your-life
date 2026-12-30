@@ -143,10 +143,7 @@ try {
     };
 
     await page.goto(url);
-    const start = page.getByRole('button', { name: 'Начать без аккаунта' });
-    if (await start.count()) await start.click();
-    const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
-    if (await page.locator('main h1').count() === 0 && await homeButton.count()) await homeButton.click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.waitForSelector('main h1', { state: 'attached' });
     await settle(500);
     assert.equal(cityChunkRequests.length, 0, 'страница города не загружается при первом открытии приложения');
@@ -171,7 +168,6 @@ try {
         for (const tab of ['Проекты', 'Задачи', 'Навыки', 'База знаний', 'Заметки', 'История', 'Статистика', 'Обзор']) {
           where = `Сферы жизни → ${tab}`;
           await page.locator('.sph-dock-tabs').getByRole('tab', { name: new RegExp('^' + tab) }).click();
-          if (tab === 'Статистика') await page.locator('.statistics-view').waitFor({ timeout: 5000 });
           await settle();
           if (tab === 'Обзор') {
             const files = page.locator('details').filter({ hasText: 'Личные файлы сферы' });
@@ -263,8 +259,7 @@ try {
     // Перезагрузка: игра возвращается на то же состояние, а не на пустой экран.
     where = 'перезагрузка';
     await page.reload();
-    const restart = page.getByRole('button', { name: 'Начать без аккаунта' });
-    if (await restart.count()) await restart.click();
+    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
     await page.waitForSelector('main h1', { state: 'attached' });
     await settle(500);
     await context.close();

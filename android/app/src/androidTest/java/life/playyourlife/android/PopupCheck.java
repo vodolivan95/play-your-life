@@ -130,6 +130,40 @@ public final class PopupCheck extends Instrumentation {
             var notifications = c.getSystemService(NotificationManager.class);
             check(ReminderReceiver.permitted(c), "notifications disabled");
             if (!overlay) {
+                // A quiet-hours deferral is not an offline missed reminder. Turning quiet hours
+                // off must release it immediately even when its original time is outside the window.
+                main(() -> {
+                    var scheduler = new TaskScheduler(c);
+                    scheduler.selectOwner(OWNER);
+                    return null;
+                });
+                long oldAt = System.currentTimeMillis() - 9 * 60 * 60000L;
+                String probeKey = "quiet-regression";
+                var stored = new JSONObject().put(probeKey, new JSONObject().put("key", probeKey)
+                    .put("name", "Тихие часы").put("start", oldAt).put("at", oldAt)
+                    .put("quietEnabled", true).put("quietFrom", "22:00").put("quietTo", "08:00")
+                    .put("quietDeferred", true).put("deliveryPending", true)
+                    .put("missedHours", 6).put("retryAt", System.currentTimeMillis() + 3600000));
+                check(prefs.edit().putString("rows", stored.toString()).commit(), "quiet fixture");
+                var released = new JSONObject().put("key", probeKey).put("name", "Тихие часы")
+                    .put("start", oldAt).put("at", oldAt).put("quietEnabled", false)
+                    .put("missedHours", 6).put("repeatEnabled", true).put("repeatMinutes", 15);
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray().put(released)); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 1, "quiet deferral not released");
+                var activeNote = notifications.getActiveNotifications()[0];
+                long postedAt = activeNote.getPostTime();
+                var savedRows = new JSONObject(prefs.getString("rows", "{}"));
+                savedRows.getJSONObject(probeKey).put("repeatAt", System.currentTimeMillis() - 1);
+                check(prefs.edit().putString("rows", savedRows.toString()).commit(), "repeat fixture");
+                main(() -> {
+                    new TaskScheduler(c).sync(OWNER, new JSONArray().put(released.put("repeatEnabled", false)));
+                    return null;
+                });
+                SystemClock.sleep(300);
+                check(notifications.getActiveNotifications().length == 1
+                    && notifications.getActiveNotifications()[0].getPostTime() == postedAt, "disabled repeat buzzed");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "regression cleanup");
                 main(() -> { ReminderReceiver.send(c, "Проверка из профиля", "Доставка", "#open=quests", "pyl-test-notification"); return null; });
                 waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
                     .anyMatch(note -> "pyl-test-notification".equals(note.getTag())), "profile test notification not delivered");

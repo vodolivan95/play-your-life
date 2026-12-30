@@ -136,6 +136,12 @@ final class TaskScheduler {
                 row.put("at", at);
             }
             if (row.has("dismissed") && at <= now - 5 * MINUTE) continue;
+            // Quiet deferral and transport retry have different clocks. Re-evaluate only
+            // the former when the user changes quiet hours.
+            boolean quietChanged = row.optBoolean("quietEnabled") != item.optBoolean("quietEnabled")
+                || !row.optString("quietFrom", "22:00").equals(item.optString("quietFrom", "22:00"))
+                || !row.optString("quietTo", "08:00").equals(item.optString("quietTo", "08:00"));
+            if (quietChanged && row.optBoolean("quietDeferred")) row.remove("retryAt");
             String visibility = item.optString("visibility", "full");
             if (row.has("token") && !visibility.equals(row.optString("visibility", "full"))) {
                 row.put("refreshVisibility", true);
@@ -287,7 +293,7 @@ final class TaskScheduler {
                     row.put("dismissed", true); journal("expired"); continue;
                 }
                 if (row.optBoolean("deliveryPending") && row.optInt("attempt") > 0
-                        && now - at > row.optInt("missedHours", 24) * 60L * MINUTE) {
+                        && TaskDeliveryPolicy.expired(now, at, row.optInt("missedHours", 24), row.optBoolean("quietDeferred"))) {
                     cancel(row); row.put("dismissed", true); journal("expired"); continue;
                 }
                 boolean pending = !row.has("token") || row.optBoolean("deliveryPending") || row.optBoolean("refreshVisibility");

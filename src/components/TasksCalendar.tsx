@@ -10,14 +10,10 @@ import {
   calendarSegmentsForDay,
   timedColumnsForDay,
   calendarViews,
-  daySummary,
   minutesOf,
-  minutesUntil,
-  nextItem,
   parseDay,
   questReward,
   shiftAnchor,
-  weekLoad,
 } from '../tasksCalendar';
 import type { CalendarItem, CalendarView } from '../tasksCalendar';
 import type { IncomingTask } from '../ticktickInbox';
@@ -285,10 +281,7 @@ export default function TasksCalendar({
   const days = view === 'year' || view === 'list' || board ? [] : calendarDays(view, anchor);
   const anchorDate = parseDay(anchor);
 
-  const summary = daySummary(items, today);
-  const upcoming = nextItem(items, now);
-  const load = weekLoad(items, today);
-  const maxLoad = Math.max(1, ...load.map((x) => x.count));
+  const hideCalendarSummary = true;
   const selected = items.find((item) => item.quest.id === selectedId);
   const grid = view === 'month' || view === 'twoWeeks';
   // Сводка и цвета удалены из всех представлений календаря по ТЗ.
@@ -319,16 +312,6 @@ export default function TasksCalendar({
       window.removeEventListener('keydown', collapse, true);
     };
   }, [openWeek, today, tools]);
-  const ringLength = 2 * Math.PI * 42;
-  const until = upcoming ? minutesUntil(upcoming, now) : undefined;
-  const upcomingWhen = upcoming
-    ? upcoming.day === today
-      ? upcoming.start
-        ? `${upcoming.start}${until !== undefined ? ` · через ${Math.floor(until / 60)} ч ${until % 60} мин` : ''}`
-        : 'сегодня, весь день'
-      : `${longDate(upcoming.day)}${upcoming.start ? `, ${upcoming.start}` : ''}`
-    : '';
-
   const goToday = () => { setAnchor(today); setFocus(''); };
   const showDate = (day: string) => { setAnchor(day); setFocus(''); };
   const changeView = (next: CalendarView) => {

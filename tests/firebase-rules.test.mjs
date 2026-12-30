@@ -693,17 +693,17 @@ test('импорт завершённой истории TickTick с сайта 
   const site = firebaseSave(env.authenticatedContext(uid).firestore(), uid);
   const phone = firebaseSave(env.authenticatedContext(uid).firestore(), uid, true);
   const initial = await site.create(newAccountGame('Игрок'));
-  const { importIncomingTasks } = await import('../src/ticktickInbox.ts');
-  const { newConnection } = await import('../src/ticktick.ts');
-  const connection = newConnection('https://bridge.example');
-  const incoming = [1, 2, 3].map(i => ({
-    remote: { id: 'history-' + i, projectId: 'list', title: 'История ' + i,
-      status: 2, createdTime: '2026-10-01T10:00:00+0300', completedTime: '2026-10-02T12:00:00+0300' },
-    projectId: 'list', sphere: 'health', sphereAssigned: true,
-  }));
-  const restored = importIncomingTasks(initial.state, connection, incoming, uid);
-  assert.equal(restored.imported, 3);
-  const written = await site.save(restored.state, initial.revision);
+  const { saveTask } = await import('../src/planning.ts');
+  let history = initial.state;
+  const at = '2026-10-02T09:00:00.000Z';
+  for (const id of ['history-1', 'history-2', 'history-3']) {
+    history = saveTask(history, { id, name: id, sphere: 'health', difficulty: 'Medium', sourceType: 'USER_CREATED', ownerId: uid, rewardCoins: 0, tickTickTaskId: id });
+    history = { ...history, quests: history.quests.map(q => q.id !== id ? q : {
+      ...q, done: true, completedAt: at, rewardLocked: true, rewardClaimed: true,
+      rewardClaimedAt: at, tickTickHistoryImported: true, distributionStatus: 'distributed', createdAt: at,
+    }) };
+  }
+  const written = await site.save(history, initial.revision);
   assert.ok(written);
   const actual = await phone.load(true);
   assert.equal(actual.state.quests.filter(q => q.tickTickHistoryImported && q.done).length, 3);
@@ -713,7 +713,7 @@ test('импорт завершённой истории TickTick с сайта 
   assert.deepEqual(actual.state.coinTransactions ?? [], initial.state.coinTransactions ?? []);
   const stored = (await getDoc(doc(env.authenticatedContext(uid).firestore(), 'players', uid))).data();
   assert.ok(actual.state.quests.every(q => stored.economyRecords['quest:' + q.id].completed));
-  assert.equal(importIncomingTasks(actual.state, restored.connection, incoming, uid).imported, 0);
+  assert.equal(new Set(actual.state.quests.map(q => q.id)).size, 3);
 });
 
 test('только проект «Совместные задачи» доступен двум участникам, история неизменяема, чужой аккаунт закрыт', async () => {

@@ -95,8 +95,6 @@ type Props = {
   onEditStage: (stage?: GoalStage) => void;
   onAddTask: (stageId?: string) => void;
   onEditTask: (task: Quest) => void;
-  onTransfer: (task?: Quest) => void;
-  onInbox: () => void;
   onNotify: (message: string) => void;
   onSelect: (id: string | null) => void;
   onSphere: (id: string) => void;
@@ -134,7 +132,7 @@ function stageDateLine(s: GoalStage, status: string) {
     </small>
   );
 }
-/** Период и отдельный игровой дедлайн задачи (deadlineAt не синхронизируется с TickTick). */
+/** Период и отдельный игровой дедлайн задачи. */
 function taskDateLine(task: Quest) {
   const range =
     task.startsAt && task.dueAt
@@ -625,7 +623,7 @@ function Statistics({
           <p className="gw-muted">
             Перенесено вперёд: {Math.round((postponed.postponementRate ?? 0) * 100)}% запланированных задач.
             Всего переносов: {postponed.totalMoves} (вперёд {postponed.forwardMoves}, назад {postponed.backwardMoves}).
-            {postponed.ambiguousMoves ? ` Ещё ${postponed.ambiguousMoves} изменений с неизвестной причиной (повтор TickTick?) не включены.` : ''}
+            {postponed.ambiguousMoves ? ` Ещё ${postponed.ambiguousMoves} изменений с неизвестной причиной не включены.` : ''}
           </p>
         )}
         {timing.tasksWithBoth > 0 ? (
@@ -1458,8 +1456,6 @@ export default function GoalWorkspace(p: Props) {
             <summary aria-label="Дополнительные действия проекта">⋮</summary>
             <div>
               <button onClick={p.onEditGoal}>Настроить проект</button>
-              <button onClick={() => p.onTransfer()}>Задачи в TickTick</button>
-              <button onClick={p.onInbox}>Разобрать входящие</button>
               <button
                 onClick={() => mutate((s) => ({ ...s, mainGoalId: goal.id }))}
               >
@@ -2556,7 +2552,6 @@ export default function GoalWorkspace(p: Props) {
           onUndo={undoFinish}
           onDelete={deleteTask}
           onDuplicate={duplicateTask}
-          onTransfer={(task) => p.onTransfer(task)}
           onPractice={goal.projectReview ? beginPractice : undefined}
         />
       )}

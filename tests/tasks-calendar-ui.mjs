@@ -46,8 +46,8 @@ try {
     const end = new Date(start); end.setHours(18, 0, 0, 0);
     // Здесь проверяем геометрию календаря, а напоминания тестируются отдельно.
     s.quests.push(
-      { id: "cal-today", name: "Задача TickTick на весь день", sphere: "sport", xp: 20, done: false, difficulty: "Medium", dueAt: today },
-      { id: "cal-timed", name: "Задача TickTick с временем", sphere: "sport", xp: 20, done: false, difficulty: "Medium", startsAt: start.toISOString(), dueAt: end.toISOString(), details: { reminders: [] } },
+      { id: "cal-today", name: "Задача на весь день", sphere: "sport", xp: 20, done: false, difficulty: "Medium", dueAt: today },
+      { id: "cal-timed", name: "Задача с временем", sphere: "sport", xp: 20, done: false, difficulty: "Medium", startsAt: start.toISOString(), dueAt: end.toISOString(), details: { reminders: [] } },
     );
     const rangeStart = new Date(); rangeStart.setDate(1); rangeStart.setMonth(rangeStart.getMonth() + 1); rangeStart.setDate(8); rangeStart.setHours(9, 15, 0, 0);
     const rangeEnd = new Date(rangeStart); rangeEnd.setDate(rangeStart.getDate() + 2); rangeEnd.setHours(16, 45, 0, 0);
@@ -62,9 +62,7 @@ try {
   assert.equal(await page.locator(".tsum > div").count(), 6);
   const gtl = page.locator(".gtl");
   await gtl.waitFor();
-  assert.equal(await gtl.getByRole("button", { name: "TickTick", exact: true }).count(), 1);
-  await gtl.getByRole("button", { name: "Игра", exact: true }).click();
-  assert.equal(await gtl.getByRole("button", { name: "Игра", exact: true }).getAttribute("aria-pressed"), "true");
+  assert.equal(await gtl.getByRole("button", { name: "TickTick", exact: true }).count(), 0);
   assert.equal(await page.locator(".pyl-quest-modes").getByText("Календарь").count(), 0);
   await page.locator(".sidebar").getByRole("button", { name: "Календарь", exact: true }).click();
   const calendar = page.locator(".tcal");
@@ -83,7 +81,7 @@ try {
   await panel.getByText('Сбросить фильтры',{exact:true}).click();
   await panel.getByText('План дня',{exact:true}).click();
   await panel.locator('summary').filter({hasText:'План текстом'}).click();
-  assert.match(await panel.getByLabel('Задачи дня текстом').inputValue(),/Задача TickTick с временем/);
+  assert.match(await panel.getByLabel('Задачи дня текстом').inputValue(),/Задача с временем/);
   await page.keyboard.press('Escape');
   await panel.waitFor({state:'detached'});
   const targetDay = await page.evaluate(() => JSON.parse(localStorage.getItem("play-your-life-v1")).quests.find((q) => q.id === "cal0").dueAt);
@@ -182,12 +180,12 @@ try {
   await calendar.getByRole("button", { name: "Сегодня", exact: true }).click();
   // В дневном виде клик также открывает окно и для задачи на весь день, и для события со временем.
   await calendar.getByRole("button", { name: "День", exact: true }).click();
-  const allDay = calendar.locator(".tcal-allday .tcal-chip").filter({ hasText: "Задача TickTick на весь день" });
+  const allDay = calendar.locator(".tcal-allday .tcal-chip").filter({ hasText: "Задача на весь день" });
   await allDay.click();
   await win.waitFor();
   await win.getByRole("button", { name: "Сохранить", exact: true }).click();
   await win.waitFor({ state: "detached" });
-  const timed = calendar.locator(".tcal-event").filter({ hasText: "Задача TickTick с временем" });
+  const timed = calendar.locator(".tcal-event").filter({ hasText: "Задача с временем" });
   await timed.click();
   await win.waitFor();
   await win.getByRole("button", { name: "Сохранить", exact: true }).click();

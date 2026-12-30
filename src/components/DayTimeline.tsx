@@ -80,7 +80,7 @@ export default function DayTimeline({list,date,today,now,jump,p,save,open,move,c
     const g:Gesture={id:e.pointerId,x:e.clientX,y:e.clientY,scroll:e.currentTarget.scrollTop,
       block,edge,dragging:false,scrolled:false};
     gesture.current=g;
-    if(!block || block.end>1439 || block.item.source==='ticktick' || block.item.source==='shared' || block.item.quest.done || block.item.quest.wontDo) return;
+    if(!block || block.end>1439 || block.item.source==='shared' || block.item.quest.done || block.item.quest.wontDo) return;
     const host=e.currentTarget;
     const begin=()=>{
       if(gesture.current!==g || g.scrolled || pinch.current) return;
@@ -128,14 +128,14 @@ export default function DayTimeline({list,date,today,now,jump,p,save,open,move,c
   }
   function eventBox(b:Block,style:CSSProperties,compact=false){
     const item=b.item;
-    const editable=b.end<=1439 && item.source!=='ticktick' && item.source!=='shared' && !item.quest.done && !item.quest.wontDo;
+    const editable=b.end<=1439 && item.source!=='shared' && !item.quest.done && !item.quest.wontDo;
     const height=Number(style.height);
     return <button type="button" className={'tcal-event dy-block'+(height<42?' ct-short':'')+(compact?' dy-cascade':'')+
       (item.quest.done && p.done==='dim'?' is-done':'')+(p.warn && conflicts.has(item.quest.id)?' dy-conflict':'')}
       key={item.quest.id} data-block={item.quest.id} title={label(b)} aria-label={label(b)}
       style={{...style,'--c':color(item)} as CSSProperties} onClick={()=>open(item)}>
       {editable && <i className="dy-grip" data-edge="start" aria-hidden="true"/>}
-      <b>{item.source==='ticktick'?'⟳ ':''}{item.quest.name}</b>
+      <b>{item.quest.name}</b>
       <span className="cal-clock">{item.start}<span>–{item.end}</span></span>
       {editable && <i className="dy-grip" data-edge="end" aria-hidden="true"/>}
     </button>;

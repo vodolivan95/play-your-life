@@ -62,7 +62,6 @@ jobs:
       - run: npm ci
       - name: Build Android APK
         env:
-          VITE_TICKTICK_BRIDGE_URL: ${{ vars.VITE_TICKTICK_BRIDGE_URL }}
           VITE_ZENMONEY_BRIDGE_URL: ${{ vars.VITE_ZENMONEY_BRIDGE_URL }}
         run: npm run build:android
       - name: Verify preview APK metadata
@@ -132,8 +131,6 @@ jobs:
       - name: Verify project task grips in locked stages on desktop and phone
         run: npm run test:project-grips-ui
       - run: npm run test:theme-ui
-      - name: Verify account TickTick settings with isolated mock services
-        run: node tests/ticktick-ui.mjs
       - run: npm run build
       - run: node tests/logo-ui.mjs
       - run: node tests/attachments-browser.mjs
@@ -152,7 +149,6 @@ jobs:
             work/logo-*.png
             work/goal-redesign/*.png
             work/stage-summary/*.png
-            work/ticktick/*.png
             work/theme/*.png
             work/spheres/*.png
             work/spellcheck-*.png

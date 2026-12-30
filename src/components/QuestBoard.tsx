@@ -1,10 +1,10 @@
 import { inAndroidApp } from "../androidBridge";
-import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { removeQuest, reopenQuest, restoreRemovedQuest } from "../game";
 import type { GameState, Quest } from "../game";
 import { focusByTask } from "../focusCore";
-import { addDays, calendarItem, parseDay, reconcileCalendar } from "../tasksCalendar";
+import { addDays, calendarItem, parseDay } from "../tasksCalendar";
 import {
   duplicateQuest,
   progressQuest,
@@ -25,11 +25,6 @@ import TaskWindow from "./TaskWindow";
 import TasksSummary from "./TasksSummary";
 import TasksCalendar from "./TasksCalendar";
 import TasksAside from "./TasksAside";
-import TickTickInbox from "./TickTickInbox";
-import { TickTickCalendarTask } from "./TickTickInboxDialog";
-import { TickTickContext } from "../tickTickContext";
-import type { IncomingTask } from "../ticktickInbox";
-import { TICKTICK_CALENDAR_REFRESH_INTERVAL_MS } from "../ticktickScheduler";
 import "./QuestBoard.css";
 import "./TasksAside.css";
 import MyTasksHeader from "./MyTasksHeader";
@@ -77,7 +72,6 @@ export default function QuestBoard({
   mode: TaskView;
   onMode: (view: TaskView) => void;
 }) {
-  const manager = useContext(TickTickContext);
   const [form, setForm] = useState<{
       quest?: Quest;
       habit?: Habit;
@@ -88,7 +82,6 @@ export default function QuestBoard({
     [progressValue, setProgressValue] = useState(0),
     [celebrate, setCelebrate] = useState(''),
     [celebratedId, setCelebratedId] = useState<string>();
-  const [calendarTask, setCalendarTask] = useState<{ item: IncomingTask; canAccept: boolean } | null>(null);
   const [myTasksFilter, setMyTasksFilter] = useState<QuickFilter>("all");
   const [myTasksSearch, setMyTasksSearch] = useState("");
   useEffect(() => {
@@ -114,46 +107,7 @@ export default function QuestBoard({
     }
     return matchesTaskStatus(q, myTasksFilter, today);
   });
-  const connected = Boolean(
-    manager?.connection && manager.connected && state.profile.mode !== "demo",
-  );
-  const cachedCalendar = Boolean(manager?.offline && manager.restoreBlocked && state.profile.mode !== "demo");
-  const managerRef = useRef(manager);
-  useEffect(() => { managerRef.current = manager; }, [manager]);
-  useEffect(() => {
-    if (mode !== "calendar" || !connected) return;
-    let timer: ReturnType<typeof setTimeout>;
-    let stopped = false;
-    let reading = false;
-    const read = async () => {
-      if (stopped || reading) return;
-      clearTimeout(timer);
-      const current = managerRef.current;
-      let busy = current?.busy;
-      if (current && !busy && !current.dirty && navigator.onLine && document.visibilityState === "visible") {
-        reading = true;
-        try { busy = !await current.loadIncoming(true); } finally { reading = false; }
-      }
-      if (!stopped) timer = setTimeout(read, busy ? 1000 : TICKTICK_CALENDAR_REFRESH_INTERVAL_MS);
-    };
-    timer = setTimeout(read, 0);
-    window.addEventListener("focus", read);
-    window.addEventListener("online", read);
-    window.addEventListener("pyl-app-resume", read);
-    document.addEventListener("visibilitychange", read);
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      window.removeEventListener("focus", read);
-      window.removeEventListener("online", read);
-      window.removeEventListener("pyl-app-resume", read);
-      document.removeEventListener("visibilitychange", read);
-    };
-  }, [mode, connected]);
-  const calendar = mode === "calendar" && (connected || cachedCalendar) && manager
-    ? reconcileCalendar(quests, manager.connection?.links ?? {}, connected ? manager.linkedCalendar : new Map(), manager.calendarTasks)
-    : { local: quests, remote: [] };
-  const calendarEntries = calendar.remote;
+  const inbox = quests.filter(q => !q.goalId && !q.done && !q.wontDo);
   function apply(action: (s: GameState) => GameState, message: string) {
     onChange(action(state));
     notify(message);
@@ -201,19 +155,10 @@ export default function QuestBoard({
       notify('Задача удалена', { label: 'Отменить', run: () => onChange(current => restoreRemovedQuest(current, q)) });
     }
   }
-  const syncAction = mode !== "plan" && connected && manager && (
-    <button type="button" className="secondary-button pyl-tasks-sync"
-      aria-label={mode === "calendar" ? "Синхронизировать календарь с TickTick" : "Синхронизировать задачи с TickTick"}
-      title={mode === "calendar" ? "Обновить связанные задачи и календарные записи TickTick" : "Сверить статусы и сроки связанных задач"}
-      disabled={manager.busy || manager.dirty || manager.offline}
-      onClick={() => void (mode === "calendar" ? manager.refreshAll() : manager.sync())}
-    >{manager.busy ? "Синхронизация…" : mode === "calendar" ? "Обновить календарь" : "Синхронизировать"}</button>
-  );
   const actions = (
     <div className="pyl-tasks-actions">
           {mode !== "plan" && <button className="primary-button" onClick={() => onCreate()}>＋ Новая задача</button>}
           <button type="button" className="text-button app-quick-task" onClick={onQuickTask}>Быстрая задача</button>
-          {syncAction}
         </div>
   );
   const standalone = inAndroidApp && mode === "calendar";
@@ -222,7 +167,7 @@ export default function QuestBoard({
       {AndroidTasks && mode !== 'calendar' ? (
         <Suspense fallback={<p role="status">Загрузка задач…</p>}>
           <AndroidTasks key={ownerId} {...{state, ownerId, quests, today, onChange, onCreate, onQuickTask,
-            notify, pendingTaskIds, planContent, mode, onMode, connected}} onOpen={setOpenTask}
+            notify, pendingTaskIds, planContent, mode, onMode}} onOpen={setOpenTask}
             toggle={q => {
               if (q.done) apply(s => reopenQuest(s, q.id), 'Отметка снята. Награда сохранена.');
               else if ((q.targetValue ?? 1) > 1) startProgress(q);
@@ -242,7 +187,7 @@ export default function QuestBoard({
                 <button key={id} type="button" aria-pressed={mode === id} onClick={() => onMode(id)}>
                   {label}
                   {id === "today" && counts.today ? <b className="pyl-tasks-badge">{counts.today}</b> : null}
-                  {id === "inbox" && manager?.incoming.length ? <b className="pyl-tasks-badge">{manager.incoming.length}</b> : null}
+                  {id === "inbox" && inbox.length > 0 && <b className="pyl-tasks-badge">{inbox.length}</b>}
                 </button>
               ))}
             </div>
@@ -277,21 +222,12 @@ export default function QuestBoard({
           }}
         /><TasksSummary quests={quests} today={today} /></>
       )}
-      {mode === "inbox" &&
-        (connected ? (
-          <TickTickInbox state={state} onChange={onChange} />
-        ) : (
-          <p className="pyl-tasks-empty">
-            TickTick не подключён. Подключи его в профиле, и новые задачи из
-            твоих списков появятся здесь.
-          </p>
-        ))}
-      {mode === "list" && (
+      {(mode === "list" || mode === "inbox") && (
         <GoalTaskList key={ownerId} ownerId={ownerId}
           pendingTaskIds={pendingTaskIds}
           state={state}
-          quests={visibleMyTasks}
-          statusFilter={myTasksFilter === "all" || myTasksFilter === "inbox" || myTasksFilter === "week" ? undefined : myTasksFilter}
+          quests={mode === "inbox" ? inbox : visibleMyTasks}
+          statusFilter={mode === "inbox" || myTasksFilter === "all" || myTasksFilter === "inbox" || myTasksFilter === "week" ? undefined : myTasksFilter}
           today={today}
           onOpen={setOpenTask}
           onChange={onChange}
@@ -321,29 +257,16 @@ export default function QuestBoard({
             } catch (e) { notify((e as Error).message); }
           }}
           standalone={standalone}
-          syncNotice={cachedCalendar ? "Офлайн · последние загруженные записи TickTick."
-            : connected && manager?.inboxError ? "Календарь не обновился. " + manager.inboxError : undefined}
           actions={standalone ? actions : undefined}
-          sharedSpace={state.profile.sharedTaskSpaceId} quick={onQuickTask} syncAction={syncAction}
+          sharedSpace={state.profile.sharedTaskSpaceId} quick={onQuickTask}
           goals={state.goals}
           onAdd={day => onCreate({ dueAt: day })}
           onComplete={q => (q.targetValue ?? 1) > 1 ? startProgress(q) : finish(q, 1)}
           pendingTaskIds={pendingTaskIds}
-          quests={calendar.local}
+          quests={quests}
           today={today}
           ownerId={ownerId}
           onCreate={(day, start, end) => onCreate({ startsAt: `${day}T${start}`, dueAt: `${day}T${end}` })}
-          incoming={calendarEntries}
-          onOpenIncoming={(remoteId) => {
-            const item = calendarEntries.find((task) => task.remote.id === remoteId);
-            if (!item) return;
-            if (item.localQuestId) {
-              setOpenTask(item.localQuestId);
-              return;
-            }
-            const incomingTask = manager?.incoming.find((task) => task.remote.id === remoteId);
-            setCalendarTask({ item, canAccept: Boolean(incomingTask) });
-          }}
           onOpen={(q) => setOpenTask(q.id)}
           onMove={(q, days) => {
             try {
@@ -384,18 +307,6 @@ export default function QuestBoard({
           onHabit={(h) =>
             apply((s) => saveHabit(s, h, ownerId), "Привычка сохранена")
           }
-        />
-      )}
-      {calendarTask && (connected || cachedCalendar) && manager && (
-        <TickTickCalendarTask
-          key={calendarTask.item.remote.id}
-          item={calendarTask.item}
-          state={state}
-          onChange={onChange}
-          onClose={() => setCalendarTask(null)}
-          onAccept={calendarTask.canAccept && connected && !manager.offline ? async (choice) => {
-            notify(await manager.acceptIncoming(calendarTask.item.remote.id, choice));
-          } : undefined}
         />
       )}
       {openTask && (

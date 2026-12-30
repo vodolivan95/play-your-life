@@ -2,7 +2,7 @@ import type { GameState } from './game.ts';
 import { browserAccountDraftStore } from './accountDraftStore.ts';
 import type { AccountDraftStore } from './accountDraftStore.ts';
 import { restoreBackup } from './backup.ts';
-import { repairTickTickHistoryDraft } from './ticktickHistoryDraft.ts';
+import { repairLegacyHistoryDraft } from './legacyHistoryDraft.ts';
 import { saveError } from './saveError.ts';
 import { canonical, fingerprint } from './stateFingerprint.ts';
 import { mergeStates } from './stateMerge.ts';
@@ -203,7 +203,7 @@ export class AccountSave {
           if (b.profile.mode === 'personal') base = b;
         } catch { /* Без подтверждённой базы не трогаем ошибочные исторические награды. */ }
       }
-      const state = restoreBackup(JSON.stringify(base ? repairTickTickHistoryDraft(d.state, base) : d.state));
+      const state = restoreBackup(JSON.stringify(base ? repairLegacyHistoryDraft(d.state, base) : d.state));
       if (state.profile.mode !== 'personal') return null;
       const sent: number[] = Array.isArray(d.sent)
         ? d.sent.filter((n: unknown) => typeof n === 'number' && Number.isFinite(n))

@@ -9,7 +9,6 @@ case "${1:-preview}" in
 esac
 
 # Публичный Worker сайта. OAuth-ключи и пароли не участвуют в сборке клиента.
-export VITE_TICKTICK_BRIDGE_URL="${VITE_TICKTICK_BRIDGE_URL:-https://play-your-life-ticktick.vodolivan195.workers.dev}"
 # MainActivity открывает корень / и передаёт пути из него напрямую в AssetManager.
 export VITE_BASE_PATH=/
 export VITE_ANDROID_APP=true

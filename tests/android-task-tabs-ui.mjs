@@ -49,20 +49,15 @@ try {
     const logo = editor.locator('.twin-toolbar img.twin-brand-logo');
     await logo.waitFor();
     assert.ok(await logo.evaluate(img => img.decode().then(() => img.naturalWidth > 0 && /brand\/emblem-.*\/logo-96\.png$/.test(img.getAttribute("src")))), "official app logo loaded");
-    if (draft) assert.equal(await tabs.getByRole("tab", { name: "Основные", exact: true }).getAttribute("aria-selected"), "true");
-    else await tabs.getByRole("tab", { name: "Основные", exact: true }).click();
+    assert.equal(await tabs.getByRole("tab", { name: "Задача", exact: true }).getAttribute("aria-selected"), "true");
+    await editor.locator(".task-location summary").click();
     const cover = editor.locator('.twin-cover');
     const sphere = editor.getByRole('region', { name: 'Выбор сферы задачи' });
     await cover.waitFor();
     await sphere.waitFor();
-    assert.ok(await tabs.evaluate(el => {
-      const root = el.closest(".twin");
-      const sequence = [root.querySelector('textarea[aria-label="Название задачи"]'),
-        root.querySelector('.twin-cover'), root.querySelector('.twin-sphere-picker'), el];
-      return sequence.every((node, i) => i === 0 || !!(sequence[i-1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
-    }), "Android main order: name, cover, sphere, tabs");
+    await editor.locator(".task-location summary").click();
     assert.equal(await sphere.getByRole('button').count(), 12);
-    const expectedOrder = ['Основные', 'Планирование', 'Описание', 'Фокус', 'Вложения', 'Заметки', 'История', 'Место', 'Теги', 'Участники', 'Награда', 'TickTick'];
+    const expectedOrder = ['Задача', 'План', 'Фокус', 'Ещё'];
     assert.deepEqual(await tabs.getByRole('tab').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))), expectedOrder);
     for (const width of [320, 360, 390, 412, 844]) {
       await page.setViewportSize({ width, height: width === 844 ? 412 : 844 });
@@ -79,7 +74,7 @@ try {
         }
         return { rows: [...rows.values()], overflow: el.scrollWidth > el.clientWidth + 1 };
       });
-      assert.deepEqual(layout, { rows: [6, 6], overflow: false }, '2×6 tiles at ' + width);
+      assert.deepEqual(layout, { rows: [4], overflow: false }, '4 glass tabs at ' + width);
     }
     await page.setViewportSize({ width: 390, height: 844 });
     for (const title of expectedOrder) {
@@ -87,9 +82,15 @@ try {
       await tab.click();
       assert.equal(await tab.getAttribute('aria-selected'), 'true');
       assert.equal(await editor.getAttribute('data-mobile-tab'), title);
-      assert.equal(await cover.count(), title === 'Основные' ? 1 : 0, 'cover only on main: ' + title);
-      assert.equal(await sphere.count(), title === 'Основные' ? 1 : 0, 'sphere picker only on main: ' + title);
+      assert.equal(await cover.count(), title === "Задача" ? 1 : 0);
+      assert.equal(await sphere.count(), title === "Задача" ? 1 : 0);
+      assert.equal(await editor.locator(".twin-mobile-checklist").isVisible(), title === "Задача");
+      assert.equal(await editor.locator(".twin-mobile-planning").isVisible(), title === "План");
+      assert.equal(await editor.locator(".twin-mobile-focus").isVisible(), title === "Фокус");
+      assert.equal(await editor.locator(".twin-mobile-tags").isVisible(), title === "Ещё");
     }
+    assert.equal(await tabs.locator(".task-glass-icon svg").count(), 4);
+    assert.equal(await editor.getByText(/TickTick/i).count(), 0);
     await tabs.screenshot({ path: dir + '/android-tabs-' + (draft ? 'create' : 'edit') + '.png' });
     await context.close();
   }

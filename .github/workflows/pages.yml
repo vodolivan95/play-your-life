@@ -5,7 +5,7 @@ name: Deploy to GitHub Pages
 # main и публиковал сайт по своим собственным узким проверкам (юнит-тесты +
 # npm run check), не дожидаясь результатов "Project checks" (ci.yml) —
 # браузерных/Playwright-сценариев (квесты, календарь, цели, темы, сферы,
-# TickTick, "Город", раздел-смоук, "Ключевые итоги", "Отчёт месяца") и
+# "Город", раздел-смоук, "Ключевые итоги", "Отчёт месяца") и
 # проверки Firestore-правил на эмуляторе. Публикация могла уйти в прод, даже
 # если эти сценарии были красными. Теперь деплой запускается только после
 # того, как "Project checks" завершится на том же коммите main с успехом —
@@ -34,7 +34,6 @@ jobs:
       # on the project subpath and caused blank/timeout-like loads on the domain.
       VITE_BASE_PATH: /
       VITE_ONEDRIVE_CLIENT_ID: ${{ vars.VITE_ONEDRIVE_CLIENT_ID }}
-      VITE_TICKTICK_BRIDGE_URL: ${{ vars.VITE_TICKTICK_BRIDGE_URL }}
       VITE_ZENMONEY_BRIDGE_URL: ${{ vars.VITE_ZENMONEY_BRIDGE_URL }}
     steps:
       - name: Checkout

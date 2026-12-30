@@ -531,42 +531,6 @@
   padding: 0;
   font-size: 18px;
 }
-.twin-sync {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.twin-sync > div {
-  display: grid;
-  gap: 5px;
-  flex: 1;
-}
-.twin-sync h3 {
-  margin: 0;
-}
-.twin-sync button {
-  flex: none;
-  width: 50px;
-  height: 29px;
-  border: 0;
-  border-radius: 30px;
-  padding: 3px;
-  background: #637484;
-}
-.twin-sync button i {
-  display: block;
-  width: 23px;
-  height: 23px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.2s;
-}
-.twin-sync [aria-checked="true"] {
-  background: #00d77c;
-}
-.twin-sync [aria-checked="true"] i {
-  transform: translateX(21px);
-}
 .twin-foot {
   display: flex;
   align-items: center;
@@ -1378,41 +1342,6 @@
     inset 0 1px 4px #82f9ff66;
   background: linear-gradient(110deg, #00d9ef, #0063ff 80%);
 }
-.twin-sync {
-  gap: 13px;
-}
-.twin-sync-emblem {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  color: #ffe852;
-  background: conic-gradient(from -30deg, #00d5ff, #7633ff, #005fff, #00d5ff);
-  box-shadow:
-    0 0 10px #007dff66,
-    inset 0 2px 5px #89e9ff77;
-}
-.twin-sync h3 {
-  font-size: 17px;
-}
-.twin-sync button {
-  width: 60px;
-  height: 33px;
-  padding: 3px;
-}
-.twin-sync button i {
-  width: 27px;
-  height: 27px;
-}
-.twin-sync [aria-checked="true"] i {
-  transform: translateX(27px);
-}
-.twin-sync [aria-checked="true"] {
-  background: #00db7c;
-  box-shadow: 0 0 10px #00db7c22;
-}
 .twin .twin-foot {
   gap: 11px;
 }
@@ -1496,13 +1425,6 @@
     padding: 10px 12px;
     font-size: 13px;
   }
-  .twin-sync-emblem {
-    width: 40px;
-    height: 40px;
-  }
-  .twin-sync h3 {
-    font-size: 15px;
-  }
 }
 @media (max-width: 600px) {
   .twin-toolbar > div {
@@ -1573,28 +1495,6 @@
   .twin .focus .focus-total > svg {
     width: 22px;
     height: 22px;
-  }
-  .twin-sync {
-    gap: 10px;
-  }
-  .twin-sync-emblem {
-    width: 36px;
-    height: 36px;
-  }
-  .twin-sync-emblem svg {
-    width: 28px;
-    height: 28px;
-  }
-  .twin-sync button {
-    width: 52px;
-    height: 30px;
-  }
-  .twin-sync button i {
-    width: 24px;
-    height: 24px;
-  }
-  .twin-sync [aria-checked="true"] i {
-    transform: translateX(22px);
   }
 }
 @media (hover: none) {
@@ -1953,7 +1853,7 @@
 /* Android: все двенадцать вкладок доступны в двух рядах без бокового скролла. */
 .twin.twin-android:not(.twin-basic) .twin-tabs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: minmax(60px, auto);
   gap: 5px;
   min-width: 0;
@@ -1981,7 +1881,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  font-size: clamp(9px, 2.45vw, 12px);
+  font-size: clamp(12px, 3.2vw, 14px);
   font-weight: 650;
   line-height: 1.2;
   text-align: center;
@@ -1989,42 +1889,7 @@
   overflow-wrap: normal;
   word-break: normal;
 }
-:root .twin.twin-android .twin-tabs button[aria-label="Описание"] .twin-tab-label { font-size: clamp(8.5px, 2.25vw, 12px); }
-.twin.twin-android .twin-tabs button > svg {
-  flex: none;
-  width: 19px;
-  height: 19px;
-}
-:root .twin.twin-android .twin-tabs [aria-selected="true"] {
-  box-shadow: 0 2px 6px #0876d944;
-}
-.twin.twin-android .twin-tabs button > i {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  min-width: 13px;
-  padding: 1px 3px;
-  line-height: 1;
-  font-size: 9px;
-  pointer-events: none;
-}
-@media (min-width: 601px) {
-  :root .twin.twin-android .twin-tabs .twin-tab-label { font-size: .8125rem; }
-}
 
-/* Цветные символы переключателя Android. */
-.twin.twin-android .twin-tabs button:nth-child(4),
-.twin.twin-android .twin-tabs button:nth-child(10) { --android-tab-icon: #b996ff; }
-.twin.twin-android .twin-tabs button:nth-child(5) { --android-tab-icon: #4bdcff; }
-.twin.twin-android .twin-tabs button:nth-child(6),
-.twin.twin-android .twin-tabs button:nth-child(11) { --android-tab-icon: #ffda64; }
-.twin.twin-android .twin-tabs button:nth-child(7),
-.twin.twin-android .twin-tabs button:nth-child(12) { --android-tab-icon: #67e9ac; }
-.twin.twin-android .twin-tabs button:nth-child(8) { --android-tab-icon: #ff9ac6; }
-.twin.twin-android .twin-tabs button:nth-child(9) { --android-tab-icon: #85bfff; }
-.twin.twin-android .twin-tabs button > svg { color: var(--android-tab-icon, currentColor); }
-:root[data-theme='light'] .twin.twin-android .twin-tabs button > svg { color: color-mix(in srgb, var(--android-tab-icon, currentColor) 60%, #142e57); }
-:root .twin.twin-android .twin-tabs [aria-selected="true"] > svg { color: #fff; }
 :root .twin.twin-android .twin-parameters label:has(input[type="datetime-local"]) > small {
   grid-column: 1 / -1;
   grid-row: auto;
@@ -2065,9 +1930,6 @@
 .twin.twin-android .twin-projects { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .twin.twin-android .twin-projects label { min-width: 0; border-radius: 14px; }
 .twin.twin-android .twin-cover { grid-column: 1 / -1; }
-:root .twin.twin-android .twin-tabs button:not([aria-selected="true"]) {
-  background: var(--tw-card); border-color: var(--tw-line);
-}
 @media (max-width: 600px) {
   .twin.twin-android .twin-brand-logo { width: 30px; height: 30px; }
   .twin.twin-android .twin-toolbar > div { gap: 4px; }
@@ -2078,8 +1940,6 @@
   :root .twin.twin-android { padding-inline: 8px; }
   .twin.twin-android:not(.twin-basic) .twin-tabs { gap: 3px; width: 100%; }
   :root .twin.twin-android .twin-tabs button { padding-inline: 0; }
-  :root .twin.twin-android .twin-tabs .twin-tab-label { font-size: 9px; }
-  :root .twin.twin-android .twin-tabs button[aria-label="Описание"] .twin-tab-label { font-size: 8.5px; }
 }
 .twin-assistant-button { color: #075bc8; background: #edf5ff; border: 1px solid #b8d6ff; border-radius: 10px; padding: 8px 10px; font-weight: 700; cursor: pointer; }
 .twin-assistant-button[aria-pressed="true"] { background: #dbeaff; }
@@ -2105,3 +1965,36 @@
 @media(min-width:650px) {
   .twin.twin-android .twin-heading .twin-sphere-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
 }
+
+/* Цветное стекло. Размер пиктограмм в редакторе остаётся прежним. */
+.twin .twin-tabs .task-glass-icon {
+  --glass: #1488ff;
+  display: inline-grid; place-items: center; flex: none;
+  width: 34px; height: 34px; border-radius: 10px;
+  color: #fff;
+  border: 1px solid color-mix(in srgb, var(--glass) 62%, #fff);
+  background: linear-gradient(145deg, #ffffff70, transparent 38%, #0002 70%, #ffffff38),
+    linear-gradient(155deg, var(--glass), color-mix(in srgb, var(--glass) 45%, #061130));
+  box-shadow: inset 0 1px 2px #fff9, inset 0 -2px 6px var(--glass), 0 2px 5px #04182733;
+}
+.twin .twin-tabs [aria-label="Задача"] .task-glass-icon { --glass: #00c8b9; }
+.twin .twin-tabs :is([aria-label="Фокус"],[aria-label="Заметки"]) .task-glass-icon { --glass: #963bfb; }
+.twin .twin-tabs :is([aria-label="Ещё"],[aria-label="История"]) .task-glass-icon { --glass: #ff9417; }
+.twin .twin-tabs [aria-label="Вложения"] .task-glass-icon { --glass: #0cb9c9; }
+.twin .twin-tabs [aria-label="Описание"] .task-glass-icon { --glass: #20bb92; }
+.twin .twin-tabs .task-glass-icon svg { width: 23px; height: 23px; color: white; }
+.twin:not(.twin-android) .twin-tabs .twin-tab-label { font-size: inherit; }
+:root .twin.twin-android .twin-tabs button[role="tab"] {
+  background: transparent; color: inherit; border: 0; box-shadow: none; border-radius: 0;
+}
+:root .twin.twin-android .twin-tabs button[aria-selected="true"] {
+  color: #00dfea; box-shadow: inset 0 -3px currentColor;
+}
+:root[data-theme="light"] .twin.twin-android .twin-tabs button[aria-selected="true"] { color: #006aad; }
+.twin.twin-android .twin-tabs .task-glass-icon { width: 40px; height: 40px; border-radius: 12px; }
+.twin.twin-android .twin-tabs .task-glass-icon svg { width: 19px; height: 19px; }
+.twin.twin-android .twin-plan-grid { grid-template-columns: minmax(0,1fr); }
+.twin .task-location summary { padding: 12px 4px; cursor: pointer; }
+.twin .task-materials { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:10px; }
+.twin .task-materials button { display:flex; align-items:center; justify-content:center; gap:5px; background:var(--tw-card); border:1px solid var(--tw-line); color:inherit; border-radius:12px; min-height:44px; }
+.twin .task-materials button[aria-pressed="true"] { border-color:#198cff; }

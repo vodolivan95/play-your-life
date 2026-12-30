@@ -129,7 +129,6 @@ export function Agenda({day,today,items,context,settings,totals,open,complete}: 
       {group && <h4>{group} · {rows.length}</h4>}
       {rows.map(item=>{
       const q = item.quest;
-      const remote = item.source === 'ticktick';
       const goal = goals.find(g=>g.id===q.goalId);
       const label = labels.find(l=>l.id===q.labelId);
       const seconds = totals?.get(q.id);
@@ -137,16 +136,16 @@ export function Agenda({day,today,items,context,settings,totals,open,complete}: 
         q.subtasks?.length && '✓ '+q.subtasks.filter(t=>t.done).length+'/'+q.subtasks.length,
         seconds && 'Фокус '+formatFocus(seconds),q.estimateMinutes && 'Оценка '+formatFocus(q.estimateMinutes*60),
         deadlineText(q,today),q.wontDo && 'Не буду делать',
-        remote && 'TickTick', item.spanPart && (item.spanPart === 'start' ? 'Начало' : item.spanPart === 'end' ? 'Окончание' : 'Продолжение'),
+        item.spanPart && (item.spanPart === 'start' ? 'Начало' : item.spanPart === 'end' ? 'Окончание' : 'Продолжение'),
         pending?.has(q.id) && 'Ждёт отправки'].filter(Boolean).join(' · ');
       return <div key={q.id} className={'cal-row'+(q.done || q.wontDo?' is-finished':'')} style={{'--tone':settings.priorityColors?priorityColor(q):sphere(q)?.color} as CSSProperties}>
-        {remote || !complete || q.wontDo ? <span className="cal-status">{remote?'⟳':'–'}</span> :
+        {!complete || q.wontDo ? <span className="cal-status">–</span> :
           <button type="button" className="cal-check" aria-label={(q.done?'Выполнено · ':'Выполнить · ')+q.name} disabled={q.done} onClick={()=>complete(q)}>
             <span>{q.done ? '✓' : ''}</span>
           </button>}
         <button type="button" className="cal-task" onClick={()=>open(item)}>
           <Art task={q}/><span><strong>{settings.priorityColors && <i style={{color:priorityColor(q)}} aria-label={priorityNames[priority(q)]}>⚑ </i>}
-            {q.pinned && '★ '}{(q.repeat||q.tickTickRepeatFlag) && '↻ '}{q.name}</strong><small>{caption}</small>
+            {q.pinned && '★ '}{q.repeat && '↻ '}{q.name}</strong><small>{caption}</small>
             {settings.notes && q.notes && <small className="ct-note">{q.notes}</small>}</span><time>{time(item) || 'Весь день'}</time>
         </button>
       </div>;

@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - integrations/zenmoney/**
-      - integrations/ticktick/firebaseIdentity.ts
+      - integrations/zenmoney/firebaseIdentity.ts
       - src/zenMoneyProtocol.ts
       - .github/workflows/zenmoney.yml
 

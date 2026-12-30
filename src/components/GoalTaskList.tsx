@@ -15,13 +15,12 @@ import { applyBatch, batchActions } from '../taskBatch';
 import SmartFilters from './SmartFilters';
 import { initialList, smartTasks, deadlineText, type SmartList } from '../smartTasks';
 
-const filters = [['all', 'Все'], ['game', 'Игра'], ['ticktick', 'TickTick']] as const;
 const short = (day?: string) => (day ? new Date(`${day.slice(0, 10)}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : 'без срока');
 
 export default function GoalTaskList({ initialOptions = initialList, ownerId, state, quests, today, pendingTaskIds, statusFilter, onOpen, onChange }: { initialOptions?: SmartList; ownerId: string; state: GameState; quests: Quest[]; today: string; pendingTaskIds?: ReadonlySet<string>; statusFilter?: TaskStatusFilter; onOpen: (id: string) => void; onChange: Dispatch<SetStateAction<GameState>> }) {
   const [options, setOptions] = useState(initialOptions);
-  const [grouping, setGrouping] = useState<'project' | 'none' | 'sphere' | 'priority' | 'deadline' | 'source'>('project');
-  const { source: filter, completed: showDone, sort } = options;
+  const [grouping, setGrouping] = useState<'project' | 'none' | 'sphere' | 'priority' | 'deadline'>('project');
+  const { completed: showDone, sort } = options;
   const [picked, setPicked] = useState<string[] | null>(null);
   const [moveDay, setMoveDay] = useState(today);
   const [moveStatus, setMoveStatus] = useState('');
@@ -39,7 +38,7 @@ export default function GoalTaskList({ initialOptions = initialList, ownerId, st
   const groups = (() => {
     if (grouping === 'project') return [] as Array<[string, Quest[]]>;
     const map = new Map<string, Quest[]>();
-    const key = (q: Quest) => grouping === 'none' ? 'Все задачи' : grouping === 'sphere' ? spheres.find(s => s.id === q.sphere)?.name ?? 'Без сферы' : grouping === 'priority' ? (q.priority ? `Приоритет ${q.priority}` : 'Без приоритета') : grouping === 'deadline' ? (calendarItem(q)?.day ?? 'Без срока') : (q.tickTickSharedAt ? 'TickTick' : 'Play Your Life');
+    const key = (q: Quest) => grouping === 'none' ? 'Все задачи' : grouping === 'sphere' ? spheres.find(s => s.id === q.sphere)?.name ?? 'Без сферы' : grouping === 'priority' ? (q.priority ? `Приоритет ${q.priority}` : 'Без приоритета') : (calendarItem(q)?.day ?? 'Без срока');
     shown.forEach(q => { const name = key(q); map.set(name, [...(map.get(name) ?? []), q]); });
     return [...map.entries()];
   })();
@@ -77,13 +76,13 @@ export default function GoalTaskList({ initialOptions = initialList, ownerId, st
       <div className={cardClass} data-task-id={q.id}>
         {picked && !q.done && !q.wontDo && <input type="checkbox" aria-label={`Выбрать «${q.name}»`} checked={picked.includes(q.id)} onChange={event => setPicked(event.target.checked ? [...picked, q.id] : picked.filter(id => id !== q.id))} />}
         <button type="button" className="gtl-row" onClick={() => onOpen(q.id)}>
-          <span className="gtl-card-top"><span className="gtl-name"><span>{q.pinned ? '📌 ' : ''}{q.tickTickSharedAt ? '⟳ ' : ''}{q.name}</span>{pendingTaskIds?.has(q.id) && <small className="gtl-pending">На устройстве · ждёт отправки</small>}<TaskLabelBadge labelId={q.labelId} labels={state.taskLabels} />{focused > 0 && <small className="gtl-focus">⏱ {formatFocus(focused)}</small>}</span><span className="gtl-xp">+{c.xp} XP</span></span>
+          <span className="gtl-card-top"><span className="gtl-name"><span>{q.pinned ? '📌 ' : ''}{q.name}</span>{pendingTaskIds?.has(q.id) && <small className="gtl-pending">На устройстве · ждёт отправки</small>}<TaskLabelBadge labelId={q.labelId} labels={state.taskLabels} />{focused > 0 && <small className="gtl-focus">⏱ {formatFocus(focused)}</small>}</span><span className="gtl-xp">+{c.xp} XP</span></span>
           <span className="gtl-card-meta">
             <span className={late ? 'gtl-due is-late' : 'gtl-due'}><i className="task-marker task-marker-deadline" />{short(item?.day)}{item?.start && " · " + item.start}{deadline && <small>{deadline}</small>}</span>
             <span className="gtl-duration"><i className="task-marker task-marker-duration" />{q.startsAt && q.dueAt ? `${q.startsAt.slice(11,16)}–${q.dueAt.slice(11,16)}` : q.estimateMinutes ? `${q.estimateMinutes} мин` : "без длительности"}</span>
             <span className="gtl-project"><i className="task-marker task-marker-project" />{goal?.name ?? "Без проекта"}{stage ? ` · ${stage.name}` : ""}</span>
           </span>
-          <span className="gtl-card-tags"><small>{q.priority ? `Приоритет: ${q.priority}` : "Без приоритета"}</small><small>Сфера: {spheres.find(s => s.id === q.sphere)?.name ?? q.sphere}</small>{q.tickTickSharedAt && <small className="gtl-source">Из TickTick</small>}<small>{q.done ? "Выполнено" : q.wontDo ? "Не делаем" : late ? "Просрочено" : "Активна"}</small></span>
+          <span className="gtl-card-tags"><small>{q.priority ? `Приоритет: ${q.priority}` : "Без приоритета"}</small><small>Сфера: {spheres.find(s => s.id === q.sphere)?.name ?? q.sphere}</small><small>{q.done ? "Выполнено" : q.wontDo ? "Не делаем" : late ? "Просрочено" : "Активна"}</small></span>
         </button>
         {q.wontDo ? <span className="gtl-wontdo" aria-label="Не делаем">⊘</span> : q.done ? <span className="gtl-ok" aria-label="Выполнено">✓</span> : null}
       </div>
@@ -106,7 +105,7 @@ export default function GoalTaskList({ initialOptions = initialList, ownerId, st
           <label className="gtl-done"><input type="checkbox" checked={completedOnly || showDone} disabled={completedOnly} onChange={(e) => changeOptions({ ...options, completed: e.target.checked })} /> Выполненные</label>
           <label className="gtl-done">Группировка
             <select aria-label="Группировка задач" value={grouping} onChange={(e) => setGrouping(e.target.value as typeof grouping)}>
-              <option value="project">По проектам</option><option value="none">Без группировки</option><option value="sphere">По сферам</option><option value="priority">По приоритету</option><option value="deadline">По сроку</option><option value="source">По источнику</option>
+              <option value="project">По проектам</option><option value="none">Без группировки</option><option value="sphere">По сферам</option><option value="priority">По приоритету</option><option value="deadline">По сроку</option>
             </select>
           </label>
           <label className="gtl-done">Порядок
@@ -116,11 +115,6 @@ export default function GoalTaskList({ initialOptions = initialList, ownerId, st
               <option value="estimate">Сначала короткие</option><option value="deadline">По дедлайну</option>
             </select>
           </label>
-          <div className="gtl-filter" role="group" aria-label="Источник задач">
-            {filters.map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={filter === id} onClick={() => changeOptions({ ...options, source: id })}>{label}</button>
-            ))}
-          </div>
         </div>
       </div>
       <SmartFilters ownerId={ownerId} state={state} shown={shown} value={options} change={changeOptions} changeState={onChange} />

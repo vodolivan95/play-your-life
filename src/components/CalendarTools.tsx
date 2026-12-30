@@ -52,7 +52,6 @@ function Find({query:f,reset,change,context,results,pick,open,today,ownerId}: Ca
     {f.period==='custom' && f.to && f.from>f.to && <p role="alert">Конец периода раньше начала.</p>}
     <details><summary>Уточнить поиск</summary>
       <div className="ct-grid">
-        {select('source','Источник',[['','Все'],['local','Play Your Life'],['linked','Связаны с TickTick'],['remote','Входящие TickTick']])}
         {select('priority','Приоритет',[['','Любой'],...Object.entries(priorityNames)])}
         {select('sphere','Сфера',[['','Все сферы'],['sport-health','Спорт и здоровье'],...spheres.map((s):[string,string]=>[s.id,s.name])])}
         {select('project','Проект',[['','Все проекты'],['-','Без проекта'],...context.goals.map((g):[string,string]=>[g.id,g.name])])}

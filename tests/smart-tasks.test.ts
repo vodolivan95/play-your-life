@@ -64,9 +64,9 @@ test('Семь календарных дней, многодневная зад�
   assert.equal(deadlineText(tasks[0],today),'До дедлайна 2 дня');
 });
 test('Сочетание фильтров, поиск по чек-листу, автоматический и выключенный сигнал', () => {
-  assert.deepEqual(ids({query:'прибыль отчет',source:'ticktick',priority:'normal',length:'15',label:'work',checklist:true,reminder:'no',repeating:true}),['2']);
+  assert.deepEqual(ids({query:'прибыль отчет',priority:'normal',length:'15',label:'work',checklist:true,reminder:'no'}),['2']);
   assert.deepEqual(ids({priority:'critical',reminder:'yes'}),['1']);
-  assert.deepEqual(ids({source:'game',repeating:true}),['6']);
+  assert.deepEqual(ids({repeating:true}),['6']);
   assert.deepEqual(ids({length:'30',sort:'estimate'}),['2','1']);
   assert.deepEqual(ids({period:'week',sort:'time'}),['1','2']);
   assert.deepEqual(ids({sort:'priority'}).slice(0,1),['1']);

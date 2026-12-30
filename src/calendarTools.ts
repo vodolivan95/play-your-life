@@ -51,7 +51,6 @@ export function findEvents(items: CalendarItem[], f: CalendarSearch, ctx: Agenda
   return items.filter(i=>{
     const q = i.quest;
     const goal = q.goalId ? goals.get(q.goalId) : undefined;
-    if (f.source && f.source !== (i.source === 'ticktick' ? 'remote' : q.tickTickSharedAt ? 'linked' : 'local')) return false;
     if (f.status && f.status !== (q.wontDo ? 'skip' : q.done ? 'done' : 'open')) return false;
     if (f.sphere && (f.sphere==='sport-health' ? !['sport','health'].includes(q.sphere) : f.sphere!==q.sphere)) return false;
     if (f.project && (f.project==='-' ? !!goal : f.project!==q.goalId)) return false;
@@ -59,12 +58,12 @@ export function findEvents(items: CalendarItem[], f: CalendarSearch, ctx: Agenda
     if (f.label && (f.label==='-' ? !!q.labelId : f.label!==q.labelId)) return false;
     if (f.priority && f.priority!==priority(q)) return false;
     if (f.timing && f.timing!==(i.spanStartDay ? 'span' : i.start ? 'clock' : 'all')) return false;
-    if (f.repeating && !q.repeat && !q.tickTickRepeatFlag) return false;
+    if (f.repeating && !q.repeat) return false;
     if (f.checklist && !q.subtasks?.some(t=>!t.done)) return false;
     if (f.pinned && !q.pinned) return false;
     if (f.pending && !ctx.pending?.has(q.id)) return false;
     if (f.deadline && !q.deadlineAt) return false;
-    if (f.reminder && (i.source==='ticktick' || !!reminderPlan(q).offsets.length !== (f.reminder==='yes'))) return false;
+    if (f.reminder && (!!reminderPlan(q).offsets.length !== (f.reminder==='yes'))) return false;
     const a = startDay(i), b = endDay(i);
     switch (f.period) {
       case 'custom': if ((f.to && f.from > f.to) || b < f.from || (f.to && a > f.to)) return false; break;
@@ -72,7 +71,7 @@ export function findEvents(items: CalendarItem[], f: CalendarSearch, ctx: Agenda
       case 'tomorrow': if (a>tomorrow || b<tomorrow) return false; break;
       case 'week': if (a>last || b<today) return false; break;
       case 'past': if (a>=today || b<addDays(today,-7)) return false; break;
-      case 'late': if (i.source === 'ticktick' ? b >= today || !activeTask(q) : !matchesTaskStatus(q, 'overdue', today)) return false; break;
+      case 'late': if (!matchesTaskStatus(q, 'overdue', today)) return false; break;
       case 'next24': case 'last24': {
         const stamp = q.startsAt?.includes('T') ? q.startsAt : q.dueAt;
         if (!stamp?.includes('T')) return false;

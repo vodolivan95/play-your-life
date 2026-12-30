@@ -84,8 +84,6 @@ test('настройки: отказы', () => {
   assert.throws(() => updateTaskSettings(s, 'q3', { difficulty: 'Hard' }));
   assert.throws(() => updateTaskSettings(s, 'q1', { stageId: 'нет' }));
   assert.throws(() => updateTaskSettings(s, 'q1', { dueAt: '31.12' }));
-  // Одиночные задачи тоже можно отключать от TickTick.
-  assert.equal(updateTaskSettings(s, 'q4', { sync: false }).quests.find((q) => q.id === 'q4')?.tickTickSync, false);
 });
 test('перенос в календаре: сдвигает срок (и начало) на N дней, время суток сохраняется', () => {
   const s = state([quest({ dueAt: '2026-10-20T15:30:00.000Z', startsAt: '2026-10-20T13:00:00.000Z' })]);
@@ -96,7 +94,7 @@ test('перенос в календаре: сдвигает срок (и нач
   const plain = updateTaskSettings(state([quest({ dueAt: '2026-10-20' })]), 'q1', { shiftDays: -5 }).quests[0];
   assert.equal(plain.dueAt, '2026-10-15');
 });
-test('перенос в календаре: связанную с TickTick задачу (плановую дату) тоже можно перетащить — уйдёт туда при обмене', () => {
+test('перенос в календаре: ранее импортированную задачу можно перетащить', () => {
   const s = state([quest({ dueAt: '2026-10-20', tickTickSharedAt: '2026-10-19T00:00:00.000Z' })]);
   const moved = updateTaskSettings(s, 'q1', { shiftDays: 1 }).quests[0];
   assert.equal(moved.dueAt, '2026-10-21');
@@ -105,14 +103,11 @@ test('перенос в календаре: без срока или без см
   assert.throws(() => updateTaskSettings(state([quest({})]), 'q1', { shiftDays: 1 }));
   assert.throws(() => updateTaskSettings(state([quest({ dueAt: '2026-10-20' })]), 'q1', { shiftDays: 0 }));
 });
-test('вклад: доля в цели и синхронизация', () => {
+test('вклад в цель', () => {
   const s = state([quest({}), quest({ id: 'q5' })]);
   const c = taskContribution(s, s.quests[0]);
   assert.equal(c.goalShare, 50);
   assert.equal(c.xp, 20);
-  const off = updateTaskSettings(s, 'q1', { sync: false }).quests[0];
-  assert.equal(off.tickTickSync, false);
-  assert.equal(updateTaskSettings(updateTaskSettings(s, 'q1', { sync: false }), 'q1', { sync: true }).quests[0].tickTickSync, undefined);
 });
 
 import { nextRepeatDay, completeQuest } from '../src/game.ts';

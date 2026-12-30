@@ -37,7 +37,7 @@ function historyLine(e: Event): string {
   const from = change.from ? new Date(change.from).toLocaleString('ru-RU') : 'Без даты';
   const to = change.to ? new Date(change.to).toLocaleString('ru-RU') : 'Без даты';
   const prefix = change.type === 'retime' ? 'Время: ' : '';
-  const autoSuffix = change.type === 'reschedule' && change.ambiguousRepeat ? ' · причина изменения неизвестна (возможно, повтор TickTick)' : '';
+  const autoSuffix = change.type === 'reschedule' && change.ambiguousRepeat ? ' · причина изменения неизвестна' : '';
   // code — в отдельную переменную до .find(): сужение TypeScript по дискриминанту 'type' не
   // переживает вход во вложенное замыкание (см. комментарий к historyLine выше).
   const code = change.reasonCode;
@@ -161,7 +161,7 @@ export default function TaskPlanningFields({ state, task, onChange, notify, onRe
       {lastMove?.date ? ` · последнее изменение: ${new Date(lastMove.date).toLocaleDateString('ru-RU')}` : ''}
     </p>}
     {ambiguous > 0 && <p><small>
-      Ещё {ambiguous} {ambiguous === 1 ? 'изменение даты' : 'изменения даты'} вперёд с совпадающим шагом повтора TickTick — неизвестно,
+      Ещё {ambiguous} {ambiguous === 1 ? 'изменение даты' : 'изменения даты'} вперёд с совпадающим шагом повтора — неизвестно,
       ручной перенос это или автоматическое наступление следующего повтора, поэтому в счётчик выше не включено.
     </small></p>}
     {moves >= planningSettings(state).moveWarning && <p role="status">

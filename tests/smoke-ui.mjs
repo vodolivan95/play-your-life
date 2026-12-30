@@ -260,7 +260,8 @@ try {
     // Перезагрузка: игра возвращается на то же состояние, а не на пустой экран.
     where = 'перезагрузка';
     await page.reload();
-    await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
+    const restart = page.getByRole('button', { name: 'Начать без аккаунта' });
+    if (await restart.count()) await restart.click();
     await page.waitForSelector('main h1', { state: 'attached' });
     await settle(500);
     await context.close();

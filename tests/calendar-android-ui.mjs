@@ -156,8 +156,9 @@ try {
     await dayButton(31).tap();
     assert.equal(await dayPanel.locator('li').count(),0);
     await page.waitForTimeout(300);
-    const plus=await nav.locator('.cal-add').boundingBox();
-    assert.ok(plus.y>=bounds.y && plus.y+plus.height<=bounds.y+bounds.height+1);
+    const plus=await calendar.locator('.cal-add-top').boundingBox();
+    const calendarBox=await calendar.boundingBox();
+    assert.ok(plus && plus.y>=calendarBox.y && plus.y+plus.height<=bounds.y, 'Создание задачи в верхней панели календаря');
     const monthBox=await calendar.locator('.tcal-grid').boundingBox();
     const gap=bounds.y-monthBox.y-monthBox.height;
     assert.ok(gap>=0 && gap<=8, 'Отступ до панели '+gap);
@@ -174,7 +175,7 @@ try {
     await page.waitForTimeout(330);
     assert.equal(await dayPanel.locator('li').count(),8);
     assert.ok(Math.abs((await dayButton(11).boundingBox()).y-top)<2);
-    assert.equal(await nav.locator('.cal-add').getAttribute('aria-label'),'Новая задача на 11 декабря');
+    assert.equal(await calendar.locator('.cal-add-top').getAttribute('aria-label'),'Новая задача на 11 декабря');
     await dayButton(11).tap();
     await page.waitForTimeout(320);
     const toggle=async () => {

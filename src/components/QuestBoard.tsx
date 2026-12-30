@@ -298,7 +298,7 @@ export default function QuestBoard({
         />
       )}
       {mode === "calendar" && (
-        <><TasksCalendar key={ownerId}
+        <TasksCalendar key={ownerId}
           labels={state.taskLabels}
           focusTotals={focusByTask(state)}
           onSchedule={(q,day,start,end) => {
@@ -366,10 +366,7 @@ export default function QuestBoard({
             }
           }}
         />
-        <details className="pyl-calendar-summary">
-          <summary>Статистика</summary>
-          <TasksSummary quests={quests} today={today} />
-        </details></>
+
       )}
       </div>
       {mode !== "workspace" && !standalone && <TasksAside state={state} quests={quests} today={today} />}

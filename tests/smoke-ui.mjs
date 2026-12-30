@@ -13,7 +13,7 @@ const preview = process.env.SMOKE_PREVIEW === '1';
 const port = preview ? 4177 : 5191;
 const vite = ['node_modules/vite/bin/vite.js', ...(preview ? ['preview'] : []), '--host', '127.0.0.1', '--port', String(port), '--strictPort'];
 const server = spawn(process.execPath, vite, { stdio: ['ignore', 'pipe', 'pipe'] });
-const url = `http://127.0.0.1:${port}/`;
+const url = `http://127.0.0.1:${port}/?local-preview=1`;
 const origin = new URL(url).origin;
 const sameOrigin = (address) => {
   try { return new URL(address).origin === origin; } catch { return true; }

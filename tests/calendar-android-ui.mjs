@@ -68,7 +68,7 @@ try {
     assert.equal((navLabels[4].label ?? navLabels[4].text) || 'Ещё','Ещё');
     const sheet=page.locator('.pyl-more');
     const grid=sheet.locator('.pyl-more-grid');
-    const more=button(nav,'Ещё');
+    const more=nav.locator('.pyl-tab').nth(4);
     const bounds=await nav.boundingBox();
     const lens=nav.locator(".pyl-tab-lens");
     assert.equal(await nav.locator(".pyl-crystal-icon img").count(),5);
@@ -388,7 +388,7 @@ try {
     await button(mobile,'Лента').tap();
     await tabs.nth(3).tap();
     assert.equal(await button(page.locator('.pyl-quest-modes'),'Календарь').count(),0);
-    await button(nav,'Ещё').tap();
+    await more.tap();
     await button(page.locator('.pyl-more-grid'),'Привычки').tap();
     await page.locator('.hb-page').waitFor();
     await button(nav,'Календарь').tap();

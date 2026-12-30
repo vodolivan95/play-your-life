@@ -50,9 +50,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
         String route = details.getStringExtra(ROUTE);
         var manager = context.getSystemService(NotificationManager.class);
         // Profile test uses the same channel as task alarms, not the legacy default channel.
-        String channelId = "pyl-test-notification".equals(tag) ? TaskScheduler.channel(context).getId() : CHANNEL;
-        if (TaskScheduler.CHANNEL.equals(channelId)) TaskScheduler.channel(context);
-        else manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Напоминания Play Your Life", NotificationManager.IMPORTANCE_DEFAULT));
+        // Все системные напоминания используют тот же канал, что и задачи.\n        // При явном Notification Policy Access он создаётся с обходом DND.\n        String channelId = TaskScheduler.channel(context).getId();
         var open = PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class)
             .setData(new Uri.Builder().scheme("pyl-reminder").authority("open").appendPath(tag).build())
             .putExtra(ROUTE, route), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

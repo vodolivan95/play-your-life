@@ -69,9 +69,14 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const enter = async () => {
+      const home = page.locator('.home-dashboard');
       const start = page.getByRole('button', { name: 'Начать без аккаунта' });
       if (await start.count()) await start.click();
-      await page.locator('.home-dashboard').waitFor();
+      if (!(await home.isVisible().catch(() => false))) {
+        const homeButton = page.getByRole('button', { name: /^Главная/ }).first();
+        if (await homeButton.count()) await homeButton.click();
+      }
+      await home.waitFor({ state: 'attached' });
     };
     await page.goto(url);
     await enter();

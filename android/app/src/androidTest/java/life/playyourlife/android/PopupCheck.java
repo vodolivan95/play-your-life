@@ -216,6 +216,29 @@ public final class PopupCheck extends Instrumentation {
                 waitUntil(() -> notifications.getActiveNotifications().length == 1, "zone deferral not recalculated");
                 main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
                 waitUntil(() -> notifications.getActiveNotifications().length == 0, "zone cleanup");
+                var groupedRows = new JSONObject();
+                long missedAt = System.currentTimeMillis() - 600000;
+                for (String id : new String[]{"missed-a", "missed-b"}) {
+                    groupedRows.put(id, new JSONObject().put("key", id).put("name", "Пропущено")
+                        .put("start", missedAt).put("at", missedAt).put("missedHours", 24));
+                }
+                check(prefs.edit().putString("rows", groupedRows.toString()).commit(), "group fixture");
+                main(() -> { new TaskScheduler(c).refresh(); return null; });
+                waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
+                    .anyMatch(note -> "pyl-missed-summary".equals(note.getTag())), "first missed summary");
+                groupedRows = new JSONObject(prefs.getString("rows", "{}"));
+                for (String id : new String[]{"missed-c", "missed-d"}) {
+                    groupedRows.put(id, new JSONObject().put("key", id).put("name", "Новая группа")
+                        .put("start", missedAt).put("at", missedAt).put("missedHours", 24));
+                }
+                check(prefs.edit().putString("rows", groupedRows.toString()).commit(), "second group fixture");
+                main(() -> { new TaskScheduler(c).refresh(); return null; });
+                waitUntil(() -> java.util.Arrays.stream(notifications.getActiveNotifications())
+                    .anyMatch(note -> "pyl-missed-summary".equals(note.getTag())
+                        && (note.getNotification().flags & android.app.Notification.FLAG_ONLY_ALERT_ONCE) == 0),
+                    "new missed group must alert");
+                main(() -> { new TaskScheduler(c).sync(OWNER, new JSONArray()); return null; });
+                waitUntil(() -> notifications.getActiveNotifications().length == 0, "group cleanup");
                 main(() -> {
                     var summary = new android.app.Notification.Builder(c, TaskScheduler.CHANNEL)
                         .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("Тест сводки")

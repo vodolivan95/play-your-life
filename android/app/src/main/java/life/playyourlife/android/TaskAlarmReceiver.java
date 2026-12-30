@@ -289,7 +289,7 @@ final class TaskScheduler {
         String zone = ZoneId.systemDefault().getId();
         boolean recheckQuiet = timeChanged || !zone.equals(store.getString("deliveryZone", zone));
         long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
-        int eligibleMissed = 0;
+        int eligibleMissed = 0, newlyGrouped = 0;
         for (var it = rows.keys(); it.hasNext();) {
             var row = rows.optJSONObject(it.next());
             if (row != null && !row.has("dismissed") && !row.has("token") && !row.optBoolean("quietDeferred")
@@ -377,11 +377,13 @@ final class TaskScheduler {
                     if (repeatNow) row.put("alertAgain", true);
                     if (!repeatNow && !row.optBoolean("quietDeferred") && eligibleMissed > 1 && now - at > 5 * MINUTE) row.put("missed", true);
                     if (!saveRows()) { next = Math.min(next, now + 30000); continue; }
+                    boolean firstDelivery = !row.has("lastPostedAt") && !repeatNow;
                     boolean posted = false;
                     try { posted = post(row, row.optBoolean("refreshVisibility")); }
                     catch (RuntimeException error) { journal("post_error_" + error.getClass().getSimpleName()); }
                     row.remove("alertAgain");
                     if (posted) {
+                        if (firstDelivery && row.optBoolean("missed")) newlyGrouped++;
                         row.remove("deliveryPending"); row.remove("refreshVisibility");
                         row.remove("retryAt"); row.remove("attempt"); row.remove("retryRepeat"); row.remove("quietDeferred"); row.remove("quietRepeat"); row.remove("repeatOriginalAt");
                         int count = row.optInt("repeatCount", 0) + (repeatNow ? 1 : 0);
@@ -419,8 +421,8 @@ final class TaskScheduler {
                         && !row.has("dismissed") && !row.has("command") && !row.optBoolean("deliveryPending")) grouped++;
             }
             int previousGroupCount = store.getInt("missedSummaryCount", 0);
-            if (grouped != previousGroupCount) {
-                if (grouped > 0) postMissedSummary(grouped);
+            if (grouped != previousGroupCount || newlyGrouped > 0) {
+                if (grouped > 0) postMissedSummary(grouped, newlyGrouped > 0);
                 else notifications.cancel("pyl-missed-summary", 3);
                 store.edit().putInt("missedSummaryCount", grouped).apply();
             }
@@ -521,7 +523,7 @@ final class TaskScheduler {
         catch (IllegalArgumentException ignored) { return 0xffffdb44; }
     }
 
-    private void postMissedSummary(int count) {
+    private void postMissedSummary(int count, boolean alertNewGroup) {
         if (!ReminderReceiver.permitted(context) || channel(context).getImportance() == NotificationManager.IMPORTANCE_NONE) return;
         try {
             var open = PendingIntent.getActivity(context, 3, new Intent(context, MainActivity.class)
@@ -529,7 +531,7 @@ final class TaskScheduler {
             var note = new Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("Пропущенные напоминания")
                 .setContentText("Напоминаний: " + count).setContentIntent(open).setAutoCancel(true)
-                .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true)
+                .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(!alertNewGroup)
                 .setGroup("pyl-missed").setGroupSummary(true).build();
             notifications.notify("pyl-missed-summary", 3, note);
         } catch (RuntimeException ignored) { journal("summary_unavailable"); }

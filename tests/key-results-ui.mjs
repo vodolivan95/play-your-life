@@ -124,7 +124,7 @@ try {
       // Все пять role-вкладок — единая рабочая область.
       const tabs = page.getByRole('tab');
       assert.equal(await tabs.count(), 6, 'Ровно шесть вкладок ключевых итогов');
-      for (const label of ['Отчёт месяца', 'Мои итоги', 'Ключевой результат', 'Динамика', 'Итоги года']) {
+      for (const label of ['Итоги месяца', 'Мои итоги', 'Ключевой результат', 'Динамика', 'Итоги года']) {
         assert.equal(await page.getByRole('tab', { name: new RegExp(`^${label}`) }).count(), 1, `Есть вкладка «${label}»`);
       }
 

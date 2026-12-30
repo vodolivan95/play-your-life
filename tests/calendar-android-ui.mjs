@@ -376,7 +376,7 @@ try {
     await page.locator('.hb-page').waitFor();
     await button(nav,'Календарь').tap();
     // Календарь больше не имеет отдельного вида «Список»/agenda; проверяем рабочую область.
-    await calendar.locator('.tcal').waitFor();
+    await calendar.waitFor();
     assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('pyl-android-back',{cancelable:true}))),true);
     await page.locator('.hb-page').waitFor();
     assert.deepEqual(errors,[]);

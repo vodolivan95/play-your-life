@@ -144,7 +144,7 @@ try {
 
     await page.goto(url);
     const start = page.getByRole('button', { name: 'Начать без аккаунта' });
-    if (await start.count()) await start.click();
+    await start.click();
     const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
     if (await page.locator('main h1').count() === 0 && await homeButton.count()) await homeButton.click();
     await page.waitForSelector('main h1', { state: 'attached' });
@@ -264,7 +264,7 @@ try {
     where = 'перезагрузка';
     await page.reload();
     const restart = page.getByRole('button', { name: 'Начать без аккаунта' });
-    if (await restart.count()) await restart.click();
+    await restart.click();
     await page.waitForSelector('main h1', { state: 'attached' });
     await settle(500);
     await context.close();

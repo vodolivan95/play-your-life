@@ -145,7 +145,6 @@ export default function GoalsBoard({
     state.goals.find((g) => g.id === state.mainGoalId) ??
     state.goals.find((g) => !g.rewarded) ??
     state.goals[0];
-  const tasks = state.quests.filter((q) => q.goalId === goal?.id && !!goal);
   function main(id: string) {
     onChange((s) => ({ ...s, mainGoalId: id })); onNotify('Главный проект выбран');
   }

@@ -71,7 +71,7 @@ try {
     const enter = async () => {
       const home = page.locator('.home-dashboard');
       const start = page.getByRole('button', { name: 'Начать без аккаунта' });
-      if (await start.count()) await start.click();
+      await start.click();
       if (!(await home.isVisible().catch(() => false))) {
         const homeButton = page.locator('.sidebar, .pyl-tabbar').getByRole('button', { name: /^Главная/ }).first();
         if (await homeButton.count()) await homeButton.click();

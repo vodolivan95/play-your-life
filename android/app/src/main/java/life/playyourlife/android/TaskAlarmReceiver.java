@@ -416,7 +416,8 @@ final class TaskScheduler {
                 }
             }
             saveRows();
-            if (recheckQuiet || !store.contains("deliveryZone")) store.edit().putString("deliveryZone", zone).apply();
+            if ((!owner.isEmpty() || store.contains("rows")) && (recheckQuiet || !store.contains("deliveryZone")))
+                store.edit().putString("deliveryZone", zone).apply();
             int grouped = 0;
             for (var it = rows.keys(); it.hasNext();) {
                 var row = rows.optJSONObject(it.next());

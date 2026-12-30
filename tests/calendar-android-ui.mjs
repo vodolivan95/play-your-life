@@ -196,7 +196,7 @@ try {
     await choose('Список');
     await calendar.locator('.cal-task').first().waitFor();
     assert.equal(await calendar.locator('.cal-art').count(),3);
-    assert.equal(await nav.locator('[aria-current=page] > span:last-child').innerText(),'Календарь');
+    assert.equal(await nav.locator('[aria-current=page]').getAttribute('aria-label'),'Календарь');
     await snap('list');
     const tools = button(calendar,'Поиск и план дня');
     await tools.tap();
@@ -204,7 +204,7 @@ try {
     const backFromTools = async () => {
       assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('pyl-android-back',{cancelable:true}))),true,'нативный Back обработан календарём');
       await panel.waitFor({state:'detached'});
-      assert.equal(await nav.locator('[aria-current=page] > span:last-child').innerText(),'Календарь','Back закрывает панель, а не страницу календаря');
+      assert.equal(await nav.locator('[aria-current=page]').getAttribute('aria-label'),'Календарь','Back закрывает панель, а не страницу календаря');
       assert.equal(await calendar.locator('.cal-switch').getAttribute('aria-label'),'Вид календаря · Список');
     };
     await panel.getByLabel('Поиск по календарю').fill('графиков');

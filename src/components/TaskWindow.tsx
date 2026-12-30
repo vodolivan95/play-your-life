@@ -1334,6 +1334,11 @@ function TaskWindowContent({
                     </select>
                   </label>
                 </div>
+                {task.repeat && task.repeatParentId && (
+                  <small className="task-repeat-note" role="status">
+                    Дата меняется только у этого экземпляра. Следующий повтор останется по исходному графику.
+                  </small>
+                )}
                 {!locked && alarmBase?.includes('T') && <div className="daily-length">
                   <small>Длительность от времени начала</small>
                   {[15, 30, 45, 60, 90].map(minutes => <button key={minutes} type="button" onClick={() => patch(current => withDuration(current, minutes))}>{minutes} мин</button>)}

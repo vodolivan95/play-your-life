@@ -68,7 +68,8 @@ try {
     await page.screenshot({path:'work/focus-page/'+(android?'android-':'')+width+'.png',fullPage:true});
     if (width===1440) {
       assert.equal(await focus.evaluate(el=>getComputedStyle(el).colorScheme),'dark');
-      await page.locator('.dashboard-theme').getByRole('button',{name:'Светлая тема'}).click();
+      await page.locator('.pyl-tabbar').getByRole('button',{name:'Ещё',exact:true}).click();
+      await page.locator('.pyl-more').getByRole('button',{name:'Светлая тема',exact:true}).click();
       await page.screenshot({path:'work/focus-page/light-1440.png',fullPage:true});
     }
     if (width===390 || width===1440) {

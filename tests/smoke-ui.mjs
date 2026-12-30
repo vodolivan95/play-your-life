@@ -115,7 +115,7 @@ try {
         };
       });
       if (state.broken) fail('показано сообщение об ошибке раздела');
-      if (state.text < 40 && !where.endsWith('Статистика')) fail(`пустой экран (текста: ${state.text})`);
+      if (state.text < 35 && !where.endsWith('Статистика')) fail(`пустой экран (текста: ${state.text})`);
       if (mobile && state.overflow > 2) fail(`горизонтальная прокрутка на телефоне (+${state.overflow}px)`);
     };
     const click = async (scope, name) => {

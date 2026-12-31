@@ -65,7 +65,7 @@ const legacyTabs = [
 ] as const;
 const androidTabs = legacyTabs;
 const androidTabLabels = ["Главное", "План", "Описание", "Фокус", "Файлы", "Заметки", "История", "Место", "Теги", "Люди", "Награда", "TickTick"] as const;
-const desktopTabs = ["Планирование", "Описание", "Вложения", "Заметки", "История"] as const;
+const desktopTabs = legacyTabs;
 const tabs = inAndroidApp ? androidTabs : desktopTabs;
 const editorTabButtons = [
   { label: "Главное", internal: "Основные", icon: "layers" },
@@ -1090,7 +1090,7 @@ function TaskWindowContent({
           className="twin-body"
           style={inAndroidApp && tab === "Основные" ? { display: "none" } : undefined}
         >
-          {(tab === "Планирование" || (inAndroidApp && (tab === "Основные" || planningTabs.includes(tab as typeof planningTabs[number])))) && (
+          {(tab === "Основные" || tab === "Планирование" || (inAndroidApp && planningTabs.includes(tab as typeof planningTabs[number]))) && (
             <div className="twin-plan-grid">
               <section className="twin-card twin-mobile-planning" style={inAndroidApp ? { display: tab === "Планирование" ? "block" : "none" } : undefined}>
                 <h3>

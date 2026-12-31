@@ -433,9 +433,11 @@
 .twin-android .twin-tabs > button > span {
   width: 100%;
   min-width: 0;
-  font-size: 14px;
+  font-size: 12px;
+  line-height: 1.15;
   white-space: nowrap;
   text-align: center;
+  letter-spacing: -0.1px;
 }
 .twin-extra-tabs {
   display: flex;

@@ -67,6 +67,18 @@ const androidTabs = legacyTabs;
 const androidTabLabels = ["Главное", "План", "Описание", "Фокус", "Файлы", "Заметки", "История", "Место", "Теги", "Люди", "Награда", "TickTick"] as const;
 const desktopTabs = ["Планирование", "Описание", "Вложения", "Заметки", "История"] as const;
 const tabs = inAndroidApp ? androidTabs : desktopTabs;
+const editorTabButtons = [
+  { label: "Главное", internal: "Основные", icon: "layers" },
+  { label: "Чек-листы", internal: "Планирование", icon: "quests" },
+  { label: "Фокус", internal: "Фокус", icon: "timer" },
+  { label: "Файлы", internal: "Вложения", icon: "attachment" },
+  { label: "Ещё", internal: "Описание", icon: "more" },
+] as const;
+const extraEditorTabs = [
+  ["Описание", "document"], ["Заметки", "note"], ["История", "history"],
+  ["Место", "location"], ["Теги", "tag"], ["Участники", "profile"],
+  ["Награда", "trophy"], ["Планирование", "calendar"],
+] as const;
 const tabIcons = inAndroidApp
   ? ["layers", "calendar", "document", "timer", "attachment", "note", "history", "location", "tag", "profile", "trophy", "check"]
   : ["calendar", "document", "attachment", "note", "history"];
@@ -590,35 +602,42 @@ function TaskWindowContent({
           {!!task.goalId && <small>Сфера определяется выбранным проектом.</small>}
         </section>
   );
+  const primaryTab = tab === "Основные" ? "Главное" : tab === "Планирование" ? "Чек-листы" : tab === "Фокус" ? "Фокус" : tab === "Вложения" ? "Файлы" : "Ещё";
   const tabNavigation = (
     <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
-      {tabs.map((t, i) => (
+      {editorTabButtons.map((item, i) => (
         <button
           type="button"
           role="tab"
-          aria-label={inAndroidApp ? t : undefined}
-          title={inAndroidApp ? t : undefined}
-          aria-selected={tab === t}
+          aria-label={item.label}
+          title={item.label}
+          aria-selected={primaryTab === item.label}
           aria-controls="task-tab-panel"
           id={`task-tab-${i}`}
-          key={t}
-          style={inAndroidApp && tab === t ? { color: "#fff", background: "#0876d9", borderColor: "#8feaff" } : undefined}
+          key={item.label}
+          style={primaryTab === item.label ? { color: "#fff", background: "#0876d9", borderColor: "#8feaff" } : undefined}
           onClick={(event) => {
-            setTab(t);
-            if (inAndroidApp) {
-              setCoverMenu(false);
-              const nav = event.currentTarget.closest("nav");
-              requestAnimationFrame(() => nav?.scrollIntoView({ block: "nearest", inline: "nearest" }));
-            }
+            setTab(item.internal);
+            if (item.label === "Ещё") setMenu(false);
+            setCoverMenu(false);
+            const nav = event.currentTarget.closest("nav");
+            requestAnimationFrame(() => nav?.scrollIntoView({ block: "nearest", inline: "nearest" }));
           }}
         >
-          <Icon name={tabIcons[i]} size={23} />
-          {inAndroidApp ? <span className="twin-tab-label">{androidTabLabels[i]}</span> : t}
-          {t === "Вложения" && attachments.length > 0 && (
-            <i>{attachments.length}</i>
-          )}
+          <Icon name={item.icon} size={23} />
+          <span className="twin-tab-label">{item.label}</span>
+          {item.label === "Файлы" && attachments.length > 0 && <i>{attachments.length}</i>}
         </button>
       ))}
+      {primaryTab === "Ещё" && (
+        <div className="twin-extra-tabs" role="menu" aria-label="Дополнительные разделы задачи">
+          {extraEditorTabs.map(([label, icon]) => (
+            <button type="button" role="menuitem" key={label} aria-label={label} onClick={() => setTab(label as typeof tabs[number])}>
+              <Icon name={icon} size={20} /> {label}
+            </button>
+          ))}
+        </div>
+      )}
     </nav>
   );
   return (
@@ -726,9 +745,9 @@ function TaskWindowContent({
                   >
                     История задачи
                   </button>
-                  {onTransfer && (
+                  {false && onTransfer && (
                     <button onClick={() => onTransfer(task)}>
-                      Передать в TickTick
+                      Передать задачу
                     </button>
                   )}
                   {!draftMode && <button onClick={template}>Экспорт шаблона</button>}
@@ -1361,7 +1380,7 @@ function TaskWindowContent({
                     : !offsets.length ? 'Сигнал выключен. Выбери, когда напомнить.'
                     : !alarmBase.includes('T') ? 'Для даты без времени отсчёт идёт от 09:00.'
                     : details.reminders === undefined ? 'Сигнал в ' + localValue(alarmBase).slice(11) + ' включён автоматически. Нажми выбранную кнопку, чтобы отключить.'
-                    : atDueTime ? 'Отсчёт от времени окончания.' : 'Отсчёт от времени начала.'} Настройки TickTick не меняются.</small>
+                    : atDueTime ? 'Отсчёт от времени окончания.' : 'Отсчёт от времени начала.'} Настройки приложения не меняются.</small>
                   <TaskSignals task={task} disabled={locked} change={reminders => patch(current => {
                     const next = { ...current.details };
                     if (reminders === undefined) delete next.reminders;
@@ -1658,7 +1677,7 @@ function TaskWindowContent({
                 />
               </Suspense></div>}
               {draftMode && <section className="twin-card twin-mobile-focus" style={inAndroidApp ? { display: tab === "Фокус" ? "block" : "none" } : undefined}><h3>Фокус</h3><p>Таймер доступен после сохранения задачи.</p></section>}
-              <section className="twin-card twin-sync twin-mobile-ticktick" style={inAndroidApp ? { display: tab === "TickTick" ? "block" : "none" } : undefined}>
+              {false && <section className="twin-card twin-sync twin-mobile-ticktick" style={inAndroidApp ? { display: tab === "TickTick" ? "block" : "none" } : undefined}>
                 <span className="twin-sync-emblem">
                   <Icon name="check" size={35} />
                 </span>
@@ -1683,7 +1702,7 @@ function TaskWindowContent({
                 >
                   <i />
                 </button>
-              </section>
+              </section>}
             </div>
           )}
           {tab === "Описание" && (

@@ -690,6 +690,24 @@ export function award(
     ],
   };
 }
+export function questRepeatAncestors(
+  quests: readonly Quest[],
+  quest: Quest,
+): Pick<Quest, 'id'>[] {
+  if (!quest.repeatParentId) return [];
+  const byId = new Map(quests.map(task => [task.id, task]));
+  const seen = new Set([quest.id]);
+  const ancestors: Pick<Quest, 'id'>[] = [];
+  let id: string | undefined = quest.repeatParentId;
+  while (id && !seen.has(id)) {
+    const parent = byId.get(id);
+    ancestors.push(parent ?? { id });
+    seen.add(id);
+    id = parent?.repeatParentId;
+  }
+  return ancestors;
+}
+
 export function completeQuest(state: GameState, id: string): GameState {
   const quest = state.quests.find((q) => q.id === id);
   if (!quest || quest.done || quest.wontDo || quest.planning?.archivedAt) return state;

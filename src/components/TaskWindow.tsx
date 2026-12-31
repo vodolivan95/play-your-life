@@ -47,22 +47,6 @@ import BrandLogo from "./BrandLogo";
 import "./TaskWindow.css";
 import "./TaskWindow.light.css";
 const FocusSection = lazy(() => import("./FocusSection"));
-const legacyTabs = [
-  "Основные",
-  "Планирование",
-  "Описание",
-  "Фокус",
-  "Вложения",
-  "Заметки",
-  "История",
-  "Место",
-  "Теги",
-  "Участники",
-  "Награда",
-] as const;
-const androidTabs = legacyTabs;
-const desktopTabs = legacyTabs;
-const tabs = inAndroidApp ? androidTabs : desktopTabs;
 const editorTabButtons = [
   { label: "Главное", internal: "Основные", icon: "layers" },
   { label: "Чек-листы", internal: "Планирование", icon: "quests" },
@@ -75,6 +59,7 @@ const extraEditorTabs = [
   ["Место", "location"], ["Теги", "tag"], ["Участники", "profile"],
   ["Награда", "trophy"], ["Планирование", "calendar"],
 ] as const;
+type TaskTab = (typeof editorTabButtons)[number]["internal"] | (typeof extraEditorTabs)[number][0];
 const planningTabs = ["Планирование", "Место", "Теги", "Участники", "Награда", "Фокус"] as const;
 function localValue(value?: string) {
   if (!value) return "";
@@ -142,7 +127,7 @@ function TaskWindowContent({
   const { files } = useAttachments();
   const task = state.quests.find((q) => q.id === taskId);
   const taskExists = !!task;
-  const [tab, setTab] = useState<(typeof tabs)[number]>(revealDates ? "Планирование" : "Основные");
+  const [tab, setTab] = useState<TaskTab>(revealDates ? "Планирование" : "Основные");
   const [compact, setCompact] = useState(() => !inAndroidApp && draftMode && !!onDraftText && window.matchMedia('(max-width: 760px)').matches);
   const [name, setName] = useState(task?.name ?? "");
   const [description, setDescription] = useState(task?.notes ?? "");
@@ -603,7 +588,7 @@ function TaskWindowContent({
       {primaryTab === "Ещё" && (
         <div className="twin-extra-tabs" role="menu" aria-label="Дополнительные разделы задачи">
           {extraEditorTabs.map(([label, icon]) => (
-            <button type="button" role="menuitem" key={label} aria-label={label} onClick={() => setTab(label as typeof tabs[number])}>
+            <button type="button" role="menuitem" key={label} aria-label={label} onClick={() => setTab(label)}>
               <Icon name={icon} size={20} /> {label}
             </button>
           ))}

@@ -25,7 +25,6 @@ import TaskWindow from "./TaskWindow";
 import TasksSummary from "./TasksSummary";
 import TasksCalendar from "./TasksCalendar";
 import TasksAside from "./TasksAside";
-import TickTickInbox from "./TickTickInbox";
 import { TickTickCalendarTask } from "./TickTickInboxDialog";
 import { TickTickContext } from "../tickTickContext";
 import type { IncomingTask } from "../ticktickInbox";
@@ -281,15 +280,16 @@ export default function QuestBoard({
           }}
         /><TasksSummary quests={quests} today={today} /></>
       )}
-      {mode === "inbox" &&
-        (connected ? (
-          <TickTickInbox state={state} onChange={onChange} />
-        ) : (
-          <p className="pyl-tasks-empty">
-            TickTick не подключён. Подключи его в профиле, и новые задачи из
-            твоих списков появятся здесь.
-          </p>
-        ))}
+      {mode === "inbox" && (
+        <GoalTaskList key={ownerId} ownerId={ownerId}
+          pendingTaskIds={pendingTaskIds}
+          state={state}
+          quests={visibleMyTasks}
+          today={today}
+          onOpen={setOpenTask}
+          onChange={onChange}
+        />
+      )}
       {mode === "list" && (
         <GoalTaskList key={ownerId} ownerId={ownerId}
           pendingTaskIds={pendingTaskIds}

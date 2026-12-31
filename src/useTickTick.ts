@@ -50,7 +50,7 @@ function readCache<T>(key: string): T[] {
 type Project = { id: string; name: string; kind?: string };
 const offlineStatus = 'Нет сети. Изменения задач сохранены в игре; обмен продолжится после подключения.';
 
-export default function useTickTick(state: GameState, onChange: Dispatch<SetStateAction<GameState>>, userId?: string, getToken?: () => Promise<string>): TickTickManager {
+function useEnabledTickTick(state: GameState, onChange: Dispatch<SetStateAction<GameState>>, userId?: string, getToken?: () => Promise<string>): TickTickManager {
   const storageKey = userId ? `${connectionStorageKey}:${userId}` : connectionStorageKey;
   const serverUrl = import.meta.env.VITE_TICKTICK_BRIDGE_URL?.trim() ?? '';
   const signedIn = Boolean(userId && getToken);
@@ -605,3 +605,25 @@ export default function useTickTick(state: GameState, onChange: Dispatch<SetStat
     suggest: () => { const c = latest.current.connection; if (c && !working.current) { setConnection({ ...c, sphereLists: matchSphereLists(projects, c.sphereLists) }); setDirty(true); } },
   };
 }
+
+
+// TickTick is retired for Play Your Life. Keep the legacy implementation above for
+// backwards-compatible data/tests, but the runtime manager never creates a provider
+// connection or sends a request. Existing task fields remain local-only.
+const disabledTickTickManager: TickTickManager = {
+  connection: null, status: '', lastSyncError: false, lastAttempt: undefined, busy: false,
+  connected: false, offline: typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  signedIn: false, dirty: false, restoreBlocked: false, projects: [],
+  configure: async () => {}, update: () => {}, refresh: async () => {}, sync: async () => {},
+  disconnect: async () => {}, save: async () => {}, suggest: () => {}, incoming: [],
+  calendarTasks: [], linkedCalendar: new Map(), inboxBusy: false, inboxError: '', inboxNew: 0,
+  loadIncoming: async () => false, recoveryReport: '', recover: async () => false,
+  refreshAll: async () => {}, acceptIncoming: async () => '', dismissIncoming: async () => {},
+  deleteIncoming: async () => {}, request: async () => { throw new Error('Синхронизация с TickTick отключена.'); },
+};
+
+export default function useTickTick(...args: Parameters<typeof useEnabledTickTick>): TickTickManager {
+  void args;
+  return disabledTickTickManager;
+}
+export { useEnabledTickTick };

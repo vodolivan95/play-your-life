@@ -327,15 +327,6 @@ try {
   await dialog
     .getByRole("button", { name: "Изменить обложку", exact: true })
     .click();
-  assert.equal(
-    await dialog
-      .getByRole("button", {
-        name: "Использовать первое фото TickTick",
-        exact: true,
-      })
-      .isDisabled(),
-    true,
-  );
   await dialog
     .getByRole("button", { name: "Изменить обложку", exact: true })
     .click();

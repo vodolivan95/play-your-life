@@ -42,26 +42,31 @@ try {
     assert.ok(await tabs.evaluate(el => {
       const root = el.closest(".twin");
       const title = root.querySelector('textarea[aria-label="Название задачи"]');
-      const project = root.querySelector('select[aria-label="Проект"]');
+      const mainBlock = root.querySelector('.twin-android-main-block');
       return !!(title.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-        !!(el.compareDocumentPosition(project) & Node.DOCUMENT_POSITION_FOLLOWING);
-    }), "Android tabs follow task name and precede project");
+        !!(mainBlock.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }), "Android tabs follow the main task block");
     const logo = editor.locator('.twin-toolbar img.twin-brand-logo');
     await logo.waitFor();
     assert.ok(await logo.evaluate(img => img.decode().then(() => img.naturalWidth > 0 && /brand\/emblem-.*\/logo-96\.png$/.test(img.getAttribute("src")))), "official app logo loaded");
     if (draft) assert.equal(await tabs.getByRole("tab", { name: "Главное", exact: true }).getAttribute("aria-selected"), "true");
     else await tabs.getByRole("tab", { name: "Главное", exact: true }).click();
     const cover = editor.locator('.twin-cover');
-    const sphere = editor.getByRole('region', { name: 'Выбор сферы задачи' });
+    const summary = editor.locator('.twin-android-summary');
+    const description = editor.locator('.twin-android-description');
+    const relations = editor.locator('.twin-android-relations');
     await cover.waitFor();
-    await sphere.waitFor();
+    await summary.waitFor();
+    await description.waitFor();
+    await relations.waitFor();
     assert.ok(await tabs.evaluate(el => {
       const root = el.closest(".twin");
       const sequence = [root.querySelector('textarea[aria-label="Название задачи"]'),
-        root.querySelector('.twin-cover'), root.querySelector('.twin-sphere-picker'), el];
+        root.querySelector('.twin-cover'), root.querySelector('.twin-android-summary'),
+        root.querySelector('.twin-android-description'), root.querySelector('.twin-android-relations'), el];
       return sequence.every((node, i) => i === 0 || !!(sequence[i-1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
-    }), "Android main order: name, cover, sphere, tabs");
-    assert.equal(await sphere.getByRole('button').count(), 12);
+    }), "Android main order: name, cover, summary, description, relations, tabs");
+    assert.equal(await relations.locator('select').count(), 3);
     assert.equal(await tabs.locator('.task-glass-icon svg').count(), 5);
     assert.equal(await tabs.locator('[aria-label="Фокус"] .task-glass-icon circle').count(), 1);
     assert.equal(await editor.getByText(/TickTick/i).count(), 0);
@@ -92,7 +97,9 @@ try {
       assert.equal(await tab.getAttribute('aria-selected'), 'true');
 
       assert.equal(await cover.count(), title === 'Главное' ? 1 : 0, 'cover only on main: ' + title);
-      assert.equal(await sphere.count(), title === 'Главное' ? 1 : 0, 'sphere picker only on main: ' + title);
+      assert.equal(await summary.count(), title === 'Главное' ? 1 : 0, 'summary only on main: ' + title);
+      assert.equal(await description.count(), title === 'Главное' ? 1 : 0, 'description only on main: ' + title);
+      assert.equal(await relations.count(), title === 'Главное' ? 1 : 0, 'relations only on main: ' + title);
     }
     await tabs.screenshot({ path: dir + '/android-tabs-' + (draft ? 'create' : 'edit') + '.png' });
     await context.close();

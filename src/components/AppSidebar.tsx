@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { GameState } from '../game';
 import { visibleNavigation } from '../navigation';
 import { menuIconSrc } from '../menuIcons';
@@ -14,6 +15,7 @@ import './AppMenu.css';
 /** Левое меню компьютера: логотип, тема (карточка игрока убрана в 0.87.1 — она есть в верхнем баннере), плоский список из 11 разделов и карта города. */
 export default function AppSidebar({ page, questCount, onNavigate, owner = false, onMode }: { page: string; state: GameState; questCount: number; onNavigate: (id: string) => void; owner?: boolean; onMode: (mode: LifeMode) => void }) {
   const mode = lifeModeOf(page);
+  const sections = visibleNavigation(owner);
   const [theme] = useMenuTheme();
   const isActive = (id: string) => page === id || (id === 'statistics' && page === 'monthly');
   return (
@@ -41,8 +43,8 @@ export default function AppSidebar({ page, questCount, onNavigate, owner = false
           ))}
         </nav>
       ) : (
-      <nav className="pyl-menu-nav" aria-label="Разделы">
-        {visibleNavigation(owner).map((item) => (
+      <nav className="pyl-menu-nav" aria-label="Разделы" style={{ '--pyl-menu-count': sections.length } as CSSProperties}>
+        {sections.map((item) => (
           <button
             key={item.id}
             type="button"

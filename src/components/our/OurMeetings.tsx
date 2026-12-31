@@ -1,3 +1,4 @@
+import TimeField from '../TimeField';
 import { useEffect, useMemo, useState } from 'react';
 import {
   byTime, dayKey, now, decisionStatuses, matches, meetingProtocol, newId, notify, openQuestions, patch, priorities, put, questionCategories, questionStatuses,
@@ -155,7 +156,7 @@ function MeetingForm({ ctx, meeting, questions, onClose, onSaved }: { ctx: Ctx; 
       <div className="of-grid">
         <Field label="Название" wide><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={120} /></Field>
         <Field label="Дата"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
-        <Field label="Время"><input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></Field>
+        <Field label="Время"><TimeField pickerTitle="Время собрания" type="time" value={f.time} onValueChange={newTime => setF({ ...f, time: newTime })} /></Field>
         <Field label="Формат"><select value={f.format} onChange={(e) => setF({ ...f, format: e.target.value as Meeting['format'] })}><option value="offline">Лично</option><option value="online">Онлайн</option></select></Field>
         {f.format === 'offline' ? <Field label="Место встречи"><input value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} /></Field> : <Field label="Ссылка на видеозвонок"><input value={f.callUrl} onChange={(e) => setF({ ...f, callUrl: e.target.value })} placeholder="https://telemost.yandex.ru/…" /></Field>}
         <Field label="Описание" wide><textarea rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>

@@ -121,14 +121,14 @@ try {
       await page.reload();
       await openKeyResults(page, mobile);
 
-      // Все шесть role-вкладок — единая рабочая область.
-      const tabs = page.getByRole('tablist', { name: 'Ключевые итоги' }).getByRole('tab');
+      // Все пять role-вкладок — единая рабочая область.
+      const tabs = page.getByRole('tab');
       assert.equal(await tabs.count(), 6, 'Ровно шесть вкладок ключевых итогов');
-      for (const label of ['Сравнение периодов', 'Итоги месяца', 'Мои итоги', 'Ключевой результат', 'Динамика', 'Итоги года']) {
+      for (const label of ['Сравнение периодов', 'Мои итоги', 'Ключевой результат', 'Динамика', 'Итоги года', 'Итоги месяца']) {
         assert.equal(await page.getByRole('tab', { name: new RegExp(`^${label}`) }).count(), 1, `Есть вкладка «${label}»`);
       }
 
-      // Переключатель периода относится к контейнеру, а не к отдельной вкладке.
+      // Переключатель периода появляется в отчёте месяца и сохраняется между вкладками.
       await clickTab(page, 'Итоги месяца', '.mrep');
       const monthPicker = page.getByLabel('Выбрать месяц итогов');
       assert.equal(await monthPicker.inputValue(), seed.current);

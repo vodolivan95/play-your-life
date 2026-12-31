@@ -180,6 +180,8 @@ export function saveCustomQuest(
     required: Object.hasOwn(input, 'required') ? input.required : old?.required,
     estimateMinutes: Object.hasOwn(input, 'estimateMinutes') ? input.estimateMinutes : old?.estimateMinutes,
     repeat: Object.hasOwn(input, 'repeat') ? input.repeat : old?.repeat,
+    repeatRule: Object.hasOwn(input, 'repeatRule') ? input.repeatRule : old?.repeatRule,
+    repeatAnchor: Object.hasOwn(input, 'repeatAnchor') ? input.repeatAnchor : old?.repeatAnchor,
     subtasks: Object.hasOwn(input, 'subtasks') ? input.subtasks : old?.subtasks,
     planning: input.planning ?? old?.planning,
     pinned: input.pinned ?? old?.pinned,
@@ -255,6 +257,8 @@ export function duplicateQuest(
   delete copy.tickTickSync;
   delete copy.tickTickRepeatFlag;
   delete copy.repeatParentId;
+  delete copy.repeatSequence;
+  delete copy.repeatAnchor;
   const clean = Object.fromEntries(
     Object.entries(copy).filter(([, v]) => v !== undefined),
   ) as Quest;

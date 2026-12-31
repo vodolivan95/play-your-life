@@ -399,10 +399,15 @@
   font-size: 13px;
 }
 .twin-tabs {
-  display: flex;
-  gap: 7px;
-  overflow-x: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  overflow: hidden;
   scrollbar-width: thin;
+  width: 100%;
+  max-width: calc(100% - 24px);
+  min-width: 0;
+  box-sizing: border-box;
   padding: 2px 0 5px;
 }
 .twin-tabs button {
@@ -414,6 +419,51 @@
   gap: 10px;
   padding: 12px;
   font-size: 15px;
+}
+.twin-android .twin-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: visible;
+  gap: 6px;
+}
+.twin-android .twin-tabs > button {
+  width: 100%;
+  flex: none;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 6px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.twin-android .twin-tabs > button > span {
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-align: center;
+  letter-spacing: -0.1px;
+}
+/* Android task tabs: fixed 3-column grid keeps labels readable at 320px. */
+.twin-android .twin-extra-tabs { grid-column: 1 / -1; }
+ .twin-extra-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1 0 100%;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--tw-line);
+}
+.twin-extra-tabs button {
+  flex: 0 1 auto;
+  padding: 7px 10px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.twin-extra-tabs button svg {
+  vertical-align: middle;
 }
 .twin-tabs button > span {
   font-size: 24px;
@@ -1850,10 +1900,10 @@
 .daily-signals span { display:inline-block; padding:5px 8px; border-radius:10px; background:#729ee320 }
 
 
-/* Android: четыре вкладки в одном ряду без бокового скролла. */
+/* Android: все двенадцать вкладок доступны в двух рядах без бокового скролла. */
 .twin.twin-android:not(.twin-basic) .twin-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-auto-rows: minmax(60px, auto);
   gap: 5px;
   min-width: 0;
@@ -1881,7 +1931,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  font-size: clamp(12px, 3.2vw, 14px);
+  font-size: clamp(9px, 2.45vw, 12px);
   font-weight: 650;
   line-height: 1.2;
   text-align: center;
@@ -1889,7 +1939,42 @@
   overflow-wrap: normal;
   word-break: normal;
 }
+:root .twin.twin-android .twin-tabs button[aria-label="Описание"] .twin-tab-label { font-size: clamp(8.5px, 2.25vw, 12px); }
+.twin.twin-android .twin-tabs button > svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+:root .twin.twin-android .twin-tabs [aria-selected="true"] {
+  box-shadow: 0 2px 6px #0876d944;
+}
+.twin.twin-android .twin-tabs button > i {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 13px;
+  padding: 1px 3px;
+  line-height: 1;
+  font-size: 9px;
+  pointer-events: none;
+}
+@media (min-width: 601px) {
+  :root .twin.twin-android .twin-tabs .twin-tab-label { font-size: .8125rem; }
+}
 
+/* Цветные символы переключателя Android. */
+.twin.twin-android .twin-tabs button:nth-child(4),
+.twin.twin-android .twin-tabs button:nth-child(10) { --android-tab-icon: #b996ff; }
+.twin.twin-android .twin-tabs button:nth-child(5) { --android-tab-icon: #4bdcff; }
+.twin.twin-android .twin-tabs button:nth-child(6),
+.twin.twin-android .twin-tabs button:nth-child(11) { --android-tab-icon: #ffda64; }
+.twin.twin-android .twin-tabs button:nth-child(7),
+.twin.twin-android .twin-tabs button:nth-child(12) { --android-tab-icon: #67e9ac; }
+.twin.twin-android .twin-tabs button:nth-child(8) { --android-tab-icon: #ff9ac6; }
+.twin.twin-android .twin-tabs button:nth-child(9) { --android-tab-icon: #85bfff; }
+.twin.twin-android .twin-tabs button > svg { color: var(--android-tab-icon, currentColor); }
+:root[data-theme='light'] .twin.twin-android .twin-tabs button > svg { color: color-mix(in srgb, var(--android-tab-icon, currentColor) 60%, #142e57); }
+:root .twin.twin-android .twin-tabs [aria-selected="true"] > svg { color: #fff; }
 :root .twin.twin-android .twin-parameters label:has(input[type="datetime-local"]) > small {
   grid-column: 1 / -1;
   grid-row: auto;
@@ -1930,6 +2015,9 @@
 .twin.twin-android .twin-projects { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .twin.twin-android .twin-projects label { min-width: 0; border-radius: 14px; }
 .twin.twin-android .twin-cover { grid-column: 1 / -1; }
+:root .twin.twin-android .twin-tabs button:not([aria-selected="true"]) {
+  background: var(--tw-card); border-color: var(--tw-line);
+}
 @media (max-width: 600px) {
   .twin.twin-android .twin-brand-logo { width: 30px; height: 30px; }
   .twin.twin-android .twin-toolbar > div { gap: 4px; }
@@ -1940,6 +2028,8 @@
   :root .twin.twin-android { padding-inline: 8px; }
   .twin.twin-android:not(.twin-basic) .twin-tabs { gap: 3px; width: 100%; }
   :root .twin.twin-android .twin-tabs button { padding-inline: 0; }
+  :root .twin.twin-android .twin-tabs .twin-tab-label { font-size: 9px; }
+  :root .twin.twin-android .twin-tabs button[aria-label="Описание"] .twin-tab-label { font-size: 8.5px; }
 }
 .twin-assistant-button { color: #075bc8; background: #edf5ff; border: 1px solid #b8d6ff; border-radius: 10px; padding: 8px 10px; font-weight: 700; cursor: pointer; }
 .twin-assistant-button[aria-pressed="true"] { background: #dbeaff; }
@@ -1966,41 +2056,40 @@
   .twin.twin-android .twin-heading .twin-sphere-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
 }
 
-/* Цветное стекло. Размер пиктограмм в редакторе остаётся прежним. */
-.twin .twin-tabs .task-glass-icon {
+
+
+
+.twin .twin-tabs > button {
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: none !important;
+  min-height: 48px !important;
+  flex-direction: column !important;
+}
+.twin .twin-tabs > button > span,
+.twin .twin-tabs .twin-tab-label {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+}
+.twin .twin-extra-tabs { grid-column: 1 / -1 !important; }
+
+:root .twin .twin-tabs .task-glass-icon {
   --glass: #1488ff;
   display: inline-grid; place-items: center; flex: none;
-  width: 34px; height: 34px; border-radius: 10px;
+  width: 34px !important; height: 34px; border-radius: 10px;
   color: #fff;
   border: 1px solid color-mix(in srgb, var(--glass) 62%, #fff);
   background: linear-gradient(145deg, #ffffff70, transparent 38%, #0002 70%, #ffffff38),
     linear-gradient(155deg, var(--glass), color-mix(in srgb, var(--glass) 45%, #061130));
   box-shadow: inset 0 1px 2px #fff9, inset 0 -2px 6px var(--glass), 0 2px 5px #04182733;
 }
-.twin .twin-tabs [aria-label="Задача"] .task-glass-icon { --glass: #00c8b9; }
-.twin .twin-tabs :is([aria-label="Фокус"],[aria-label="Заметки"]) .task-glass-icon { --glass: #963bfb; }
-.twin .twin-tabs :is([aria-label="Ещё"],[aria-label="История"]) .task-glass-icon { --glass: #ff9417; }
-.twin .twin-tabs [aria-label="Вложения"] .task-glass-icon { --glass: #0cb9c9; }
-.twin .twin-tabs [aria-label="Описание"] .task-glass-icon { --glass: #20bb92; }
-.twin .twin-tabs .task-glass-icon svg { width: 23px; height: 23px; color: white; }
-.twin:not(.twin-android) .twin-tabs .twin-tab-label { font-size: inherit; }
-:root .twin.twin-android .twin-tabs button[role="tab"] {
-  background: transparent; color: inherit; border: 0; box-shadow: none; border-radius: 0;
-}
-:root .twin.twin-android .twin-tabs button[aria-selected="true"] {
-  color: #00dfea; box-shadow: inset 0 -3px currentColor;
-}
-:root[data-theme="light"] .twin.twin-android .twin-tabs button[aria-selected="true"] { color: #006aad; }
-.twin.twin-android .twin-tabs .task-glass-icon { width: 40px; height: 40px; border-radius: 12px; }
-.twin.twin-android .twin-tabs .task-glass-icon svg { width: 19px; height: 19px; }
-.twin.twin-android .twin-plan-grid { grid-template-columns: minmax(0,1fr); }
-.twin .task-location summary { padding: 12px 4px; cursor: pointer; }
-.twin .task-materials { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:10px; }
-.twin .task-materials button { display:flex; align-items:center; justify-content:center; gap:5px; background:var(--tw-card); border:1px solid var(--tw-line); color:inherit; border-radius:12px; min-height:44px; }
-.twin .task-materials button[aria-pressed="true"] { border-color:#198cff; }
-
-.twin.twin-android .task-location { min-width:0; overflow-wrap:anywhere; }
-.twin.twin-android .task-location .twin-projects { grid-template-columns: minmax(0,1fr); margin: 8px 0; }
-.twin .task-plan-link { display:flex; align-items:center; gap:10px; text-align:left; color:inherit; width:100%; min-height:46px; padding:10px 12px; margin-bottom:10px; background:var(--tw-card); border:1px solid var(--tw-line); border-radius:14px; }
-.twin .task-plan-link svg:first-child { color:#20abff; flex:none; }
-.twin .task-plan-link svg + svg { margin-left:auto; color:#e7ad24; flex:none; }
+:root .twin .twin-tabs [aria-label="Главное"] .task-glass-icon { --glass: #00c8b9; }
+:root .twin .twin-tabs :is([aria-label="Фокус"],[aria-label="Заметки"]) .task-glass-icon { --glass: #963bfb; }
+:root .twin .twin-tabs :is([aria-label="Ещё"],[aria-label="История"]) .task-glass-icon { --glass: #ff9417; }
+:root .twin .twin-tabs [aria-label="Файлы"] .task-glass-icon { --glass: #0cb9c9; }
+:root .twin .twin-tabs [aria-label="Описание"] .task-glass-icon { --glass: #20bb92; }
+:root .twin .twin-tabs .task-glass-icon svg { width: 23px; height: 23px; color: white; }

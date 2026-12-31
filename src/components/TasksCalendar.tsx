@@ -58,7 +58,13 @@ const timeFromOffset = (y: number) => {
   return Math.max(firstHour * 60, Math.min(lastHour * 60 - 1, snapped));
 };
 
-function Chip({ item, selected, onPick, onDragStart, onDragEnd, dragging }: { item: CalendarItem; selected: boolean; onPick: () => void; onDragStart: (e: DragEvent) => void; onDragEnd: () => void; dragging: boolean }) {
+type TouchHandlers = {
+  onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>)=>void;
+  onPointerMove: (e: ReactPointerEvent<HTMLButtonElement>)=>void;
+  onPointerUp: (e: ReactPointerEvent<HTMLButtonElement>)=>void;
+  onPointerCancel: (e: ReactPointerEvent<HTMLButtonElement>)=>void;
+};
+function Chip({ item, selected, onPick, onDragStart, onDragEnd, dragging, touch }: { item: CalendarItem; selected: boolean; onPick: () => void; onDragStart: (e: DragEvent) => void; onDragEnd: () => void; dragging: boolean; touch?: TouchHandlers }) {
   const { quest } = item;
   const movable = item.source!=='shared' && !quest.done && !quest.wontDo;
   const spanLead = item.spanPart === 'start'
@@ -78,6 +84,9 @@ function Chip({ item, selected, onPick, onDragStart, onDragEnd, dragging }: { it
       className={`tcal-chip${quest.done ? ' is-done' : ''}${quest.wontDo ? ' is-wontdo' : ''}${item.spanPart ? ` is-range is-range-${item.spanPart}` : ''}${selected ? ' is-selected' : ''}${dragging ? ' is-dragging' : ''}`}
       style={{ '--c': colorOf(quest) } as CSSProperties}
       onClick={onPick}
+      data-touch-move={movable && touch ? true : undefined}
+      {...(movable ? touch : undefined)}
+      onContextMenu={movable && touch ? e=>e.preventDefault() : undefined}
       draggable={movable}
       onDragStart={movable ? onDragStart : undefined}
       onDragEnd={onDragEnd}
@@ -156,6 +165,8 @@ export default function TasksCalendar({
   const [draggedId, setDraggedId] = useState('');
   const [draggedDay, setDraggedDay] = useState('');
   const [overDay, setOverDay] = useState('');
+  const touchDrag = useRef<{ item: CalendarItem; pointer: number; x: number; y: number; active: boolean } | null>(null);
+  const suppressTouchClick = useRef(false);
   const [resize, setResize] = useState<{ id: string; day: string; edge: 'start' | 'end'; colTop: number; start: string; end: string } | null>(null);
   const suppressClick = useRef(false);
   const all = useMemo(() => calendarItems(quests), [quests]);
@@ -204,6 +215,7 @@ export default function TasksCalendar({
     else onOpen(item.quest);
   };
   const pickItem = (item: CalendarItem) => {
+    if(suppressTouchClick.current) return;
     if(item.source!=='shared') setSelectedId(item.quest.id);
     openItem(item);
   };
@@ -231,12 +243,47 @@ export default function TasksCalendar({
     const sourceDay = e.dataTransfer.getData('application/x-play-your-life-day') || draggedDay;
     endDrag();
     const item = items.find((x) => x.quest.id === id);
-    if (!item || !onMove) return;
+    if (!item || item.source === 'shared' || item.quest.done || item.quest.wontDo || pendingTaskIds?.has(item.quest.id) || !onMove) return;
     const fromDay = sourceDay || item.day;
     if (fromDay === day) return;
     const days = Math.round((parseDay(day).getTime() - parseDay(fromDay).getTime()) / 86400000);
     if (days) onMove(item.quest, days);
   };
+  const touchTarget = (x: number,y: number) => document.elementFromPoint(x,y)?.closest<HTMLElement>('.tcal-cell[data-day]:not([inert])')?.dataset.day ?? '';
+  const touchHandlers = (item: CalendarItem): TouchHandlers => ({
+    onPointerDown: e => {
+      if(e.pointerType==='mouse' || !onMove || !e.isPrimary || item.source==='shared' || item.quest.done || item.quest.wontDo || pendingTaskIds?.has(item.quest.id)) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      touchDrag.current={item,pointer:e.pointerId,x:e.clientX,y:e.clientY,active:false};
+      swipe.current=null;
+    },
+    onPointerMove: e => {
+      const current=touchDrag.current;
+      if(!current || current.pointer!==e.pointerId) return;
+      if(!current.active && Math.hypot(e.clientX-current.x,e.clientY-current.y)<9) return;
+      if(!current.active){current.active=true;setDraggedId(item.quest.id);setDraggedDay(item.day);}
+      e.preventDefault(); setOverDay(touchTarget(e.clientX,e.clientY));
+    },
+    onPointerUp: e => {
+      const current=touchDrag.current;
+      if(!current || current.pointer!==e.pointerId) return;
+      touchDrag.current=null;
+      if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
+      endDrag();
+      if(!current.active) return;
+      suppressTouchClick.current=true;
+      window.setTimeout(()=>{suppressTouchClick.current=false;},0);
+      e.preventDefault(); e.stopPropagation();
+      const target=touchTarget(e.clientX,e.clientY);
+      if(!target||target===item.day)return;
+      const delta=Math.round((parseDay(target).getTime()-parseDay(item.day).getTime())/86400000);
+      if(delta)onMove?.(item.quest,delta);
+    },
+    onPointerCancel: e => {
+      if(touchDrag.current?.pointer!==e.pointerId)return;
+      touchDrag.current=null;endDrag();
+    },
+  });
   const beginResize = (item: CalendarItem, edge: 'start' | 'end') => (e: ReactPointerEvent<HTMLSpanElement>) => {
     if (!onResize || !item.start || !item.end) return;
     e.preventDefault();
@@ -401,7 +448,7 @@ export default function TasksCalendar({
                 '--lift': -(opened?.top ?? 0)+'px',
                 '--drop': (opened ? layout.height - opened.top - opened.size : 0)+'px',
               } as CSSProperties : undefined}
-              onTouchStart={event => { swipe.current = mobileMonth && event.touches.length === 1 ? event.touches[0].clientX : null; }}
+              onTouchStart={event => { swipe.current = mobileMonth && event.touches.length === 1 && !(event.target instanceof Element && event.target.closest('[data-touch-move]')) ? event.touches[0].clientX : null; }}
               onTouchCancel={() => { swipe.current = null; }}
               onTouchEnd={event => {
                 if (swipe.current === null) return;
@@ -442,7 +489,7 @@ export default function TasksCalendar({
                         aria-label={`Ещё ${extra} · ${longDate(day)}`} onClick={() => showDay(day)}>{extra > 99 ? '99+' : '+' + extra}</button>}
                     <div className={`tcal-list${focused && !mobileMonth ? ' is-scroll' : ''}${view === 'twoWeeks' ? ' is-tall' : ''}`}>
                       {shown.map((item) => (
-                        <Chip key={item.quest.id} item={item} selected={selectedId === item.quest.id} onPick={() => pickItem(item)} onDragStart={startDrag(item)} onDragEnd={endDrag} dragging={draggedId === item.quest.id} />
+                        <Chip key={item.quest.id} item={item} selected={selectedId === item.quest.id} onPick={() => pickItem(item)} onDragStart={startDrag(item)} onDragEnd={endDrag} dragging={draggedId === item.quest.id} touch={view==='month' ? touchHandlers(item) : undefined} />
                       ))}
                     </div>
                     {!mobileMonth && !focused && list.length > limit && <button type="button" className="tcal-more" onClick={() => showDay(day)}>ещё {list.length - limit}</button>}
@@ -461,7 +508,9 @@ export default function TasksCalendar({
                           aria-label={(q.done ? 'Выполнено · ' : 'Выполнить · ') + q.name} onClick={()=>onComplete(q)}>
                           <span>{q.done ? '✓' : ''}</span>
                         </button>}
-                      <button type="button" className="month-task" onClick={()=>pickItem(item)}>
+                      <button type="button" className="month-task" onClick={()=>pickItem(item)}
+                        data-touch-move={item.source!=='shared' && !q.done && !q.wontDo && !pendingTaskIds?.has(q.id) ? true : undefined}
+                        {...touchHandlers(item)}>
                         <span className={q.done || q.wontDo ? 'is-done' : undefined}>{q.name}</span>
                         <small>{item.start}</small>
                       </button>

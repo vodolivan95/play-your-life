@@ -42,7 +42,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   browser = await chromium.launch({ executablePath: process.env.LIFEGAME_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
-  for (const [width, height] of [[320,900], [390,900], [844,390], [768,900], [1440,900], [1440,700], [1440,600]]) {
+  for (const [width, height] of [[320,900], [390,900], [844,390], [768,900], [1366,768], [1440,900], [1440,700], [1440,600], [1920,1080]]) {
     const suffix = `${width}${height < 900 ? `-h${height}` : ''}`;
     const landscapePhone = width === 844;
     const mobile = width < 600 || landscapePhone;
@@ -117,6 +117,14 @@ try {
       assert.equal(await page.locator('.sidebar .play-wordmark').count(), 1);
       assert.equal(await page.locator('.sidebar .pyl-player').count(), 0); // 0.87.1: карточка игрока — в верхнем баннере
       const buttons = page.locator('.sidebar .pyl-menu-nav .pyl-nav-item');
+      const sidebar = page.locator('.sidebar.pyl-menu');
+      const fit = await sidebar.evaluate(el => ({
+        scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
+        bottom: el.getBoundingClientRect().bottom,
+      }));
+      assert.ok(fit.scrollHeight <= fit.clientHeight + 1, `Sidebar must not scroll at ${width}×${height}: ${JSON.stringify(fit)}`);
+      const last = await buttons.last().boundingBox();
+      assert.ok(last && last.y + last.height <= fit.bottom + 1, 'Last menu item must remain visible');
       assert.equal(await buttons.count(), 17); // 0.87.0: + «База знаний»; 0.89.9: + «Заметки»; 0.91.0: + «Моё будущее»
       for (const [index, id] of ['home','spheres','goals','tasks','calendar','focus','quests','budget','tree','achievements','future','shop','city','statistics','knowledge','notes','profile'].entries()) {
         const button = buttons.nth(index);
@@ -136,6 +144,7 @@ try {
       await page.locator('.home-mobile-intro').waitFor();
       await page.screenshot({ path: `work/logo-mobile-home-${suffix}.png`, animations: 'disabled' });
       assert.match(await page.locator('main.screen-home .footer').innerText(), /PLAY YOUR LIFE 2\.0[\s\S]*Версия \d+\.\d+\.\d+[\s\S]*Последнее обновление/);
+      assert.equal(await page.locator('.dashboard-header .dashboard-theme .pyl-theme button').count(), 2);
       const navButtons = page.locator('.pyl-tabbar-quick .pyl-tab');
       assert.equal(await navButtons.count(), 6);
       const cells = await navButtons.evaluateAll(buttons => buttons.map(button => {
@@ -165,7 +174,9 @@ try {
         await page.locator(`main.screen-${id}`).waitFor();
         assert.equal(await button.getAttribute('aria-current'), 'page');
         if (id === 'budget') {
-          await page.locator('.fin-tabs').waitFor();
+          const financeTabs = page.getByRole('group', { name: 'Раздел финансов', exact: true });
+          await financeTabs.waitFor();
+          assert.deepEqual(await financeTabs.getByRole('button').allTextContents(), ['Обзор', 'Операции', 'Планы', 'Аналитика']);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `Вкладки «Финансов» не растягивают экран ${width}px`);
         }
         if (id === 'quests') {
@@ -175,13 +186,12 @@ try {
       }
       const more = page.locator('.pyl-tabbar-quick').getByRole('button', { name: 'Ещё', exact: true });
       await more.click();
-      assert.equal(await page.locator('.pyl-more .pyl-theme button').count(), 2);
       const sheet = await page.locator('.pyl-more').boundingBox();
       assert.ok(sheet && sheet.y >= safeArea.top && sheet.y + sheet.height <= cells[0].top, 'Шторка открывается между системной строкой и нижним меню');
-      assert.deepEqual(await page.locator('.pyl-more .pyl-more-item > span:last-child').allTextContents(), [
-        'Календарь', 'Сферы жизни', 'Город', 'Дерево навыков', 'Достижения', 'Магазин',
-        'Ключевые итоги', 'База знаний', 'Заметки', 'Привычки', 'Профиль',
-      ]);
+      // Five sections live in the quick bar; the remaining eleven are in More.
+      assert.equal(await page.locator('.pyl-more .pyl-more-item').count(), 11);
+      assert.deepEqual((await page.locator('.pyl-more .pyl-more-item').allInnerTexts()).map(s => s.trim()).sort(),
+        ['Календарь','Сферы жизни','Город','Дерево навыков','Достижения','Магазин','Ключевые итоги','База знаний','Заметки','Привычки','Профиль'].sort());
       for (const [name, id] of [['Привычки', 'quests'], ['Сферы жизни', 'spheres'], ['Ключевые итоги', 'statistics'], ['База знаний', 'knowledge'], ['Город', 'city']]) {
         await page.locator('.pyl-more').getByRole('button', { name, exact:true }).click();
         await page.locator(`main.screen-${id}`).waitFor();

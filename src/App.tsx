@@ -806,7 +806,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             )}
             {isOurPage(page) && <OurLife page={page} userId={userId} userEmail={userEmail ?? undefined} userName={state.profile.name} userPhoto={state.profile.photo} userAvatar={state.profile.avatar} joinCode={joinCode} onJoined={() => setJoinCode(null)} onNavigate={navigate} onAddTask={(title, day) => { const ok = addTaskFromOur(title, day); if (ok) notify('Задача добавлена в «Мои задачи»'); return ok; }} />}
             {page === 'budget' && (
-              <FinancePage state={state} onChange={setState} notify={notify} accountToken={accountToken} ownerId={ownerId} />
+              <FinancePage key={ownerId} onProject={id => { navigate('goals'); openGoal(id); }} state={state} onChange={setState} notify={notify} accountToken={accountToken} ownerId={ownerId} />
             )}
             {page === 'profile' && (
               <div className="profile-page">

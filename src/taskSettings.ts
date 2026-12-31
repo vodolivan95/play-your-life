@@ -5,7 +5,7 @@ import { saveTask } from './planning.ts';
 import { recordTaskSchedule, validTaskPlanning } from './planningData.ts';
 import type { PostponeReasonCode } from './planningData.ts';
 import { validDependencyGraph } from './taskDependencies.ts';
-import { difficulties, syncGoalTasks } from './game.ts';
+import { dateKey, difficulties, syncGoalTasks } from './game.ts';
 import type { GameState, Quest } from './game.ts';
 import { questCoins } from './personalQuests.ts';
 import { addDays, mondayOf } from './tasksCalendar.ts';
@@ -36,6 +36,7 @@ export type TaskPatch = {
   allowPastDeadline?: boolean;
   stageId?: string | null;
   repeat?: Quest['repeat'] | null;
+  repeatRule?: Quest['repeatRule'] | null;
   subtasks?: NonNullable<Quest['subtasks']>;
   pinned?: boolean;
   wontDo?: boolean;
@@ -179,6 +180,7 @@ export function updateTaskSettings(state: GameState, id: string, patch: TaskPatc
   if (patch.shiftDays !== undefined) {
     if (!old.dueAt && !old.startsAt) throw new Error('У задачи нет срока, которую можно перенести.');
     if (!Number.isInteger(patch.shiftDays) || !patch.shiftDays) throw new Error('Нечего переносить.');
+    if (old.repeat && !old.repeatParentId && !old.repeatAnchor) q.repeatAnchor = Object.fromEntries(Object.entries({ startsAt: old.startsAt, dueAt: old.dueAt }).filter(([,v])=>v!==undefined));
     if (old.dueAt) q.dueAt = shiftDate(old.dueAt, patch.shiftDays);
     if (old.startsAt) q.startsAt = shiftDate(old.startsAt, patch.shiftDays);
   }
@@ -205,7 +207,14 @@ export function updateTaskSettings(state: GameState, id: string, patch: TaskPatc
   if (patch.repeat !== undefined) {
     q.repeat = patch.repeat ?? undefined;
     delete q.tickTickRepeatFlag;
+    if (!q.repeat) { delete q.repeatRule; delete q.repeatAnchor; delete q.repeatParentId; delete q.repeatSequence; }
+    else if (q.repeat !== old.repeat) { delete q.repeatRule; delete q.repeatAnchor; delete q.repeatParentId; delete q.repeatSequence; }
   }
+  if (patch.repeatRule !== undefined) {
+    q.repeatRule = patch.repeatRule ?? undefined;
+    if (q.repeatParentId && q.repeat) { delete q.repeatParentId; delete q.repeatSequence; delete q.repeatAnchor; }
+  }
+  if (q.repeat && !q.startsAt && !q.dueAt) q.dueAt = dateKey();
   if (patch.subtasks !== undefined) {
     if (patch.subtasks.length > 30 || patch.subtasks.some((t) => !t.title.trim() || t.title.length > 100))
       throw new Error('Проверь подзадачи: не больше 30, название до 100 символов.');
@@ -223,7 +232,7 @@ export function updateTaskSettings(state: GameState, id: string, patch: TaskPatc
   if (patch.planning !== undefined && !validDependencyGraph(next.quests)) throw new Error('Связь создаёт цикл зависимостей.');
   const recorded = recordTaskSchedule(next, old, clean, patch.moveReason, patch.actionId, patch.moveReasonCode);
   if (JSON.stringify(old) === JSON.stringify(clean)) return state;
-  const labels: Record<string, string> = { name: 'название', notes: 'описание', priority: 'приоритет', difficulty: 'сложность', goalId: 'проект', stageId: 'этап', sphere: 'сфера', weight: 'вес', planning: 'статус и планирование', subtasks: 'чек-лист', coverImage: 'обложка', details: 'дополнительные данные', repeat: 'повтор', estimateMinutes: 'оценка времени', pinned: 'избранное' };
+  const labels: Record<string, string> = { name: 'название', notes: 'описание', priority: 'приоритет', difficulty: 'сложность', goalId: 'проект', stageId: 'этап', sphere: 'сфера', weight: 'вес', planning: 'статус и планирование', subtasks: 'чек-лист', coverImage: 'обложка', details: 'дополнительные данные', repeat: 'повтор', repeatRule: 'настройки повтора', estimateMinutes: 'оценка времени', pinned: 'избранное' };
   const changed = Object.keys(patch).filter(k => labels[k]).map(k => labels[k]);
   return changed.length ? { ...recorded, events: [...recorded.events, { id: patch.actionId && !recorded.events.some(e => e.id === patch.actionId) ? patch.actionId : crypto.randomUUID(), sourceId: id, sphere: q.sphere, title: `Изменено: ${changed.join(', ')}`, xp: 0, kind: 'planning', date: new Date().toISOString() }] } : recorded;
 }

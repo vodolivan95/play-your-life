@@ -62,7 +62,12 @@ try {
     }
 
     if (width === 412) {
-      await page.getByRole('tab', { name: 'Платежи', exact: true }).tap();
+      await page.getByRole('button', { name: /Все разделы/ }).tap();
+      const sections = page.getByRole('dialog', { name: 'Все разделы' });
+      assert.deepEqual(await sections.locator('.fw-tiles button').allTextContents().then(labels => labels.map(x => x.replace(/^[^А-Я]+/u, ''))),
+        ['Счета', 'Операции', 'Планы', 'Платежи', 'Аналитика', 'Категории', 'Цели', 'Кредиты', 'Проекты', 'Сферы жизни']);
+      await sections.getByRole('button', { name: 'Платежи', exact: true }).tap();
+      await page.getByRole('tab', { name: 'Платежи', exact: true, selected: true }).waitFor();
       await page.getByRole('button', { name: 'Добавить платёж' }).tap();
       const payment = page.getByRole('dialog', { name: 'Новый платёж' });
       await payment.getByPlaceholder('Например, VPN').fill('Домашний интернет');
@@ -146,12 +151,12 @@ try {
       await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
       await page.locator('main.screen-tasks .pyl-quest-modes').waitFor();
       await nav.getByRole('button', { name: 'Финансы', exact: true }).tap();
-      await page.getByRole('tab', { name: 'Платежи', exact: true, selected: true }).waitFor();
+      await page.getByRole('group', { name: 'Раздел финансов' }).getByRole('button', { name: 'Обзор', pressed: true }).waitFor();
       await page.evaluate(() => window.scrollTo({ top: 150, behavior: 'instant' }));
       await page.waitForFunction(() => window.scrollY >= 100);
       await page.reload();
       await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
-      await page.getByRole('tab', { name: 'Платежи', exact: true, selected: true }).waitFor();
+      await page.getByRole('group', { name: 'Раздел финансов' }).getByRole('button', { name: 'Обзор', pressed: true }).waitFor();
       await page.waitForFunction(() => window.scrollY >= 100);
 
       await page.setViewportSize({ width: 883, height: 412 });

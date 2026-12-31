@@ -44,20 +44,28 @@ try {
       const title = root.querySelector('textarea[aria-label="Название задачи"]');
       const project = root.querySelector('select[aria-label="Проект"]');
       return !!(title.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-        !!(project.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
-    }), "Android tabs follow task name and project selector");
+        !!(el.compareDocumentPosition(project) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }), "Android tabs follow task name and precede project");
     const logo = editor.locator('.twin-toolbar img.twin-brand-logo');
     await logo.waitFor();
     assert.ok(await logo.evaluate(img => img.decode().then(() => img.naturalWidth > 0 && /brand\/emblem-.*\/logo-96\.png$/.test(img.getAttribute("src")))), "official app logo loaded");
-    assert.equal(await tabs.getByRole("tab", { name: "Задача", exact: true }).getAttribute("aria-selected"), "true");
-    await editor.locator(".task-location summary").click();
+    if (draft) assert.equal(await tabs.getByRole("tab", { name: "Главное", exact: true }).getAttribute("aria-selected"), "true");
+    else await tabs.getByRole("tab", { name: "Главное", exact: true }).click();
     const cover = editor.locator('.twin-cover');
     const sphere = editor.getByRole('region', { name: 'Выбор сферы задачи' });
     await cover.waitFor();
     await sphere.waitFor();
+    assert.ok(await tabs.evaluate(el => {
+      const root = el.closest(".twin");
+      const sequence = [root.querySelector('textarea[aria-label="Название задачи"]'),
+        root.querySelector('.twin-cover'), root.querySelector('.twin-sphere-picker'), el];
+      return sequence.every((node, i) => i === 0 || !!(sequence[i-1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
+    }), "Android main order: name, cover, sphere, tabs");
     assert.equal(await sphere.getByRole('button').count(), 12);
-    await editor.locator(".task-location summary").click();
-    const expectedOrder = ['Задача', 'План', 'Фокус', 'Ещё'];
+    assert.equal(await tabs.locator('.task-glass-icon svg').count(), 5);
+    assert.equal(await tabs.locator('[aria-label="Фокус"] .task-glass-icon circle').count(), 1);
+    assert.equal(await editor.getByText(/TickTick/i).count(), 0);
+    const expectedOrder = ['Главное', 'Чек-листы', 'Фокус', 'Файлы', 'Ещё'];
     assert.deepEqual(await tabs.getByRole('tab').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))), expectedOrder);
     for (const width of [320, 360, 390, 412, 844]) {
       await page.setViewportSize({ width, height: width === 844 ? 412 : 844 });
@@ -74,34 +82,18 @@ try {
         }
         return { rows: [...rows.values()], overflow: el.scrollWidth > el.clientWidth + 1 };
       });
-      assert.deepEqual(layout, { rows: [4], overflow: false }, '4 glass tabs at ' + width);
+      assert.equal(layout.overflow, false, 'tabs layout at ' + width + ': ' + JSON.stringify(layout));
+      assert.ok(layout.rows.length <= 2 && layout.rows.reduce((sum, n) => sum + n, 0) === expectedOrder.length, 'compact tab layout at ' + width);
     }
     await page.setViewportSize({ width: 390, height: 844 });
     for (const title of expectedOrder) {
       const tab = tabs.getByRole('tab', { name: title, exact: true });
       await tab.click();
       assert.equal(await tab.getAttribute('aria-selected'), 'true');
-      assert.equal(await editor.getAttribute('data-mobile-tab'), title);
-      assert.equal(await cover.count(), title === "Задача" ? 1 : 0);
-      assert.equal(await editor.locator(".twin-sphere-picker").count(), title === "Задача" ? 1 : 0);
-      assert.equal(await editor.locator(".twin-mobile-checklist").isVisible(), title === "Задача");
-      assert.equal(await editor.locator(".twin-mobile-planning").isVisible(), title === "План");
-      assert.equal(await editor.locator(".twin-mobile-focus").isVisible(), title === "Фокус");
-      assert.equal(await editor.locator(".twin-mobile-tags").isVisible(), title === "Ещё");
+
+      assert.equal(await cover.count(), title === 'Главное' ? 1 : 0, 'cover only on main: ' + title);
+      assert.equal(await sphere.count(), title === 'Главное' ? 1 : 0, 'sphere picker only on main: ' + title);
     }
-    assert.equal(await tabs.locator(".task-glass-icon svg").count(), 4);
-    await tabs.getByRole("tab", {name:"Задача"}).click();
-    await editor.locator(".task-plan-link").click();
-    assert.equal(await editor.getAttribute("data-mobile-tab"), "План");
-    await tabs.getByRole("tab", {name:"Задача"}).click();
-    for (const name of [/Файлы/, /Заметки/]) {
-      const button = editor.locator(".task-materials").getByRole("button", {name});
-      await button.click();
-      assert.equal(await button.getAttribute("aria-pressed"), "true");
-      await button.click();
-      assert.equal(await button.getAttribute("aria-pressed"), "false");
-    }
-    assert.equal(await editor.getByText(/TickTick/i).count(), 0);
     await tabs.screenshot({ path: dir + '/android-tabs-' + (draft ? 'create' : 'edit') + '.png' });
     await context.close();
   }

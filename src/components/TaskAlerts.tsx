@@ -78,7 +78,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
       setActive(items => [...new Set([...items, ...next.active.map(r => r.key)])]);
       const pulseAt = Date.now();
       const shouldVibrate = next.active.some(item => pulseAt - (vibratedAt.current.get(item.key) ?? Number.NEGATIVE_INFINITY) > 1000);
-      if (shouldVibrate && document.visibilityState === 'visible') {
+      if (preferences.vibrate && shouldVibrate && document.visibilityState === 'visible') {
         next.active.forEach(item => vibratedAt.current.set(item.key, pulseAt));
         navigator.vibrate?.([220, 100, 300]);
       }
@@ -96,7 +96,7 @@ function useWebAlerts(owner: string, schedule: TaskAlarm[]) {
           localStorage.setItem(storage, JSON.stringify([...persisted]));
         } catch { /* local storage is optional */ }
         const systemText = notificationText(preferences.lockScreen, r.name, [reminderTime(r), r.sphere, r.priority + ' приоритет', r.project, r.stage, r.description].filter(Boolean).join(' · '));
-        void showSystemNotification(systemText.title, systemText.body, '#' + taskRoute(r.taskId), tag);
+        void showSystemNotification(systemText.title, systemText.body, '#' + taskRoute(r.taskId), tag, !preferences.sound);
       }
     }
     const timer = window.setInterval(check, 5000);
@@ -132,8 +132,8 @@ export default function TaskAlerts({ owner, state, onChange, onFinish, onOpen, n
   const [focusKey, setFocusKey] = useState<string>();
   const [failure, setFailure] = useState<{ key: string; message: string }>();
   useEffect(() => {
-    if (inAndroidApp) syncAndroidAlarms(owner, schedule);
-  }, [owner, schedule]);
+    if (inAndroidApp) syncAndroidAlarms(owner, schedule, preferences);
+  }, [owner, schedule, preferences]);
   const native = useSyncExternalStore(listenAndroidAlarms, androidAlarms);
   const web = useWebAlerts(owner, schedule);
   const handled = useRef(new Set<string>());

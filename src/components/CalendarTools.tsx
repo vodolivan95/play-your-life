@@ -1,3 +1,4 @@
+import TimeField from './TimeField';
 import { useState } from 'react';
 import { useDeviceSetting } from './useDeviceSetting';
 import { spheres, type Quest } from '../game';
@@ -126,12 +127,12 @@ function Plan({all,quests,day,now,today,settings:s,save,open,edit,schedule,creat
       <button type="button" onClick={()=>select(addDays(day,1))}>Следующий день ›</button>
     </div>
     <div className="ct-grid">
-      <label>Начало дня<input type="time" value={start} onChange={e=>{
-        const v=e.target.value; setStart(v);
+      <label>Начало дня<TimeField pickerTitle="Начало дня" type="time" value={start} onValueChange={newTime =>{
+        const v=newTime; setStart(v);
         if (isAgendaSettings({...s,start:v,end})) save({...s,start:v,end});
       }}/></label>
-      <label>Конец дня<input type="time" value={end} onChange={e=>{
-        const v=e.target.value; setEnd(v);
+      <label>Конец дня<TimeField pickerTitle="Конец дня" type="time" value={end} onValueChange={newTime =>{
+        const v=newTime; setEnd(v);
         if (isAgendaSettings({...s,start,end:v})) save({...s,start,end:v});
       }}/></label>
     </div>

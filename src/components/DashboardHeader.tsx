@@ -8,6 +8,7 @@ import type { SearchResult } from '../globalSearch';
 import type { WeatherPlace } from '../liveWeather';
 
 import Avatar from './Avatar';
+import ThemeSwitch from './ThemeSwitch';
 import Icon from './Icon';
 import LyubertsyWeather from './LyubertsyWeather';
 import './DashboardHeader.css';
@@ -144,6 +145,7 @@ export default function DashboardHeader({ ownerId, state, onProfile, onQuests, o
           <i aria-hidden="true"><b style={{ width: `${Math.min(100, Math.max(0, player.progress))}%` }} /></i>
         </span>
       </button>
+      <div className="dashboard-theme"><ThemeSwitch compact /></div>
     </div>
   </div>;
 }

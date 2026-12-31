@@ -50,6 +50,10 @@ import ScreenDialog from './ScreenDialog';
 import ZenMoneyConnection from './ZenMoneyConnection';
 import { isBoolean, useDeviceSetting } from './useDeviceSetting';
 import './FinancePage.css';
+import { zenDate } from '../zenMoneyProtocol';
+import FinanceHub from './FinanceHub';
+import { freshBook, validBook, applyCategories } from '../financeBook';
+import type { Book } from '../financeBook';
 
 const dayLabel = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
@@ -120,13 +124,26 @@ export default function FinancePage({
   notify,
   accountToken,
   ownerId,
+  onProject,
 }: {
   state: GameState;
   onChange: Dispatch<SetStateAction<GameState>>;
   notify: (message: string, action?: { label: string; run: () => void }) => void;
   accountToken?: () => Promise<string>;
   ownerId: string;
+  onProject?: (id: string) => void;
 }) {
+  const [financeTab, setFinanceTab] = useState(0);
+  const [classic, setClassic] = useState(false);
+  const book = state.financeBook ?? freshBook();
+  function commit(next: Book) {
+    if (!validBook(next)) {
+      notify('Проверьте значения и лимиты записей. Изменения не сохранены.');
+      return false;
+    }
+    onChange(current => ({ ...current, financeBook: next }));
+    return true;
+  }
   const [view, setView] = useDeviceSetting<View>(`pyl-finance-view:${ownerId}`, 'month', isFinanceView);
   const [compareSlot, setCompareSlot] = useState<HTMLDivElement | null>(null);
   const [month, setMonth] = useDeviceSetting(`pyl-finance-month:${ownerId}`, monthKey(), isFinanceMonth);
@@ -198,32 +215,34 @@ export default function FinancePage({
   const yearExpenseChange = prevYearTotals && prevYearTotals.expense ? Math.round(((yearTotals.expense - prevYearTotals.expense) / prevYearTotals.expense) * 100) : null;
   const avgIncomeMonth = activeMonths.length ? yearTotals.income / activeMonths.length : 0;
   const allPayments = payments(state);
-  const dueSoon = paymentsDueSoon(allPayments);
   const filteredPayments = paymentFilter === 'all' ? allPayments : allPayments.filter((p) => p.group === paymentFilter);
   const sortedFilteredPayments = sortedPayments(filteredPayments);
-  const upcoming = sortedPayments(allPayments).find((p) => !isPendingPayment(p));
-  const thisMonthPayments = allPayments.filter((p) => p.nextDate.slice(0, 7) === monthKey());
+  const dueSoon = paymentsDueSoon(filteredPayments);
+  const upcoming = sortedFilteredPayments.find((p) => !isPendingPayment(p));
+  const thisMonthPayments = filteredPayments.filter((p) => p.nextDate.slice(0, 7) === monthKey());
   const thisMonthPaymentsTotal = thisMonthPayments.reduce((sum, p) => sum + (p.amount ?? 0), 0);
   const thisMonthPaymentsUnknown = thisMonthPayments.filter((p) => p.amount === null).length;
-  const monthlyLoad = allPayments.reduce((sum, p) => sum + (p.amount !== null && typeof p.interval === 'number' && p.interval > 0 ? p.amount / p.interval : 0), 0);
+  const monthlyLoad = filteredPayments.reduce((sum, p) => sum + (p.amount !== null && typeof p.interval === 'number' && p.interval > 0 ? p.amount / p.interval : 0), 0);
   const dueSoonTotal = dueSoon.reduce((sum, p) => sum + (p.amount ?? 0), 0);
-  const autopayCount = allPayments.filter((p) => p.autopay).length;
+  const autopayCount = filteredPayments.filter((p) => p.autopay).length;
   const currentMonthIncome = totals(monthTransactions(state, monthKey())).income;
-  const pendingCount = allPayments.filter((p) => isPendingPayment(p) || p.amount === null).length;
+  const pendingCount = filteredPayments.filter((p) => isPendingPayment(p) || p.amount === null).length;
 
   function todayKey() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
   function openCreate(type: FinanceKind = 'expense') {
+    if (hideAmounts && draft?.id === null) return notify('Сначала покажите суммы');
     const firstOfType = categories.find((c) => c.type === type);
     setEditId(null);
     const today = todayKey();
-    const defaultDate = view === 'month' && month !== monthKey() ? `${month}-01` : today;
+    const defaultDate = (!classic || view === 'month') && month !== monthKey() ? `${month}-01` : today;
     initialForm.current = blankForm(type, defaultDate, firstOfType?.id ?? '');
     setForm(draft?.id === null ? draft.form : initialForm.current);
   }
   function openEdit(t: FinanceTransaction) {
+    if (hideAmounts) return notify('Сначала покажите суммы');
     setEditId(t.id);
     initialForm.current = { type: t.type, amount: String(t.amount), categoryId: t.categoryId, date: t.date, note: t.note ?? '' };
     setForm(draft?.id === t.id ? draft.form : initialForm.current);
@@ -247,6 +266,18 @@ export default function FinancePage({
       amountField.current?.focus();
       return;
     }
+    if (!zenDate(form.date) || form.date < '1900-01-01' || form.date > '2200-12-31') {
+      setAmountError('Выберите корректную дату.');
+      return;
+    }
+    if (!categories.some(c => c.id === form.categoryId && c.type === form.type)) {
+      setAmountError('Выберите категорию.');
+      return;
+    }
+    if (!editId && (state.financeTransactions?.length ?? 0) >= MAX_FINANCE_TRANSACTIONS) {
+      setAmountError('Достигнут лимит записей.');
+      return;
+    }
     const input: TransactionInput = {
       type: form.type,
       amount,
@@ -255,7 +286,15 @@ export default function FinancePage({
       note: form.note.trim() || undefined,
     };
     try {
-      onChange((s) => (editId ? updateTransaction(s, editId, input) : addTransaction(s, input)));
+      onChange(current => {
+        if (!editId) return addTransaction(current, input);
+        const updated = updateTransaction(current, editId, input);
+        const saved = updated.financeBook;
+        if (!saved || !saved.details.some(d => d.id === editId)) return updated;
+        const details = saved.details.map(d => d.id === editId ? { ...d, category: input.categoryId } : d);
+        return { ...updated, financeBook: { ...saved, details } };
+      });
+      if (!classic) { setMonth(input.date.slice(0, 7)); setFinanceTab(1); }
       notify(editId ? 'Запись обновлена' : 'Запись добавлена');
       if (draft?.id === editId) setDraft(null);
       closeForm();
@@ -266,7 +305,13 @@ export default function FinancePage({
   function remove(id: string) {
     const record = (state.financeTransactions ?? []).find(transaction => transaction.id === id);
     if (!record || record.source === 'zenmoney') return;
-    onChange((s) => removeTransaction(s, id));
+    const detail = book.details.find(d => d.id === id);
+    onChange(current => {
+      const updated = removeTransaction(current, id);
+      const saved = current.financeBook;
+      if (!saved || !detail) return updated;
+      return { ...updated, financeBook: { ...saved, details: saved.details.filter(d => d.id !== id) } };
+    });
     notify('Запись удалена', {
       label: 'Отменить',
       run: () => {
@@ -274,7 +319,9 @@ export default function FinancePage({
           const transactions = current.financeTransactions ?? [];
           return transactions.length >= MAX_FINANCE_TRANSACTIONS || transactions.some(transaction => transaction.id === id)
             ? current
-            : { ...current, financeTransactions: [...transactions, record] };
+            : { ...current, financeTransactions: [...transactions, record],
+                ...(detail && current.financeBook && !current.financeBook.details.some(d => d.id === id)
+                  ? { financeBook: { ...current.financeBook, details: [...current.financeBook.details, detail] } } : {}) };
         });
       },
     });
@@ -296,9 +343,11 @@ export default function FinancePage({
 
   function openCreatePayment() {
     setPaymentEditId(null);
-    setPaymentForm(blankPaymentForm(todayKey()));
+    const blank = blankPaymentForm(todayKey());
+    setPaymentForm(paymentFilter === 'all' ? blank : { ...blank, group: paymentFilter });
   }
   function openEditPayment(p: PaymentEntry) {
+    if (hideAmounts) return notify('Сначала покажите суммы');
     setPaymentEditId(p.id);
     setPaymentForm({
       name: p.name,
@@ -358,6 +407,20 @@ export default function FinancePage({
 
   return (
     <div className="fin">
+      {!classic ? (
+        <FinanceHub state={state} update={onChange} tab={financeTab} page={setFinanceTab} owner={ownerId} book={book} commit={commit} notify={notify}
+          month={month} change={setMonth} hidden={hideAmounts} hide={() => setHideAmounts(!hideAmounts)}
+          actions={{ edit: t => openEdit(applyCategories([t], book, categories)[0]), remove, createCategory, openProject: onProject }}
+          add={() => openCreate('expense')} legacy={next => {
+            setPaymentFilter(next === 'credits' ? 'credit' : 'all');
+            setView(next === 'credits' ? 'payments' : next);
+            setClassic(true);
+          }}
+          zen={<ZenMoneyConnection ownerId={ownerId} state={state} onChange={onChange} accountToken={accountToken} hideAmounts={hideAmounts} />}
+        />
+      ) : <>
+      <button className="text-button" onClick={() => { setClassic(false); setFinanceTab(0); }}>← К обзору финансов</button>
+      <small>В прежних отчётах показаны исходные категории без разбивки Play Your Life.</small>
       <div className="fin-top">
         <div className="fin-tabs" role="tablist" aria-label="Раздел">
           <button type="button" role="tab" aria-label="Помесячно" aria-selected={view === 'month'} className={view === 'month' ? 'active' : ''} onClick={() => setView('month')}><span className="fin-wide-label">Помесячно</span><span className="fin-short-label">Месяц</span></button>
@@ -544,6 +607,7 @@ export default function FinancePage({
         </>
       ) : (
         <>
+          {paymentFilter !== 'all' && <h2>{paymentGroupLabels[paymentFilter]}</h2>}
           {dueSoon.length > 0 && (
             <section className="fin-soon">
               <h2>Ближайшие 7 дней</h2>
@@ -568,7 +632,7 @@ export default function FinancePage({
               <em>{upcoming ? `${paymentDayLabel(upcoming.nextDate)} · ${upcoming.name}` : 'реестр пуст'}</em>
             </div>
             <div className="panel fin-kpi">
-              <span>Подписки в этом месяце</span>
+              <span>Платежи в этом месяце</span>
               <b>{thisMonthPayments.length ? displayMoney(thisMonthPaymentsTotal) : '—'}</b>
               <em>
                 {thisMonthPayments.length
@@ -578,7 +642,7 @@ export default function FinancePage({
             </div>
             <div className="panel fin-kpi">
               <span>Платежей в реестре</span>
-              <b>{allPayments.length}</b>
+              <b>{filteredPayments.length}</b>
               <em>регулярных и разовых</em>
             </div>
             <div className="panel fin-kpi fin-kpi-avg">
@@ -592,7 +656,7 @@ export default function FinancePage({
             <div className="panel fin-kpi"><span>Нагрузка в месяц</span><b>{monthlyLoad ? displayMoney(monthlyLoad) : '—'}</b><em>регулярные платежи в пересчёте на месяц</em></div>
             <div className="panel fin-kpi"><span>Ближайшие 7 дней</span><b>{dueSoon.length ? displayMoney(dueSoonTotal) : '—'}</b><em>{dueSoon.length ? `${dueSoon.length} ${wordRecords(dueSoon.length)}` : 'платежей нет'}</em></div>
             <div className="panel fin-kpi"><span>Доля от дохода</span><b>{currentMonthIncome > 0 && monthlyLoad ? `${Math.round((monthlyLoad / currentMonthIncome) * 100)}%` : '—'}</b><em>{currentMonthIncome > 0 ? 'нагрузка к доходу этого месяца' : 'нет дохода за этот месяц'}</em></div>
-            <div className="panel fin-kpi"><span>Автоплатежи</span><b>{allPayments.length ? `${autopayCount} из ${allPayments.length}` : '—'}</b><em>{pendingCount ? `уточнить: ${pendingCount}` : 'все суммы и даты известны'}</em></div>
+            <div className="panel fin-kpi"><span>Автоплатежи</span><b>{filteredPayments.length ? `${autopayCount} из ${filteredPayments.length}` : '—'}</b><em>{pendingCount ? `уточнить: ${pendingCount}` : 'все суммы и даты известны'}</em></div>
           </div>
 
           <section className="panel fin-list">
@@ -664,6 +728,7 @@ export default function FinancePage({
         </>
       )}
 
+      </>}
       {form && (
         <ScreenDialog className="fin-modal-backdrop" label={editId ? 'Изменить запись' : 'Новая запись'} onClose={requestClose}>
           <section className="panel fin-modal">

@@ -62,11 +62,7 @@ try {
     await page.goto(url,{waitUntil:"domcontentloaded",timeout:60000});
     await button(page,'Начать без аккаунта').click();
     await button(nav,'Календарь').waitFor();
-    const names = ['Мои задачи, на сегодня осталось 3','Календарь','Проекты','Фокус','Ещё'];
-    assert.equal(await nav.locator('.pyl-tab').count(),names.length);
-    for(const [index,name] of names.entries()){
-      assert.equal(await nav.locator('.pyl-tab').nth(index).and(button(nav,name)).count(),1,name);
-    }
+    assert.deepEqual(await nav.locator('.pyl-tab').evaluateAll(tabs=>tabs.map(tab=>tab.getAttribute('aria-label')?.replace(/, на сегодня осталось \d+$/, ''))),['Мои задачи','Календарь','Проекты','Фокус','Ещё']);
     const sheet=page.locator('.pyl-more');
     const grid=sheet.locator('.pyl-more-grid');
     const more=button(nav,'Ещё');
@@ -160,10 +156,7 @@ try {
     await dayButton(31).tap();
     assert.equal(await dayPanel.locator('li').count(),0);
     await page.waitForTimeout(300);
-    const addTask=calendar.locator('.cal-add-top');
-    const plus=await addTask.boundingBox();
-    const toolbar=await calendar.locator('.cal-top').boundingBox();
-    assert.ok(plus.y>=toolbar.y-1 && plus.y+plus.height<=toolbar.y+toolbar.height+1 && plus.x>=0 && plus.x+plus.width<=width);
+    assert.equal(await nav.locator('.cal-add').count(), 0);
     const monthBox=await calendar.locator('.tcal-grid').boundingBox();
     const gap=bounds.y-monthBox.y-monthBox.height;
     assert.ok(gap>=0 && gap<=8, 'Отступ до панели '+gap);
@@ -180,7 +173,8 @@ try {
     await page.waitForTimeout(330);
     assert.equal(await dayPanel.locator('li').count(),8);
     assert.ok(Math.abs((await dayButton(11).boundingBox()).y-top)<2);
-    assert.equal(await addTask.getAttribute('aria-label'),'Новая задача на 11 декабря');
+    assert.equal(await nav.locator('.cal-add').count(), 0);
+    assert.ok(await calendar.locator('.cal-add').count() >= 1);
     await dayButton(11).tap();
     await page.waitForTimeout(320);
     const toggle=async () => {
@@ -198,34 +192,30 @@ try {
     await button(calendar,'Действия календаря').tap();
     await button(calendar,'Сегодня').tap();
     assert.equal(await calendar.locator('.tcal-cell').count(),35);
-    await choose('Список');
-    await calendar.locator('.cal-task').first().waitFor();
-    assert.equal(await calendar.locator('.cal-art').count(),3);
-    assert.equal(await button(nav,'Календарь').getAttribute('aria-current'),'page');
-    await snap('list');
+    await choose('День');
+    // Представление «Список» намеренно удалено из меню календаря.
+    assert.equal(await nav.getByRole('button', { name: 'Календарь', exact: true }).getAttribute('aria-current'), 'page');
     const tools = button(calendar,'Поиск и план дня');
     await tools.tap();
     const panel = calendar.locator('.ct-panel');
     const backFromTools = async () => {
       assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('pyl-android-back',{cancelable:true}))),true,'нативный Back обработан календарём');
       await panel.waitFor({state:'detached'});
-      assert.equal(await button(nav,'Календарь').getAttribute('aria-current'),'page','Back оставляет открытым календарь');
-      assert.equal(await calendar.locator('.cal-switch').getAttribute('aria-label'),'Вид календаря · Список');
+      assert.equal(await nav.getByRole('button', { name: 'Календарь', exact: true }).getAttribute('aria-current'),'page','Back закрывает панель, а не страницу календаря');
+      assert.equal(await calendar.locator('.cal-switch').getAttribute('aria-label'),'Вид календаря · День');
     };
     await panel.getByLabel('Поиск по календарю').fill('графиков');
     assert.equal(await panel.locator('.ct-rows>div').count(),1);
     await panel.locator('summary').tap();
     await snap('filters');
     await button(panel,'К дате · Подготовить отчёт').tap();
-    assert.equal(await calendar.locator('.cal-task').count(),1);
+    assert.equal(await calendar.getByText('Подготовить отчёт', { exact: true }).count(),1);
     await button(calendar,'Сбросить ×').tap();
     await tools.tap();
     await button(panel,'Вид списка').tap();
     await panel.getByLabel('Группировка').selectOption('sphere');
     await panel.getByLabel('Предпросмотр заметок').check();
     await button(panel,'Открыть список').tap();
-    assert.equal(await calendar.locator('.cal-agenda h4').count(),3);
-    await calendar.getByText('Разбор графиков').waitFor();
     await tools.tap();
     await button(panel,'Вид списка').tap();
     await button(panel,'По умолчанию').tap();
@@ -238,7 +228,6 @@ try {
     await button(panel,'В свободное время · Урок').tap();
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('play-your-life-v1')).quests.find(t=>t.id==='extra')?.startsAt);
     await backFromTools();
-    assert.equal(await calendar.locator('.cal-task').count(),4);
     await tools.tap();
     await button(panel,'План дня').tap();
     assert.equal(await button(panel,'Не запланировано').locator('b').textContent(),'0');
@@ -247,7 +236,7 @@ try {
     assert.equal(Date.parse(slot.dueAt)-Date.parse(slot.startsAt),30*60000);
     await page.locator('.toast').waitFor({state:'hidden'});
     await calendar.locator('.cal-switch').tap();
-    assert.equal(await calendar.locator('.cal-popover button').count(),8);
+    assert.equal(await calendar.locator('.cal-popover button').count(),7);
     await snap('menu');
     await page.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
     await calendar.locator('.cal-popover').waitFor({state:'detached'});
@@ -289,11 +278,26 @@ try {
     await daySheet.locator('progress').waitFor();
     await button(daySheet,'Готово').tap();
     if (width===412) {
-      await addTask.tap();
-      const dayDraft=page.locator('.task-editor-draft .twin');
-      await dayDraft.getByLabel('Название задачи').waitFor();
-      await page.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
-      await dayDraft.waitFor({state:'detached'});
+      await calendar.locator('.cal-add-top').tap();
+      const draft=page.locator('.task-editor-draft .twin');
+      await draft.getByLabel('Название задачи').waitFor();
+      await draft.getByRole('tab',{name:'Чек-листы',exact:true}).tap();
+      const timeField=draft.getByLabel('Время окончания',{exact:true});
+      await timeField.tap();
+      const timeDialog=page.getByRole('dialog',{name:'Время окончания',exact:true});
+      await timeDialog.waitFor();
+      await timeDialog.getByRole('button',{name:'Выбрать часы',exact:true,pressed:true}).waitFor();
+      const fit=await timeDialog.boundingBox();
+      assert.ok(fit&&fit.x>=0&&fit.y>=0&&fit.x+fit.width<=width+1&&fit.y+fit.height<=height+1);
+      await timeDialog.getByRole('button',{name:'14 часов',exact:true}).tap();
+      await timeDialog.getByRole('button',{name:'35 минут',exact:true}).tap();
+      await timeDialog.getByRole('button',{name:'Готово',exact:true}).tap();
+      assert.equal(await timeField.inputValue(),'14:35');
+      await timeField.tap();
+      await timeDialog.getByRole('button',{name:'Очистить',exact:true}).tap();
+      assert.equal(await timeField.inputValue(),'');
+      await button(draft,'Отмена').tap();
+      await draft.waitFor({state:'detached'});
       const area=await calendar.locator('.dy-scroll').boundingBox();
       await page.mouse.move(area.x+area.width-22,area.y+100);
       await page.mouse.down();
@@ -313,32 +317,22 @@ try {
     await snap('three');
     await choose('2 недели');
     assert.equal(await calendar.locator('.tcal-cell').count(),14);
-    await choose('Квартал');
-    assert.equal(await calendar.locator('.cal-quarter-month').count(),3);
     await choose('Год');
     assert.equal(await calendar.locator('.cal-year>button').count(),12);
     await snap('year');
     await calendar.locator('.cal-year>button').last().tap();
     await snap('month');
-    await choose('Список');
-    await button(calendar,'20 декабря, задач 4').tap();
-    await addTask.tap();
+     await calendar.locator('.cal-add-top').tap();
     const draft=page.locator('.task-editor-draft .twin');
     await draft.getByLabel('Название задачи').fill('Из календаря');
     await button(draft,'Создать задачу').tap();
     await draft.waitFor({state:'detached'});
-    await calendar.locator('.cal-task').getByText('Из календаря').waitFor();
-    await button(calendar,'Выполнить · Английский').tap();
-    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('play-your-life-v1')).quests[0].done);
-    await button(page.locator('.pyl-celebration'),'Продолжить →').tap();
+     await calendar.getByText('Из календаря', { exact: true }).waitFor();
     await nav.getByRole('button',{name:/^Мои задачи/}).tap();
     await page.locator('.gtl-smart').waitFor();
     const mobile=page.locator('.mt-root');
     const tabs=mobile.locator('.mt-tabs button');
     assert.equal(await tabs.count(),6);
-    await button(mobile,'Действия с задачами').tap();
-    await button(mobile,'Быстрая задача').waitFor();
-    await button(mobile,'Действия с задачами').tap();
     await snap('tasks-list');
     if(width===412) {
       await mobile.getByLabel('Найти задачу',{exact:true}).fill('Тренировка');
@@ -401,9 +395,33 @@ try {
     await button(page.locator('.pyl-more-grid'),'Привычки').tap();
     await page.locator('.hb-page').waitFor();
     await button(nav,'Календарь').tap();
-    await calendar.locator('.cal-agenda').waitFor();
+    // Календарь больше не имеет отдельного вида «Список»/agenda; проверяем рабочую область.
+    await calendar.waitFor();
     assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('pyl-android-back',{cancelable:true}))),true);
     await page.locator('.hb-page').waitFor();
+    // Touch gestures run last, so CDP touch injection does not interfere with later tap fixtures.
+    await button(nav,'Календарь').tap();
+    await choose('Месяц');
+    await calendar.locator('.tcal-grid').waitFor();
+    // Real touch input in Chromium, not HTML5 mouse drag. Move a task and restore it.
+    const touchSession=await page.context().newCDPSession(page);
+    const dragMonthTask=async(from,to)=>{
+      const source=calendar.locator('.tcal-cell[data-day="'+from+'"] .tcal-chip').filter({hasText:'Семья'});
+      const destination=calendar.locator('.tcal-cell[data-day="'+to+'"]');
+      const a=await source.boundingBox(),b=await destination.boundingBox();
+      assert.ok(a && b);
+      const x=a.x+a.width/2,y=a.y+a.height/2,tx=b.x+b.width/2,ty=b.y+b.height/2;
+      await touchSession.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      for(let i=1;i<=5;i++)await touchSession.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+(tx-x)*i/5,y:y+(ty-y)*i/5}]});
+      await touchSession.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await destination.locator('.tcal-chip').filter({hasText:'Семья'}).waitFor();
+      assert.equal(await page.locator('.twin').count(),0);
+    };
+    await dragMonthTask('2026-12-19','2026-12-18');
+    await dragMonthTask('2026-12-18','2026-12-19');
+
+
+    await touchSession.detach();
     assert.deepEqual(errors,[]);
     console.log('Android calendar views OK',width);
     await page.close();

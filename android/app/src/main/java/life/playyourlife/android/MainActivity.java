@@ -244,9 +244,14 @@ public final class MainActivity extends Activity {
     private void deliverPermission(boolean initial) {
         if (nativePort == null) return;
         String value = ReminderReceiver.permitted(this) ? "granted" : initial && Build.VERSION.SDK_INT >= 33 ? "default" : "denied";
-        boolean enabled = TaskScheduler.channel(this).getImportance() != android.app.NotificationManager.IMPORTANCE_NONE;
-        nativePort.postMessage(new WebMessage("{\"overlay\":" + Settings.canDrawOverlays(this)
-            + ",\"enabled\":" + enabled + ",\"exact\":" + TaskScheduler.exact(this)
+        var taskChannel = TaskScheduler.channel(this);
+        boolean enabled = taskChannel.getImportance() != android.app.NotificationManager.IMPORTANCE_NONE;
+        boolean headsUp = taskChannel.getImportance() >= android.app.NotificationManager.IMPORTANCE_HIGH;
+        boolean sound = taskChannel.getSound() != null;
+        boolean vibrate = taskChannel.shouldVibrate();
+        nativePort.postMessage(new WebMessage("{\"dnd\":" + TaskScheduler.dndAccess(this)
+            + ",\"overlay\":" + Settings.canDrawOverlays(this)
+            + ",\"enabled\":" + enabled + ",\"headsUp\":" + headsUp + ",\"sound\":" + sound + ",\"vibrate\":" + vibrate + ",\"exact\":" + TaskScheduler.exact(this)
             + ",\"battery\":" + batteryOptimizationIgnored() + ",\"type\":\"permission\",\"initial\":" + initial + ",\"value\":\"" + value + "\"}"));
     }
 
@@ -261,6 +266,19 @@ public final class MainActivity extends Activity {
     }
 
     private void alarmSettings(String page) {
+        if ("diagnostics".equals(page)) {
+            try { sendAlarms(new TaskScheduler(this).diagnostics().toString()); }
+            catch (org.json.JSONException ignored) { }
+            return;
+        }
+        if ("probe".equals(page)) { TaskScheduler.scheduleProbe(this); return; }
+        if ("dnd".equals(page)) {
+            if (Build.VERSION.SDK_INT >= 23) {
+                try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)); }
+                catch (ActivityNotFoundException | SecurityException error) { Toast.makeText(this, "Откройте доступ к режиму «Не беспокоить» в настройках Android", Toast.LENGTH_LONG).show(); }
+            }
+            return;
+        }
         Uri app = Uri.parse("package:" + getPackageName());
         Intent target;
         if ("overlay".equals(page)) target = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app);
@@ -268,6 +286,10 @@ public final class MainActivity extends Activity {
             target = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app);
         else if ("battery".equals(page) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
             target = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app);
+        else if ("important-channel".equals(page))
+            target = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                .putExtra(Settings.EXTRA_CHANNEL_ID, TaskScheduler.importantChannel(this).getId());
         else if ("channel".equals(page)) target = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
             .putExtra(Settings.EXTRA_CHANNEL_ID, TaskScheduler.CHANNEL);

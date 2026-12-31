@@ -3,6 +3,8 @@ import { SPHERE_PROGRESSION_MODEL, MAX_SPHERE_LEVEL, sphereProgress } from './sp
 import { repairState, validateState } from './stateValidation.ts';
 import { questCoins, recordQuestReward } from './personalQuests.ts';
 import { dependencyBlockMessage } from './taskDependencies.ts';
+import { nextOccurrence, repeatSeries } from './recurrence.ts';
+import type { RepeatAnchor, RepeatRule } from './recurrence.ts';
 import { hash53 } from './stateFingerprint.ts';
 export const spheres = [
   {
@@ -187,7 +189,11 @@ export type Quest = {
   /** RRULE активного повторения из TickTick (поле repeatFlag Open API v1), только для чтения. Не отправляется обратно. Используется, чтобы не считать переносом автоматическое наступление следующего повторения той же связанной задачи. */
   tickTickRepeatFlag?: string;
   repeat?: 'daily' | 'weekdays' | 'weekly' | 'monthly';
+  repeatRule?: RepeatRule;
+  repeatAnchor?: RepeatAnchor;
   repeatParentId?: string;
+  /** Порядковый номер экземпляра локальной повторяющейся серии. Перенос экземпляра его не меняет. */
+  repeatSequence?: number;
   subtasks?: { id: string; title: string; done: boolean }[];
   /** Закреплена в меню «⋯» задачи — показывается первой в списках задач. */
   pinned?: boolean;
@@ -364,6 +370,7 @@ export type GameState = {
   financeTransactions?: import('./finance').FinanceTransaction[];
   financeCategories?: import('./finance').FinanceCategory[];
   financePayments?: import('./finance').PaymentEntry[];
+  financeBook?: import('./financeBook').Book;
   goals: Goal[];
   spheres: Record<string, SphereState>;
   events: Event[];
@@ -748,13 +755,24 @@ export function completeQuest(state: GameState, id: string): GameState {
     }
   }
   if (quest.repeat) {
-    const { day, startsAt, dueAt } = repeatDates(quest, quest.repeat, today);
-    const repeatId = `pyl-repeat-${hash53(quest.id).toString(36)}-${day}`;
+    // A moved/edited occurrence is independent from the series. Always calculate
+    // the next occurrence from the original template, otherwise moving one item
+    // would silently move every following item as well.
+    const {root:seriesRoot, sequence} = repeatSeries(state.quests, quest);
+    const fallback = seriesRoot.createdAt ? dateKey(new Date(seriesRoot.createdAt)) : today;
+    const template = !seriesRoot.repeatAnchor && !seriesRoot.startsAt && !seriesRoot.dueAt
+      ? { ...seriesRoot, repeatAnchor: { dueAt: fallback } }
+      : seriesRoot;
+    const occurrence = nextOccurrence(template, sequence, fallback);
+    if (!occurrence) return next;
+    const { day, startsAt, dueAt } = occurrence;
+    const repeatId = `pyl-repeat-${hash53(seriesRoot.id).toString(36)}-${day}`;
     if (next.quests.some(task => task.id === repeatId)) return next;
     const copy = Object.fromEntries(Object.entries({
-      ...quest,
+      ...seriesRoot,
       id: repeatId,
-      repeatParentId: quest.id,
+      repeatParentId: seriesRoot.id,
+      repeatSequence: sequence,
       done: false,
       completedAt: undefined,
       currentValue: 0,
@@ -762,16 +780,17 @@ export function completeQuest(state: GameState, id: string): GameState {
       rewardClaimedAt: undefined,
       rewardLocked: false,
       tickTickSharedAt: undefined,
+      repeatAnchor: undefined,
       tickTickTaskId: undefined, tickTickListId: undefined, tickTickRepeatFlag: undefined,
       tickTickSync: undefined, tickTickReopenAt: undefined,
       startsAt,
       dueAt,
       // Дедлайн относился к прошлому повтору — для нового переносить не нужно.
       deadlineAt: undefined,
-      planning: quest.planning ? { important: !!quest.planning.important, urgent: !!quest.planning.urgent } : undefined,
-      subtasks: quest.subtasks?.map((t, i) => ({ ...t, id: `${repeatId}-step-${i}`, done: false })),
+      planning: seriesRoot.planning ? { important: !!seriesRoot.planning.important, urgent: !!seriesRoot.planning.urgent } : undefined,
+      subtasks: seriesRoot.subtasks?.map((t, i) => ({ ...t, id: `${repeatId}-step-${i}`, done: false })),
     }).filter(([, v]) => v !== undefined)) as Quest;
-    next = { ...next, quests: [...next.quests, copy] };
+    next = { ...next, quests: [...next.quests.map(task => task.id===seriesRoot.id && template!==seriesRoot ? {...task,repeatAnchor:template.repeatAnchor} : task), copy] };
     if (quest.goalId) next = syncGoalTasks(next, quest.goalId);
   }
   return next;
@@ -797,30 +816,6 @@ export function reopenQuest(state: GameState, id: string): GameState {
   };
   return quest.goalId ? syncGoalTasks(next, quest.goalId) : next;
 }
-// Repeat timed tasks by their local start day, including overnight intervals.
-function repeatDates(quest: Quest, repeat: NonNullable<Quest['repeat']>, today: string) {
-  const anchor = quest.startsAt?.includes('T') ? quest.startsAt : quest.dueAt;
-  if (!anchor?.includes('T') || !Number.isFinite(Date.parse(anchor))) {
-    const day = nextRepeatDay(quest.dueAt?.slice(0, 10) ?? today, repeat, today);
-    return { day, dueAt: day, startsAt: undefined };
-  }
-  const clock = new Date(anchor);
-  const localDay = dateKey(clock);
-  const cutoff = new Date();
-  // Completing yesterday's shift this morning must not skip tonight's shift.
-  if (cutoff.toTimeString().slice(0, 8) < clock.toTimeString().slice(0, 8)) cutoff.setDate(cutoff.getDate() - 1);
-  const day = nextRepeatDay(localDay, repeat, dateKey(cutoff));
-  const delta = (Date.parse(day) - Date.parse(localDay)) / 86400000;
-  const move = (value?: string) => {
-    if (!value) return undefined;
-    const date = new Date(value.length === 10 ? value + 'T12:00' : value);
-    date.setDate(date.getDate() + delta);
-    if (value.length === 10) return dateKey(date);
-    return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? date.toISOString() : dateKey(date) + value.slice(10);
-  };
-  return { day, startsAt: move(quest.startsAt), dueAt: move(quest.dueAt) };
-}
-
 export function nextRepeatDay(base: string, repeat: NonNullable<Quest['repeat']>, today: string): string {
   const date = new Date(`${base}T12:00:00`);
   let guard = 0;

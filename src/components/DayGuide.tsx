@@ -1,3 +1,4 @@
+import TimeField from './TimeField';
 import { useEffect, useState } from 'react';
 import { clockTime, dayWindows } from '../dailyTools';
 import type { Quest } from '../game';
@@ -54,7 +55,7 @@ export default function DayGuide({ quests, scheduled, today, ownerId, open, crea
         <label>Нужно<select value={duration} onChange={event => setDuration(+event.target.value)}>
           {[15,25,30,45,60,90].map(n => <option value={n} key={n}>{n} мин</option>)}
         </select></label>
-        <label>До<input type="time" value={until} onChange={event => { if (event.target.value) setUntil(event.target.value); }} /></label>
+        <label>До<TimeField pickerTitle="Свободное время до" type="time" value={until} onValueChange={newTime => { if (newTime) setUntil(newTime); }} /></label>
       </div>
       <small>Учитываются активные задачи с указанным временем. Нажми на окно, чтобы запланировать первые {duration} мин.</small>
       {!free.length && <p>Подходящего окна нет. Выбери меньшую длительность или более позднее время.</p>}

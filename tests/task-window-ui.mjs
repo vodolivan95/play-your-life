@@ -245,7 +245,7 @@ try {
   await dialog
     .getByRole("button", { name: "Добавить заметку", exact: true })
     .click();
-  await openExtra("Вложения");
+  await dialog.getByRole("tab", { name: "Файлы", exact: true }).click();
   // Hold image decoding while another metadata edit is saved.
   await p.evaluate(() => {
     const nativeDecode = Image.prototype.decode;

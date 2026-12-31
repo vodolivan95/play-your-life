@@ -441,6 +441,7 @@
   text-align: center;
   letter-spacing: -0.1px;
 }
+/* Android task tabs: fixed 3-column grid keeps labels readable at 320px. */
 .twin-android .twin-extra-tabs { grid-column: 1 / -1; }
  .twin-extra-tabs {
   display: flex;

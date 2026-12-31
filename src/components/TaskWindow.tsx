@@ -1,8 +1,10 @@
+import TimeField from './TimeField';
 import { TASK_LABEL_LIMIT, TASK_LABEL_NAME_LIMIT, validTaskLabels } from '../taskLabels';
 import AlarmSettings from './AlarmSettings';
 import { reminderPlan } from '../taskReminders';
 import TaskSignals from './TaskSignals';
 import { targetDay, withDuration } from '../dailyTools';
+import RepeatOptions from './RepeatOptions';
 import TaskCalendar from './TaskCalendar';
 import TaskPeople from './TaskPeople';
 import GameArt from './GameArt';
@@ -985,12 +987,12 @@ function TaskWindowContent({
             <label>
               <Icon name="calendar" size={35} />
               <span>Дедлайн (физический)</span>
-              <input
+              <TimeField pickerTitle="Физический дедлайн"
                 aria-label="Физический дедлайн"
                 type="datetime-local"
                 disabled={locked}
                 value={localValue(task.deadlineAt)}
-                onChange={(e) => patch({ deadlineAt: e.target.value || null })}
+                onValueChange={newTime => patch({ deadlineAt: newTime || null })}
               />
               <small>Крайний срок. В список «Сегодня» задачу ставит дата из плана.</small>
             </label>
@@ -1253,7 +1255,7 @@ function TaskWindowContent({
                   </label>
                   <label>
                     Время начала
-                    <input
+                    <TimeField pickerTitle="Время начала"
                       aria-label="Время начала"
                       disabled={locked}
                       type="time"
@@ -1262,11 +1264,11 @@ function TaskWindowContent({
                           ? localValue(task.startsAt).slice(11)
                           : ""
                       }
-                      onChange={(e) =>
+                      onValueChange={newTime =>
                         patch({
                           startsAt:
                             (localValue(task.startsAt).slice(0, 10) || today) +
-                            (e.target.value ? "T" + e.target.value : ""),
+                            (newTime ? "T" + newTime : ""),
                         })
                       }
                     />
@@ -1292,7 +1294,7 @@ function TaskWindowContent({
                   </label>
                   <label>
                     Время окончания
-                    <input
+                    <TimeField pickerTitle="Время окончания"
                       aria-label="Время окончания"
                       disabled={locked}
                       type="time"
@@ -1301,11 +1303,11 @@ function TaskWindowContent({
                           ? localValue(task.dueAt).slice(11)
                           : ""
                       }
-                      onChange={(e) =>
+                      onValueChange={newTime =>
                         patch({
                           dueAt:
                             (localValue(task.dueAt).slice(0, 10) || today) +
-                            (e.target.value ? "T" + e.target.value : ""),
+                            (newTime ? "T" + newTime : ""),
                         })
                       }
                     />
@@ -1334,6 +1336,7 @@ function TaskWindowContent({
                     </select>
                   </label>
                 </div>
+                {task.repeat && !task.tickTickRepeatFlag && <RepeatOptions task={task} disabled={locked} onChange={rule => patch({ repeatRule: rule })} />}
                 {task.repeat && task.repeatParentId && (
                   <small className="task-repeat-note" role="status">
                     Дата меняется только у этого экземпляра. Следующий повтор останется по исходному графику.

@@ -9,8 +9,8 @@ import TaskWindow from './TaskWindow';
 export type TaskInput = Partial<Quest> & Pick<Quest, 'name' | 'sphere' | 'difficulty'>;
 
 function saveEditorDraft(key: string, draft: Quest, text: { name: string; notes?: string }) {
-  const { sphere, difficulty, goalId, stageId, startsAt, dueAt, deadlineAt, priority, estimateMinutes, subtasks } = draft;
-  try { localStorage.setItem(key, JSON.stringify({ attachments: draft.details?.attachments?.filter(a => a.url.startsWith('pyl-file:')), sphere, difficulty, goalId, stageId, startsAt, dueAt, deadlineAt, priority, estimateMinutes, subtasks, ...text })); } catch { /* Хранилище недоступно. */ }
+  const { sphere, difficulty, goalId, stageId, startsAt, dueAt, deadlineAt, priority, estimateMinutes, subtasks, repeat, repeatRule } = draft;
+  try { localStorage.setItem(key, JSON.stringify({ attachments: draft.details?.attachments?.filter(a => a.url.startsWith('pyl-file:')), sphere, difficulty, goalId, stageId, startsAt, dueAt, deadlineAt, priority, estimateMinutes, subtasks, repeat, repeatRule, ...text })); } catch { /* Хранилище недоступно. */ }
 }
 /** The same editor as existing tasks, backed by an isolated draft until commit. */
 export default function TaskCreationForm({ quest, initial, state, taskLabels, onClose, onSave, submitLabel, scopeSphere, onGlobalChange, draftKey }: {
@@ -33,7 +33,7 @@ export default function TaskCreationForm({ quest, initial, state, taskLabels, on
         ...(goal ? { goalId: goal.id, sphere: goal.sphere, stageId: goal.stages?.find(item => item.id === saved.stageId)?.id } : {}),
         ...(saved.attachments?.length ? { details: { attachments: saved.attachments } } : {}),
         startsAt: saved.startsAt, dueAt: saved.dueAt, deadlineAt: saved.deadlineAt,
-        priority: saved.priority, estimateMinutes: saved.estimateMinutes, subtasks: saved.subtasks,
+        priority: saved.priority, estimateMinutes: saved.estimateMinutes, subtasks: saved.subtasks, repeat: saved.repeat, repeatRule: saved.repeatRule,
       };
       validateTaskEditorFields(fields);
       return fields;

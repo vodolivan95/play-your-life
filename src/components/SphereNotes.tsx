@@ -1,3 +1,4 @@
+import TimeField from './TimeField';
 import { downloadText } from '../downloadText';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
@@ -168,7 +169,7 @@ export default function SphereNotes({ ownerId, sphereId, sphereName, author, not
               {pop === 'reminder' && (
                 <div className="sn-pop up">
                   <b>Напомнить</b>
-                  <input type="datetime-local" value={localInput(note.reminderAt)} onChange={(e) => patch(note.id, { reminderAt: e.target.value ? new Date(e.target.value).toISOString() : undefined, reminderDone: false })} aria-label="Дата и время напоминания" />
+                  <TimeField pickerTitle="Дата и время напоминания" type="datetime-local" value={localInput(note.reminderAt)} onValueChange={newTime => patch(note.id, { reminderAt: newTime ? new Date(newTime).toISOString() : undefined, reminderDone: false })} aria-label="Дата и время напоминания" />
                   <div className="sn-quick">
                     {([['Через час', 1], ['Завтра в 9:00', 0]] as const).map(([label, h]) => <button key={label} type="button" onClick={() => { const d = new Date(); if (h) d.setHours(d.getHours() + 1); else { d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); } patch(note.id, { reminderAt: d.toISOString(), reminderDone: false }); setPop(''); }}>{label}</button>)}
                     {note.reminderAt && <button type="button" onClick={() => { patch(note.id, { reminderAt: undefined, reminderDone: false }); setPop(''); }}>Убрать</button>}

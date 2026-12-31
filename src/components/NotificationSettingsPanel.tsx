@@ -1,3 +1,4 @@
+import TimeField from './TimeField';
 import { useEffect, useState } from 'react';
 import { alarmSetting, androidAlarmSettings, androidAlarmDiagnostics, inAndroidApp, requestAndroidNotifications, type AlarmDiagnostics } from '../androidBridge';
 import { notificationPermission, showSystemNotification } from '../systemNotify';
@@ -31,7 +32,7 @@ export default function NotificationSettingsPanel() {
     <label><input type="checkbox" checked={settings.startOfTask} onChange={e => patch({ startOfTask: e.target.checked })} />Напоминать в момент начала задачи</label>
     <h3>Тихие часы и приватность</h3>
     <label><input type="checkbox" checked={settings.quietEnabled} onChange={e => patch({ quietEnabled: e.target.checked })} />Тихие часы (на сайте)</label>
-    {settings.quietEnabled && <div className="notification-time-grid"><label>С <input type="time" value={settings.quietFrom} onChange={e => patch({ quietFrom: e.target.value })} /></label><label>До <input type="time" value={settings.quietTo} onChange={e => patch({ quietTo: e.target.value })} /></label></div>}
+    {settings.quietEnabled && <div className="notification-time-grid"><label>С <TimeField pickerTitle="Начало тихих часов" type="time" value={settings.quietFrom} onValueChange={newTime => patch({ quietFrom: newTime })} /></label><label>До <TimeField pickerTitle="Конец тихих часов" type="time" value={settings.quietTo} onValueChange={newTime => patch({ quietTo: newTime })} /></label></div>}
     <label>Экран блокировки<select value={settings.lockScreen} onChange={e => patch({ lockScreen: e.target.value as NotificationSettings['lockScreen'] })}><option value="full">Показывать текст</option><option value="title">Только название</option><option value="hidden">Скрывать содержание</option></select></label>
     <label><input type="checkbox" checked={settings.sound} onChange={e => patch({ sound: e.target.checked })} />Звук (сайт)</label><label><input type="checkbox" checked={settings.vibrate} onChange={e => patch({ vibrate: e.target.checked })} />Вибрация (сайт)</label>
     <label>Показывать пропущенные за<select value={settings.missedHours ?? 24} onChange={e => patch({ missedHours: Number(e.target.value) })}>

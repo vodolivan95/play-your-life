@@ -1,3 +1,4 @@
+import { validRepeatRule, validRepeatAnchor } from './recurrence.ts';
 import { validTaskDetails } from './taskDetails.ts';
 import { difficulties, legacyDifficultyXp } from "./game.ts";
 import { habitIcons, virtualRewards } from "./personalQuests.ts";
@@ -65,6 +66,8 @@ export function validQuestExtension(q: Record<string, unknown>) {
         String(q.tickTickRepeatFlag).length <= 200)) &&
     (q.repeat === undefined ||
       ["daily", "weekdays", "weekly", "monthly"].includes(String(q.repeat))) &&
+    validRepeatRule(q.repeatRule) && validRepeatAnchor(q.repeatAnchor) &&
+    (q.repeatSequence === undefined || integer(q.repeatSequence)) &&
     (q.repeatParentId === undefined || (text(q.repeatParentId) && q.repeatParentId.length <= 120)) &&
     (q.subtasks === undefined ||
       (Array.isArray(q.subtasks) &&

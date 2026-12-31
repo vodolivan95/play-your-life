@@ -1,5 +1,5 @@
 import type { GameState, Quest } from './game.ts';
-import { dateKey } from './game.ts';
+import { dateKey, questRepeatAncestors } from './game.ts';
 import { cents, parseMoney } from './financeBook.ts';
 import type { Book, Detail } from './financeBook.ts';
 import { payments, transactions } from './finance.ts';
@@ -99,7 +99,7 @@ export function subscriptionView(original: GameState, book: Book, owner: string,
       (p) => p.group === 'subs' && name && clean(p.name) === name && p.nextDate === planned && !reserved.has(p.id),
     );
     if (payment) reserved.add(payment.id);
-    const template = task.repeatParentId ? byId.get(subscriptionId(task.repeatParentId)) : undefined;
+    const template = questRepeatAncestors(original.quests, task).map(parent => byId.get(subscriptionId(parent.id))).find(detail => detail?.price !== undefined);
     const price = byId.get(detail.id)?.price ?? template?.price ?? cost(task);
     const match =
       assigned.get(task.id) ??

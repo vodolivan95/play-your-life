@@ -218,3 +218,7 @@
 .tcal-agenda li button { display: grid; width: 100%; text-align: left; min-height: 44px; border-radius: 8px; border: 1px solid #8497b645; background: transparent; color: inherit; overflow-wrap: anywhere; }
 .tcal-swipe-tip { display: none; }
 @media (pointer: coarse) { .tcal-swipe-tip { display: block; font-size: .75rem; } }
+
+/* Touch drag is restricted to movable tasks; the rest of the month remains scrollable/swipeable. */
+.tcal [data-touch-move] { touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.tcal .tcal-cell.is-drop { outline:2px solid #347bea; outline-offset:-2px; }

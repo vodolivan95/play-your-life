@@ -1,3 +1,4 @@
+import TimeField from '../TimeField';
 import { useMemo, useState } from 'react';
 import { dayKey, now, eventCategories, eventColors, eventIcons, eventVisible, matches, newId, notify, occurrences, patch, put, rsvpLabels } from '../../ourData';
 import type { CalEvent, Ctx } from '../../ourData';
@@ -182,8 +183,8 @@ export function EventForm({ ctx, draft, onClose, onSaved }: { ctx: Ctx; draft: E
         <Field label="Название" wide><input value={f.title} onChange={(e) => set('title', e.target.value)} maxLength={120} autoFocus /></Field>
         <Field label="Категория"><select value={f.category} onChange={(e) => set('category', e.target.value)}>{Object.entries(eventCategories).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         <Field label="Доступ"><select value={f.access} onChange={(e) => set('access', e.target.value)} disabled={editing && draft.authorId !== ctx.uid}><option value="shared">Совместное</option><option value="personal">Личное — видно только мне</option></select></Field>
-        <Field label="Начало"><div className="of-pair"><input type="date" value={f.sDay} onChange={(e) => setF({ ...f, sDay: e.target.value, eDay: f.eDay < e.target.value ? e.target.value : f.eDay })} /><input type="time" value={f.sTime} onChange={(e) => set('sTime', e.target.value)} /></div></Field>
-        <Field label="Окончание"><div className="of-pair"><input type="date" value={f.eDay} onChange={(e) => set('eDay', e.target.value)} /><input type="time" value={f.eTime} onChange={(e) => set('eTime', e.target.value)} /></div></Field>
+        <Field label="Начало"><div className="of-pair"><input type="date" value={f.sDay} onChange={(e) => setF({ ...f, sDay: e.target.value, eDay: f.eDay < e.target.value ? e.target.value : f.eDay })} /><TimeField pickerTitle="Время начала события" type="time" value={f.sTime} onValueChange={newTime => set('sTime', newTime)} /></div></Field>
+        <Field label="Окончание"><div className="of-pair"><input type="date" value={f.eDay} onChange={(e) => set('eDay', e.target.value)} /><TimeField pickerTitle="Время окончания события" type="time" value={f.eTime} onValueChange={newTime => set('eTime', newTime)} /></div></Field>
         <Field label="Место"><input value={f.place} onChange={(e) => set('place', e.target.value)} placeholder="Кафе «…», парк, квартира" /></Field>
         <Field label="Адрес"><input value={f.address} onChange={(e) => set('address', e.target.value)} /></Field>
         <Field label="Ссылка на карту"><input value={f.mapUrl} onChange={(e) => set('mapUrl', e.target.value)} placeholder="https://yandex.ru/maps/…" /></Field>

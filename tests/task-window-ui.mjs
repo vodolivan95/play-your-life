@@ -229,7 +229,8 @@ try {
   await dialog
     .getByRole("button", { name: "Добавить тег", exact: true })
     .click();
-  await dialog.getByRole("tab", { name: "Описание", exact: false }).click();
+  await dialog.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await dialog.getByRole("menuitem", { name: "Описание", exact: true }).click();
   await dialog
     .getByLabel("Описание задачи", { exact: true })
     .fill("Текст\n[Сайт](https://example.org)\n<script>alert(1)</script>");

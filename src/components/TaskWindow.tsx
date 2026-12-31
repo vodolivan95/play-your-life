@@ -59,7 +59,6 @@ const legacyTabs = [
   "Теги",
   "Участники",
   "Награда",
-  "TickTick",
 ] as const;
 const androidTabs = legacyTabs;
 const desktopTabs = legacyTabs;
@@ -76,7 +75,7 @@ const extraEditorTabs = [
   ["Место", "location"], ["Теги", "tag"], ["Участники", "profile"],
   ["Награда", "trophy"], ["Планирование", "calendar"],
 ] as const;
-const planningTabs = ["Планирование", "Место", "Теги", "Участники", "Награда", "Фокус", "TickTick"] as const;
+const planningTabs = ["Планирование", "Место", "Теги", "Участники", "Награда", "Фокус"] as const;
 function localValue(value?: string) {
   if (!value) return "";
   if (value.length === 10) return value + "T00:00";
@@ -536,21 +535,8 @@ function TaskWindowContent({
                     Удалить обложку
                   </button>
                 )}
-                <button
-                  disabled={!tickTickImage}
-                  onClick={() => {
-                    patch({
-                      coverImage: null,
-                      details: { ...details, coverHidden: false, coverAttachmentId: undefined },
-                    });
-                    setCoverMenu(false);
-                  }}
-                >
-                  Использовать первое фото TickTick
-                </button>
                 <small>
-                  Доступны изображения из описания. Закрытые файлы TickTick не
-                  загружаются.
+                  Доступны изображения из описания и локальных вложений.
                 </small>
               </div>
             )}
@@ -1360,7 +1346,7 @@ function TaskWindowContent({
                   <AlarmSettings active={!!alarmBase && !!offsets.length && !locked} />
                 </fieldset>
                 {task.tickTickRepeatFlag && (
-                  <small>Повтором управляет TickTick: {task.tickTickRepeatFlag}. Второй повтор в игре не создаётся.</small>
+                  <small>Повтором управляет импортированная серия: второй повтор в игре не создаётся.</small>
                 )}
               </section>
               <section className="twin-card twin-mobile-place" style={inAndroidApp ? { display: tab === "Место" ? "block" : "none" } : undefined}>

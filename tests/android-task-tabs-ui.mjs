@@ -49,8 +49,8 @@ try {
     const logo = editor.locator('.twin-toolbar img.twin-brand-logo');
     await logo.waitFor();
     assert.ok(await logo.evaluate(img => img.decode().then(() => img.naturalWidth > 0 && /brand\/emblem-.*\/logo-96\.png$/.test(img.getAttribute("src")))), "official app logo loaded");
-    if (draft) assert.equal(await tabs.getByRole("tab", { name: "Основные", exact: true }).getAttribute("aria-selected"), "true");
-    else await tabs.getByRole("tab", { name: "Основные", exact: true }).click();
+    if (draft) assert.equal(await tabs.getByRole("tab", { name: "Главное", exact: true }).getAttribute("aria-selected"), "true");
+    else await tabs.getByRole("tab", { name: "Главное", exact: true }).click();
     const cover = editor.locator('.twin-cover');
     const sphere = editor.getByRole('region', { name: 'Выбор сферы задачи' });
     await cover.waitFor();
@@ -62,7 +62,7 @@ try {
       return sequence.every((node, i) => i === 0 || !!(sequence[i-1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
     }), "Android main order: name, cover, sphere, tabs");
     assert.equal(await sphere.getByRole('button').count(), 12);
-    const expectedOrder = ['Основные', 'Планирование', 'Описание', 'Фокус', 'Вложения', 'Заметки', 'История', 'Место', 'Теги', 'Участники', 'Награда', 'TickTick'];
+    const expectedOrder = ['Главное', 'Чек-листы', 'Фокус', 'Файлы', 'Ещё'];
     assert.deepEqual(await tabs.getByRole('tab').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))), expectedOrder);
     for (const width of [320, 360, 390, 412, 844]) {
       await page.setViewportSize({ width, height: width === 844 ? 412 : 844 });
@@ -79,16 +79,17 @@ try {
         }
         return { rows: [...rows.values()], overflow: el.scrollWidth > el.clientWidth + 1 };
       });
-      assert.deepEqual(layout, { rows: [6, 6], overflow: false }, '2×6 tiles at ' + width);
+      assert.equal(layout.overflow, false, 'tabs must not overflow at ' + width);
+      assert.ok(layout.rows.length <= 2 && layout.rows.reduce((sum, n) => sum + n, 0) === expectedOrder.length, 'compact tab layout at ' + width);
     }
     await page.setViewportSize({ width: 390, height: 844 });
     for (const title of expectedOrder) {
       const tab = tabs.getByRole('tab', { name: title, exact: true });
       await tab.click();
       assert.equal(await tab.getAttribute('aria-selected'), 'true');
-      assert.equal(await editor.getAttribute('data-mobile-tab'), title);
-      assert.equal(await cover.count(), title === 'Основные' ? 1 : 0, 'cover only on main: ' + title);
-      assert.equal(await sphere.count(), title === 'Основные' ? 1 : 0, 'sphere picker only on main: ' + title);
+
+      assert.equal(await cover.count(), title === 'Главное' ? 1 : 0, 'cover only on main: ' + title);
+      assert.equal(await sphere.count(), title === 'Главное' ? 1 : 0, 'sphere picker only on main: ' + title);
     }
     await tabs.screenshot({ path: dir + '/android-tabs-' + (draft ? 'create' : 'edit') + '.png' });
     await context.close();

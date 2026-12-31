@@ -338,7 +338,7 @@ try {
   await dialog
     .getByRole("button", { name: "Изменить обложку", exact: true })
     .click();
-  await dialog.getByRole("tab", { name: "История", exact: false }).click();
+  await openExtra("История");
   await dialog.getByText("Изменено: проект", { exact: true }).waitFor();
   await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
   await p.reload();

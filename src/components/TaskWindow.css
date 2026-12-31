@@ -415,6 +415,22 @@
   padding: 12px;
   font-size: 15px;
 }
+.twin-android .twin-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 6px;
+}
+.twin-android .twin-tabs > button {
+  flex: 1 1 calc(33.333% - 7px);
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 6px;
+  gap: 5px;
+}
+.twin-android .twin-tabs > button > span {
+  font-size: 14px;
+  white-space: nowrap;
+}
 .twin-extra-tabs {
   display: flex;
   flex-wrap: wrap;

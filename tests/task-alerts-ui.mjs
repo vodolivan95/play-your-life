@@ -202,10 +202,10 @@ try {
       const planning = page.getByRole('tab', { name: 'Чек-листы', exact: true });
       await planning.waitFor({ state: 'visible' });
       await planning.click({ force: true });
-      await page.locator('.twin-mobile-planning').waitFor({ state: 'attached' });
+      await page.locator('.twin-mobile-planning:not(.twin-time-card)').waitFor({ state: 'attached' });
       assert.equal(await planning.getAttribute('aria-selected'), 'true');
       // TimeField keeps its native input hidden; force-click opens the accessible dial dialog.
-      const start = page.locator('.twin-mobile-planning .pyl-time-field input[aria-label="Время начала"]').last();
+      const start = page.locator('.twin-mobile-planning:not(.twin-time-card) .pyl-time-field input[aria-label="Время начала"]').last();
       await start.waitFor({ state: 'attached' });
       const setStart = async (hour, minute) => {
         await start.evaluate((el) => el.click());

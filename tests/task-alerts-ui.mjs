@@ -201,7 +201,7 @@ try {
       // Из уведомления редактор сразу показывает планирование, без нажатия на вкладку.
       const planning = page.getByRole('tab', { name: 'Чек-листы', exact: true });
       await planning.waitFor({ state: 'visible' });
-      if (await planning.getAttribute('aria-selected') !== 'true') await planning.click();
+      await planning.click();
       assert.equal(await planning.getAttribute('aria-selected'), 'true');
       // TimeField keeps its native input hidden; force-click opens the accessible dial dialog.
       const start = page.locator('.twin-mobile-planning .pyl-time-field input[aria-label="Время начала"]').last();

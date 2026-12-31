@@ -42,7 +42,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   browser = await chromium.launch({ executablePath: process.env.LIFEGAME_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
-  for (const [width, height] of [[320,900], [390,900], [844,390], [768,900], [1440,900], [1440,700], [1440,600]]) {
+  for (const [width, height] of [[320,900], [390,900], [844,390], [768,900], [1366,768], [1440,900], [1440,700], [1440,600], [1920,1080]]) {
     const suffix = `${width}${height < 900 ? `-h${height}` : ''}`;
     const landscapePhone = width === 844;
     const mobile = width < 600 || landscapePhone;
@@ -117,6 +117,14 @@ try {
       assert.equal(await page.locator('.sidebar .play-wordmark').count(), 1);
       assert.equal(await page.locator('.sidebar .pyl-player').count(), 0); // 0.87.1: карточка игрока — в верхнем баннере
       const buttons = page.locator('.sidebar .pyl-menu-nav .pyl-nav-item');
+      const sidebar = page.locator('.sidebar.pyl-menu');
+      const fit = await sidebar.evaluate(el => ({
+        scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
+        bottom: el.getBoundingClientRect().bottom,
+      }));
+      assert.ok(fit.scrollHeight <= fit.clientHeight + 1, `Sidebar must not scroll at ${width}×${height}: ${JSON.stringify(fit)}`);
+      const last = await buttons.last().boundingBox();
+      assert.ok(last && last.y + last.height <= fit.bottom + 1, 'Last menu item must remain visible');
       assert.equal(await buttons.count(), 17); // 0.87.0: + «База знаний»; 0.89.9: + «Заметки»; 0.91.0: + «Моё будущее»
       for (const [index, id] of ['home','spheres','goals','tasks','calendar','focus','quests','budget','tree','achievements','future','shop','city','statistics','knowledge','notes','profile'].entries()) {
         const button = buttons.nth(index);

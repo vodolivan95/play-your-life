@@ -134,7 +134,7 @@ export default function FinancePage({
   onProject?: (id: string) => void;
 }) {
   const [financeTab, setFinanceTab] = useState(0);
-  const [classic, setClassic] = useDeviceSetting(`pyl-finance-legacy:${ownerId}`, false, isBoolean);
+  const [classic, setClassic] = useState(false);
   const book = state.financeBook ?? freshBook();
   function commit(next: Book) {
     if (!validBook(next)) {

@@ -10,7 +10,7 @@ import TaskPeople from './TaskPeople';
 import GameArt from './GameArt';
 import { toggleTaskChecklist } from '../taskEditor';
 import { virtualRewards } from '../personalQuests';
-import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { difficulties, spheres } from "../game";
 import type { GameState, Quest, TaskLabel } from "../game";

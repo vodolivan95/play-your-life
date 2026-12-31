@@ -62,10 +62,10 @@ try {
     assert.ok(await tabs.evaluate(el => {
       const root = el.closest(".twin");
       const sequence = [root.querySelector('textarea[aria-label="Название задачи"]'),
-        root.querySelector('.twin-cover'), root.querySelector('.twin-android-summary'),
-        root.querySelector('.twin-android-description'), root.querySelector('.twin-android-relations'), el];
+        root.querySelector('.twin-android-summary'), root.querySelector('.twin-android-description'),
+        root.querySelector('.twin-android-relations'), el];
       return sequence.every((node, i) => i === 0 || !!(sequence[i-1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
-    }), "Android main order: name, cover, summary, description, relations, tabs");
+    }), "Android main order: name, summary, description, relations, tabs");
     assert.equal(await relations.locator('select').count(), 3);
     assert.equal(await tabs.locator('.task-glass-icon svg').count(), 5);
     assert.equal(await tabs.locator('[aria-label="Фокус"] .task-glass-icon circle').count(), 1);

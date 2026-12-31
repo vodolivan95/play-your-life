@@ -203,7 +203,7 @@ try {
       const start = page.locator('.pyl-time-field input[aria-label="Время начала"]').first();
       await start.waitFor({ state: 'attached' });
       const setStart = async (hour, minute) => {
-        await start.click({ force: true });
+        await start.dispatchEvent('click');
         const picker = page.getByRole('dialog', { name: 'Время начала', exact: true });
         await picker.waitFor();
         await picker.getByRole('button', { name: `${hour} часов`, exact: true }).click();

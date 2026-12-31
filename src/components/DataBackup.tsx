@@ -18,13 +18,11 @@ function download(text: string, filename: string) {
 }
 export default function DataBackup({
   state,
-  connected,
   userId,
   onRestore,
   onNotify,
 }: {
   state: GameState;
-  connected: boolean;
   userId?: string;
   onRestore: (state: GameState) => void;
   onNotify: (message: string) => void;
@@ -72,7 +70,7 @@ export default function DataBackup({
         </button>
         <button
           className="secondary-button"
-          disabled={reading || connected}
+          disabled={reading}
           onClick={() => input.current?.click()}
         >
           Восстановить из файла
@@ -97,7 +95,7 @@ export default function DataBackup({
             </button>
             <button
               className="secondary-button"
-              disabled={connecting || connected}
+              disabled={connecting}
               onClick={() => void files.restoreBackup().then(text => {
                 setPending(restoreBackup(text));
                 onNotify('Копия OneDrive проверена');
@@ -155,15 +153,8 @@ export default function DataBackup({
         </button>
       )}
       {reading && <p role="status">Читаю резервную копию…</p>}
-      {connected && (
-        <p className="backup-note">
-          Перед восстановлением отключи TickTick в профиле или плане жизни, чтобы
-          импортированный план не отправился автоматически.
-        </p>
-      )}
       <small className="backup-note">
-        Подключение TickTick хранится отдельно и в файл не включается. Резервная
-        копия содержит твои личные записи — храни её у себя.
+        Резервная копия содержит твои личные записи. Храни её у себя.
       </small>
       {pending && (
         <div className="backup-preview">
@@ -179,7 +170,6 @@ export default function DataBackup({
           <div className="backup-actions">
             <button
               className="primary-button"
-              disabled={connected}
               onClick={() => apply(pending)}
             >
               Восстановить эту копию
@@ -207,7 +197,6 @@ export default function DataBackup({
             </button>
             <button
               className="text-button"
-              disabled={connected}
               onClick={() => {
                 if (
                   window.confirm(

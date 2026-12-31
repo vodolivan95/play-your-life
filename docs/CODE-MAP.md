@@ -9,9 +9,9 @@ Codex читает правила корневого AGENTS.md автомати�
 | Раздел / задача | Компоненты | Логика | Проверки |
 | --- | --- | --- | --- |
 | Главная, следующая вершина | HomeDashboard.tsx, HomeBanner.tsx, HomeYearSummary.tsx | nextPeak.ts, monthlyFocus.ts, yearReport.ts | home-ui.mjs, next-peak.test.ts |
-| Вложения и OneDrive | AttachmentFiles.tsx, TaskWindow.tsx, QuickTaskForm.tsx, ProjectMaterials.tsx, RichEditor.tsx | ../attachments/{controller,cloud,drive,queue,migration,session,ticktick}.ts | attachments.test.ts, firebase-rules.test.mjs, task-window-ui.mjs |
+| Вложения и OneDrive | AttachmentFiles.tsx, TaskWindow.tsx, QuickTaskForm.tsx, ProjectMaterials.tsx, RichEditor.tsx | ../attachments/{controller,cloud,drive,queue,migration,session}.ts | attachments.test.ts, firebase-rules.test.mjs, task-window-ui.mjs |
 | Проекты, этапы, материалы | GoalsBoard.tsx, GoalWorkspace.tsx, StageScreen.tsx, GoalTaskList.tsx, StageCompletion.tsx, useStagePrompts.ts | stageSummary.ts, stagePrompts.ts, androidBridge.ts, MainActivity.java, goalWorkspace.ts, goalRoutes.ts, projectMaterials.ts, localMaterialFiles.ts | goal-workspace.test.ts, project-materials.test.ts, goals-ui.mjs, stage-summary.test.ts, stage-summary-ui.mjs |
-| Мои задачи на Android | AndroidTasks.tsx, AndroidToday.tsx, AndroidTimeline.tsx, AndroidList.tsx, AndroidPlan.tsx, AndroidStats.tsx, TickTickInbox.tsx | androidDay.ts, androidBridge.ts | android-day.test.ts, calendar-android-ui.mjs |
+| Мои задачи на Android | AndroidTasks.tsx, AndroidToday.tsx, AndroidTimeline.tsx, AndroidList.tsx, AndroidPlan.tsx, AndroidStats.tsx | androidDay.ts, androidBridge.ts | android-day.test.ts, calendar-android-ui.mjs |
 | Задачи, создание и окно задачи | TodayTasks.tsx, TaskWindow.tsx, TaskCreationForm.tsx | taskEditor.ts, taskDetails.ts, taskSettings.ts, taskRoutes.ts | unified-task-editor.test.ts, task-details.test.ts, task-window-ui.mjs |
 | [Быстрый ввод и умные списки](SMART-TASKS.md) | QuickTaskForm.tsx, SmartFilters.tsx, GoalTaskList.tsx | quickTask.ts, smartTasks.ts | smart-tasks.test.ts, smart-tasks-ui.mjs |
 | [План дня и групповые действия](DAILY-TOOLS.md) | DayGuide.tsx, TaskBatch.tsx, TaskSignals.tsx | dailyTools.ts, taskBatch.ts | daily-tools.test.ts, smart-tasks-ui.mjs |
@@ -21,7 +21,7 @@ Codex читает правила корневого AGENTS.md автомати�
 | Мой план, неделя, обзор | PlanningWorkspace.tsx, WeekPlanBoard.tsx, WeeklyReviewWizard.tsx | planning.ts, weekPlan.ts, weeklyReview.ts | week-plan.test.ts, weekly-review.test.ts, weekly-review-ui.mjs |
 | Нижняя панель и «Ещё» | MobileNav.tsx, AppMenu.css, AndroidNav.css, AndroidNavIcon.tsx, ../menuIcons.ts | navigation.ts, androidBridge.ts, useDeviceSetting.ts | calendar-android-ui.mjs, logo-ui.mjs, menu-icons.test.ts |
 | Фокус и таймер | FocusPage.tsx, FocusHistory.tsx, useFocusSignals.ts, FocusSection.tsx, FocusBar.tsx, FocusStats.tsx | focusCore.ts, focusSessions.ts, taskTimer.ts | focus-sessions.test.ts, task-timer.test.ts, focus-ui.mjs, focus-page-ui.mjs, calendar-android-ui.mjs |
-| TickTick, входящие, привычки | TickTickConnection.tsx, TickTickInbox.tsx, TickTickHabits.tsx | ticktick.ts, useTickTick.ts, ticktickInbox.ts, ticktickHabitsSync.ts | ticktick.test.ts, ticktick-worker.test.ts, ticktick-flow-ui.mjs |
+| Привычки | HabitsPage.tsx | habitsView.ts, personalQuests.ts | habits-view.test.ts |
 | Финансы, планы, отчёты | FinancePage.tsx, FinanceHub.tsx, FinanceEntries.tsx, FinanceKit.tsx, FinancePlans.tsx, FinanceStats.tsx, FinanceSubscriptions.tsx | finance.ts, financeBook.ts, financeSubscriptions.ts | finance.test.ts, finance-book.test.ts, finance-subscriptions.test.ts |
 | Дзен-мани, импорт операций | FinancePage.tsx, ZenMoneyConnection.tsx | zenMoneyFinance.ts, integrations/zenmoney/worker.ts | zenmoney.test.ts, zenmoney-worker.test.ts, zenmoney-ui.mjs |
 | База знаний (меню и вкладки сфер), заметки | KnowledgeBase.tsx, SphereNotes.tsx, RichEditor.tsx, useStoredDoc.ts | knowledgeBase.ts, sphereNotes.ts, richText.ts | knowledge-base.test.ts, smoke-ui.mjs |
@@ -30,13 +30,13 @@ Codex читает правила корневого AGENTS.md автомати�
 | Комнаты и магазин | room3d/, shop3d/ | roomEngine.ts, roomViews.ts, shop.ts, shopModels.ts | room-engine.test.ts, room-views.test.ts, shop.test.ts |
 | Вход и сохранения | ../AccountRoot.tsx | firebaseClient.ts, firebaseSave.ts, accountPersistence.ts, stateValidation.ts, stateMerge.ts | state-roundtrip.test.ts, state-merge.test.ts, firebase-rules.test.mjs |
 | Напоминания о задачах | TaskAlerts.tsx, AlarmSettings.tsx, ReminderFocus.tsx | taskReminders.ts, androidBridge.ts, TaskAlarmReceiver.java, TaskOverlay.java | task-alarms.test.ts, task-alerts-ui.mjs, PopupCheck.java, scripts/check-android-popup.sh |
-| Android | ../AccountRoot.tsx | `android/app/`, `scripts/build-android.sh` | Сборка APK в Project checks, ticktick-flow-ui.mjs |
+| Android | ../AccountRoot.tsx | `android/app/`, `scripts/build-android.sh` | Сборка APK в Project checks, android-task-tabs-ui.mjs |
 | Орфография | ../spellcheck.css | spellcheck.ts, spellcheck.worker.ts, spellcheckText.ts | spellcheck.test.ts, spellcheck-ui.mjs |
 | Верхний баннер, «Что нового» | DashboardHeader.tsx, UpdateNotice.tsx | whatsNew.ts | knowledge-base.test.ts, smoke-ui.mjs |
 | Моё будущее (каркас, этап 1) | FutureVision.tsx, FutureVision.css | navigation.ts, menuIcons.ts | — (проверки меню: logo-ui.mjs, smoke-ui.mjs) |
 | Тема, общее оформление | ThemeSwitch.tsx | styles.css, interface.css, theme-dark.css, theme-light-glass.css | theme-ui.mjs |
 
-Оболочка и связи экранов: `src/App.tsx`, `src/navigation.ts`; точка входа: `src/main.tsx`. Сервер TickTick: `integrations/ticktick/worker.ts`. Правила базы: `firestore.rules`. CI: `.github/workflows/ci.yml`. Профильные требования ищи по имени раздела в `docs/`, не читай все документы подряд.
+Оболочка и связи экранов: `src/App.tsx`, `src/navigation.ts`; точка входа: `src/main.tsx`. Правила базы: `firestore.rules`. CI: `.github/workflows/ci.yml`. Профильные требования ищи по имени раздела в `docs/`, не читай все документы подряд.
 
 ## Точечный поиск
 

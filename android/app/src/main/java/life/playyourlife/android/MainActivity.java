@@ -113,8 +113,7 @@ public final class MainActivity extends Activity {
                     }
                     return false;
                 }
-                if (isTickTick(url) || isZenMoney(url)
-                        || isBridgeCallback(url, BuildConfig.TICKTICK_BRIDGE)
+                if (isZenMoney(url)
                         || isBridgeCallback(url, BuildConfig.ZENMONEY_BRIDGE)) return false;
                 if (isHttps(url)) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, url)); }
@@ -475,10 +474,6 @@ public final class MainActivity extends Activity {
         return isHttps(url) && "playyourlife.ru".equals(url.getHost()) && path != null && path.startsWith(BASE);
     }
 
-    private static boolean isTickTick(Uri url) {
-        return isHttps(url) && ("ticktick.com".equals(url.getHost()) || "www.ticktick.com".equals(url.getHost()));
-    }
-
     private static boolean isZenMoney(Uri url) {
         return isHttps(url) && !BuildConfig.ZENMONEY_BRIDGE.isEmpty()
                 && ("api.zenmoney.ru".equals(url.getHost()) || "zenmoney.ru".equals(url.getHost())
@@ -493,7 +488,7 @@ public final class MainActivity extends Activity {
     }
 
     private WebResourceResponse bundledResponse(Uri url) {
-        // Используем origin сайта, чтобы сохранить действующие правила Firebase и TickTick.
+        // Используем origin сайта, чтобы сохранить действующие правила Firebase.
         // WebView раздаёт только файлы из APK в пределах пути этого приложения.
         String path = url.getPath().substring(BASE.length());
         if (path.isEmpty()) path = "index.html";

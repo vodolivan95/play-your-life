@@ -7,7 +7,7 @@
   .panel, .sphere-card, .goal-highlight, .player-card, .stat-card, .planning-stats > div,
   .account-card, .gl-card, .gl-side, .gl-tile, .city-district-card, .mrep-card, .mrep-sphere,
   .mrep-kpis > div, .myr-card, .myr-sphere, .myr-facts div, .shop-card, .sphere-list-row,
-  .tas-card, .pyl-custom-card, .home-dashboard .home-panel, .building-editor, .ticktick-inbox-item,
+  .tas-card, .pyl-custom-card, .home-dashboard .home-panel, .building-editor,
   .skt-board, .skt-panel, .district-project, .lpm-card, .twin-sync, .gw-card, .gw-roadmap, .gtl-goal,
   .hb-sum, .hb-row, .hb-card, .hb-empty, .hb-d-head
 ) {

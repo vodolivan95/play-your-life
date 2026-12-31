@@ -62,6 +62,9 @@ try {
       return sequence.every((node, i) => i === 0 || !!(sequence[i-1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
     }), "Android main order: name, cover, sphere, tabs");
     assert.equal(await sphere.getByRole('button').count(), 12);
+    assert.equal(await tabs.locator('.task-glass-icon svg').count(), 5);
+    assert.equal(await tabs.locator('[aria-label="Фокус"] .task-glass-icon circle').count(), 1);
+    assert.equal(await editor.getByText(/TickTick/i).count(), 0);
     const expectedOrder = ['Главное', 'Чек-листы', 'Фокус', 'Файлы', 'Ещё'];
     assert.deepEqual(await tabs.getByRole('tab').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))), expectedOrder);
     for (const width of [320, 360, 390, 412, 844]) {

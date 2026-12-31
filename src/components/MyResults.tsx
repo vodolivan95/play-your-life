@@ -163,7 +163,7 @@ export default function MyResults({ state, onChange, notify, selectedMonth, onOp
 
       {!review.soft && <section className="kr-card" aria-labelledby="kr-counts-title">
         <div className="kr-section-head"><div><span className="kr-eyebrow">РУЧНОЙ УЧЁТ</span><h3 id="kr-counts-title">Что сделано по сферам</h3>
-          <Hint on={hints}>Внеси количество закрытых задач, например по TickTick. Оно автоматически попадёт в динамику и итоги года. На XP не влияет.</Hint></div>
+          <Hint on={hints}>Внеси количество закрытых задач. Оно автоматически попадёт в динамику и итоги года. На XP не влияет.</Hint></div>
           <button className="kr-secondary" onClick={onOpenVictory}>К личным победам →</button></div>
         <div className="kr-count-grid">
           {spheres.map((sphere) => {

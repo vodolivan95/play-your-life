@@ -22,7 +22,7 @@ export type SphereReview = {
   score: number | null;
   trend: SphereTrend | null;
   task: PlannedTask | null;
-  /** Сколько задач закрыто за месяц в этой сфере: вписывает сам игрок (например, по TickTick), в игре не считается. */
+  /** Сколько задач закрыто за месяц в этой сфере: вписывает сам игрок, в игре не считается. */
   tasksDone: number | null;
 };
 export type ReviewPlan = { id: string; title: string; sphere?: string };

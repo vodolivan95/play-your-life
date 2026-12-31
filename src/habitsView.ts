@@ -23,7 +23,7 @@ export function lastDays(today: string, n: number): string[] {
   return Array.from({ length: n }, (_, i) => addDays(today, i - n + 1));
 }
 
-/** Дни выполнения привычки. `external` — дни, импортированные из TickTick: они показываются в календаре и сериях, но не дают наград. */
+/** Дни выполнения привычки. `external` — дни, импортированные из старых копий: они показываются в календаре и сериях, но не дают наград. */
 export function doneDays(h: Habit, history: HabitCompletion[], external?: Iterable<string>): Set<string> {
   return new Set([...history.filter((c) => c.habitId === h.id && c.rewardClaimed && h.dailyMarks?.[c.day] === undefined).map((c) => c.day), ...(external ?? [])]);
 }
@@ -111,7 +111,7 @@ export function habitStats(h: Habit, history: HabitCompletion[], today: string, 
     bestWeekday: max > 0 ? weekdayPercent.indexOf(max) : -1,
     weekdayPercent,
     weeks,
-    // XP только за локальные отметки: импортированные из TickTick дни награды не дают.
+    // XP только за локальные отметки: импортированные из старых копий дни награды не дают.
     xp: lastDays(today, days).filter((day) => earned.has(day) && (isScheduled(h, day) || done.has(day))).length * h.rewardXp,
   };
 }

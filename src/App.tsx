@@ -76,11 +76,6 @@ import type { TaskView } from './components/QuestBoard';
 import Onboarding, { ProfileEditor } from './components/Onboarding';
 import { GoalForm } from './components/PlanningForms';
 import { saveGoal } from './planning';
-import useTickTick from './useTickTick';
-import TickTickConnection from './components/TickTickConnection';
-import TickTickInboxDialog from './components/TickTickInboxDialog';
-import { TickTickContext, TickTickHabitsContext } from './tickTickContext';
-import useTickTickHabits from './useTickTickHabits';
 import { matchesTaskStatus } from './taskSummary';
 import {
   achievements,
@@ -171,7 +166,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const [weatherPlace, setWeatherPlace] = useDeviceSetting<WeatherPlace | false>(`pyl-weather:${userId ?? 'local'}`, initialWeatherPlace, isWeatherPlace);
   const setState = onChange ?? setLocalState;
   const stagePrompts = useStagePrompts(state);
-  const tickTick = useTickTick(state, setState, userId, accountToken);
   // Разделы владельца (сейчас «Психология») видны только в его аккаунте.
   const [owner, setOwner] = useState(false);
   useEffect(() => {
@@ -218,7 +212,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     if (readGoalRoute() || location.hash === '#goals') return 'goals';
     if (location.hash === '#city') return 'city';
     if (location.hash === '#focus') return 'focus';
-    if (location.hash.startsWith('#ticktick=') || location.hash === '#profile') return 'profile';
+    if (location.hash === '#profile') return 'profile';
     const saved = lastPageOf(storedMode(ownerId), ownerId);
     return isResumePage(saved) ? saved : 'home';
   });
@@ -228,7 +222,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const [goalOrigin, setGoalOrigin] = useState<string | null>(null);
   const [today, setToday] = useState(dateKey);
   const todayTaskCount = useMemo(() => state.quests.filter(q => (!q.ownerId || q.ownerId === (userId ?? 'local')) && matchesTaskStatus(q, 'today', today)).length, [state.quests, today, userId]);
-  const tickTickHabits = useTickTickHabits(tickTick, state, setState, userId ?? 'local', today);
   const [focusedGoalId, setFocusedGoalId] = useState<string | null>(() => readGoalRoute()?.goalId ?? null);
   const [goalLocation, setGoalLocation] = useState(readGoalRoute);
   /** Задача из прямой ссылки `#/tasks/<id>` (пункт «Копировать ссылку» в меню «⋯» задачи). */
@@ -255,7 +248,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
       if (taskId) { setPendingTask(taskId); setFocusedGoalId(null); setGoalLocation(null); setPage('tasks'); return; }
       const route = readGoalRoute(); setGoalLocation(route);
       if (route || location.hash === '#goals') { setPage('goals'); setFocusedGoalId(route?.goalId ?? null); }
-      else { setFocusedGoalId(null); setPage(location.hash === '#city' ? 'city' : location.hash === '#focus' ? 'focus' : location.hash.startsWith('#ticktick=') || location.hash === '#profile' ? 'profile' : 'home'); }
+      else { setFocusedGoalId(null); setPage(location.hash === '#city' ? 'city' : location.hash === '#focus' ? 'focus' : location.hash === '#profile' ? 'profile' : 'home'); }
     };
     window.addEventListener('hashchange', changed); window.addEventListener('popstate', changed);
     return () => { window.removeEventListener('hashchange', changed); window.removeEventListener('popstate', changed); };
@@ -299,7 +292,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [planTaskId, setPlanTaskId] = useState<string | null>(null);
   const [sphereTaskId, setSphereTaskId] = useState<string | null>(null);
-  const [inboxSphereId, setInboxSphereId] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const inSectionDetail = selected !== null || focusedGoalId !== null || goalLocation !== null || pendingTask !== null;
   useEffect(() => {
@@ -412,7 +404,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     else if (id === 'focus') { if (location.hash !== '#focus') window.history.pushState(null, '', location.pathname + location.search + '#focus'); }
     else if (location.hash.startsWith('#our/')) window.history.pushState(null, '', location.pathname + location.search + (id === 'profile' ? '#profile' : id === 'city' ? '#city' : ''));
     else if (id === 'profile') window.history.pushState(null, '', location.pathname + location.search + '#profile');
-    else if (readGoalRoute() || readTaskRoute() || location.hash === '#goals' || location.hash === '#profile' || location.hash === '#focus' || location.hash.startsWith('#ticktick=')) window.history.pushState(null, '', location.pathname + location.search + (id === 'city' ? '#city' : ''));
+    else if (readGoalRoute() || readTaskRoute() || location.hash === '#goals' || location.hash === '#profile' || location.hash === '#focus') window.history.pushState(null, '', location.pathname + location.search + (id === 'city' ? '#city' : ''));
     setDocumentHit(undefined);
     setGoalLocation(null);
     setPage(id);
@@ -585,8 +577,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const openQuickTask = () => { setQuickScope(undefined); setModal('quick-task'); };
   return (
     <FileProvider key={ownerId} uid={ownerId} state={state}>
-    <TickTickContext.Provider value={tickTick}>
-      <TickTickHabitsContext.Provider value={tickTickHabits}>
       <StagePromptContext.Provider value={stagePrompts.open}>
       <CityAppearanceContext.Provider value={state.city}>
       <div
@@ -661,7 +651,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 notify={notify}
               />
             )}
-            {page === 'home' && <HomeDashboard state={state} ownerId={userId ?? 'local'} onChange={setState} onSphere={(id) => { navigate('spheres'); setSelected(id); }} onQuests={() => { navigate('tasks'); setTaskView('today'); }} onTaskList={() => { navigate('tasks'); setTaskView('list'); }} onIntegration={() => navigate('profile')} onCreate={newQuest} onQuickTask={openQuickTask} mobileWeather={weatherBelowGreeting && weatherPlace ? <LyubertsyWeather key={`${weatherPlace.lat}:${weatherPlace.lon}`} place={weatherPlace} /> : null} onStart={() => setModal('start')} onNavigate={navigate} onOpenTask={id => { navigate('tasks'); setPendingTask(id); }} onOpenHabit={id => { navigate('quests'); setPendingHabit(id); }} renderQuest={q => <QuestRow key={q.id} quest={q} onOpen={() => setSphereTaskId(q.id)} />} />}
+            {page === 'home' && <HomeDashboard state={state} ownerId={userId ?? 'local'} onChange={setState} onSphere={(id) => { navigate('spheres'); setSelected(id); }} onQuests={() => { navigate('tasks'); setTaskView('today'); }} onTaskList={() => { navigate('tasks'); setTaskView('list'); }} onCreate={newQuest} onQuickTask={openQuickTask} mobileWeather={weatherBelowGreeting && weatherPlace ? <LyubertsyWeather key={`${weatherPlace.lat}:${weatherPlace.lon}`} place={weatherPlace} /> : null} onStart={() => setModal('start')} onNavigate={navigate} onOpenTask={id => { navigate('tasks'); setPendingTask(id); }} onOpenHabit={id => { navigate('quests'); setPendingHabit(id); }} renderQuest={q => <QuestRow key={q.id} quest={q} onOpen={() => setSphereTaskId(q.id)} />} />}
             {page === 'spheres' && !sphere && <SpheresOverview state={state} onSelect={(id) => { setSelected(id); setSphereTab('overview'); window.scrollTo({ top: 0 }); }} onQuick={setQuickSphere} onQuest={(id) => { if (userId && id === 'together') return openSharedTasks(); setQuestTemplate(null); setQuestSphere(id); setModal('quest'); }} onQuests={() => navigate('tasks')} renderQuest={(q) => <QuestRow key={q.id} quest={q} />} onAddRecommendation={(idea) => { setState(current => current.goals.some(g => g.sphere === idea.sphereId && g.name === idea.title && g.current < g.target) ? current : saveGoal(current, { name: idea.title, description: idea.description, sphere: idea.sphereId, target: 100, reward: 100, progressMode: 'tasks' })); notify('Проект добавлен в план. Открой его и добавь этапы и задачи.'); }} />}
             {sphere && (
               <>
@@ -673,7 +663,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   onBack={() => setSelected(null)}
                   onQuest={newQuest}
                   onCity={() => { setCityEnter(sphere.id); navigate('city'); }}
-                  onInbox={() => setInboxSphereId(sphere.id)}
                 />
                 {sphereTab === 'overview' && <SphereFiles sphere={sphere.id} />}
                 {sphere.id === 'together' && (sphereTab === 'overview' || sphereTab === 'quests') && (
@@ -996,16 +985,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                   );
                 })()}
                 <section className="panel profile-notifications"><NotificationSettingsPanel /></section>
-                <section className="panel profile-ticktick"><TickTickConnection demo={state.profile.mode === 'demo'} /></section>
                 <DataBackup
                   state={state}
-                  connected={tickTick.restoreBlocked}
                   userId={userId}
                   onNotify={notify}
                   onRestore={(restored) => {
                     const next = userId ? adoptBackupOwner(restored, userId) : restored;
-                    if (tickTick.restoreBlocked)
-                      throw new Error('Сначала отключи TickTick');
                     if (userId && next.profile.mode !== 'personal') throw new Error('В аккаунт можно восстановить только личную игру.');
                     const storageKey = userId ? `play-your-life-account:${userId}:manual-backup` : stateStorageKey;
                     const restoreKey = userId ? `play-your-life-account:${userId}:recovery` : recoveryStorageKey;
@@ -1204,7 +1189,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         {userId && isPairAccount(userEmail) && <Suspense fallback={null}><OurBackground userId={userId} userEmail={userEmail!} userName={state.profile.name} onAddTask={addTaskFromOur} onNotify={notify} /></Suspense>}
         {owner && <PsychologyReminder onOpen={() => navigate('psychology')} />}
         {userId && <NotifyPrompt owner={owner} />}
-        {inboxSphereId && <TickTickInboxDialog state={state} onChange={setState} scope={{ sphereId: inboxSphereId }} onClose={() => setInboxSphereId(null)} />}
         {sphereTaskId && (
           <TaskWindow
             taskId={sphereTaskId}
@@ -1381,7 +1365,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         <StageCompletion key={JSON.stringify(stagePrompts.active)} target={stagePrompts.active}
           state={state} ownerId={ownerId} onChange={setState} close={stagePrompts.close} notify={notify}
           go={(id, stage) => {
-            setSphereTaskId(null); setQuickSphere(null); setPendingTask(null); setInboxSphereId(null);
+            setSphereTaskId(null); setQuickSphere(null); setPendingTask(null);
             navigate('goals');
             setFocusedGoalId(id);
             setGoalLocation({ goalId: id, stageId: stage });
@@ -1389,8 +1373,6 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
           }} />
       </Suspense>}
       </StagePromptContext.Provider>
-      </TickTickHabitsContext.Provider>
-    </TickTickContext.Provider>
     </FileProvider>
   );
 }

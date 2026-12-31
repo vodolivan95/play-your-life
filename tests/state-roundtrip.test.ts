@@ -7,8 +7,6 @@ import { saveGoal, saveStage, saveTask, deleteGoal } from '../src/planning.ts';
 import { validateState } from '../src/stateValidation.ts';
 import { restoreBackup } from '../src/backup.ts';
 import { updateTaskSettings } from '../src/taskSettings.ts';
-import { newConnection, syncTickTick, applyTickTickResult } from '../src/ticktick.ts';
-import { acceptIncomingTask, findIncomingTasks } from '../src/ticktickInbox.ts';
 
 // Главное требование: любое состояние, которое создаёт приложение, должно проходить проверку и переживать сохранение и загрузку.
 function personal() {
@@ -48,7 +46,7 @@ test('цели «Вылечить зубы» и «Бросить курить» 
   const stage = s.goals.find((g) => g.id === teeth.id)!.stages!.at(-1)!;
   s = saveTask(s, { id: 't1', name: 'Запись к врачу', sphere: 'health', difficulty: 'Medium', goalId: teeth.id, stageId: stage.id, dueAt: '2026-11-05T09:00:00.000Z' });
   s = saveTask(s, { id: 't2', name: 'Одиночная', sphere: 'health', difficulty: 'Hard', sourceType: 'USER_CREATED', ownerId: 'u1', rewardCoins: 0 });
-  s = updateTaskSettings(s, 't2', { sync: false });
+  s = updateTaskSettings(s, 't2', { pinned: true });
   const back = roundtrip(s);
   assert.deepEqual(back.goals.map((g) => g.name).sort(), ['Бросить курить', 'Вылечить зубы']);
   assert.equal(back.quests.length, 2);
@@ -56,30 +54,6 @@ test('цели «Вылечить зубы» и «Бросить курить» 
   let next = completeQuest(back, 't1');
   next = removeQuest(next, 't2');
   assert.equal(roundtrip(next).goals.length, 2);
-});
-test('цель не пропадает после приёма всех задач из входящих, выполнения и удаления в TickTick', async () => {
-  let s = personal();
-  s = saveGoal(s, { name: 'Вылечить зубы', sphere: 'health', target: 100, reward: 100, progressMode: 'tasks' });
-  const goal = s.goals[0];
-  const connection = newConnection('https://bridge.example/');
-  connection.projectId = 'life';
-  connection.sphereLists = { health: 'life' };
-  const remote = { id: 'r1', projectId: 'life', title: 'Запись к врачу', status: 0, dueDate: '2026-11-05T09:00:00+0000' };
-  const incoming = findIncomingTasks(connection, { life: [remote] })[0];
-  const accepted = acceptIncomingTask(s, connection, incoming, { sphere: 'health', goalId: goal.id }, 'a1');
-  s = roundtrip(accepted.state);
-  assert.equal(s.goals.length, 1);
-  // Задачу удалили в TickTick: цель и сохранение остаются.
-  const request = async <T,>(path: string): Promise<T> => {
-    if (/\/data$/.test(path)) return { tasks: [] } as T;
-    throw new Error('Не найдено (404)');
-  };
-  const result = applyTickTickResult(s, await syncTickTick(s, accepted.connection, request));
-  assert.equal(result.state.quests.length, 0);
-  assert.equal(roundtrip(result.state).goals.length, 1);
-  // Цель, у которой нет задач, остаётся видимой и не считается выполненной.
-  const g = result.state.goals[0];
-  assert.ok(g.current < g.target, 'цель без задач не должна становиться выполненной');
 });
 test('удаление цели возможно только явным действием', () => {
   let s = personal();
@@ -91,12 +65,11 @@ test('удаление цели возможно только явным дей�
 
 test('одиночная задача из входящих проходит проверку и сохраняется', () => {
   const s = personal();
-  const connection = newConnection('https://bridge.example/');
-  connection.projectId = 'life';
-  connection.sphereLists = { health: 'life' };
-  const incoming = findIncomingTasks(connection, { life: [{ id: 'r1', projectId: 'life', title: 'X', status: 0 }] })[0];
-  const accepted = acceptIncomingTask(s, connection, incoming, { sphere: 'health' }, 'a1', 'u1');
-  assert.equal(roundtrip(accepted.state).quests.length, 1);
+  const saved = saveTask(s, { id:'a1', name:'Задача', sphere:'health', difficulty:'Medium', tickTickTaskId:'previous', dueAt:'2027-01-02', sourceType:'USER_CREATED', ownerId:'u1', rewardCoins:0 });
+  const back = roundtrip(saved);
+  assert.equal(back.quests.length, 1);
+  assert.equal(back.quests[0].id, 'a1');
+  assert.equal(back.quests[0].dueAt, '2027-01-02');
 });
 test('сохранение 0.34–0.36.1 с битой одиночной задачей чинится при загрузке, цели остаются', () => {
   let s = personal();

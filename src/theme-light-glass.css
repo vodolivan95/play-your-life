@@ -35,7 +35,7 @@
   .panel, .sphere-card, .goal-highlight, .player-card, .stat-card, .planning-stats > div,
   .account-card, .gl-card, .gl-side, .gl-tile, .city-district-card, .mrep-card, .mrep-sphere,
   .mrep-kpis > div, .myr-card, .myr-sphere, .myr-facts div, .shop-card, .sphere-list-row,
-  .tas-card, .pyl-custom-card, .home-dashboard .home-panel, .building-editor, .ticktick-inbox-item,
+  .tas-card, .pyl-custom-card, .home-dashboard .home-panel, .building-editor,
   .skt-board, .skt-panel, .district-project, .lpm-card, .twin-sync, .gw-card, .gw-roadmap, .gtl-goal,
   .hb-sum, .hb-row, .hb-card, .hb-empty, .hb-d-head
 ) {
@@ -65,21 +65,6 @@
   color: #fff;
   border: 0;
   box-shadow: 0 6px 16px rgba(31, 111, 235, 0.32);
-}
-/* Входящие TickTick: небесное стекло (вариант 1 холста). */
-:root:not([data-theme="dark"]) .ticktick-inbox {
-  --glass-bg: rgba(255, 255, 255, 0.45);
-  --glass-border: rgba(255, 255, 255, 0.95);
-  --glass-item: rgba(255, 255, 255, 0.68);
-  --glass-item-border: rgba(255, 255, 255, 0.95);
-  --glass-pill: rgba(60, 90, 150, 0.1);
-}
-:root:not([data-theme="dark"]) .ticktick-sort-button,
-:root:not([data-theme="dark"]) .ticktick-inbox .ticktick-inbox-actions .primary-button {
-  background: linear-gradient(180deg, #4a9bff, #1f6feb);
-  color: #fff;
-  border: 0;
-  box-shadow: 0 6px 16px rgba(31, 111, 235, 0.35);
 }
 @media (max-width: 720px) {
   /* На телефоне размытие дороже: чуть меньше радиус. */

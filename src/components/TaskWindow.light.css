@@ -99,8 +99,6 @@
 :root[data-theme='light'] .twin.twin .twin-foot .twin-complete,
 :root[data-theme='light'] .twin.twin .focus .focus-start,
 :root[data-theme='light'] .twin.twin .focus .primary-button { background: linear-gradient(110deg, #00c2ea, #0a6bff 85%); border-color: #0a7bff; color: #ffffff; }
-:root[data-theme='light'] .twin.twin .twin-sync [aria-checked='true'] { background: #00c46f; }
-:root[data-theme='light'] .twin.twin .twin-sync button:not([aria-checked='true']) { background: #c3cede; }
 
 /* Меню «…», подсказки, нижняя панель */
 :root[data-theme='light'] .twin.twin .twin-menu,

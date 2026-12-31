@@ -7,8 +7,6 @@ import { updateTaskSettings } from '../src/taskSettings.ts';
 import { validateState } from '../src/stateValidation.ts';
 import { validTaskDetails, safeEmbeddedFile } from '../src/taskDetails.ts';
 import { toggleTaskChecklist, validateTaskEditorFields } from '../src/taskEditor.ts';
-import { acceptIncomingTask } from '../src/ticktickInbox.ts';
-import { newConnection, remotePayload } from '../src/ticktick.ts';
 import { dueTaskReminders } from '../src/taskReminders.ts';
 
 function setup() { const s = initialState(); s.quests = []; s.goals = []; s.events = []; return s; }
@@ -64,35 +62,17 @@ test('участники, заметки и вложения проверяют�
   assert.equal(safeEmbeddedFile('data:application/pdf;base64,JVBERg=='), true);
   assert.throws(() => saveTask(setup(), { name: 'План', sphere: 'tasks', difficulty: 'Medium', details: { motivation: 'x'.repeat(2001) } }));
 });
-test('разбор TickTick сохраняет редактор, связь и общие изменения, импорт без награды', () => {
-  const s = setup(); const connection = newConnection('https://example.org');
-  const incoming = { projectId: 'remote-list', sphere: 'tasks', remote: { id: 'remote', projectId: 'remote-list', title: 'Входящая', content: 'Описание', dueDate: '2026-01-02T12:00:00Z' } };
-  const accepted = acceptIncomingTask(s, connection, incoming, { sphere: 'tasks', goalId: '', editor: {
-    name: 'Исправленное название', difficulty: 'Hard', notes: 'Новый текст', priority: 'high', details,
-    startsAt: '2026-01-01', dueAt: undefined, deadlineAt: '2026-01-04', estimateMinutes: 30,
-  } }, 'accepted');
-  assert.equal(accepted.state.quests.length, 1);
-  assert.deepEqual(accepted.task.details, details);
-  assert.equal(accepted.task.dueAt, undefined);
-  assert.equal(accepted.task.deadlineAt, '2026-01-04');
-  assert.equal(accepted.remoteUpdate?.title, 'Исправленное название');
-  assert.equal(accepted.remoteUpdate?.priority, 5);
-  assert.equal(accepted.connection.links.accepted.remoteId, 'remote');
-  assert.equal(accepted.state.coins, s.coins);
-  assert.equal(accepted.task.done, false);
-  const payload = remotePayload(accepted.task, accepted.state, connection);
-  assert.equal('details' in payload, false); assert.equal('deadlineAt' in payload, false);
-  validateState(JSON.parse(JSON.stringify(accepted.state)));
-});
 test('напоминания срабатывают по времени начала, не для завершённых и не задним числом', () => {
   const s = saveTask(setup(), { name: 'План', sphere: 'tasks', difficulty: 'Medium', startsAt: '2026-01-01T10:00:00Z', details: { reminders: [60, 0] } });
   assert.equal(dueTaskReminders(s.quests, Date.parse('2026-01-01T09:00:01Z')).length, 1);
   assert.equal(dueTaskReminders(s.quests, Date.parse('2026-01-01T09:10:00Z')).length, 0);
   assert.equal(dueTaskReminders([{ ...s.quests[0], done: true }], Date.parse('2026-01-01T10:00:01Z')).length, 0);
 });
-test('повтор TickTick не получает второй локальный повтор', () => {
+test('у импортированной задачи можно настроить местный повтор', () => {
   const s = saveTask(setup(), { name: 'План', sphere: 'tasks', difficulty: 'Medium', tickTickRepeatFlag: 'RRULE:FREQ=DAILY' });
-  assert.throws(() => updateTaskSettings(s, s.quests[0].id, { repeat: 'daily' }), /TickTick/);
+  const task = updateTaskSettings(s, s.quests[0].id, { repeat: 'daily' }).quests[0];
+  assert.equal(task.repeat, 'daily');
+  assert.equal(task.tickTickRepeatFlag, undefined);
   assert.equal(updateTaskSettings(s, s.quests[0].id, { repeat: null }).quests[0].repeat, undefined);
 });
 test('обмен сохраняет локальный дедлайн, даже если план TickTick перенесён позже', () => {

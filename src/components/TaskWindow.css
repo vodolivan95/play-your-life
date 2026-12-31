@@ -581,42 +581,6 @@
   padding: 0;
   font-size: 18px;
 }
-.twin-sync {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.twin-sync > div {
-  display: grid;
-  gap: 5px;
-  flex: 1;
-}
-.twin-sync h3 {
-  margin: 0;
-}
-.twin-sync button {
-  flex: none;
-  width: 50px;
-  height: 29px;
-  border: 0;
-  border-radius: 30px;
-  padding: 3px;
-  background: #637484;
-}
-.twin-sync button i {
-  display: block;
-  width: 23px;
-  height: 23px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.2s;
-}
-.twin-sync [aria-checked="true"] {
-  background: #00d77c;
-}
-.twin-sync [aria-checked="true"] i {
-  transform: translateX(21px);
-}
 .twin-foot {
   display: flex;
   align-items: center;
@@ -1428,41 +1392,6 @@
     inset 0 1px 4px #82f9ff66;
   background: linear-gradient(110deg, #00d9ef, #0063ff 80%);
 }
-.twin-sync {
-  gap: 13px;
-}
-.twin-sync-emblem {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  color: #ffe852;
-  background: conic-gradient(from -30deg, #00d5ff, #7633ff, #005fff, #00d5ff);
-  box-shadow:
-    0 0 10px #007dff66,
-    inset 0 2px 5px #89e9ff77;
-}
-.twin-sync h3 {
-  font-size: 17px;
-}
-.twin-sync button {
-  width: 60px;
-  height: 33px;
-  padding: 3px;
-}
-.twin-sync button i {
-  width: 27px;
-  height: 27px;
-}
-.twin-sync [aria-checked="true"] i {
-  transform: translateX(27px);
-}
-.twin-sync [aria-checked="true"] {
-  background: #00db7c;
-  box-shadow: 0 0 10px #00db7c22;
-}
 .twin .twin-foot {
   gap: 11px;
 }
@@ -1546,13 +1475,6 @@
     padding: 10px 12px;
     font-size: 13px;
   }
-  .twin-sync-emblem {
-    width: 40px;
-    height: 40px;
-  }
-  .twin-sync h3 {
-    font-size: 15px;
-  }
 }
 @media (max-width: 600px) {
   .twin-toolbar > div {
@@ -1623,28 +1545,6 @@
   .twin .focus .focus-total > svg {
     width: 22px;
     height: 22px;
-  }
-  .twin-sync {
-    gap: 10px;
-  }
-  .twin-sync-emblem {
-    width: 36px;
-    height: 36px;
-  }
-  .twin-sync-emblem svg {
-    width: 28px;
-    height: 28px;
-  }
-  .twin-sync button {
-    width: 52px;
-    height: 30px;
-  }
-  .twin-sync button i {
-    width: 24px;
-    height: 24px;
-  }
-  .twin-sync [aria-checked="true"] i {
-    transform: translateX(22px);
   }
 }
 @media (hover: none) {
@@ -2176,3 +2076,20 @@
   text-align: center !important;
 }
 .twin .twin-extra-tabs { grid-column: 1 / -1 !important; }
+
+:root .twin .twin-tabs .task-glass-icon {
+  --glass: #1488ff;
+  display: inline-grid; place-items: center; flex: none;
+  width: 34px !important; height: 34px; border-radius: 10px;
+  color: #fff;
+  border: 1px solid color-mix(in srgb, var(--glass) 62%, #fff);
+  background: linear-gradient(145deg, #ffffff70, transparent 38%, #0002 70%, #ffffff38),
+    linear-gradient(155deg, var(--glass), color-mix(in srgb, var(--glass) 45%, #061130));
+  box-shadow: inset 0 1px 2px #fff9, inset 0 -2px 6px var(--glass), 0 2px 5px #04182733;
+}
+:root .twin .twin-tabs [aria-label="Главное"] .task-glass-icon { --glass: #00c8b9; }
+:root .twin .twin-tabs :is([aria-label="Фокус"],[aria-label="Заметки"]) .task-glass-icon { --glass: #963bfb; }
+:root .twin .twin-tabs :is([aria-label="Ещё"],[aria-label="История"]) .task-glass-icon { --glass: #ff9417; }
+:root .twin .twin-tabs [aria-label="Файлы"] .task-glass-icon { --glass: #0cb9c9; }
+:root .twin .twin-tabs [aria-label="Описание"] .task-glass-icon { --glass: #20bb92; }
+:root .twin .twin-tabs .task-glass-icon svg { width: 23px; height: 23px; color: white; }

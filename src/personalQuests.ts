@@ -183,7 +183,6 @@ export function saveCustomQuest(
     repeatRule: Object.hasOwn(input, 'repeatRule') ? input.repeatRule : old?.repeatRule,
     repeatAnchor: Object.hasOwn(input, 'repeatAnchor') ? input.repeatAnchor : old?.repeatAnchor,
     subtasks: Object.hasOwn(input, 'subtasks') ? input.subtasks : old?.subtasks,
-    tickTickSync: Object.hasOwn(input, 'tickTickSync') ? input.tickTickSync : old?.tickTickSync,
     planning: input.planning ?? old?.planning,
     pinned: input.pinned ?? old?.pinned,
     name,
@@ -214,8 +213,7 @@ export function saveCustomQuest(
 /**
  * Дублирует задачу (пункт «Дублировать» в меню «⋯» задачи, по образцу `duplicateStage()`
  * в `planning.ts`): новая независимая задача с тем же проектом/этапом/сложностью/сроком,
- * но без выполнения, награды и связи с конкретной задачей TickTick (иначе обмен с TickTick
- * спутал бы копию и оригинал под одним внешним id).
+ * но без выполнения, наград и прежних внешних идентификаторов.
  */
 export function duplicateQuest(
   state: GameState,
@@ -253,6 +251,9 @@ export function duplicateQuest(
   delete copy.rewardClaimedAt;
   delete copy.rewardLocked;
   delete copy.tickTickSharedAt;
+  delete copy.tickTickTaskId;
+  delete copy.tickTickListId;
+  delete copy.tickTickReopenAt;
   delete copy.tickTickSync;
   delete copy.tickTickRepeatFlag;
   delete copy.repeatParentId;

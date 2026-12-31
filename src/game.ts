@@ -139,7 +139,7 @@ export type Quest = {
   sourceType?: 'SYSTEM' | 'USER_CREATED';
   ownerId?: string;
   createdAt?: string;
-  /** Локальная версия задачи для разрешения одновременных правок с TickTick. */
+  /** Локальная версия задачи. */
   updatedAt?: string;
   coverImage?: string;
   details?: import('./taskDetails.ts').TaskDetails;
@@ -164,21 +164,21 @@ export type Quest = {
   weight?: number;
   startsAt?: string;
   dueAt?: string;
-  /** Дедлайн игрока: только в игре, не синхронизируется с TickTick. Отдельно от startsAt/dueAt — плановой даты задачи. */
+  /** Дедлайн игрока: только в игре. Отдельно от startsAt/dueAt — плановой даты задачи. */
   deadlineAt?: string;
   estimateMinutes?: number;
   notes?: string;
   priority?: 'low' | 'normal' | 'high';
   labelId?: string;
   tickTickSharedAt?: string;
-  /** Единая связь с внешней задачей TickTick; сохраняется при распределении и редактировании. */
+  /** Поля прежних импортов сохраняются для чтения старых копий и истории. */
   tickTickTaskId?: string;
-  /** Завершена в TickTick до импорта. История не выдаёт игровые награды. */
+  /** Завершена до импорта. История не выдаёт игровые награды. */
   tickTickHistoryImported?: boolean;
   tickTickListId?: string;
   /** Входящая задача остаётся в единой модели до подтверждения распределения. */
   distributionStatus?: 'inbox' | 'distributed';
-  /** false — список TickTick не удалось сопоставить со сферой. */
+  /** false — внешний список не удалось сопоставить со сферой. */
   sphereAssigned?: boolean;
   syncStatus?: 'synced' | 'pending' | 'error';
   lastSyncedAt?: string;
@@ -693,11 +693,11 @@ export function award(
 export function questRepeatAncestors(
   quests: readonly Quest[],
   quest: Quest,
-): Pick<Quest, 'id' | 'tickTickRepeatFlag'>[] {
+): Pick<Quest, 'id'>[] {
   if (!quest.repeatParentId) return [];
   const byId = new Map(quests.map(task => [task.id, task]));
   const seen = new Set([quest.id]);
-  const ancestors: Pick<Quest, 'id' | 'tickTickRepeatFlag'>[] = [];
+  const ancestors: Pick<Quest, 'id'>[] = [];
   let id: string | undefined = quest.repeatParentId;
   while (id && !seen.has(id)) {
     const parent = byId.get(id);
@@ -772,7 +772,7 @@ export function completeQuest(state: GameState, id: string): GameState {
         : e);
     }
   }
-  if (quest.repeat && !quest.tickTickRepeatFlag && !questRepeatAncestors(state.quests, quest).some(task => task.tickTickRepeatFlag)) {
+  if (quest.repeat) {
     // A moved/edited occurrence is independent from the series. Always calculate
     // the next occurrence from the original template, otherwise moving one item
     // would silently move every following item as well.
@@ -799,6 +799,8 @@ export function completeQuest(state: GameState, id: string): GameState {
       rewardLocked: false,
       tickTickSharedAt: undefined,
       repeatAnchor: undefined,
+      tickTickTaskId: undefined, tickTickListId: undefined, tickTickRepeatFlag: undefined,
+      tickTickSync: undefined, tickTickReopenAt: undefined,
       startsAt,
       dueAt,
       // Дедлайн относился к прошлому повтору — для нового переносить не нужно.
@@ -822,7 +824,6 @@ export function reopenQuest(state: GameState, id: string): GameState {
         ...q,
         done: false,
         currentValue: 0,
-        ...(q.tickTickSharedAt ? { tickTickReopenAt: new Date().toISOString() } : {}),
         rewardClaimed: true,
         rewardClaimedAt: q.rewardClaimedAt ?? q.completedAt ?? new Date().toISOString(),
         rewardLocked: true,
@@ -1188,7 +1189,7 @@ const baseAchievements: Achievement[] = [
     tier: 'bronze',
     name: 'Цифровой след',
     icon: '🔑',
-    description: 'Поделись задачей с TickTick',
+    description: 'Архивное достижение за первую передачу задачи',
     unlocked: (s: GameState) => s.quests.some((q) => Boolean(q.tickTickSharedAt)),
     progress: (s: GameState) => (s.quests.some((q) => Boolean(q.tickTickSharedAt)) ? 1 : 0),
   },
@@ -1244,7 +1245,7 @@ const baseAchievements: Achievement[] = [
     tier: 'gold',
     name: 'Разбор завалов',
     icon: '📥',
-    description: 'Поделись с TickTick 20 задачами',
+    description: 'Архивное достижение за передачу 20 задач',
     unlocked: (s: GameState) => s.quests.filter((q) => Boolean(q.tickTickSharedAt)).length >= 20,
     progress: (s: GameState) => p(s.quests.filter((q) => Boolean(q.tickTickSharedAt)).length / 20),
   },

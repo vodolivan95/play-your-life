@@ -47,22 +47,6 @@ import BrandLogo from "./BrandLogo";
 import "./TaskWindow.css";
 import "./TaskWindow.light.css";
 const FocusSection = lazy(() => import("./FocusSection"));
-const legacyTabs = [
-  "Основные",
-  "Планирование",
-  "Описание",
-  "Фокус",
-  "Вложения",
-  "Заметки",
-  "История",
-  "Место",
-  "Теги",
-  "Участники",
-  "Награда",
-] as const;
-const androidTabs = legacyTabs;
-const desktopTabs = legacyTabs;
-const tabs = inAndroidApp ? androidTabs : desktopTabs;
 const editorTabButtons = [
   { label: "Главное", internal: "Основные", icon: "layers" },
   { label: "Чек-листы", internal: "Планирование", icon: "quests" },
@@ -75,6 +59,7 @@ const extraEditorTabs = [
   ["Место", "location"], ["Теги", "tag"], ["Участники", "profile"],
   ["Награда", "trophy"], ["Планирование", "calendar"],
 ] as const;
+type TaskTab = (typeof editorTabButtons)[number]["internal"] | (typeof extraEditorTabs)[number][0];
 const planningTabs = ["Планирование", "Место", "Теги", "Участники", "Награда", "Фокус"] as const;
 function localValue(value?: string) {
   if (!value) return "";
@@ -135,8 +120,6 @@ function TaskWindowContent({
   onUndo?: (q: Quest) => void;
   onDelete?: (q: Quest) => void;
   onDuplicate?: (q: Quest) => void;
-  /** @deprecated retained for caller compatibility; TickTick transfer is intentionally not rendered. */
-  onTransfer?: (q: Quest) => void;
   onPractice?: (q: Quest) => void;
   onOpenRelated?: (id: string) => void;
   notify: (s: string) => void;
@@ -144,7 +127,7 @@ function TaskWindowContent({
   const { files } = useAttachments();
   const task = state.quests.find((q) => q.id === taskId);
   const taskExists = !!task;
-  const [tab, setTab] = useState<(typeof tabs)[number]>("Основные");
+  const [tab, setTab] = useState<TaskTab>(revealDates ? "Планирование" : "Основные");
   const [compact, setCompact] = useState(() => !inAndroidApp && draftMode && !!onDraftText && window.matchMedia('(max-width: 760px)').matches);
   const [name, setName] = useState(task?.name ?? "");
   const [description, setDescription] = useState(task?.notes ?? "");
@@ -205,11 +188,12 @@ function TaskWindowContent({
   }, [taskExists]);
   useEffect(() => {
     if (!revealDates || !taskExists) return;
+    setTab("Планирование");
     const frame = requestAnimationFrame(() => {
       dialog.current?.querySelector('.twin-dates')?.scrollIntoView({ block: 'center' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [revealDates, taskExists]);
+  }, [revealDates, taskExists, taskId]);
   if (!task) return null;
   const c = taskContribution(state, draftMode ? { ...task, rewardCoins: Number.isSafeInteger(task.rewardCoins) && (task.rewardCoins ?? 0) >= 0 && (task.rewardCoins ?? 0) <= 100 ? task.rewardCoins : 0 } : task);
   const forecast = taskGoalForecast(state, task);
@@ -218,13 +202,13 @@ function TaskWindowContent({
   const { base: alarmBase, offsets } = reminderPlan(task);
   const atDueTime = !task.startsAt?.includes('T') && task.dueAt?.includes('T');
   const attachments = details.attachments ?? [];
-  const tickTickImage = task.tickTickSharedAt
+  const descriptionImage = task.tickTickSharedAt
     ? firstDescriptionImage(task.notes)
     : undefined;
   const cover =
     task.coverImage ??
     (!details.coverHidden
-      ? (attachments.find(a => a.id === details.coverAttachmentId && a.type === 'photo')?.url ?? tickTickImage ?? attachments.find((a) => a.type === "photo")?.url)
+      ? (attachments.find(a => a.id === details.coverAttachmentId && a.type === 'photo')?.url ?? descriptionImage ?? attachments.find((a) => a.type === "photo")?.url)
       : undefined);
   const coverChoices = [
     ...new Set(
@@ -589,7 +573,14 @@ function TaskWindowContent({
             requestAnimationFrame(() => nav?.scrollIntoView({ block: "nearest", inline: "nearest" }));
           }}
         >
-          <Icon name={item.icon} size={23} />
+          <span aria-hidden="true" className="task-glass-icon">
+            {item.label === "Фокус" ? <svg viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="#52f2ff" strokeWidth="2" strokeDasharray="56 7" strokeLinecap="round" transform="rotate(-45 12 12)" />
+              <path d="M5.5 9.5 9 12l3-6 3 6 3.5-2.5L17 16H7z" fill="#ffdb42" />
+            </svg> : item.label === "Ещё" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              {[3, 14].flatMap(x => [3, 14].map(y => <rect key={x*24+y} x={x} y={y} width="7" height="7" rx="2" />))}
+            </svg> : <Icon name={item.icon} size={23} />}
+          </span>
           <span className="twin-tab-label">{item.label}</span>
           {item.label === "Файлы" && attachments.length > 0 && <i>{attachments.length}</i>}
         </button>
@@ -597,7 +588,7 @@ function TaskWindowContent({
       {primaryTab === "Ещё" && (
         <div className="twin-extra-tabs" role="menu" aria-label="Дополнительные разделы задачи">
           {extraEditorTabs.map(([label, icon]) => (
-            <button type="button" role="menuitem" key={label} aria-label={label} onClick={() => setTab(label as typeof tabs[number])}>
+            <button type="button" role="menuitem" key={label} aria-label={label} onClick={() => setTab(label)}>
               <Icon name={icon} size={20} /> {label}
             </button>
           ))}
@@ -1046,11 +1037,11 @@ function TaskWindowContent({
         <div
           id="task-tab-panel"
           role="tabpanel"
-          aria-labelledby={`task-tab-${tabs.findIndex((item) => item === tab)}`}
+          aria-labelledby={`task-tab-${editorTabButtons.findIndex(item => item.label === primaryTab)}`}
           className="twin-body"
           style={inAndroidApp && tab === "Основные" ? { display: "none" } : undefined}
         >
-          {(tab === "Основные" || tab === "Планирование" || (inAndroidApp && planningTabs.includes(tab as typeof planningTabs[number]))) && (
+          {(tab === "Основные" || tab === "Планирование" || planningTabs.includes(tab as typeof planningTabs[number])) && (
             <div className="twin-plan-grid">
               <section className="twin-card twin-mobile-planning" style={inAndroidApp ? { display: tab === "Планирование" ? "block" : "none" } : undefined}>
                 <h3>
@@ -1298,7 +1289,7 @@ function TaskWindowContent({
                     </span>
                     <select
                       aria-label="Повтор"
-                      disabled={locked || !!task.tickTickRepeatFlag}
+                      disabled={locked}
                       value={task.repeat ?? ""}
                       onChange={(e) =>
                         patch({
@@ -1315,7 +1306,7 @@ function TaskWindowContent({
                     </select>
                   </label>
                 </div>
-                {task.repeat && !task.tickTickRepeatFlag && <RepeatOptions task={task} disabled={locked} onChange={rule => patch({ repeatRule: rule })} />}
+                {task.repeat && <RepeatOptions task={task} disabled={locked} onChange={rule => patch({ repeatRule: rule })} />}
                 {task.repeat && task.repeatParentId && (
                   <small className="task-repeat-note" role="status">
                     Дата меняется только у этого экземпляра. Следующий повтор останется по исходному графику.
@@ -1349,9 +1340,6 @@ function TaskWindowContent({
                   })} />
                   <AlarmSettings active={!!alarmBase && !!offsets.length && !locked} />
                 </fieldset>
-                {task.tickTickRepeatFlag && (
-                  <small>Повтором управляет импортированная серия: второй повтор в игре не создаётся.</small>
-                )}
               </section>
               <section className="twin-card twin-mobile-place" style={inAndroidApp ? { display: tab === "Место" ? "block" : "none" } : undefined}>
                 <h3>

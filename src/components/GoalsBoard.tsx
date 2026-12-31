@@ -16,8 +16,6 @@ import {
   moveStage,
 } from '../planning';
 import { GoalForm, StageForm, TaskForm } from './PlanningForms';
-import TickTickTransfer from './TickTickTransfer';
-import { TickTickInboxContent } from './TickTickInboxDialog';
 import Icon from './Icon';
 import GameArt from './GameArt';
 import ProjectArt from './ProjectArt';
@@ -62,9 +60,7 @@ type Metric = 'open' | 'overdue';
 type Editor =
   | { kind: 'goal' }
   | { kind: 'stage'; stage?: GoalStage }
-  | { kind: 'task'; task?: Quest; stageId?: string }
-  | { kind: 'transfer'; task?: Quest }
-  | { kind: 'inbox' };
+  | { kind: 'task'; task?: Quest; stageId?: string };
 function TileIcon({
   kind,
 }: {
@@ -149,7 +145,6 @@ export default function GoalsBoard({
     state.goals.find((g) => g.id === state.mainGoalId) ??
     state.goals.find((g) => !g.rewarded) ??
     state.goals[0];
-  const tasks = state.quests.filter((q) => q.goalId === goal?.id && !!goal);
   function main(id: string) {
     onChange((s) => ({ ...s, mainGoalId: id })); onNotify('Главный проект выбран');
   }
@@ -662,19 +657,14 @@ export default function GoalsBoard({
         <GoalWorkspace ownerId={ownerId} key={`${goal.id}:${stageId ?? 'goal'}`} state={state} goal={goal} stageId={stageId} onChange={onChange}
           onEditGoal={() => setEditor({ kind: 'goal' })} onEditStage={stage => setEditor({ kind: 'stage', stage })}
           onAddTask={stageId => setTaskDraft({ sphere: goal.sphere, goalId: goal.id, stageId })} onEditTask={task => setEditor({ kind: 'task', task })}
-          onTransfer={task => setEditor({ kind: 'transfer', task })} onInbox={() => setEditor({ kind: 'inbox' })} onNotify={onNotify} onSelect={onSelect} onSphere={onSphere} />
+          onNotify={onNotify} onSelect={onSelect} onSphere={onSphere} />
       )}
       <dialog
-        className={editor?.kind === 'inbox' ? 'ticktick-inbox-dialog' : undefined}
         aria-label={
-          editor?.kind === 'inbox'
-            ? `Разобрать входящие: ${spheres.find((s) => s.id === goal?.sphere)?.name ?? ''}`
-            : editor?.kind === 'stage'
+          editor?.kind === 'stage'
             ? 'Настройка этапа'
             : editor?.kind === 'task'
               ? 'Настройка задачи'
-              : editor?.kind === 'transfer'
-                ? 'Подключение TickTick'
                 : 'Настройка проекта'
         }
         ref={dialog}
@@ -729,15 +719,6 @@ export default function GoalsBoard({
               }}
             />
           )}
-          {goal && editor?.kind === 'transfer' && (
-            <TickTickTransfer
-              state={state}
-              tasks={editor.task ? [editor.task] : tasks}
-              onChange={onChange}
-              onInbox={() => setEditor({ kind: 'inbox' })}
-            />
-          )}
-          {goal && editor?.kind === 'inbox' && <TickTickInboxContent key={`${goal.id}:${stageId ?? ''}`} state={state} onChange={onChange} scope={{ sphereId: goal.sphere, goalId: goal.id, stageId }} />}
         </div>
       </dialog>
       {taskDraft && (

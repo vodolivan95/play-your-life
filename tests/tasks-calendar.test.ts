@@ -4,7 +4,7 @@ import {
   addDays,
   calendarDays,
   calendarItem,
-  mergeCalendarItems,
+  calendarItems,
   calendarSegmentsForDay,
   timedColumnsForDay,
   daySummary,
@@ -12,9 +12,7 @@ import {
   mondayOf,
   nextItem,
   questsForCalendarDay,
-  reconcileCalendar,
   shiftAnchor,
-  tickTickCalendarItems,
   weekLoad,
 } from '../src/tasksCalendar.ts';
 import type { Quest } from '../src/game.ts';
@@ -135,66 +133,6 @@ test('список на сегодня включает только задач�
   );
 });
 
-test('календарь показывает новые датированные задачи TickTick без импорта в игру и не показывает задачи без даты', () => {
-  const items = tickTickCalendarItems([
-    { projectId: 'work', sphere: 'health', remote: { id: 'remote-all-day', projectId: 'work', title: 'Событие на весь день', dueDate: '2026-10-28T00:00:00+0300' } },
-    { projectId: 'work', sphere: 'health', remote: { id: 'remote-timed', projectId: 'work', title: 'Встреча', dueDate: '2026-10-28T19:30:00+0300' } },
-    { projectId: 'work', sphere: 'health', remote: { id: 'remote-undated', projectId: 'work', title: 'Без даты' } },
-  ]);
-  const timedDate = new Date('2026-10-28T19:30:00+0300');
-  const timedClock = `${String(timedDate.getHours()).padStart(2, '0')}:${String(timedDate.getMinutes()).padStart(2, '0')}`;
-  assert.deepEqual(items.map((item) => [item.remoteId, item.day, item.start, item.source]), [
-    ['remote-all-day', '2026-10-28', undefined, 'ticktick'],
-    ['remote-timed', items[1].day, timedClock, 'ticktick'],
-  ]);
-  assert.equal(items[0].quest.id, 'ticktick:remote-all-day');
-  assert.equal(items[0].quest.xp, 0, 'календарная проекция не выдаёт игровую награду');
-});
-
-test('календарь TickTick сохраняет исходные Europe/Moscow даты и часы независимо от зоны браузера', () => {
-  const previousTimezone = process.env.TZ;
-  process.env.TZ = 'UTC';
-  try {
-    const items = tickTickCalendarItems([
-      { projectId: 'work', sphere: 'health', remote: {
-        id: 'doctor', projectId: 'work', title: 'Запись к врачу',
-        startDate: '2026-11-05T12:00:17+0300', dueDate: '2026-11-05T14:30:17+0300', timeZone: 'Europe/Moscow',
-      } },
-      { projectId: 'work', sphere: 'health', remote: {
-        id: 'early', projectId: 'work', title: 'Ранняя встреча',
-        dueDate: '2026-11-05T02:30:00+0300', timeZone: 'Europe/Moscow',
-      } },
-      { projectId: 'work', sphere: 'health', remote: {
-        id: 'all-day', projectId: 'work', title: 'Весь день',
-        dueDate: '2026-11-05T00:00:00+0300', timeZone: 'Europe/Moscow',
-      } },
-    ]);
-    assert.deepEqual(items.map(item => [item.day, item.start, item.end]), [
-      ['2026-11-05', '12:00', '14:30'],
-      ['2026-11-05', '02:30', '03:30'],
-      ['2026-11-05', undefined, undefined],
-    ]);
-  } finally {
-    if (previousTimezone === undefined) delete process.env.TZ;
-    else process.env.TZ = previousTimezone;
-  }
-});
-
-test('многодневная запись TickTick отображается сегментом в каждом покрытом дне и остаётся read-only', () => {
-  const [item] = tickTickCalendarItems([
-    { projectId: 'work', sphere: 'health', remote: {
-      id: 'remote-span', projectId: 'work', title: 'Интервал TickTick',
-      startDate: '2026-10-28T12:00:00+0300', dueDate: '2026-10-31T12:00:00+0300',
-    } },
-  ]);
-  assert.ok(item);
-  const middle = calendarSegmentsForDay([item], '2026-10-29')[0];
-  assert.equal(middle?.source, 'ticktick');
-  assert.equal(middle?.remoteId, 'remote-span');
-  assert.equal(middle?.spanPart, 'middle');
-  assert.equal(middle?.quest.xp, 0);
-});
-
 test('календарь: сводка дня, ближайшая задача и нагрузка недели', () => {
   const items = [
     calendarItem(quest({ id: 'a', dueAt: '2026-10-18', done: true, xp: 10 })),
@@ -232,79 +170,8 @@ test('календарь: пересечения занимают соседни
   assert.deepEqual(blocks.map(b => [b.lane,b.lanes]), [[0,2],[1,2],[0,2],[0,1]]);
 });
 
-test('календарь: связанная завершённая задача и её копия из кэша отображаются один раз', () => {
-  const title = 'Повторяющаяся задача';
-  const date = '2026-12-09';
-  const local = quest({ id: 'local', name: title, done: true, dueAt: date, tickTickTaskId: 'linked' });
-  const unrelated = quest({ id: 'unrelated', name: title, done: true, dueAt: date });
-  const incoming = ['linked', 'another'].map(id => ({
-    projectId: 'p', sphere: 'health', remote: { id, projectId: 'p', title, dueDate: date, status: 2 },
-  }));
-  const items = mergeCalendarItems([local, unrelated], incoming);
-  assert.deepEqual(itemsForDay(items, date).map(x => x.quest.id), ['local', 'unrelated', 'ticktick:another']);
-  assert.equal(items[0].quest, local, 'сохраняем действия и статус локальной карточки');
-  assert.equal(incoming.length, 2, 'исходный кэш не изменяется');
-});
-
-test('календарь: внешняя запись с датой остаётся, если локальная связанная задача без даты', () => {
-  const local = quest({ tickTickTaskId: 'linked' });
-  const incoming = [{ projectId: 'p', sphere: 'health', remote: { id: 'linked', projectId: 'p', title: 'Внешняя', dueDate: '2026-12-09' } }];
-  assert.deepEqual(mergeCalendarItems([local], incoming).map(x => x.quest.id), ['ticktick:linked']);
-});
-
-test('календарь: подтверждённая внешняя дата важнее старой даты того же ID из кэша', () => {
-  const snapshot = { id: 'moved', projectId: 'p', title: 'Переехала', dueDate: '2026-12-10', status: 2 };
-  const incoming = [
-    { projectId: 'p', sphere: 'health', remote: snapshot },
-    { projectId: 'p', sphere: 'health', remote: { ...snapshot, dueDate: '2026-12-09' } },
-  ];
-  const items = mergeCalendarItems([], incoming);
-  assert.deepEqual(items.map(x => [x.remoteId, x.day]), [['moved', '2026-12-10']]);
-});
-
-
-test('календарь: при получении облачной связи пересчитывает снимок без скрытия отдельного повторения', () => {
-  const local = quest({ id: 'local', dueAt: '2026-12-10', done: true });
-  const remote = { id: 'linked', projectId: 'p', title: local.name, dueDate: '2026-12-09', status: 2 };
-  const cached = [
-    { projectId: 'p', sphere: 'health' as const, remote },
-    { projectId: 'p', sphere: 'health' as const, remote: { ...remote, id: 'next-occurrence' } },
-  ];
-  const before = reconcileCalendar([], {}, new Map(), cached);
-  assert.equal(mergeCalendarItems(before.local, before.remote).length, 2);
-  const links = { local: { remoteId: 'linked', local: '', remote: '' } };
-  const after = reconcileCalendar([local], links, new Map(), cached);
-  assert.deepEqual(mergeCalendarItems(after.local, after.remote).map(x => [x.quest.id, x.day]), [
-    ['local', '2026-12-10'], ['ticktick:next-occurrence', '2026-12-09'],
-  ]);
-  assert.equal(cached.length, 2);
-});
-
-test('календарь: подтверждённое снятие даты или удаление не возвращает строку из кэша', () => {
-  const local = quest({ id: 'local', dueAt: '2026-12-09' });
-  const remote = { id: 'linked', projectId: 'p', title: local.name, dueDate: local.dueAt, status: 2 };
-  const cached = [{ projectId: 'p', sphere: 'health' as const, remote }];
-  const links = { local: { remoteId: 'linked', local: '', remote: '' } };
-  for (const confirmed of [null, { ...remote, dueDate: undefined }]) {
-    const snapshot = new Map([['linked', { localDue: local.dueAt, localDone: local.done, remote: confirmed }]]);
-    const hidden = reconcileCalendar([local], links, snapshot, cached);
-    assert.deepEqual(mergeCalendarItems(hidden.local, hidden.remote), []);
-    const moved = reconcileCalendar([{ ...local, dueAt: '2026-12-10' }], links, snapshot, cached);
-    assert.deepEqual(mergeCalendarItems(moved.local, moved.remote).map(x => x.day), ['2026-12-10']);
-  }
-});
-
-
-test('календарь: изменённая дата TickTick открывает карточку точно связанной задачи', () => {
-  const local = quest({ id: 'my-task', dueAt: '2026-12-09' });
-  const external = { id: 'remote-1', title: local.name, dueDate: '2026-12-10', projectId: 'p' };
-  const recurring = {remote:{...external,id:'remote-2'},projectId:'p',sphere: 'health' as const};
-  const links = { [local.id]: { remoteId: external.id, local: '', remote: '' } };
-  const dates = new Map([[external.id, {localDone:local.done, localDue:local.dueAt, remote:external}]]);
-  const projection = reconcileCalendar([local], links, dates, [recurring]);
-  assert.equal(projection.local.length, 0);
-  assert.deepEqual(projection.remote.map(item => [item.remote.id, item.localQuestId]), [
-    ['remote-1', 'my-task'], ['remote-2', undefined],
-  ]);
-  assert.deepEqual(mergeCalendarItems(projection.local, projection.remote).map(item => item.day), ['2026-12-10','2026-12-10']);
+test('старые идентификаторы не скрывают личные задачи с одинаковыми названиями', () => {
+  const a = quest({ id: 'a', tickTickTaskId: 'old', dueAt: '2027-01-03' });
+  const items = calendarItems([a, { ...a, id: 'b' }]);
+  assert.deepEqual(items.map(i => i.quest.id).sort(), ['a','b']);
 });

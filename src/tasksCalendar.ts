@@ -1,8 +1,5 @@
 import { dateKey, difficulties } from './game.ts';
 import type { Quest } from './game.ts';
-import type { RemoteTask, TickTickConnection } from './ticktick.ts';
-import { remoteFields } from './ticktick.ts';
-import type { IncomingTask } from './ticktickInbox.ts';
 
 export const calendarViews = [
   { id: 'day', label: 'День' },
@@ -28,9 +25,7 @@ export type CalendarItem = {
   spanStartTime?: string;
   spanEndTime?: string;
   spanPart?: 'start' | 'middle' | 'end';
-  /** Входящая запись TickTick показывается без создания локальной задачи. */
-  source?: 'game' | 'ticktick' | 'shared';
-  remoteId?: string;
+  source?: 'game' | 'shared';
 };
 
 export function parseDay(key: string): Date {
@@ -195,85 +190,6 @@ export function calendarItem(quest: Quest, timeZone?: string): CalendarItem | un
 
 export function calendarItems(quests: Quest[]): CalendarItem[] {
   return quests.filter((q) => !q.planning?.archivedAt).map((quest) => calendarItem(quest)).filter((item): item is CalendarItem => !!item);
-}
-
-export type CalendarLinkSnapshot = {
-  localStart?: string;
-  localDue?: string;
-  localDone: boolean;
-  remote: RemoteTask | null;
-};
-
-/** Точная связь не превращает внешнюю проекцию даты в отдельную карточку. */
-export type CalendarIncomingTask = IncomingTask & { localQuestId?: string };
-
-/** Старая локальная дата не должна занимать ячейку после подтверждённого ответа TickTick. */
-export function reconcileCalendar(
-  quests: Quest[],
-  links: TickTickConnection['links'],
-  snapshot: ReadonlyMap<string, CalendarLinkSnapshot>,
-  cached: IncomingTask[] = [],
-): { local: Quest[]; remote: CalendarIncomingTask[] } {
-  const local: Quest[] = [];
-  const remote: CalendarIncomingTask[] = [];
-  const shadowed = new Set<string>();
-  for (const quest of quests) {
-    const link = links[quest.id];
-    const remoteId = link?.remoteId ?? quest.tickTickTaskId;
-    const record = link && snapshot.get(link.remoteId);
-    if (!record || record.localStart !== quest.startsAt || record.localDue !== quest.dueAt || record.localDone !== quest.done) {
-      local.push(quest);
-      if (remoteId && calendarItem(quest)) shadowed.add(remoteId);
-      continue;
-    }
-    // Подтверждённое снятие даты или удаление тоже перекрывает старый кэш.
-    shadowed.add(link.remoteId);
-    const task = record.remote;
-    if (!task || (task.status ?? 0) < 0) continue;
-    const fields = remoteFields(task);
-    const localDates = remoteFields({ ...task, startDate: quest.startsAt, dueDate: quest.dueAt });
-    if (localDates.startsAt === fields.startsAt && localDates.dueAt === fields.dueAt && quest.done === (task.status === 2)) {
-      local.push(quest);
-    } else {
-      remote.push({ remote: task, projectId: task.projectId, sphere: quest.sphere, localQuestId: quest.id });
-    }
-  }
-  return { local, remote: [...remote, ...cached.filter(item => !shadowed.has(item.remote.id))] };
-}
-
-/** Датированные входящие TickTick как read-only записи календаря; связанные задачи сюда не дублируются. */
-export function tickTickCalendarItems(incoming: IncomingTask[]): CalendarItem[] {
-  return incoming.flatMap(({ remote, sphere }) => {
-    const fields = remoteFields(remote);
-    const quest: Quest = {
-      id: `ticktick:${remote.id}`,
-      name: remote.title,
-      sphere,
-      xp: 0,
-      done: remote.status === 2,
-      difficulty: 'Medium',
-      startsAt: fields.startsAt,
-      dueAt: fields.dueAt,
-      notes: fields.notes,
-      priority: fields.priority,
-      tickTickRepeatFlag: fields.tickTickRepeatFlag,
-    };
-    const item = calendarItem(quest, remote.timeZone ?? undefined);
-    return item ? [{ ...item, source: 'ticktick' as const, remoteId: remote.id }] : [];
-  });
-}
-
-/** Показываем связанную запись один раз по точному ID, даже если внешняя копия осталась в кэше. */
-export function mergeCalendarItems(quests: Quest[], incoming: IncomingTask[]): CalendarItem[] {
-  const local = calendarItems(quests);
-  const seen = new Set(local.flatMap(({ quest }) => quest.tickTickTaskId ? [quest.tickTickTaskId] : []));
-  // QuestBoard передаёт подтверждённые записи раньше внешнего кэша.
-  const external = tickTickCalendarItems(incoming).filter(({ remoteId }) => {
-    if (!remoteId || seen.has(remoteId)) return false;
-    seen.add(remoteId);
-    return true;
-  });
-  return [...local, ...external];
 }
 
 export function itemsForDay(items: CalendarItem[], day: string): CalendarItem[] {

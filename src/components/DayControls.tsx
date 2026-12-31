@@ -18,14 +18,13 @@ const paths={
   views:'M6 3h12v18l-6-4-6 4z',
   load:'M3 19V9h4v10zM10 19V3h4v16zM17 19v-7h4v7z',
 };
-export function DayActions({show,jump,p,sync}:{show:(s:Sheet)=>void;jump:()=>void;p:DayPrefs;sync?:ReactNode}){
+export function DayActions({show,jump,p}:{show:(s:Sheet)=>void;jump:()=>void;p:DayPrefs}){
   return <>{(Object.keys(paths) as (keyof typeof paths)[]).map(k=>
     <button type="button" key={k} onClick={()=>k==='now'?jump():show(k)}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={paths[k]}/></svg>
       <span>{k==='now'?'К текущему времени':titles[k]}{k==='long' && <small aria-hidden="true">{longModes[p.long][0]}</small>}</span>
       {k!=='now' && <b aria-hidden="true">›</b>}
     </button>)}
-    {sync}
   </>;
 }
 

@@ -35,7 +35,6 @@ export type TaskPatch = {
   /** Только после явного подтверждения переноса в недельном плане. */
   allowPastDeadline?: boolean;
   stageId?: string | null;
-  sync?: boolean;
   repeat?: Quest['repeat'] | null;
   repeatRule?: Quest['repeatRule'] | null;
   subtasks?: NonNullable<Quest['subtasks']>;
@@ -159,8 +158,7 @@ export function updateTaskSettings(state: GameState, id: string, patch: TaskPatc
     else {
       // Срок — обычная дата 'YYYY-MM-DD' (без времени) или локальное время 'YYYY-MM-DDTЧЧ:ММ'
       // (так отдаёт поле <input type="time"> в окне задачи) — тогда задача получает конкретное
-      // время выполнения: подтягивается из TickTick, переносится туда же и показывается в
-      // календаре интервалом, а не плашкой на весь день.
+      // время выполнения и отображается в календаре интервалом.
       const bare = /^\d{4}-\d{2}-\d{2}$/.test(patch.dueAt);
       const timed = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(patch.dueAt);
       if ((!bare && !timed) || !Number.isFinite(Date.parse(patch.dueAt))) throw new Error('Проверь дату.');
@@ -180,8 +178,6 @@ export function updateTaskSettings(state: GameState, id: string, patch: TaskPatc
     }
   }
   if (patch.shiftDays !== undefined) {
-    // Перенос в календаре игры теперь и для связанных с TickTick задач — новая дата уходит
-    // туда же обычным обменом (localChanged), как и любое другое изменение связанной задачи.
     if (!old.dueAt && !old.startsAt) throw new Error('У задачи нет срока, которую можно перенести.');
     if (!Number.isInteger(patch.shiftDays) || !patch.shiftDays) throw new Error('Нечего переносить.');
     if (old.repeat && !old.repeatParentId && !old.repeatAnchor) q.repeatAnchor = Object.fromEntries(Object.entries({ startsAt: old.startsAt, dueAt: old.dueAt }).filter(([,v])=>v!==undefined));
@@ -208,12 +204,9 @@ export function updateTaskSettings(state: GameState, id: string, patch: TaskPatc
       q.stageId = patch.stageId;
     }
   }
-  if (patch.sync !== undefined) {
-    q.tickTickSync = patch.sync ? undefined : false;
-  }
-  if (patch.repeat && old.tickTickRepeatFlag) throw new Error('Повтор уже настроен в TickTick. Измените его там, чтобы не создавать дубликаты.');
   if (patch.repeat !== undefined) {
     q.repeat = patch.repeat ?? undefined;
+    delete q.tickTickRepeatFlag;
     if (!q.repeat) { delete q.repeatRule; delete q.repeatAnchor; delete q.repeatParentId; delete q.repeatSequence; }
     else if (q.repeat !== old.repeat) { delete q.repeatRule; delete q.repeatAnchor; delete q.repeatParentId; delete q.repeatSequence; }
   }
@@ -239,7 +232,7 @@ export function updateTaskSettings(state: GameState, id: string, patch: TaskPatc
   if (patch.planning !== undefined && !validDependencyGraph(next.quests)) throw new Error('Связь создаёт цикл зависимостей.');
   const recorded = recordTaskSchedule(next, old, clean, patch.moveReason, patch.actionId, patch.moveReasonCode);
   if (JSON.stringify(old) === JSON.stringify(clean)) return state;
-  const labels: Record<string, string> = { name: 'название', notes: 'описание', priority: 'приоритет', difficulty: 'сложность', goalId: 'проект', stageId: 'этап', sphere: 'сфера', weight: 'вес', planning: 'статус и планирование', subtasks: 'чек-лист', coverImage: 'обложка', details: 'дополнительные данные', repeat: 'повтор', repeatRule: 'настройки повтора', estimateMinutes: 'оценка времени', pinned: 'избранное', sync: 'синхронизация' };
+  const labels: Record<string, string> = { name: 'название', notes: 'описание', priority: 'приоритет', difficulty: 'сложность', goalId: 'проект', stageId: 'этап', sphere: 'сфера', weight: 'вес', planning: 'статус и планирование', subtasks: 'чек-лист', coverImage: 'обложка', details: 'дополнительные данные', repeat: 'повтор', repeatRule: 'настройки повтора', estimateMinutes: 'оценка времени', pinned: 'избранное' };
   const changed = Object.keys(patch).filter(k => labels[k]).map(k => labels[k]);
   return changed.length ? { ...recorded, events: [...recorded.events, { id: patch.actionId && !recorded.events.some(e => e.id === patch.actionId) ? patch.actionId : crypto.randomUUID(), sourceId: id, sphere: q.sphere, title: `Изменено: ${changed.join(', ')}`, xp: 0, kind: 'planning', date: new Date().toISOString() }] } : recorded;
 }

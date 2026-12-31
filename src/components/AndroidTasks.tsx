@@ -1,5 +1,4 @@
-import { useContext, useState, type ReactNode } from 'react';
-import { TickTickContext } from '../tickTickContext';
+import { useState, type ReactNode } from 'react';
 import { dayItems } from '../androidDay';
 import type { TaskView } from './QuestBoard';
 import type { TaskProps } from './AndroidTaskParts';
@@ -7,7 +6,6 @@ import AndroidToday from './AndroidToday';
 import AndroidPlan from './AndroidPlan';
 import AndroidList from './AndroidList';
 import AndroidStats from './AndroidStats';
-import TickTickInbox from './TickTickInbox';
 import Icon from './Icon';
 import './AndroidTasks.css';
 
@@ -15,14 +13,14 @@ const tabs=[['workspace','Мой план'],['today','Сегодня'],['inbox',
   ['list','Список'],['plan','План жизни'],['stats','Статистика']] as const;
 
 export default function AndroidTasks(p:TaskProps & {
-  mode:TaskView; connected:boolean; planContent?:ReactNode; onQuickTask:()=>void;
+  mode:TaskView; planContent?:ReactNode; onQuickTask:()=>void;
 }) {
-  const {mode, connected}=p;
-  const manager=useContext(TickTickContext);
+  const {mode}=p;
   const [tools,showTools]=useState(false);
   const [search,find]=useState(false);
   const today=dayItems(p.quests,p.today).filter(i=>!i.quest.done).length;
-  const count=(view:string)=>view==='today'?today:view==='inbox' && connected?manager?.incoming.length:0;
+  const inbox=p.quests.filter(q=>!q.goalId && !q.done && !q.wontDo);
+  const count=(view:string)=>view==='today'?today:view==='inbox'?inbox.length:0;
   function choose(view:TaskView){
     showTools(false);find(false);p.onMode(view);
   }
@@ -33,10 +31,6 @@ export default function AndroidTasks(p:TaskProps & {
         choose('list');find(true);
         if(mode==='list') document.querySelector<HTMLInputElement>('.mt-root input[type=search]')?.focus();
       }}><Icon name="search" size={23}/></button>
-      <button aria-label="Синхронизировать задачи с TickTick" className={connected&&!manager?.offline?'mt-live':''}
-        disabled={connected && !!(manager?.busy||manager?.dirty||manager?.offline)}
-        onClick={()=>{if(connected && manager) void manager.refreshAll();else p.notify('Подключи TickTick в профиле.');}}>
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M21 4v6h-6M3 20v-6h6M3 10a9 9 0 0117-2M21 14a9 9 0 01-17 2"/></svg></button>
       <button aria-label="Действия с задачами" aria-expanded={tools} onClick={()=>showTools(!tools)}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M2 5h12m4 0h4M2 12h4m4 0h12M2 19h12m4 0h4"/><circle cx="16" cy="5" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="19" r="2"/></svg>
       </button>
@@ -54,7 +48,9 @@ export default function AndroidTasks(p:TaskProps & {
     {mode==='workspace' && <AndroidPlan p={p}/>}
     {mode==='list' && <AndroidList p={p} search={search}/>}
     {mode==='stats' && <AndroidStats p={p}/>}
-    {mode==='inbox' && (connected ? <TickTickInbox compact state={p.state} onChange={p.onChange}/> :
-      <p className="mt-note">Подключи TickTick в профиле, чтобы разобрать входящие задачи.</p>)}
+    {mode==='inbox' && <>
+      <p className="mt-note">{inbox.length ? 'Здесь собраны активные задачи без проекта.' : 'Во входящих пока нет задач.'}</p>
+      <AndroidList key="inbox" p={{...p,quests:inbox}} search={false}/>
+    </>}
   </div>;
 }

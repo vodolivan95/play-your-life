@@ -2795,8 +2795,7 @@ dialog {
   }
 }
 /* A personal life plan: directions, stages and real actions. */
-.planning-form textarea,
-.ticktick-transfer textarea {
+.planning-form textarea {
   display: block;
   width: 100%;
   min-width: 0;
@@ -2811,8 +2810,7 @@ dialog {
   line-height: 1.6;
   resize: vertical;
 }
-.planning-form textarea:focus,
-.ticktick-transfer textarea:focus {
+.planning-form textarea:focus {
   outline: 2px solid #75a1f5;
 }
 .planning-form input,
@@ -3197,10 +3195,6 @@ dialog {
   flex-wrap: wrap;
   margin-top: 12px;
 }
-.open-ticktick {
-  width: 100%;
-  margin-top: 20px;
-}
 .transfer-message {
   font-size: 12px;
   line-height: 1.8;
@@ -3285,80 +3279,6 @@ dialog {
   .goal-plan-controls .secondary-button {
     flex: 1;
   }
-}
-.ticktick-account {
-  padding-bottom: 25px;
-  margin-bottom: 25px;
-  border-bottom: 1px solid #e2eaf7;
-}
-.ticktick-account h3 {
-  font-size: 19px;
-  margin: 10px 0 14px;
-}
-.ticktick-account .account-buttons {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin: 17px 0;
-}
-.ticktick-account small {
-  display: block;
-  font-size: 10px;
-  color: #4e607e;
-  margin-top: 12px;
-}
-.ticktick-account .transfer-message {
-  white-space: pre-line;
-}
-.sphere-list-mappings {
-  margin-top: 24px;
-}
-.sphere-list-mappings h4 {
-  font-size: 15px;
-  margin-bottom: 10px;
-}
-.sphere-list-mappings > .text-button {
-  margin-top: 12px;
-}
-.sphere-list-mapping > span {
-  color: #496084;
-  font-weight: 600;
-}
-.profile-ticktick .ticktick-account { margin: 0; padding: 0; border: 0; }
-.ticktick-heading, .ticktick-mapping-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.ticktick-heading h3 { margin-bottom: 6px; }
-.ticktick-badge { border-radius: 30px; padding: 8px 12px; background: #eef4fa; color: #576b86; font-size: 12px; }
-.ticktick-badge.is-connected { color: #127a5b; background: #e3f8ef; }
-.ticktick-setup-note { margin: 16px 0; padding: 16px; border-radius: 16px; background: #edf7ff; }
-.ticktick-setup-note p { font-size: 13px; line-height: 1.6; }
-.ticktick-setup-note a { color: #087dcc; }
-.ticktick-server-settings { margin: 16px 0; }
-.ticktick-server-settings summary { cursor: pointer; color: #496084; font-size: 13px; }
-.ticktick-server-settings label { margin-top: 14px; }
-.ticktick-mapping-heading > span { font-size: 12px; color: #66819e; }
-.sphere-list-mapping { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 1.3fr); align-items: center; gap: 10px; margin: 12px 0; }
-.sphere-list-mapping select, .ticktick-server-settings input { width: 100%; min-width: 0; min-height: 44px; }
-.sphere-list-mapping small { grid-column: 1 / -1; }
-.ticktick-unsaved { color: #925d17; background: #fff5dd; padding: 12px; border-radius: 12px; font-size: 13px; }
-.ticktick-account .include-shared { line-height: 1.6; align-items: flex-start; }
-/* Входящие из TickTick */
-.ticktick-inbox-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
-.ticktick-inbox-title { display: grid; gap: 4px; }
-.ticktick-inbox-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.ticktick-chip:disabled { opacity: .6; cursor: not-allowed; }
-.ticktick-stage-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
-.ticktick-stage-form input { flex: 1 1 220px; min-height: 44px; min-width: 0; }
-.ticktick-inbox-hint { margin: 0; font-size: 13px; }
-.ticktick-inbox-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.ticktick-inbox .transfer-message { white-space: pre-line; }
-@media (max-width: 720px) {
-  .ticktick-chip { min-height: 44px; }
-  .ticktick-stage-form > * { flex: 1 1 100%; }
-  .ticktick-inbox-actions > button { flex: 1 1 160px; min-height: 44px; }
-}
-@media (max-width: 600px) {
-  .sphere-list-mapping { grid-template-columns: 1fr; gap: 6px; }
-  .ticktick-account .account-buttons > button { flex: 1 1 180px; min-height: 44px; }
 }
 
 /* Единый шрифт: элементы форм наследуют Manrope, а не системный. */

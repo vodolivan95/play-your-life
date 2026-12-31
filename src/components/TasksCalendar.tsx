@@ -6,7 +6,7 @@ import { agendaDefaults, emptySearch, findEvents, isAgendaSettings } from '../ca
 import type { Goal, Quest, TaskLabel } from '../game';
 import {
   calendarDays,
-  mergeCalendarItems,
+  calendarItems,
   calendarSegmentsForDay,
   timedColumnsForDay,
   calendarViews,
@@ -16,7 +16,6 @@ import {
   shiftAnchor,
 } from '../tasksCalendar';
 import type { CalendarItem, CalendarView } from '../tasksCalendar';
-import type { IncomingTask } from '../ticktickInbox';
 import { monthLayout, monthTasks } from '../androidMonth';
 import { useMonthSpace } from './useMonthSpace';
 import { isBoolean, useDeviceSetting } from './useDeviceSetting';
@@ -67,8 +66,7 @@ type TouchHandlers = {
 };
 function Chip({ item, selected, onPick, onDragStart, onDragEnd, dragging, touch }: { item: CalendarItem; selected: boolean; onPick: () => void; onDragStart: (e: DragEvent) => void; onDragEnd: () => void; dragging: boolean; touch?: TouchHandlers }) {
   const { quest } = item;
-  // Перенос связанных с TickTick задач тоже разрешён: новая дата уходит туда обычным обменом.
-  const movable = item.source !== 'ticktick' && item.source!=='shared' && !quest.done && !quest.wontDo;
+  const movable = item.source!=='shared' && !quest.done && !quest.wontDo;
   const spanLead = item.spanPart === 'start'
     ? `Начало${item.spanStartTime ? ` ${item.spanStartTime}` : ''} · `
     : item.spanPart === 'middle'
@@ -83,7 +81,7 @@ function Chip({ item, selected, onPick, onDragStart, onDragEnd, dragging, touch 
   return (
     <button
       type="button"
-      className={`tcal-chip${quest.done ? ' is-done' : ''}${quest.wontDo ? ' is-wontdo' : ''}${item.source === 'ticktick' ? ' is-ticktick' : ''}${item.spanPart ? ` is-range is-range-${item.spanPart}` : ''}${selected ? ' is-selected' : ''}${dragging ? ' is-dragging' : ''}`}
+      className={`tcal-chip${quest.done ? ' is-done' : ''}${quest.wontDo ? ' is-wontdo' : ''}${item.spanPart ? ` is-range is-range-${item.spanPart}` : ''}${selected ? ' is-selected' : ''}${dragging ? ' is-dragging' : ''}`}
       style={{ '--c': colorOf(quest) } as CSSProperties}
       onClick={onPick}
       data-touch-move={movable && touch ? true : undefined}
@@ -92,9 +90,9 @@ function Chip({ item, selected, onPick, onDragStart, onDragEnd, dragging, touch 
       draggable={movable}
       onDragStart={movable ? onDragStart : undefined}
       onDragEnd={onDragEnd}
-      title={`${quest.name}${statusTitle}${spanTitle}${item.source === 'ticktick' ? ' · из TickTick' : quest.tickTickSharedAt ? ' · перенос уйдёт в TickTick' : ''}`}
+      title={`${quest.name}${statusTitle}${spanTitle}`}
     >
-      <span className="cal-chip-info">{spanLead}{item.start && item.start+' '}</span>{`${quest.pinned ? '📌 ' : ''}${item.source === 'ticktick' || quest.tickTickSharedAt ? '⟳ ' : ''}${quest.name}`}
+      <span className="cal-chip-info">{spanLead}{item.start && item.start+' '}</span>{`${quest.pinned ? '📌 ' : ''}${quest.name}`}
     </button>
   );
 }
@@ -104,11 +102,9 @@ export default function TasksCalendar({
   quests,
   today,
   ownerId = 'local',
-  standalone = false, syncNotice, sharedSpace, quick, syncAction, actions, goals = [], labels = [], focusTotals, onSchedule, onAdd, onComplete, pendingTaskIds,
+  standalone = false, sharedSpace, quick, actions, goals = [], labels = [], focusTotals, onSchedule, onAdd, onComplete, pendingTaskIds,
   onCreate,
   onOpen,
-  incoming = [],
-  onOpenIncoming,
   onMove,
   onResize,
 }: {
@@ -116,7 +112,7 @@ export default function TasksCalendar({
   today: string;
   ownerId?: string;
   standalone?: boolean;
-  syncNotice?: string; sharedSpace?:string; quick?:()=>void; syncAction?:ReactNode;
+  sharedSpace?:string; quick?:()=>void;
   actions?: ReactNode;
   goals?: Goal[];
   labels?: TaskLabel[];
@@ -127,9 +123,6 @@ export default function TasksCalendar({
   pendingTaskIds?: ReadonlySet<string>;
   onCreate?: (day: string, start: string, end: string) => void;
   onOpen: (quest: Quest) => void;
-  /** Внешняя задача открывается по её ID в TickTick. */
-  incoming?: IncomingTask[];
-  onOpenIncoming?: (remoteId: string) => void;
   /** Перенос задачи на другой день перетаскиванием: столько дней сдвинуть срок. */
   onMove?: (quest: Quest, days: number) => void;
   /** Протяжка начала/конца задачи за стрелочку на краю блока: новые «ЧЧ:ММ» начала и конца в тот же день. */
@@ -146,7 +139,6 @@ export default function TasksCalendar({
   const swipe = useRef<number | null>(null);
   const { gridRef, height } = useMonthSpace(mobileMonth);
   const [hideDone, setHideDone] = useDeviceSetting('pyl-month-hide-done:'+ownerId, false, isBoolean);
-  const [showNotice, setShowNotice] = useState(false);
   const [cards, setCards] = useDeviceSetting<boolean>('pyl-calendar-cards:'+ownerId, standalone, (v): v is boolean => typeof v === 'boolean');
   const board = view === 'week' && cards;
   const [selection, setSelection] = useDeviceSetting<{day: string; saved: string}>('pyl-calendar-day:'+ownerId, {day:today,saved:today},
@@ -177,7 +169,7 @@ export default function TasksCalendar({
   const suppressTouchClick = useRef(false);
   const [resize, setResize] = useState<{ id: string; day: string; edge: 'start' | 'end'; colTop: number; start: string; end: string } | null>(null);
   const suppressClick = useRef(false);
-  const all = useMemo(() => mergeCalendarItems(quests, incoming), [quests, incoming]);
+  const all = useMemo(() => calendarItems(quests), [quests]);
   const context = { goals, labels, pending:pendingTaskIds };
   const [tools, setTools] = useState(false);
   const [search, setSearch] = useState(emptySearch);
@@ -220,8 +212,7 @@ export default function TasksCalendar({
   },[tools]);
   const openItem = (item: CalendarItem) => {
     if (item.source==='shared') inspect(item);
-    else if (item.source !== 'ticktick') onOpen(item.quest);
-    else if (item.remoteId) onOpenIncoming?.(item.remoteId);
+    else onOpen(item.quest);
   };
   const pickItem = (item: CalendarItem) => {
     if(suppressTouchClick.current) return;
@@ -252,7 +243,7 @@ export default function TasksCalendar({
     const sourceDay = e.dataTransfer.getData('application/x-play-your-life-day') || draggedDay;
     endDrag();
     const item = items.find((x) => x.quest.id === id);
-    if (!item || item.source === 'ticktick' || item.source === 'shared' || item.quest.done || item.quest.wontDo || pendingTaskIds?.has(item.quest.id) || !onMove) return;
+    if (!item || item.source === 'shared' || item.quest.done || item.quest.wontDo || pendingTaskIds?.has(item.quest.id) || !onMove) return;
     const fromDay = sourceDay || item.day;
     if (fromDay === day) return;
     const days = Math.round((parseDay(day).getTime() - parseDay(fromDay).getTime()) / 86400000);
@@ -261,7 +252,7 @@ export default function TasksCalendar({
   const touchTarget = (x: number,y: number) => document.elementFromPoint(x,y)?.closest<HTMLElement>('.tcal-cell[data-day]:not([inert])')?.dataset.day ?? '';
   const touchHandlers = (item: CalendarItem): TouchHandlers => ({
     onPointerDown: e => {
-      if(e.pointerType==='mouse' || !onMove || !e.isPrimary || item.source==='ticktick' || item.source==='shared' || item.quest.done || item.quest.wontDo || pendingTaskIds?.has(item.quest.id)) return;
+      if(e.pointerType==='mouse' || !onMove || !e.isPrimary || item.source==='shared' || item.quest.done || item.quest.wontDo || pendingTaskIds?.has(item.quest.id)) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       touchDrag.current={item,pointer:e.pointerId,x:e.clientX,y:e.clientY,active:false};
       swipe.current=null;
@@ -379,7 +370,7 @@ export default function TasksCalendar({
 
   const topAddButton = onAdd && <button type="button" className="cal-add cal-add-top" aria-label={'Новая задача на '+longDate(focus || anchor)}
     onClick={()=>onAdd(focus || anchor)}>+</button>;
-  const dayMenu=<DayActions p={prefs} show={setSheet} sync={syncAction}
+  const dayMenu=<DayActions p={prefs} show={setSheet}
     jump={()=>{goToday();setJump(n=>n+1);}}/>;
   const monthActions = mobileMonth ? <>
     <button type="button" role="switch" aria-checked={hideDone} onClick={()=>setHideDone(!hideDone)}>
@@ -407,12 +398,6 @@ export default function TasksCalendar({
             <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
           </svg>
         </button>
-        {mobileMonth && syncNotice && <button type="button" className="month-sync" aria-label={syncNotice}
-          aria-expanded={showNotice} onClick={()=>setShowNotice(!showNotice)}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            <path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1-1 9ZM12 9v4m0 3v.1"/>
-          </svg>
-        </button>}
         <ViewMenu view={view} change={changeView} actions={dayView?dayMenu:monthActions} standalone={standalone} goToday={goToday} board={board} toggle={()=>setCards(!cards)} hideSummary={hideCalendarSummary}/>
       </div>
       {dayView && sheet && <DaySettings panel={sheet} close={()=>setSheet(null)} p={prefs} save={savePrefs}
@@ -429,7 +414,6 @@ export default function TasksCalendar({
         <small>Редактирование доступно в сфере «Совместные задачи».</small>
       </DayDialog>}
       {dayView && shared.message && <small role="status">{shared.message}</small>}
-      {syncNotice && (!mobileMonth || showNotice) && <p role="status">{syncNotice}</p>}
       {chooseMonth && <label className="cal-jump">Месяц и год <input type="month" value={anchor.slice(0,7)} onChange={event => {
         if (!/^\d{4}-\d{2}$/.test(event.currentTarget.value)) return;
         showDate(event.currentTarget.value+'-01');
@@ -519,16 +503,16 @@ export default function TasksCalendar({
                   {agenda.length ? agenda.map(item => {
                     const q = item.quest;
                     return <li key={q.id} style={{'--c':colorOf(q)} as CSSProperties}>
-                      {onComplete && !q.wontDo && item.source !== 'ticktick' &&
+                      {onComplete && !q.wontDo &&
                         <button type="button" className="month-check" disabled={q.done || pendingTaskIds?.has(q.id)}
                           aria-label={(q.done ? 'Выполнено · ' : 'Выполнить · ') + q.name} onClick={()=>onComplete(q)}>
                           <span>{q.done ? '✓' : ''}</span>
                         </button>}
                       <button type="button" className="month-task" onClick={()=>pickItem(item)}
-                        data-touch-move={item.source!=='shared' && item.source!=='ticktick' && !q.done && !q.wontDo && !pendingTaskIds?.has(q.id) ? true : undefined}
+                        data-touch-move={item.source!=='shared' && !q.done && !q.wontDo && !pendingTaskIds?.has(q.id) ? true : undefined}
                         {...touchHandlers(item)}>
                         <span className={q.done || q.wontDo ? 'is-done' : undefined}>{q.name}</span>
-                        <small>{item.start}{item.source === 'ticktick' && ' · TickTick'}</small>
+                        <small>{item.start}</small>
                       </button>
                     </li>;
                   }) : <li><button type="button" className="month-task" onClick={()=>setFocus('')}>На этот день задач нет.</button></li>}
@@ -540,7 +524,7 @@ export default function TasksCalendar({
               <p className="tcal-swipe-tip">Проведите пальцем вверх, чтобы прокрутить список.</p>
               {agenda.length ? <ul>{agenda.map(item => <li key={item.quest.id}>
                 <button type="button" onClick={() => pickItem(item)}><strong>{item.quest.name}</strong>
-                  <small>{itemDateRange(item)} · {item.quest.done ? 'Выполнено' : 'Запланировано'}{item.source === 'ticktick' ? ' · TickTick' : ''}</small>
+                  <small>{itemDateRange(item)} · {item.quest.done ? 'Выполнено' : 'Запланировано'}</small>
                 </button>
               </li>)}</ul> : <p>На этот день задач нет.</p>}
             </section>}
@@ -606,8 +590,8 @@ export default function TasksCalendar({
                       const end = live?.end ?? item.end!;
                       const top = ((minutesOf(start) - firstHour * 60) / 60) * hourHeight + 1;
                       const height = Math.max(26, ((minutesOf(end) - minutesOf(start)) / 60) * hourHeight - 3);
-                      const movable = item.source !== 'ticktick' && !item.quest.done;
-                      const resizable = item.source !== 'ticktick' && !item.quest.done && !!onResize;
+                      const movable = !item.quest.done;
+                      const resizable = !item.quest.done && !!onResize;
                       return (
                         <button
                           key={item.quest.id}
@@ -622,7 +606,6 @@ export default function TasksCalendar({
                           draggable={movable && !resize}
                           onDragStart={movable ? startDrag(item) : undefined}
                           onDragEnd={endDrag}
-                          title={item.source === 'ticktick' ? 'Из TickTick' : item.quest.tickTickSharedAt ? 'Перенос уйдёт в TickTick' : undefined}
                         >
                           {resizable && (
                             <span
@@ -635,7 +618,7 @@ export default function TasksCalendar({
                               <svg width="14" height="8" viewBox="0 0 14 8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 6l5-4 5 4" /></svg>
                             </span>
                           )}
-                          <b>{item.source === 'ticktick' ? '⟳ ' : ''}{item.quest.name}</b>
+                          <b>{item.quest.name}</b>
                           <span className="cal-clock">{start}<span> – {end}</span></span>
                           {resizable && (
                             <span
@@ -663,9 +646,9 @@ export default function TasksCalendar({
           <span className="tcal-detail-bar" />
           <div>
             <strong>{selected.quest.name}</strong>
-            <span>{itemDateRange(selected)} · {sphereOf(selected.quest.sphere)?.name ?? 'Сфера'} · {selected.source === 'ticktick' ? 'TickTick · синхронизировано' : selected.quest.tickTickSharedAt ? 'TickTick' : 'только в игре'}</span>
+            <span>{itemDateRange(selected)} · {sphereOf(selected.quest.sphere)?.name ?? 'Сфера'}</span>
           </div>
-          <b>{selected.source === 'ticktick' ? 'TickTick' : `+${questReward(selected.quest)} XP`}</b>
+          <b>{`+${questReward(selected.quest)} XP`}</b>
           <button type="button" onClick={() => openItem(selected)}>Открыть задачу</button>
         </div>
       ) : !standalone && view !== 'twoWeeks' ? (

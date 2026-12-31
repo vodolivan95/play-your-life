@@ -142,7 +142,7 @@ export default function WeeklyReviewWizard({
         )}
         {step === 3 && (
           <div className="wrw-panel" aria-label="Фокус недели">
-            <p>До {MAX_WEEKLY_FOCUS} приоритетных проектов на следующую неделю. Выбор ничего не меняет в TickTick и расписании — это только заметка себе.</p>
+            <p>До {MAX_WEEKLY_FOCUS} приоритетных проектов на следующую неделю. Выбор сохраняется как заметка и не меняет расписание.</p>
             <ul className="wrw-list">
               {activeGoals.map((g) => (
                 <li key={g.id}>

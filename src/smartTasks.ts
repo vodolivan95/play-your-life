@@ -43,7 +43,6 @@ export function smartTasks(quests: Quest[], state: Pick<GameState, 'goals' | 'ta
   const last = addDays(today, 6);
   const rows = quests.flatMap(q => {
     if (q.planning?.archivedAt || (!filters.completed && (q.done || q.wontDo))) return [];
-    if (filters.source !== 'all' && !!q.tickTickSharedAt !== (filters.source === 'ticktick')) return [];
     const goal = q.goalId ? goals.get(q.goalId) : undefined;
     if (filters.sphere && filters.sphere !== q.sphere) return [];
     if (filters.project === '-' ? !!goal : filters.project && filters.project !== q.goalId) return [];
@@ -62,7 +61,7 @@ export function smartTasks(quests: Quest[], state: Pick<GameState, 'goals' | 'ta
     if (filters.label === '-' ? !!q.labelId : filters.label && filters.label !== q.labelId) return [];
     if (filters.priority && filters.priority !== level(q)) return [];
     if (filters.length === '-' ? !!q.estimateMinutes : filters.length && (!q.estimateMinutes || q.estimateMinutes > +filters.length)) return [];
-    if (filters.repeating && !q.repeat && !q.tickTickRepeatFlag) return [];
+    if (filters.repeating && !q.repeat) return [];
     if (filters.checklist && !q.subtasks?.some(item => !item.done)) return [];
     if (filters.deadline && !q.deadlineAt) return [];
     if (filters.reminder) {

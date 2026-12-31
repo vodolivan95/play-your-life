@@ -12,7 +12,7 @@ const isLegacyHistory = (q: Quest) => q.sourceType === 'USER_CREATED' && q.done 
  * treat these historical tasks as unpaid. Recover only the invalid draft against its
  * confirmed cloud base; never remove a genuine previously saved reward or unrelated edit.
  */
-export function repairTickTickHistoryDraft(value: unknown, base: GameState): unknown {
+export function repairLegacyHistoryDraft(value: unknown, base: GameState): unknown {
   if (!value || typeof value !== 'object' || !Array.isArray((value as GameState).quests)) return value;
   const state = value as GameState;
   const baseIds = new Set(base.quests.map(q => q.id));

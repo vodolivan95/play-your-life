@@ -82,7 +82,7 @@
 .mt-root .mt-quick button,.mt-root .mt-search button {width:36px;min-height:42px}
 .mt-root .mt-quick button:first-child {color:var(--mt-accent)}
 .mt-root .mt-quick button:nth-child(2) {flex:1;justify-content:flex-start;color:var(--mt-secondary)}
-.mt-root .mt-card,.mt-root .ticktick-inbox-item {
+.mt-root .mt-card {
   background:linear-gradient(110deg,#428ffa0b,transparent),var(--mt-panel); border:1px solid var(--mt-line);
   border-radius:14px;min-width:0;overflow-wrap:anywhere;
 }
@@ -138,12 +138,6 @@
 .folder .mt-group:before {content:'📁';font-size:17px}
 .mt-root .mt-list {padding-bottom:66px}
 .mt-root button.mt-fab {position:fixed;right:max(15px,env(safe-area-inset-right));bottom:calc(90px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:16px;z-index:10}
-.mt-root .ticktick-inbox {padding:0;border:none;background:none;box-shadow:none;display:flex;flex-direction:column}
-.mt-root .ticktick-inbox > .secondary-button {order:4}
-.mt-root .ticktick-inbox-choice {display:flex;gap:5px;flex-wrap:wrap;order:4;width:100%}
-.mt-root .ticktick-chip {flex:1;min-width:fit-content;padding:6px;font-size:.86em}
-.mt-root .ticktick-inbox-note {order:3;flex-basis:100%}
-.mt-root .ticktick-inbox-item {padding:12px}
 .mt-root .mt-assign label {display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--mt-secondary);margin:5px 0}
 .mt-root .mt-assign select {max-width:72%;flex:1;color:var(--mt-text);border:0}
 .mt-root .mt-assign .mt-primary {width:100%;margin:7px 0}

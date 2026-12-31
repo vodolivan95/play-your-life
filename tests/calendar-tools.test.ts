@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { type Quest, type Goal } from '../src/game.ts';
 import { agendaDefaults, agendaGroups, availability, backlog, emptySearch, findEvents, isAgendaSettings, isSavedSearch, priority } from '../src/calendarTools.ts';
-import { calendarItems, tickTickCalendarItems } from '../src/tasksCalendar.ts';
+import { calendarItems } from '../src/tasksCalendar.ts';
 
 const today = '2026-12-20';
 const now = new Date(today+'T12:00');
@@ -15,8 +15,7 @@ const a = task('A',{goalId:'p',stageId:'s',notes:'Годовой отчёт',lab
   pinned:true,repeat:'weekly',subtasks:[{id:'1',title:'Таблицы',done:false}],deadlineAt:today});
 const b = task('B',{dueAt:today+'T14:30',tickTickSharedAt:'2026-01-01',estimateMinutes:10});
 const c = task('C',{startsAt:'2026-12-18',dueAt:'2026-12-22',done:true});
-const remote = tickTickCalendarItems([{remote:{id:'r',title:'Звонок',projectId:'pr',dueDate:'2026-12-21',repeatFlag:'FREQ=DAILY'},projectId:'pr',sphere:'health'}]);
-const events = [...calendarItems([a,b,c]),...remote];
+const events = calendarItems([a,b,c,task('r',{name:'Звонок',dueAt:'2026-12-21',repeat:'daily'})]);
 function search(fields:Partial<typeof emptySearch>) {
   return findEvents(events,{...emptySearch,...fields},context,today,now).map(i=>i.quest.id);
 }
@@ -27,19 +26,17 @@ test('поиск по фразе, заметке, пункту, проекту, 
 });
 test('фильтры календаря пересекаются и не меняют исходные задачи',()=>{
   assert.deepEqual(search({label:'l',stage:'s',project:'p',priority:'high',sphere:'career',pending:true,
-    timing:'all',repeating:true,deadline:true,checklist:true,pinned:true,reminder:'no',source:'local'}),['A']);
+    timing:'all',repeating:true,deadline:true,checklist:true,pinned:true,reminder:'no'}),['A']);
   assert.deepEqual(search({status:'done',timing:'span',project:'-'}),['C']);
-  assert.deepEqual(search({source:'remote',repeating:true}),['ticktick:r']);
-  assert.deepEqual(search({source:'linked',timing:'clock',reminder:'yes'}),['B']);
-  assert.deepEqual(search({source:'remote',reminder:'no'}),[]);
+  assert.deepEqual(search({timing:'clock',reminder:'yes'}),['B']);
   assert.equal(priority({...a,planning:{urgent:true}}),'critical');
   assert.equal(events.length,4);
 });
 test('периоды включают пересекающиеся задачи единожды, неверные границы ничего не показывают',()=>{
   assert.deepEqual(search({period:'custom',from:today,to:today}),['A','B','C']);
   assert.deepEqual(search({period:'custom',from:today,to:'2026-12-19'}),[]);
-  assert.deepEqual(search({period:'tomorrow'}),['C','ticktick:r']);
-  assert.deepEqual(search({period:'week'}),['A','B','C','ticktick:r']);
+  assert.deepEqual(search({period:'tomorrow'}),['C','r']);
+  assert.deepEqual(search({period:'week'}),['A','B','C','r']);
   assert.deepEqual(search({period:'past'}),['C']);
   assert.deepEqual(search({period:'late'}),[]);
 });

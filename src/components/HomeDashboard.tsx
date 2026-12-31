@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { GameState, Quest } from '../game';
 import {
@@ -9,7 +9,6 @@ import { calendarItem, openTaskCount, questsForCalendarDay } from '../tasksCalen
 import { quoteForDay, quoteForNow } from '../quoteOfDay';
 import { homeGreeting, nextHomeUpdate } from '../homeGreeting';
 import { doneDays, isScheduled } from '../habitsView';
-import { TickTickContext, TickTickHabitsContext } from '../tickTickContext';
 import { monthlyFocusGoals } from '../monthlyFocus';
 import { goalPeak } from '../nextPeak';
 import { menuIconSrc } from '../menuIcons';
@@ -26,7 +25,6 @@ type Props = {
   onSphere: (id: string | null) => void;
   onQuests: () => void;
   onTaskList: () => void;
-  onIntegration: () => void;
   onCreate: () => void;
   onQuickTask: () => void;
   mobileWeather: ReactNode;
@@ -52,11 +50,9 @@ function TodayProgress({ kind, label, empty, done, total, onClick }: {
 }
 
 export default function HomeDashboard({
-  state, ownerId, onSphere, onQuests, onTaskList, onIntegration, onCreate, onQuickTask, mobileWeather, onStart,
+  state, ownerId, onSphere, onQuests, onTaskList, onCreate, onQuickTask, mobileWeather, onStart,
   onNavigate, onChange, onOpenTask, onOpenHabit, renderQuest,
 }: Props) {
-  const tickTick = useContext(TickTickContext);
-  const tickTickHabits = useContext(TickTickHabitsContext);
   const [theme] = useMenuTheme();
   const [focusPicker, setFocusPicker] = useState(false);
   const [bannerHidden, setBannerHidden] = useDeviceSetting(`pyl-home-banner:${ownerId}`, false, isBoolean);
@@ -101,9 +97,9 @@ export default function HomeDashboard({
     : undefined;
   const habits = (state.habits ?? []).filter(habit => habit.ownerId === ownerId && isScheduled(habit, todayKey));
   const habitsDone = habits.filter(habit =>
-    doneDays(habit, state.habitCompletions ?? [], tickTickHabits?.external.get(habit.id)).has(todayKey),
+    doneDays(habit, state.habitCompletions ?? []).has(todayKey),
   ).length;
-  const nextHabit = habits.find(habit => !doneDays(habit, state.habitCompletions ?? [], tickTickHabits?.external.get(habit.id)).has(todayKey));
+  const nextHabit = habits.find(habit => !doneDays(habit, state.habitCompletions ?? []).has(todayKey));
   const selectedGoals = monthlyFocusGoals(state, now);
   const peaks = selectedGoals.map(goal => goalPeak(state, goal, now));
   const currentStreak = streak(state.activeDates);
@@ -153,10 +149,6 @@ export default function HomeDashboard({
         <div className="home-section-title">
           <h2>Мои задачи на сегодня <span>{tasks.length - tasksDone}</span></h2>
           <button onClick={onCreate}>＋ Добавить задачу</button>
-        </div>
-        <div className="home-ticktick-status">
-          {tickTick?.connected ? 'Задачи твоей игры · TickTick подключён' : 'Задачи твоей игры · TickTick не подключён'}
-          <button onClick={onIntegration}>Настроить</button>
         </div>
         {tasks.map(q => renderQuest(q))}
         {!tasks.length && (

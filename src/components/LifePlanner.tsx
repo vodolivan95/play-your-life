@@ -6,7 +6,6 @@ import type { GameState, Quest } from '../game';
 import { goalProgressValue } from '../goalWorkspace';
 import {
   formatDate,
-  isGoalTask,
   goalStatus,
   periodItems,
   planCalendar,
@@ -14,7 +13,6 @@ import {
 } from '../planning';
 import type { PlanScope } from '../planning';
 import { TaskForm } from './PlanningForms';
-import TickTickTransfer from './TickTickTransfer';
 import Icon from './Icon';
 import ProjectArt from './ProjectArt';
 import LifePlanMap from './LifePlanMap';
@@ -38,10 +36,8 @@ export default function LifePlanner({
   const [showDone, setShowDone] = useState(false);
   const [taskDraft, setTaskDraft] = useState<Partial<Quest> | null>(null);
   const [editor, setEditor] = useState<
-    { kind: 'task'; task?: Quest } | { kind: 'transfer' } | null
-  >(() =>
-    location.hash.startsWith('#ticktick=') ? { kind: 'transfer' } : null,
-  );
+    { kind: 'task'; task?: Quest } | null
+  >(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (editor) dialog.current?.showModal();
@@ -162,12 +158,6 @@ export default function LifePlanner({
             onClick={() => setTaskDraft({ startsAt: `${anchor}T09:00` })}
           >
             Запланировать задачу
-          </button>
-          <button
-            className="secondary-button"
-            onClick={() => setEditor({ kind: 'transfer' })}
-          >
-            TickTick
           </button>
         </div>
       </section>
@@ -323,15 +313,6 @@ export default function LifePlanner({
         )}
         <div className="plan-export-buttons">
           <button
-            className="secondary-button"
-            disabled={
-              !period.tasks.some((q) => !q.done && isGoalTask(state, q))
-            }
-            onClick={() => setEditor({ kind: 'transfer' })}
-          >
-            Передать в TickTick
-          </button>
-          <button
             className="text-button"
             disabled={
               !period.tasks.some((q) => !q.done && (q.startsAt || q.dueAt))
@@ -355,11 +336,7 @@ export default function LifePlanner({
         </section>
       )}
       <dialog
-        aria-label={
-          editor?.kind === 'task'
-            ? 'Планирование задачи'
-            : 'Подключение TickTick'
-        }
+        aria-label="Планирование задачи"
         ref={dialog}
         onCancel={() => setEditor(null)}
         onClick={(e) => {
@@ -385,13 +362,6 @@ export default function LifePlanner({
                 setEditor(null);
                 onNotify('Задача запланирована');
               }}
-            />
-          )}
-          {editor?.kind === 'transfer' && (
-            <TickTickTransfer
-              state={state}
-              tasks={period.tasks}
-              onChange={onChange}
             />
           )}
         </div>

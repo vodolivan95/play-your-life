@@ -1,5 +1,5 @@
 import TimeField from './TimeField';
-import { Fragment, useContext, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { spheres } from '../game';
 import type { GameState } from '../game';
@@ -18,10 +18,7 @@ import {
   weekRows,
 } from '../habitsView';
 import type { CalendarCell } from '../habitsView';
-import { TickTickHabitsContext } from '../tickTickContext';
-import TickTickHabits from './TickTickHabits';
 import ScreenDialog from './ScreenDialog';
-import { extraText, syncedText } from '../ticktickHabits';
 import { addDays } from '../tasksCalendar';
 import './HabitsPage.css';
 
@@ -161,19 +158,13 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
   const [confirmDelete, setConfirmDelete] = useState(false);
   const history: HabitCompletion[] = useMemo(() => state.habitCompletions ?? [], [state.habitCompletions]);
   const habits = useMemo(() => (state.habits ?? []).filter((h) => h.ownerId === ownerId && h.isActive), [state.habits, ownerId]);
-  // Дни, импортированные из TickTick, видны в календаре и сериях, но наград не дают.
-  const tt = useContext(TickTickHabitsContext);
-  const external = tt?.external;
-  const [onlyTickTick, setOnlyTickTick] = useState(false);
-  const linkOf = (h: Habit) => tt?.links.links[h.id];
-  const remoteOf = (h: Habit) => tt?.remote.find((r) => r.ticktickHabitId === linkOf(h)?.ticktickHabitId);
-  const doneMap = useMemo(() => new Map(habits.map((h) => [h.id, doneDays(h, history, external?.get(h.id))])), [habits, history, external]);
+  const doneMap = useMemo(() => new Map(habits.map((h) => [h.id, doneDays(h, history)])), [habits, history]);
   const doneOf = (h: Habit) => doneMap.get(h.id) ?? new Set<string>();
   const dueToday = habits.filter((h) => isScheduled(h, today));
   const doneToday = dueToday.filter((h) => doneOf(h).has(today)).length;
   const streakOf = (h: Habit) => liveStreak(h, doneOf(h), today);
   const best = Math.max(0, ...habits.map(streakOf));
-  const percent = weekPercent(habits, history, today, external);
+  const percent = weekPercent(habits, history, today);
   const open = habits.find((h) => h.id === openId);
 
   const run = (make: () => GameState, message?: string) => {
@@ -248,7 +239,7 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
   if (open) {
     const sp = sphereOf(open.sphere);
     const done = doneOf(open);
-    const stats = habitStats(open, history, today, 90, external?.get(open.id));
+    const stats = habitStats(open, history, today, 90);
     const streak = streakOf(open);
     const monthDone = monthCells(today).filter((c) => !c.blank && done.has(c.day)).length;
     const monthSoFar = monthCells(today).filter((c) => !c.blank && !c.future && isScheduled(open, c.day)).length;
@@ -257,7 +248,6 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
     const recordedToday = habitRecordedValue(open, today, history);
     const paused = habitPaused(open, today);
     const localDays = doneDays(open, history);
-    const importedDays = new Set(external?.get(open.id));
     const sched = open.weekdays.length === 7 ? 'каждый день' : open.weekdays.length === 5 && ![0, 6].some((d) => open.weekdays.includes(d)) ? 'по будням' : WEEK.filter(([, n]) => open.weekdays.includes(n)).map(([l]) => l).join(', ');
     return (
       <div className="hb-page hb-detail">
@@ -267,7 +257,7 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
         <header className="hb-d-head">
           <span className="hb-d-icon" style={{ background: `linear-gradient(180deg, ${sp.color}, ${sp.color}cc)` }} aria-hidden="true">{iconOf(open.iconId)}</span>
           <div className="hb-d-title"><h1>{open.title}</h1><span><i style={{ background: sp.color }} />{sp.name} · {sched} · цель {open.targetValue} {open.unit}</span>
-            {linkOf(open) && <span className="tth-synced">Источник: TickTick{tt?.lastSyncAt ? ` · Синхронизировано: ${syncedText(tt.lastSyncAt)}` : ''}</span>}</div>
+          </div>
           <button type="button" className={`hb-d-check${doneNow ? ' is-done' : ''}`} aria-pressed={doneNow} disabled={doneNow || !due} onClick={() => complete(open)}>
             <Check size={22} />{doneNow ? 'Выполнено сегодня' : due ? 'Отметить сегодня' : 'Сегодня не по расписанию'}
           </button>
@@ -288,9 +278,8 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
               {monthCells(today).map((c, i) => {
                 if (c.blank) return <i key={`b${i}`} className="hb-cal-blank" aria-hidden="true" />;
                 const status = dayStatus(open, done, c.day, today);
-                const imported = importedDays.has(c.day);
                 const local = localDays.has(c.day);
-                return <div key={c.day} className={`hb-d-day is-${status}${c.isToday ? ' is-today' : ''}`} title={imported ? local ? 'Play Your Life и TickTick' : 'TickTick' : local ? 'Play Your Life' : undefined} style={status === 'done' ? { background: sp.color, borderColor: sp.color } : undefined}>{c.num}{imported && <sup aria-label="TickTick">T</sup>}</div>;
+                return <div key={c.day} className={`hb-d-day is-${status}${c.isToday ? ' is-today' : ''}`} title={local ? 'Play Your Life' : undefined} style={status === 'done' ? { background: sp.color, borderColor: sp.color } : undefined}>{c.num}</div>;
               })}
             </div>
           </section>
@@ -315,27 +304,21 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
               <form key={open.id} onSubmit={event => {
                 event.preventDefault();
                 const data = new FormData(event.currentTarget);
-                run(() => setHabitReminder(state, open.id, ownerId, String(data.get('time') ?? ''), data.get('source') === 'ticktick' ? 'ticktick' : 'pyl'), 'Настройка напоминания сохранена');
+                run(() => setHabitReminder(state, open.id, ownerId, String(data.get('time') ?? ''), 'pyl'), 'Настройка напоминания сохранена');
               }}>
                 <label>Время <TimeField pickerTitle="Время напоминания о привычке" type="time" name="time" defaultValue={open.reminder?.time ?? ''} /></label>
-                <label>Источник <select name="source" defaultValue={open.reminder?.source ?? 'pyl'}><option value="pyl">Play Your Life</option>{linkOf(open) && <option value="ticktick">TickTick</option>}</select></label>
-                <p>Play Your Life напоминает при открытой игре. Для TickTick время уведомления настраивается в TickTick.</p>
+                <p>Play Your Life напоминает при открытой игре.</p>
                 <button className="hb-btn" type="submit">Сохранить напоминание</button>
               </form>
             </section>
-            {linkOf(open) && remoteOf(open) && extraText(remoteOf(open)!) && (
-              <section className="hb-card"><strong>Из TickTick</strong>
-                <p className="hb-note">{extraText(remoteOf(open)!)}</p>
-              </section>
-            )}
             <div className="hb-d-actions">
               <button type="button" className="hb-btn" onClick={() => edit(open)}>Изменить</button>
               <button type="button" className="hb-btn is-danger" onClick={() => run(() => saveHabit(state, { ...open, isActive: false }, ownerId), 'Привычка в архиве') && setOpenId('')}>В архив</button>
             </div>
             {!confirmDelete ? <button type="button" className="hb-btn is-ghost" onClick={() => setConfirmDelete(true)}>Удалить навсегда</button> : (
               <div className="hb-confirm" role="alertdialog" aria-label="Удалить привычку">
-                <p>Удалить «{open.title}» и её историю? Уже выплаченные награды останутся.{linkOf(open) && ' Связанная привычка в TickTick будет переведена в архив (удалить привычки по API TickTick не даёт).'}</p>
-                <div><button type="button" className="hb-btn is-danger" onClick={() => { const linked = open.id; if (run(() => removeHabit(state, open.id, ownerId), 'Привычка удалена')) { void tt?.archiveAndUnlink(linked); setOpenId(''); setConfirmDelete(false); } }}>Удалить</button><button type="button" className="hb-btn" onClick={() => setConfirmDelete(false)}>Отмена</button></div>
+                <p>Удалить «{open.title}» и её историю? Уже выплаченные награды останутся.</p>
+                <div><button type="button" className="hb-btn is-danger" onClick={() => { if (run(() => removeHabit(state, open.id, ownerId), 'Привычка удалена')) { setOpenId(''); setConfirmDelete(false); } }}>Удалить</button><button type="button" className="hb-btn" onClick={() => setConfirmDelete(false)}>Отмена</button></div>
               </div>
             )}
           </aside>
@@ -366,7 +349,7 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
 
   /* ───── список ───── */
   const left = dueToday.length - doneToday;
-  const displayed = habits.filter(habit => !onlyTickTick || linkOf(habit));
+  const displayed = habits;
   const archived = (state.habits ?? []).filter(habit => habit.ownerId === ownerId && !habit.isActive);
   const groups = [
     { title: 'Сегодня', rows: displayed.filter(habit => isScheduled(habit, today)).sort((a, b) => Number(doneOf(a).has(today)) - Number(doneOf(b).has(today))) },
@@ -385,7 +368,6 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
         <div className="hb-body">
           <section className="hb-list" aria-label="Привычки">
             <div className="hb-list-head"><span>Привычка</span><span>7 дней</span><span>Серия</span><span /></div>
-            {tt && Object.keys(tt.links.links).length > 0 && <button type="button" className="tth-filter" aria-pressed={onlyTickTick} onClick={() => setOnlyTickTick(!onlyTickTick)}>Только TickTick</button>}
             {groups.filter(group => group.rows.length).map(group => <Fragment key={group.title}>
             <h2 className="hb-group-title">{group.title}</h2>
             {group.rows.map((h) => {
@@ -399,7 +381,7 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
                 <div key={h.id} className={`hb-row${doneNow ? ' is-done' : ''}`}>
                   <button type="button" className="hb-row-main" onClick={() => setOpenId(h.id)} aria-label={`Открыть: ${h.title}`}>
                     <span className="hb-row-icon" style={{ background: `linear-gradient(180deg, ${sp.color}, ${sp.color}cc)` }} aria-hidden="true">{iconOf(h.iconId)}</span>
-                    <span className="hb-row-text"><strong>{h.title}{linkOf(h) && <span className="tth-source" title={tt?.lastSyncAt ? `Синхронизировано: ${syncedText(tt.lastSyncAt)}` : undefined}>TickTick</span>}</strong><small><i style={{ background: sp.color }} />{sp.name}</small></span>
+                    <span className="hb-row-text"><strong>{h.title}</strong><small><i style={{ background: sp.color }} />{sp.name}</small></span>
                   </button>
                   <button type="button" className={`hb-check${doneNow ? ' is-done' : ''}`} aria-pressed={doneNow} aria-label={doneNow ? `Выполнено: ${h.title}` : due ? `Отметить: ${h.title}` : `Сегодня не по расписанию: ${h.title}`} disabled={doneNow || !due} onClick={() => complete(h)}><Check /></button>
                   {next && <small className="hb-next">Следующая отметка {dayLabel(next)}</small>}
@@ -437,7 +419,6 @@ export default function HabitsPage({ state, onChange, ownerId, today, notify, in
         <div className="hb-sum is-flame"><Flame /><div><strong>{best} {daysWord(best)}</strong><span>Лучшая серия сейчас</span></div></div>
         <div className="hb-sum"><span className="hb-sum-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="M8.5 15l2.3 2.3 4.7-5" /></svg></span><div><strong>{percent}%</strong><span>Выполнено за неделю</span></div></div>
       </section>
-      <TickTickHabits habits={habits} onArchive={(id) => { const h = (state.habits ?? []).find((x) => x.id === id); if (h) run(() => saveHabit(state, { ...h, isActive: false }, ownerId), 'Привычка скрыта'); }} />
       {archived.length > 0 && <details className="hb-card hb-archive">
         <summary>Архив привычек · {archived.length}</summary>
         <ul>{archived.map(habit => <li key={habit.id}>

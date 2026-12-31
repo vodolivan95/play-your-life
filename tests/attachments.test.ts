@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { OneDrive, scope, system, rootName, apkFolderName, apkVersionPattern, defaults, planFolders, DriveError, checksum, retryAfter } from '../src/attachments/drive.ts';
 import { drain, stage, retry, seal, unseal, failed, describe, type Job, type Store } from '../src/attachments/queue.ts';
 import { migrateAttachments } from '../src/attachments/migration.ts';
-import { importLinks } from '../src/attachments/ticktick.ts';
 
 const spheres = defaults.map(([id, name]) => ({ id, name }));
 const target = { kind: 'task' as const, key: 'q1', sphere: 'health' };
@@ -261,15 +260,6 @@ test('миграция старой фотографии и обложки по�
   assert.equal((await store.jobs('a'))[0].meta.checksum, await checksum(await file.arrayBuffer()));
   assert.equal(state.quests[0].coverImage, url);
 });
-test('TickTick: HTTPS, сохранение локальных полей, повтор и отсечение временных URL', () => {
-  const remote = { content: '![фото](https://example.org/a.png)', attachments: [
-    { url: 'https://example.org/b.pdf' }, { url: 'data:text/plain;base64,QQ==' }, { url: 'https://example.org/a?token=x' },
-  ] };
-  const { details } = importLinks(remote, { reminders: [5] });
-  assert.equal(details?.attachments?.length, 2);
-  assert.deepEqual(details?.reminders, [5]);
-  assert.deepEqual(importLinks(remote, details), {});
-});
 test('точки добавления, восстановления и границы передачи файлов', () => {
   const src = (name: string) => readFileSync('src/' + name, 'utf8');
   for (const component of ['TaskWindow', 'QuickTaskForm', 'ProjectMaterials', 'RichEditor', 'AttachmentFiles'])
@@ -277,7 +267,6 @@ test('точки добавления, восстановления и гран�
   assert.match(src('components/TaskCreationForm.tsx'), /<TaskWindow/);
   assert.match(src('components/SphereNotes.tsx'), /sphere=\{sphereId\}/);
   assert.match(src('components/KnowledgeBase.tsx'), /<RichEditor sphere=/);
-  for (const path of ['ticktick.ts', 'ticktickInbox.ts', 'components/TickTickInbox.tsx']) assert.match(src(path), /importLinks\(/);
   assert.match(src('firebaseSave.ts'), /await migrateAttachments/);
   assert.doesNotMatch(src('components/TaskWindow.tsx'), /readAsDataURL/);
   assert.doesNotMatch(src('attachments/session.ts'), /localStorage|sessionStorage|offline_access/);

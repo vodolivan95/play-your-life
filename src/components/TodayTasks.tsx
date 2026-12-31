@@ -81,7 +81,6 @@ export default function TodayTasks({
           <span className="gtl-name">
             <span>
               {q.planning?.mainDay === today ? '★ ' : q.pinned ? '📌 ' : ''}
-              {q.tickTickSharedAt ? '⟳ ' : ''}
               {q.name}
             </span>
             {pendingTaskIds?.has(q.id) && <small className="gtl-pending">На устройстве · ждёт отправки</small>}

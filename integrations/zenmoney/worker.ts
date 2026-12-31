@@ -1,4 +1,4 @@
-import { firebaseIdentity } from '../ticktick/firebaseIdentity.ts';
+import { firebaseIdentity } from './firebaseIdentity.ts';
 import { zenDate } from '../../src/zenMoneyProtocol.ts';
 import type { ZenErrorCode, ZenSnapshot, ZenStatus } from '../../src/zenMoneyProtocol.ts';
 import { zenSnapshot } from './provider.ts';

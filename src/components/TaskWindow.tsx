@@ -14,8 +14,6 @@ import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { difficulties, spheres } from "../game";
 import type { GameState, Quest, TaskLabel } from "../game";
-import { localFingerprint } from "../ticktick";
-import { TickTickContext } from "../tickTickContext";
 import { matchesTaskStatus } from "../taskSummary";
 import { taskRoute } from "../taskRoutes";
 import { addDays, weekdayOf } from '../habitsView';
@@ -100,7 +98,6 @@ function TaskWindowContent({
   onUndo,
   onDelete,
   onDuplicate,
-  onTransfer,
   onPractice,
   onOpenRelated,
   notify,
@@ -139,12 +136,10 @@ function TaskWindowContent({
   onUndo?: (q: Quest) => void;
   onDelete?: (q: Quest) => void;
   onDuplicate?: (q: Quest) => void;
-  onTransfer?: (q: Quest) => void;
   onPractice?: (q: Quest) => void;
   onOpenRelated?: (id: string) => void;
   notify: (s: string) => void;
 }) {
-  const tickTick = useContext(TickTickContext);
   const { files } = useAttachments();
   const task = state.quests.find((q) => q.id === taskId);
   const taskExists = !!task;
@@ -443,24 +438,6 @@ function TaskWindowContent({
     } catch (e) { notify((e as Error).message); }
     finally { setBusy(false); }
   }
-  const syncEnabled = task.tickTickSync !== false;
-  const syncLink = tickTick?.connection?.links[task.id];
-  const syncState = !syncEnabled
-    ? "Выключена"
-    : !tickTick?.connected
-      ? "Не подключено"
-      : tickTick.busy
-        ? "Выполняется"
-        : tickTick.lastSyncError
-          ? "Ошибка"
-          : tickTick.dirty ||
-              !syncLink ||
-              syncLink.local !== localFingerprint(task, state) ||
-              !!syncLink.done !== task.done
-            ? "Ожидает"
-            : task.details || task.subtasks?.length || task.repeat
-              ? "Частично синхронизировано"
-              : "Синхронизировано";
   const rewardBadge = (
     <div
       className="twin-ring"
@@ -741,12 +718,7 @@ function TaskWindowContent({
                   >
                     История задачи
                   </button>
-                  {false && onTransfer && (
-                    <button onClick={() => onTransfer(task)}>
-                      Передать задачу
-                    </button>
-                  )}
-                  {!draftMode && <button onClick={template}>Экспорт шаблона</button>}
+                 {!draftMode && <button onClick={template}>Экспорт шаблона</button>}
                   <button className="twin-mobile-action" disabled={locked} onClick={() => patch({ pinned: !task.pinned })}>{task.pinned ? 'Убрать из избранного' : 'В избранное'}</button>
                   <button className="twin-mobile-action" disabled={draftMode} onClick={copyLink}>Копировать ссылку</button>
                   {onAdvanced && <button className="twin-mobile-action" onClick={advanced}>Расширенные настройки</button>}
@@ -1673,32 +1645,7 @@ function TaskWindowContent({
                 />
               </Suspense></div>}
               {draftMode && <section className="twin-card twin-mobile-focus" style={inAndroidApp ? { display: tab === "Фокус" ? "block" : "none" } : undefined}><h3>Фокус</h3><p>Таймер доступен после сохранения задачи.</p></section>}
-              {false && <section className="twin-card twin-sync twin-mobile-ticktick" style={inAndroidApp ? { display: tab === "TickTick" ? "block" : "none" } : undefined}>
-                <span className="twin-sync-emblem">
-                  <Icon name="check" size={35} />
-                </span>
-                <div>
-                  <h3>Синхронизация с TickTick</h3>
-                  <small>
-                    {syncState}
-                    {tickTick?.connection?.lastSync &&
-                      ` · Последний успешный обмен: ${new Date(tickTick.connection.lastSync).toLocaleString("ru-RU")}`}
-                  </small>
-                  <small>
-                    Даты, название, описание, приоритет и выполнение.
-                    Дополнительные поля — только в Play Your Life.
-                  </small>
-                </div>
-                <button
-                  disabled={locked}
-                  role="switch"
-                  aria-label="Синхронизация с TickTick"
-                  aria-checked={syncEnabled}
-                  onClick={() => patch({ sync: !syncEnabled })}
-                >
-                  <i />
-                </button>
-              </section>}
+
             </div>
           )}
           {tab === "Описание" && (

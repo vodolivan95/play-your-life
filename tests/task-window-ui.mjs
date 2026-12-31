@@ -229,19 +229,23 @@ try {
   await dialog
     .getByRole("button", { name: "Добавить тег", exact: true })
     .click();
-  await dialog.getByRole("tab", { name: "Описание", exact: false }).click();
+  const openExtra = async (name) => {
+    await dialog.getByRole("tab", { name: "Ещё", exact: true }).click();
+    await dialog.getByRole("menuitem", { name, exact: true }).click();
+  };
+  await openExtra("Описание");
   await dialog
     .getByLabel("Описание задачи", { exact: true })
     .fill("Текст\n[Сайт](https://example.org)\n<script>alert(1)</script>");
   assert.equal(await dialog.locator("script").count(), 0);
-  await dialog.getByRole("tab", { name: "Заметки", exact: false }).click();
+  await openExtra("Заметки");
   await dialog
     .getByLabel("Текст заметки", { exact: true })
     .fill("Отдельная заметка");
   await dialog
     .getByRole("button", { name: "Добавить заметку", exact: true })
     .click();
-  await dialog.getByRole("tab", { name: "Вложения", exact: false }).click();
+  await dialog.getByRole("tab", { name: "Файлы", exact: true }).click();
   // Hold image decoding while another metadata edit is saved.
   await p.evaluate(() => {
     const nativeDecode = Image.prototype.decode;
@@ -263,7 +267,7 @@ try {
   await p.waitForFunction(
     () => typeof window.releaseTaskPhoto === "function",
   );
-  await dialog.getByRole("tab", { name: "Заметки", exact: false }).click();
+  await openExtra("Заметки");
   await dialog
     .getByLabel("Текст заметки", { exact: true })
     .fill("Заметка во время загрузки");
@@ -274,7 +278,7 @@ try {
     window.releaseTaskPhoto();
     window.restoreTaskDecode();
   });
-  await dialog.getByRole("tab", { name: "Вложения", exact: false }).click();
+  await dialog.getByRole("tab", { name: "Файлы", exact: true }).click();
 
   await dialog
     .getByRole("button", { name: "Сделать обложкой", exact: true })
@@ -293,11 +297,11 @@ try {
   assert.ok(!(await p.evaluate(() => localStorage.getItem('play-your-life-v1') ?? '')).includes('data:application/pdf'));
   const [download] = await Promise.all([p.waitForEvent('download'), fileRow.getByRole('button', { name: 'Скачать' }).click()]);
   assert.equal(download.suggestedFilename(), 'plan.pdf');
-  await dialog.getByRole("tab", { name: "Заметки", exact: false }).click();
+  await openExtra("Заметки");
   await dialog
     .getByText("Заметка во время загрузки", { exact: true })
     .waitFor();
-  await dialog.getByRole("tab", { name: "Вложения", exact: false }).click();
+  await dialog.getByRole("tab", { name: "Файлы", exact: true }).click();
   // При повторном показе создаётся новый blob URL. Проверяем байты изображения.
   const coverBytes = () => dialog.locator(".twin-cover-image img").evaluate(async img => {
     await img.decode();
@@ -328,18 +332,13 @@ try {
     .getByRole("button", { name: "Изменить обложку", exact: true })
     .click();
   assert.equal(
-    await dialog
-      .getByRole("button", {
-        name: "Использовать первое фото TickTick",
-        exact: true,
-      })
-      .isDisabled(),
-    true,
+    await dialog.getByText("Доступны изображения из описания и локальных вложений.", { exact: true }).count(),
+    1,
   );
   await dialog
     .getByRole("button", { name: "Изменить обложку", exact: true })
     .click();
-  await dialog.getByRole("tab", { name: "История", exact: false }).click();
+  await openExtra("История");
   await dialog.getByText("Изменено: проект", { exact: true }).waitFor();
   await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
   await p.reload();
@@ -372,12 +371,12 @@ try {
       .count(),
     1,
   );
-  await dialog.getByRole("tab", { name: "Вложения", exact: false }).click();
+  await dialog.getByRole("tab", { name: "Файлы", exact: true }).click();
   assert.equal(
     await dialog.getByText("logo-256.png", { exact: true }).count(),
     1,
   );
-  await dialog.getByRole("tab", { name: "Планирование", exact: false }).click();
+  await dialog.getByRole("tab", { name: "Чек-листы", exact: true }).click();
   if (await dialog.getByRole("button", { name: "Готово", exact: true }).count())
     await dialog.getByRole("button", { name: "Готово", exact: true }).click();
   for (const width of [1440, 390]) {

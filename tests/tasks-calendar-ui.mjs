@@ -120,7 +120,7 @@ try {
   await win.getByLabel("Дата окончания", { exact: true }).fill(tomorrow);
   await win.getByLabel("Дата окончания").waitFor();
   assert.equal(await win.getByLabel("Дата окончания").inputValue(), tomorrow);
-  assert.equal(await win.getByRole("switch").isDisabled(), false);
+  // TickTick sync controls are intentionally absent in standalone Play Your Life.
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("play-your-life-v1")).quests.filter((q) => q.dueAt));
   assert.ok(saved.some((q) => q.dueAt === tomorrow));
   // Common clock dial: hour -> minutes, confirm, cancel and clear.

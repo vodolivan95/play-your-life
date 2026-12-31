@@ -152,7 +152,7 @@ try {
     assert.ok(!saved.at(-1).subtasks);
     await page.locator('.gtl-today .gtl-row').filter({hasText:'Письмо'}).click();
     const editor = page.locator('.twin');
-    await editor.getByRole('tab',{name:/Планирование/}).click();
+    await editor.getByRole('tab',{name:'Чек-листы',exact:true}).click();
     await button(editor,'Завтра').first().click();
     assert.equal(await editor.getByLabel('Дата начала',{exact:true}).inputValue(),'2026-12-23');
     assert.equal(await editor.getByLabel('Время начала',{exact:true}).inputValue(),'10:00');

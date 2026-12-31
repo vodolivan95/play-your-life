@@ -449,3 +449,23 @@ dialog.pyl-screen-dialog.fw-layer[open] {
     padding: 18px;
   }
 }
+
+.fw-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.fw .fw-tiles button.fw-card {
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  padding: 8px;
+}
+.fw-tiles img,
+.fw-tiles span {
+  width: 40px;
+  height: 40px;
+  font-size: 33px;
+  line-height: 40px;
+  text-align: center;
+}

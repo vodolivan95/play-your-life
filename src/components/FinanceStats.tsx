@@ -169,9 +169,9 @@ export function DetailStats({ c, rows }: { c: Context; rows: Row[] }) {
     </div>
   ) : null;
 }
-export function LifeStats({ c, period, inspect }: Props) {
+export function LifeStats({ c, period, inspect, initial = 0 }: Props & { initial?: number }) {
   const rows = c.rows.filter((t) => t.date.startsWith(period) && t.type === 'expense');
-  const [view, set] = useState(0);
+  const [view, set] = useState(initial);
   const options = [spheres, c.state.goals, c.state.goals.flatMap((x) => x.stages ?? [])][view];
   const map = new Map(c.book.details.map((d) => [d.id, d]));
   const buckets = new Map<string, Row[]>();

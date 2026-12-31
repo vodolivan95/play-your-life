@@ -14,11 +14,16 @@ function clean(name: string) {
     .replace(rubles, ' ')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
+    .replace(/^задача\s+/u, '')
     .replace(/^(?:оплатить|оплата|продлить|продление)\s+/u, '')
     .replace(/^(?:подписку|подписки|подписка)\s+(?:на\s+)?/u, '');
 }
 export const subscriptionProjects = (s: GameState) =>
-  s.goals.filter((x) => x.sphere === 'finance' && ['подписки', 'мои подписки'].includes(clean(x.name)));
+  s.goals.filter((goal) => {
+    if (goal.sphere !== 'finance') return false;
+    const title = goal.name.toLocaleLowerCase('ru').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    return /^(?:проект )?(?:мои )?подписки$/u.test(title);
+  });
 export const subscriptionId = (id: string) => 'subscription:' + id;
 function localDate(value?: string) {
   if (!value) return '';

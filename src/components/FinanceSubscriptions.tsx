@@ -70,6 +70,7 @@ export default function FinanceSubscriptions({
           sphere: 'finance',
           difficulty: 'Simple',
           dueAt,
+          tickTickSync: false,
           repeat: monthly ? 'monthly' : undefined,
           details: { reminders: offset < 0 ? [] : [offset] },
         },

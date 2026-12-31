@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { menuIconSrc } from '../menuIcons';
+import { useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { dateKey } from '../game';
 import type { FinanceTransaction as Row } from '../finance';
@@ -7,8 +8,8 @@ import { applyCategories, balance, cents, isUnsorted, pendingCents, signed } fro
 import { Navigator, Sheet, Switcher } from './FinanceKit';
 import type { Context } from './FinanceKit';
 import { Ledger, FinanceAccounts } from './FinanceEntries';
-import { BudgetNotices, DailyCard, FinancePlans } from './FinancePlans';
-import { BalanceTrend, Breakdown, DetailStats, FinanceStats } from './FinanceStats';
+import { BudgetNotices, DailyCard, FinancePlans, Editor } from './FinancePlans';
+import { BalanceTrend, Breakdown, DetailStats, FinanceStats, LifeStats } from './FinanceStats';
 import { subscriptionView } from '../financeSubscriptions';
 import FinanceSubscriptions from './FinanceSubscriptions';
 import './FinanceHub.css';
@@ -25,7 +26,7 @@ type Props = Pick<Context, 'state' | 'hidden' | 'book' | 'commit' | 'notify'> & 
   change: (v: string) => void;
   hide: () => void;
   add: () => void;
-  legacy: (v: 'month' | 'payments' | 'compare') => void;
+  legacy: (v: 'month' | 'payments' | 'compare' | 'credits') => void;
 };
 function Operations({ c, month, actions }: { c: Context; month: string; actions: Actions }) {
   const [search, type] = useState(''),
@@ -58,6 +59,7 @@ function Operations({ c, month, actions }: { c: Context; month: string; actions:
           .includes(key))
     );
   });
+  const unsorted = list.filter(isUnsorted).length;
   const groups = new Map<string, Row[]>();
   for (const x of list) {
     const g = groups.get(x.date) ?? [];
@@ -117,6 +119,11 @@ function Operations({ c, month, actions }: { c: Context; month: string; actions:
           Сбросить фильтры
         </button>
       </details>
+      {kind !== 3 && (!cat || cat === '?') && (unsorted > 0 || cat === '?') && (
+        <button className="fw-card fw-line" aria-pressed={cat === '?'} onClick={() => pick(cat ? '' : '?')}>
+          🏷️ Без категории / прочее · {unsorted} <b>{cat ? 'Сбросить' : '›'}</b>
+        </button>
+      )}
       {kind === 3 ? (
         <section className="fw-card">
           <h3>Переводы · {transfers.length}</h3>
@@ -188,7 +195,9 @@ export default function FinanceHub({
   const today = dateKey();
   const [day, date] = useState(today),
     [year, annual] = useState(month.slice(0, 4));
+  const zenPanel = useRef<HTMLDivElement>(null);
   const [menu, open] = useState('');
+  const closeMenu = () => open('');
   const [detail, details] = useState<{ title: string; ids: Set<string> } | null>(null);
   const inspect = (title: string, list: Row[]) => details({ title, ids: new Set(list.map((x) => x.id)) });
   const money = (n: number) => (hidden ? '••• ₽' : formatRubles(n / 100));
@@ -235,6 +244,22 @@ export default function FinanceHub({
     }
     fn();
   }
+  function jump(index: number) {
+    go(index);
+    open('');
+  }
+  const shortcuts = [
+    ['Счета', 'budget', () => reveal(() => open('accounts'))],
+    ['Операции', '⇄', () => jump(1)],
+    ['Планы', 'calendar', () => jump(2)],
+    ['Платежи', '🔔', openPayments],
+    ['Аналитика', 'statistics', () => jump(3)],
+    ['Категории', '🏷️', () => open('categories')],
+    ['Цели', 'focus', () => reveal(() => open('targets'))],
+    ['Кредиты', '🏦', () => legacy('credits')],
+    ['Проекты', 'goals', () => open('projects')],
+    ['Сферы жизни', 'spheres', () => open('spheres')],
+  ] as const;
   return (
     <>
       <div className="fw">
@@ -306,7 +331,7 @@ export default function FinanceHub({
                 </span>
                 {pay.slice(0, 3).map((p) => (
                   <span className="fw-line" key={p.id}>
-                    {p.nextDate.slice(5).split('-').reverse().join('.')} · {p.name}
+                    {p.nextDate.slice(5).split('-').reverse().join('.')} · {hidden && p.id.startsWith('subscription:') ? 'Подписка' : p.name}
                     <b>{p.amount === null ? 'Уточнить' : money(cents(p.amount))}</b>
                   </span>
                 ))}
@@ -372,33 +397,71 @@ export default function FinanceHub({
             original={original}
             owner={owner}
             update={update}
-            close={() => open('')}
+            close={closeMenu}
           />
         )}
         {menu === 'menu' && (
-          <Sheet title="Все разделы" close={() => open('')}>
-            {['Обзор', 'Операции', 'Планы', 'Аналитика'].map((title, i) => (
-              <button
-                className="fw-line"
-                key={title}
-                onClick={() => {
-                  go(i);
-                  open('');
-                }}
-              >
-                {title}
-                <b>›</b>
-              </button>
-            ))}
-            <button onClick={() => reveal(() => open('accounts'))}>Счета</button>
+          <Sheet title="Все разделы" close={closeMenu}>
+            <div className="fw-tiles">
+              {shortcuts.map(([title, icon, run]) => (
+                <button className="fw-card" key={title} onClick={run}>
+                  {icon === '⇄' || icon === '🔔' || icon === '🏷️' || icon === '🏦' ? (
+                    <span aria-hidden="true">{icon}</span>
+                  ) : (
+                    <img alt="" src={menuIconSrc(icon)} />
+                  )}
+                  {title}
+                </button>
+              ))}
+            </div>
+            <button
+              className="fw-line"
+              onClick={() => {
+                jump(0);
+                requestAnimationFrame(() => zenPanel.current?.focus());
+              }}
+            >
+              Дзен-мани <b>›</b>
+            </button>
+            <button onClick={() => jump(0)}>Обзор</button>
             <button onClick={() => reveal(() => open('transfer'))}>Перевод между счетами</button>
             <button onClick={subscriptions}>Подписки в календаре</button>
-            <button onClick={openPayments}>Платежи и подписки</button>
             <button onClick={() => legacy('month')}>Импорт отчёта и прежний вид</button>
           </Sheet>
         )}
+        {menu === 'targets' && <Editor c={c} period={month} id="" goals close={closeMenu} />}
+        {menu === 'categories' && (
+          <Sheet title="Категории" close={closeMenu}>
+            <Navigator value={month} change={change} />
+            <Breakdown c={c} period={month} inspect={inspect} />
+            <details>
+              <summary>Все категории · {categories.length}</summary>
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  className="fw-line"
+                  onClick={() =>
+                    inspect(
+                      cat.name,
+                      monthRows.filter((x) => x.categoryId === cat.id),
+                    )
+                  }
+                >
+                  {cat.icon} {cat.name}
+                  <small>{cat.type === 'expense' ? 'Расход' : 'Доход'} ›</small>
+                </button>
+              ))}
+            </details>
+          </Sheet>
+        )}
+        {(menu === 'projects' || menu === 'spheres') && (
+          <Sheet title={menu === 'projects' ? 'Проекты' : 'Сферы жизни'} close={closeMenu}>
+            <Navigator value={month} change={change} />
+            <LifeStats c={c} period={month} inspect={inspect} initial={menu === 'projects' ? 1 : 0} />
+          </Sheet>
+        )}
         {(menu === 'accounts' || menu === 'transfer') && (
-          <FinanceAccounts c={c} transfer={menu === 'transfer'} close={() => open('')} />
+          <FinanceAccounts c={c} transfer={menu === 'transfer'} close={closeMenu} />
         )}
         {detail && (
           <Sheet title={detail.title} close={() => details(null)}>
@@ -408,7 +471,9 @@ export default function FinanceHub({
           </Sheet>
         )}
       </div>
-      {zen}
+      <div ref={zenPanel} tabIndex={-1}>
+        {zen}
+      </div>
     </>
   );
 }

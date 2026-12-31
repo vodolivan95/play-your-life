@@ -450,6 +450,7 @@
     max-width: 100%;
     min-width: 0;
     box-sizing: border-box;
+    overflow: hidden;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     overflow: visible;
     gap: 6px;

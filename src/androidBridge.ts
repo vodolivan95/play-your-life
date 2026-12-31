@@ -17,7 +17,7 @@ if (android) window.addEventListener('message', event => {
         window.dispatchEvent(new Event('pyl-android-share'));
       } else if (data.type === 'permission' && ['default', 'granted', 'denied'].includes(data.value)) {
         permission = data.value;
-        settings = { permission, overlay: !!data.overlay, exact: !!data.exact, enabled: !!data.enabled, battery: !!data.battery, headsUp: !!data.headsUp, sound: !!data.sound, vibrate: !!data.vibrate };
+        settings = { permission, overlay: !!data.overlay, exact: !!data.exact, enabled: !!data.enabled, battery: !!data.battery, headsUp: !!data.headsUp, sound: !!data.sound, vibrate: !!data.vibrate, dnd: !!data.dnd };
         window.dispatchEvent(new Event('pyl-alarms'));
         if (!data.initial) { permissionResponse?.(permission === 'granted'); permissionResponse = undefined; }
       } else if (data.type === 'diagnostics') {
@@ -136,8 +136,8 @@ export type NativeAlarm = { key: string; token: string; command?: 'open' | 'plan
 let alarmOwner: string | undefined;
 let schedule: string | undefined;
 let alarms: { owner: string; active: NativeAlarm[] } | undefined;
-let settings = { permission, overlay: false, exact: false, enabled: false, battery: false, headsUp: false, sound: false, vibrate: false } as {
-  permission: NotificationPermission; overlay: boolean; exact: boolean; enabled: boolean; battery: boolean; headsUp: boolean; sound: boolean; vibrate: boolean;
+let settings = { permission, overlay: false, exact: false, enabled: false, battery: false, headsUp: false, sound: false, vibrate: false, dnd: false } as {
+  permission: NotificationPermission; overlay: boolean; exact: boolean; enabled: boolean; battery: boolean; headsUp: boolean; sound: boolean; vibrate: boolean; dnd: boolean;
 };
 
 export function setAlarmOwner(owner: string) {
@@ -164,7 +164,7 @@ export function listenAndroidAlarms(listener: () => void) {
 }
 export const androidAlarms = () => alarms;
 export const androidAlarmSettings = () => settings;
-export function alarmSetting(page: 'overlay' | 'exact' | 'channel' | 'battery' | 'probe' | 'diagnostics' | 'important-channel') {
+export function alarmSetting(page: 'overlay' | 'exact' | 'channel' | 'battery' | 'probe' | 'diagnostics' | 'important-channel' | 'dnd') {
   port?.postMessage(JSON.stringify({ type: 'alarm-settings', page }));
 }
 export function resolveAndroidAlarm(token: string, minutes = 0, retry = false) {

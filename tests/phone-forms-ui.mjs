@@ -63,7 +63,10 @@ try {
 
     if (width === 412) {
       await page.getByRole('button', { name: /Все разделы/ }).tap();
-      await page.getByRole('button', { name: 'Платежи и подписки', exact: true }).tap();
+      const sections = page.getByRole('dialog', { name: 'Все разделы' });
+      assert.deepEqual(await sections.locator('.fw-tiles button').allTextContents().then(labels => labels.map(x => x.replace(/^[^А-Я]+/u, ''))),
+        ['Счета', 'Операции', 'Планы', 'Платежи', 'Аналитика', 'Категории', 'Цели', 'Кредиты', 'Проекты', 'Сферы жизни']);
+      await sections.getByRole('button', { name: 'Платежи', exact: true }).tap();
       await page.getByRole('button', { name: 'Добавить платёж' }).tap();
       const payment = page.getByRole('dialog', { name: 'Новый платёж' });
       await payment.getByPlaceholder('Например, VPN').fill('Домашний интернет');

@@ -1,0 +1,2 @@
+.pyl-repeat-options{display:grid;grid-template-columns:1fr;min-width:0}.pyl-repeat-interval{display:flex;align-items:center;gap:8px}.pyl-repeat-interval input{max-width:100px}.pyl-repeat-weekdays{display:flex;flex-wrap:wrap;gap:4px}
+.pyl-repeat-weekdays [aria-pressed=true]{background:#176bd0;color:white}

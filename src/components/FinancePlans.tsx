@@ -5,7 +5,19 @@ import type { Plan } from '../financeBook';
 import { Amount, Meter, Parts, Sheet } from './FinanceKit';
 import type { Context } from './FinanceKit';
 type Props = { c: Context; period: string; openPayments: () => void };
-function Editor({ c, period, id, close }: { c: Context; period: string; id: string; close: () => void }) {
+export function Editor({
+  c,
+  period,
+  id,
+  close,
+  goals = false,
+}: {
+  goals?: boolean;
+  c: Context;
+  period: string;
+  id: string;
+  close: () => void;
+}) {
   const { rows, state, book, commit, money } = c;
   const pay = payments(state);
   const day = period.length === 10;
@@ -23,6 +35,11 @@ function Editor({ c, period, id, close }: { c: Context; period: string; id: stri
   ];
   const fields = ['income', 'required', 'reserve', 'target'] as const;
   const hints = ['Плановый доход', 'Обязательные платежи', 'Резерв', 'Накопления'];
+  const net = goals
+    ? rows
+        .filter((x) => x.date.startsWith(period))
+        .reduce((n, x) => n + (x.type === 'income' ? 1 : -1) * cents(x.amount), 0)
+    : 0;
   const manual = p.mode === 'manual';
   const catIds = new Set(book.plans.filter((x) => x.category && x.category !== id).map((x) => x.category));
   const others = [...catIds].reduce((s, k) => s + budget(book, rows, pay, period, k).limit, 0);
@@ -36,11 +53,29 @@ function Editor({ c, period, id, close }: { c: Context; period: string; id: stri
       .reduce((v, d) => v + (d.parts.find((x) => x.name === name)?.cents ?? 0), 0);
   }
   return (
-    <Sheet title={label ? 'Лимит категории' : day ? 'Бюджет на день' : 'Бюджет на месяц'} close={close}>
+    <Sheet
+      title={goals ? 'Цели' : label ? 'Лимит категории' : day ? 'Бюджет на день' : 'Бюджет на месяц'}
+      close={close}
+    >
       <h3>
         {label ? label.icon + ' ' + label.name + ' · ' : ''}
         {period.split('-').reverse().join('.')}
       </h3>
+      {goals && (
+        <section className="fw-card">
+          <h3>Накопления за месяц</h3>
+          <div className="fw-line">
+            Цель<b>{money(p.target)}</b>
+          </div>
+          <div className="fw-line">
+            Доходы минус расходы<b>{money(net)}</b>
+          </div>
+          {p.target > 0 && <Meter value={Math.max(net, 0)} max={p.target} />}
+          <small>
+            Задайте лимит расходов и план накоплений. Остаток рассчитан по операциям, деньги не переводятся.
+          </small>
+        </section>
+      )}
       {day && !id && (
         <label>
           Расчёт бюджета
@@ -91,7 +126,7 @@ function Editor({ c, period, id, close }: { c: Context; period: string; id: stri
         />
       )}
       {!id && !day && (
-        <details>
+        <details open={goals}>
           <summary>Доходы, обязательства и цели</summary>
           {fields.map((f, i) => (
             <label className="fw-line" key={f}>
@@ -159,7 +194,7 @@ function Editor({ c, period, id, close }: { c: Context; period: string; id: stri
           if (commit(savePlan(book, { ...p, parts: p.parts.map((x) => ({ ...x, name: x.name.trim() })) }))) close();
         }}
       >
-        Сохранить лимит
+        {goals ? 'Сохранить цель и лимит' : 'Сохранить лимит'}
       </button>
       {planAt(book.plans, period, id) && (
         <button

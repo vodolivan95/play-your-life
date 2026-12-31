@@ -215,24 +215,25 @@ export default function FinancePage({
   const yearExpenseChange = prevYearTotals && prevYearTotals.expense ? Math.round(((yearTotals.expense - prevYearTotals.expense) / prevYearTotals.expense) * 100) : null;
   const avgIncomeMonth = activeMonths.length ? yearTotals.income / activeMonths.length : 0;
   const allPayments = payments(state);
-  const dueSoon = paymentsDueSoon(allPayments);
   const filteredPayments = paymentFilter === 'all' ? allPayments : allPayments.filter((p) => p.group === paymentFilter);
   const sortedFilteredPayments = sortedPayments(filteredPayments);
-  const upcoming = sortedPayments(allPayments).find((p) => !isPendingPayment(p));
-  const thisMonthPayments = allPayments.filter((p) => p.nextDate.slice(0, 7) === monthKey());
+  const dueSoon = paymentsDueSoon(filteredPayments);
+  const upcoming = sortedFilteredPayments.find((p) => !isPendingPayment(p));
+  const thisMonthPayments = filteredPayments.filter((p) => p.nextDate.slice(0, 7) === monthKey());
   const thisMonthPaymentsTotal = thisMonthPayments.reduce((sum, p) => sum + (p.amount ?? 0), 0);
   const thisMonthPaymentsUnknown = thisMonthPayments.filter((p) => p.amount === null).length;
-  const monthlyLoad = allPayments.reduce((sum, p) => sum + (p.amount !== null && typeof p.interval === 'number' && p.interval > 0 ? p.amount / p.interval : 0), 0);
+  const monthlyLoad = filteredPayments.reduce((sum, p) => sum + (p.amount !== null && typeof p.interval === 'number' && p.interval > 0 ? p.amount / p.interval : 0), 0);
   const dueSoonTotal = dueSoon.reduce((sum, p) => sum + (p.amount ?? 0), 0);
-  const autopayCount = allPayments.filter((p) => p.autopay).length;
+  const autopayCount = filteredPayments.filter((p) => p.autopay).length;
   const currentMonthIncome = totals(monthTransactions(state, monthKey())).income;
-  const pendingCount = allPayments.filter((p) => isPendingPayment(p) || p.amount === null).length;
+  const pendingCount = filteredPayments.filter((p) => isPendingPayment(p) || p.amount === null).length;
 
   function todayKey() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
   function openCreate(type: FinanceKind = 'expense') {
+    if (hideAmounts && draft?.id === null) return notify('Сначала покажите суммы');
     const firstOfType = categories.find((c) => c.type === type);
     setEditId(null);
     const today = todayKey();
@@ -241,6 +242,7 @@ export default function FinancePage({
     setForm(draft?.id === null ? draft.form : initialForm.current);
   }
   function openEdit(t: FinanceTransaction) {
+    if (hideAmounts) return notify('Сначала покажите суммы');
     setEditId(t.id);
     initialForm.current = { type: t.type, amount: String(t.amount), categoryId: t.categoryId, date: t.date, note: t.note ?? '' };
     setForm(draft?.id === t.id ? draft.form : initialForm.current);
@@ -341,9 +343,11 @@ export default function FinancePage({
 
   function openCreatePayment() {
     setPaymentEditId(null);
-    setPaymentForm(blankPaymentForm(todayKey()));
+    const blank = blankPaymentForm(todayKey());
+    setPaymentForm(paymentFilter === 'all' ? blank : { ...blank, group: paymentFilter });
   }
   function openEditPayment(p: PaymentEntry) {
+    if (hideAmounts) return notify('Сначала покажите суммы');
     setPaymentEditId(p.id);
     setPaymentForm({
       name: p.name,
@@ -407,7 +411,11 @@ export default function FinancePage({
         <FinanceHub state={state} update={onChange} tab={financeTab} page={setFinanceTab} owner={ownerId} book={book} commit={commit} notify={notify}
           month={month} change={setMonth} hidden={hideAmounts} hide={() => setHideAmounts(!hideAmounts)}
           actions={{ edit: t => openEdit(applyCategories([t], book, categories)[0]), remove, createCategory, openProject: onProject }}
-          add={() => openCreate('expense')} legacy={next => { setView(next); setClassic(true); }}
+          add={() => openCreate('expense')} legacy={next => {
+            setPaymentFilter(next === 'credits' ? 'credit' : 'all');
+            setView(next === 'credits' ? 'payments' : next);
+            setClassic(true);
+          }}
           zen={<ZenMoneyConnection ownerId={ownerId} state={state} onChange={onChange} accountToken={accountToken} hideAmounts={hideAmounts} />}
         />
       ) : <>
@@ -599,6 +607,7 @@ export default function FinancePage({
         </>
       ) : (
         <>
+          {paymentFilter !== 'all' && <h2>{paymentGroupLabels[paymentFilter]}</h2>}
           {dueSoon.length > 0 && (
             <section className="fin-soon">
               <h2>Ближайшие 7 дней</h2>
@@ -623,7 +632,7 @@ export default function FinancePage({
               <em>{upcoming ? `${paymentDayLabel(upcoming.nextDate)} · ${upcoming.name}` : 'реестр пуст'}</em>
             </div>
             <div className="panel fin-kpi">
-              <span>Подписки в этом месяце</span>
+              <span>Платежи в этом месяце</span>
               <b>{thisMonthPayments.length ? displayMoney(thisMonthPaymentsTotal) : '—'}</b>
               <em>
                 {thisMonthPayments.length
@@ -633,7 +642,7 @@ export default function FinancePage({
             </div>
             <div className="panel fin-kpi">
               <span>Платежей в реестре</span>
-              <b>{allPayments.length}</b>
+              <b>{filteredPayments.length}</b>
               <em>регулярных и разовых</em>
             </div>
             <div className="panel fin-kpi fin-kpi-avg">
@@ -647,7 +656,7 @@ export default function FinancePage({
             <div className="panel fin-kpi"><span>Нагрузка в месяц</span><b>{monthlyLoad ? displayMoney(monthlyLoad) : '—'}</b><em>регулярные платежи в пересчёте на месяц</em></div>
             <div className="panel fin-kpi"><span>Ближайшие 7 дней</span><b>{dueSoon.length ? displayMoney(dueSoonTotal) : '—'}</b><em>{dueSoon.length ? `${dueSoon.length} ${wordRecords(dueSoon.length)}` : 'платежей нет'}</em></div>
             <div className="panel fin-kpi"><span>Доля от дохода</span><b>{currentMonthIncome > 0 && monthlyLoad ? `${Math.round((monthlyLoad / currentMonthIncome) * 100)}%` : '—'}</b><em>{currentMonthIncome > 0 ? 'нагрузка к доходу этого месяца' : 'нет дохода за этот месяц'}</em></div>
-            <div className="panel fin-kpi"><span>Автоплатежи</span><b>{allPayments.length ? `${autopayCount} из ${allPayments.length}` : '—'}</b><em>{pendingCount ? `уточнить: ${pendingCount}` : 'все суммы и даты известны'}</em></div>
+            <div className="panel fin-kpi"><span>Автоплатежи</span><b>{filteredPayments.length ? `${autopayCount} из ${filteredPayments.length}` : '—'}</b><em>{pendingCount ? `уточнить: ${pendingCount}` : 'все суммы и даты известны'}</em></div>
           </div>
 
           <section className="panel fin-list">

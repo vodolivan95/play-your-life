@@ -27,7 +27,7 @@ export default defineConfig({
   build: {
     // Pack the additional project UI without raising the web/Android download budgets.
     minify: 'terser',
-    terserOptions: { maxWorkers: 2 },
+    terserOptions: { maxWorkers: 2, compress: { passes: 3 } },
     cssMinify: 'lightningcss',
     // Keep the shaded Android navigation SVGs as cacheable files instead of
     // inlining all twenty icons into the JavaScript entry bundle.

@@ -495,7 +495,7 @@ export function Ledger({ c, list, actions }: { c: Context; list: Row[]; actions:
             >
               <span className="fw-ico">{cat?.icon || '🏷️'}</span>
               <span>
-                <b>{x.note || cat?.name || 'Без категории'}</b>
+                <b>{c.hidden && x.id.startsWith('subscription:') ? 'Подписка' : x.note || cat?.name || 'Без категории'}</b>
                 <small>
                   {isUnsorted(x) ? 'Выбрать категорию' : cat?.name} ·{' '}
                   {x.id.startsWith('subscription:')

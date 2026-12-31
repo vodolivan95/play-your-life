@@ -44,6 +44,7 @@ public final class TaskAlarmReceiver extends BroadcastReceiver {
 /** One OS alarm for the next deadline. All mutations run on Android's main thread. */
 final class TaskScheduler {
     static final String CHANNEL = "pyl-task-alerts-v1";
+    static final String CHANNEL_DND = "pyl-task-alerts-dnd-v1";
     static final String ACTION = "pyl.task.action";
     private static final String WAKE = "pyl.task.wake";
     static final String RESOLVE = "pyl.task.resolve";
@@ -82,15 +83,24 @@ final class TaskScheduler {
         }
     }
 
+    static boolean dndAccess(Context context) {
+        return Build.VERSION.SDK_INT < 23 || context.getSystemService(NotificationManager.class).isNotificationPolicyAccessGranted();
+    }
+
+    static String channelId(Context context) { return dndAccess(context) ? CHANNEL_DND : CHANNEL; }
+    static String importantChannelId(Context context) { return dndAccess(context) ? "pyl-task-important-dnd-v1" : "pyl-task-important-v1"; }
+
     static boolean exact(Context context) {
         return Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager.class).canScheduleExactAlarms();
     }
 
     static NotificationChannel channel(Context context) {
         var manager = context.getSystemService(NotificationManager.class);
-        var channel = manager.getNotificationChannel(CHANNEL);
+        String id = channelId(context);
+        var channel = manager.getNotificationChannel(id);
         if (channel == null) {
-            channel = new NotificationChannel(CHANNEL, "Напоминания о задачах", NotificationManager.IMPORTANCE_HIGH);
+            channel = new NotificationChannel(id, "Напоминания о задачах", NotificationManager.IMPORTANCE_HIGH);
+            if (Build.VERSION.SDK_INT >= 29) channel.setBypassDnd(dndAccess(context));
             channel.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
                 new android.media.AudioAttributes.Builder()
                     .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT)
@@ -133,9 +143,12 @@ final class TaskScheduler {
             JSONObject row = rows.optJSONObject(key);
             if (row == null) {
                 if (at <= now - 5 * MINUTE) continue;
-                row = new JSONObject().put("at", at);
+                row = new JSONObject().put("at", at).put("eventId", UUID.randomUUID().toString());
                 added++;
-            } else if (!row.has("snoozed") && !row.has("token") && !row.has("dismissed")) {
+            } else if (!row.has("eventId")) {
+                row.put("eventId", UUID.randomUUID().toString());
+            }
+            if (row != null && !row.has("snoozed") && !row.has("token") && !row.has("dismissed")) {
                 row.put("at", at);
             }
             if (row.has("dismissed") && at <= now - 5 * MINUTE) continue;
@@ -241,13 +254,21 @@ final class TaskScheduler {
         return true;
     }
 
+    private String deviceId() {
+        String id = store.getString("deviceId", "");
+        if (!id.isEmpty()) return id;
+        id = UUID.randomUUID().toString();
+        store.edit().putString("deviceId", id).apply();
+        return id;
+    }
+
     private void journal(String event) {
         JSONArray log;
         try { log = new JSONArray(store.getString("journal", "[]")); }
         catch (JSONException ignored) { log = new JSONArray(); }
         JSONArray next = new JSONArray();
         for (int i = Math.max(0, log.length() - 98); i < log.length(); i++) next.put(log.opt(i));
-        try { next.put(new JSONObject().put("at", System.currentTimeMillis()).put("event", event)); }
+        try { next.put(new JSONObject().put("id", UUID.randomUUID().toString()).put("deviceId", deviceId()).put("at", System.currentTimeMillis()).put("event", event)); }
         catch (JSONException ignored) { return; }
         // No task titles, account IDs or descriptions in the journal.
         store.edit().putString("journal", next.toString()).apply();
@@ -266,7 +287,7 @@ final class TaskScheduler {
         JSONArray log;
         try { log = new JSONArray(store.getString("journal", "[]")); }
         catch (JSONException ignored) { log = new JSONArray(); }
-        return new JSONObject().put("type", "diagnostics").put("pending", pending)
+        return new JSONObject().put("type", "diagnostics").put("schema", 1).put("deviceId", deviceId()).put("pending", pending)
             .put("nextAt", next == Long.MAX_VALUE ? 0 : next).put("journal", log);
     }
 
@@ -545,7 +566,7 @@ final class TaskScheduler {
         try {
             var open = PendingIntent.getActivity(context, 3, new Intent(context, MainActivity.class)
                 .setData(Uri.parse("pyl-missed://tasks")).putExtra(ReminderReceiver.ROUTE, "#open=quests"), FLAGS);
-            var note = new Notification.Builder(context, CHANNEL)
+            var note = new Notification.Builder(context, channel(context).getId())
                 .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("Пропущенные напоминания")
                 .setContentText("Напоминаний: " + count).setContentIntent(open).setAutoCancel(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(!alertNewGroup)
@@ -559,10 +580,11 @@ final class TaskScheduler {
         if (base.getImportance() < NotificationManager.IMPORTANCE_HIGH
                 || base.getSound() == null || !base.shouldVibrate()) return base;
         var manager = context.getSystemService(NotificationManager.class);
-        String id = "pyl-task-important-v1";
+        String id = importantChannelId(context);
         var important = manager.getNotificationChannel(id);
         if (important == null) {
             important = new NotificationChannel(id, "Важные задачи", NotificationManager.IMPORTANCE_HIGH);
+            if (Build.VERSION.SDK_INT >= 29) important.setBypassDnd(dndAccess(context));
             important.setSound(base.getSound(), base.getAudioAttributes());
             important.setVibrationPattern(new long[]{0, 300, 120, 400, 120, 300});
             important.enableVibration(base.shouldVibrate());

@@ -128,6 +128,16 @@ test('Старое повторение без номера не создаёт 
   assert.equal(next.quests.find((x) => x.repeatParentId === 'legacy')?.dueAt, '2026-03-28T10:00');
 });
 
+test('Стоимость подписки наследуется через несколько повторов', () => {
+  const s = fixture(), book = freshBook();
+  const task = s.quests[0];
+  task.name = 'Музыка';
+  book.details.push({ ...subscriptionDetail(task), price: 23050 });
+  s.quests.push({ ...task, repeatParentId: task.id, repeatSequence: 1, id: 'feb', dueAt: '2026-02-28T10:00' });
+  s.quests.push({ ...task, repeatParentId: 'feb', repeatSequence: 2, id: 'mar', dueAt: '2026-03-31T10:00' });
+  assert.deepEqual(view(s, book).list.map(x => x.price), [23050, 23050, 23050]);
+});
+
 test('Префикс, кавычки и значок не мешают найти проект подписок в сфере финансов', () => {
   const state = fixture();
   for (const name of ['Подписки', 'Мои подписки', '📌 Проект «Мои подписки»', 'Проект: “ПОДПИСКИ”']) {

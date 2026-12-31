@@ -449,3 +449,32 @@ dialog.pyl-screen-dialog.fw-layer[open] {
     padding: 18px;
   }
 }
+
+.fw-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.fw .fw-tiles button.fw-card {
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: clamp(72px, 12dvh, 105px);
+  padding: 8px;
+  font-weight: 750;
+  font-size: 15px;
+  background: linear-gradient(145deg, #5c8eff22, transparent), var(--fw-fill);
+}
+.fw-tiles img,
+.fw-tiles span {
+  width: 40px;
+  height: 40px;
+  font-size: 33px;
+  line-height: 40px;
+  color: var(--fw-green);
+  text-align: center;
+}
+.fw .fw-tiles button:hover,
+.fw .fw-tiles button:focus-visible {
+  border-color: var(--fw-blue);
+}

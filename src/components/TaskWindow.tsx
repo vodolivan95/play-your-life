@@ -1222,7 +1222,7 @@ function TaskWindowContent({
                   ))}
                 <small className="twin-checklist-hint">Все пункты выполнены — задача завершена. Пункты не создают отдельных задач.{draftMode && " Отмечать пункты можно после сохранения."}</small>
               </section>
-              <section className="twin-card twin-mobile-planning twin-time-card" style={inAndroidApp ? { display: tab === "Основные" ? "block" : "none" } : undefined}>
+              <section className="twin-card twin-mobile-planning twin-time-card" style={inAndroidApp ? { display: tab === "Основные" || tab === "Планирование" ? "block" : "none" } : undefined}>
                 <h3>
                   <Icon name="calendar" size={24} />
                   Сроки и повтор

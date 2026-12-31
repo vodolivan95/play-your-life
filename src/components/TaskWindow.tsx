@@ -49,28 +49,14 @@ import BrandLogo from "./BrandLogo";
 import "./TaskWindow.css";
 import "./TaskWindow.light.css";
 const FocusSection = lazy(() => import("./FocusSection"));
-const legacyTabs = [
-  "Основные",
-  "Планирование",
-  "Описание",
-  "Фокус",
-  "Вложения",
-  "Заметки",
-  "История",
-  "Место",
-  "Теги",
-  "Участники",
-  "Награда",
-  "TickTick",
-] as const;
-const androidTabs = legacyTabs;
-const androidTabLabels = ["Главное", "План", "Описание", "Фокус", "Файлы", "Заметки", "История", "Место", "Теги", "Люди", "Награда", "TickTick"] as const;
+const androidTabs = ["Основные", "Чек-листы", "Фокус", "Вложения", "Ещё"] as const;
+const androidTabLabels = ["Главное", "Чек-листы", "Фокус", "Файлы", "Ещё"] as const;
 const desktopTabs = ["Планирование", "Описание", "Вложения", "Заметки", "История"] as const;
 const tabs = inAndroidApp ? androidTabs : desktopTabs;
+type TaskTab = "Основные" | "Чек-листы" | "Фокус" | "Вложения" | "Ещё" | "Планирование" | "Описание" | "Заметки" | "История" | "Место" | "Теги" | "Участники" | "Награда" | "TickTick";
 const tabIcons = inAndroidApp
-  ? ["layers", "calendar", "document", "timer", "attachment", "note", "history", "location", "tag", "profile", "trophy", "check"]
+  ? ["home", "quests", "timer", "attachment", "more"]
   : ["calendar", "document", "attachment", "note", "history"];
-const planningTabs = ["Планирование", "Место", "Теги", "Участники", "Награда", "Фокус", "TickTick"] as const;
 function localValue(value?: string) {
   if (!value) return "";
   if (value.length === 10) return value + "T00:00";
@@ -140,7 +126,7 @@ function TaskWindowContent({
   const { files } = useAttachments();
   const task = state.quests.find((q) => q.id === taskId);
   const taskExists = !!task;
-  const [tab, setTab] = useState<(typeof tabs)[number]>(draftMode && inAndroidApp ? "Основные" : "Планирование");
+  const [tab, setTab] = useState<TaskTab>(draftMode && inAndroidApp ? "Основные" : "Планирование");
   const [compact, setCompact] = useState(() => !inAndroidApp && draftMode && !!onDraftText && window.matchMedia('(max-width: 760px)').matches);
   const [name, setName] = useState(task?.name ?? "");
   const [description, setDescription] = useState(task?.notes ?? "");
@@ -590,6 +576,36 @@ function TaskWindowContent({
           {!!task.goalId && <small>Сфера определяется выбранным проектом.</small>}
         </section>
   );
+  const androidMainBlock = (
+    <div className="twin-android-main-block">
+      <div className="twin-android-summary">
+        <div className="twin-android-cover">{coverBlock}</div>
+        <div className="twin-android-summary-fields">
+          <label className="twin-android-summary-field twin-priority" data-priority={task.priority === "high" && task.planning?.urgent ? "critical" : (task.priority ?? "normal")}>
+            <Icon name="flag" size={24} />
+            <span>Приоритет</span>
+            <select aria-label="Приоритет задачи" disabled={locked} value={task.priority === "high" && task.planning?.urgent ? "critical" : (task.priority ?? "normal")} onChange={(e) => patch({ priority: e.target.value === "critical" ? "high" : (e.target.value as Quest["priority"]), planning: { ...task.planning, urgent: e.target.value === "critical" } })}>
+              <option value="low">Низкий</option><option value="normal">Средний</option><option value="high">Высокий</option><option value="critical">Критичный</option>
+            </select>
+          </label>
+          <label className="twin-android-summary-field">
+            <Icon name="calendar" size={24} />
+            <span>Дедлайн</span>
+            <TimeField pickerTitle="Дедлайн" aria-label="Дедлайн задачи" type="datetime-local" disabled={locked} value={localValue(task.deadlineAt ?? task.dueAt)} onValueChange={(value) => patch({ deadlineAt: value || null })} />
+          </label>
+        </div>
+      </div>
+      <label className="twin-android-description">
+        <span><Icon name="document" size={22} />Краткое описание</span>
+        <textarea aria-label="Краткое описание задачи" rows={2} maxLength={2000} disabled={locked} value={description} placeholder="Добавьте краткое описание" onChange={(e) => { setDescription(e.target.value); onDraftText?.(name, e.target.value); }} />
+      </label>
+      <div className="twin-android-relations">
+        <label><Icon name="layers" size={21} /><span>Сфера</span><select aria-label="Сфера жизни" disabled={locked || !!task.goalId || !!scopeSphere} value={task.sphere} onChange={(e) => patch({ sphere: e.target.value })}>{Object.keys(state.spheres).map((id) => <option key={id} value={id}>{spheres.find((s) => s.id === id)?.name ?? id}</option>)}</select></label>
+        <label><Icon name="home" size={21} /><span>Проект</span><select aria-label="Проект" disabled={locked} value={task.goalId ?? ""} onChange={(e) => patch({ goalId: e.target.value || null })}><option value="">Не выбран</option>{state.goals.filter(g => !scopeSphere || g.sphere === scopeSphere).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+        <label><Icon name="flag" size={21} /><span>Этап</span><select aria-label="Этап" disabled={locked || !c.goal} value={task.stageId ?? ""} onChange={(e) => patch({ stageId: e.target.value || null })}><option value="">Не выбран</option>{c.goal?.stages?.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}</select></label>
+      </div>
+    </div>
+  );
   const tabNavigation = (
     <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
       {tabs.map((t, i) => (
@@ -720,7 +736,7 @@ function TaskWindowContent({
                 <div className="twin-menu">
                   <button
                     onClick={() => {
-                      setTab("История");
+                      setTab("Ещё");
                       setMenu(false);
                     }}
                   >
@@ -756,7 +772,7 @@ function TaskWindowContent({
                   {rewardBadge}
                   {titleFields}
                 </div>
-                {tab === "Основные" && <>{coverBlock}{sphereBlock}</>}
+                {tab === "Основные" && androidMainBlock}
                 {tabNavigation}
               </>
             ) : titleFields}
@@ -764,7 +780,7 @@ function TaskWindowContent({
               {onNewProject && <button type="button" onClick={() => { const title = window.prompt('Название нового проекта'); if (title) { try { onNewProject(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый проект</button>}
               {onNewStage && <button type="button" onClick={() => { const title = window.prompt('Название нового этапа'); if (title) { try { onNewStage(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый этап</button>}
             </div>}
-            <div className="twin-projects">
+            <div className="twin-projects" style={inAndroidApp ? { display: "none" } : undefined}>
               <label>
                 <Icon name="home" size={23} />
                 <select
@@ -803,7 +819,7 @@ function TaskWindowContent({
           {!inAndroidApp && coverBlock}
         </header>
         {draftMode && !!onDraftText && <button type="button" className="text-button twin-options" aria-expanded={!compact} onClick={() => setCompact(!compact)}>{compact ? 'Дополнительные поля' : 'Основные поля'}</button>}
-        <div className="twin-info" style={inAndroidApp && tab !== "Основные" ? { display: "none" } : undefined}>
+        <div className="twin-info" style={inAndroidApp && tab !== "Ещё" ? { display: "none" } : undefined}>
           <div className="twin-card twin-sphere">
             <span className="twin-symbol">
               <Icon name="layers" size={40} />
@@ -926,7 +942,7 @@ function TaskWindowContent({
           </label>
         </div>
         {!inAndroidApp && spherePicker && sphereBlock}
-        <section className="twin-parameters twin-card" style={inAndroidApp && tab !== "Основные" ? { display: "none" } : undefined}>
+        <section className="twin-parameters twin-card" style={inAndroidApp && tab !== "Ещё" ? { display: "none" } : undefined}>
           <h3>Параметры задачи</h3>
           <div>
             <label
@@ -1057,8 +1073,8 @@ function TaskWindowContent({
             </div>
             <p style={{ margin: "10px 0", color: "#435876" }}>Выбери действие, чтобы быстро перейти к нужной части задачи.</p>
             <div className="twin-task-assistant-actions" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              <button type="button" style={{ minHeight: 40, border: "1px solid #a9ccf4", borderRadius: 10, padding: "8px 12px", background: "#fff", color: "#075bc8", fontWeight: 700, cursor: "pointer" }} onClick={() => { setTab("Планирование"); setAssistantOpen(false); }}>Разбить на шаги</button>
-              <button type="button" style={{ minHeight: 40, border: "1px solid #a9ccf4", borderRadius: 10, padding: "8px 12px", background: "#fff", color: "#075bc8", fontWeight: 700, cursor: "pointer" }} onClick={() => { setTab("Планирование"); setAssistantOpen(false); }}>Поставить срок</button>
+              <button type="button" style={{ minHeight: 40, border: "1px solid #a9ccf4", borderRadius: 10, padding: "8px 12px", background: "#fff", color: "#075bc8", fontWeight: 700, cursor: "pointer" }} onClick={() => { setTab("Основные"); setAssistantOpen(false); }}>Разбить на шаги</button>
+              <button type="button" style={{ minHeight: 40, border: "1px solid #a9ccf4", borderRadius: 10, padding: "8px 12px", background: "#fff", color: "#075bc8", fontWeight: 700, cursor: "pointer" }} onClick={() => { setTab("Основные"); setAssistantOpen(false); }}>Поставить срок</button>
               {onPractice && <button type="button" style={{ minHeight: 40, border: "1px solid #a9ccf4", borderRadius: 10, padding: "8px 12px", background: "#fff", color: "#075bc8", fontWeight: 700, cursor: "pointer" }} onClick={() => { setAssistantOpen(false); onPractice(task); }}>Запустить фокус</button>}
             </div>
           </aside>
@@ -1069,11 +1085,11 @@ function TaskWindowContent({
           role="tabpanel"
           aria-labelledby={`task-tab-${tabs.findIndex((item) => item === tab)}`}
           className="twin-body"
-          style={inAndroidApp && tab === "Основные" ? { display: "none" } : undefined}
+          style={undefined}
         >
-          {(tab === "Планирование" || (inAndroidApp && (tab === "Основные" || planningTabs.includes(tab as typeof planningTabs[number])))) && (
+          {(tab === "Планирование" || inAndroidApp) && (
             <div className="twin-plan-grid">
-              <section className="twin-card twin-mobile-planning" style={inAndroidApp ? { display: tab === "Планирование" ? "block" : "none" } : undefined}>
+              <section className="twin-card twin-mobile-planning" style={inAndroidApp ? { display: tab === "Чек-листы" ? "block" : "none" } : undefined}>
                 <h3>
                   <Icon name="quests" size={24} /> Чек-лист{" "}
 
@@ -1222,7 +1238,7 @@ function TaskWindowContent({
                   ))}
                 <small className="twin-checklist-hint">Все пункты выполнены — задача завершена. Пункты не создают отдельных задач.{draftMode && " Отмечать пункты можно после сохранения."}</small>
               </section>
-              <section className="twin-card twin-mobile-planning" style={inAndroidApp ? { display: tab === "Планирование" ? "block" : "none" } : undefined}>
+              <section className="twin-card twin-mobile-planning twin-time-card" style={inAndroidApp ? { display: tab === "Основные" ? "block" : "none" } : undefined}>
                 <h3>
                   <Icon name="calendar" size={24} />
                   Сроки и повтор
@@ -1374,7 +1390,7 @@ function TaskWindowContent({
                   <small>Повтором управляет TickTick: {task.tickTickRepeatFlag}. Второй повтор в игре не создаётся.</small>
                 )}
               </section>
-              <section className="twin-card twin-mobile-place" style={inAndroidApp ? { display: tab === "Место" ? "block" : "none" } : undefined}>
+              <section className="twin-card twin-mobile-place" style={inAndroidApp ? { display: tab === "Ещё" ? "block" : "none" } : undefined}>
                 <h3>
                   <Icon name="location" size={24} />
                   Место выполнения
@@ -1528,7 +1544,7 @@ function TaskWindowContent({
                   </div>
                 )}
               </section>
-              <section className="twin-card twin-mobile-tags" style={inAndroidApp ? { display: tab === "Теги" ? "block" : "none" } : undefined}>
+              <section className="twin-card twin-mobile-tags" style={inAndroidApp ? { display: tab === "Ещё" ? "block" : "none" } : undefined}>
                 <h3>
                   <Icon name="tag" size={24} />
                   Теги
@@ -1614,12 +1630,12 @@ function TaskWindowContent({
                     : <p>{details.motivation || 'Добавьте свою причину — она поможет двигаться.'}</p>}
                 </div><button type="button" disabled={locked} aria-label="Изменить причину задачи" onClick={() => setMotivationEditing(true)}><Icon name="pencil" size={22} /></button>
               </section>
-              <div className="twin-mobile-people" style={inAndroidApp ? { display: tab === "Участники" ? "block" : "none" } : undefined}><TaskPeople details={details} locked={locked || busy} onUpdate={updateDetails} notify={notify} /></div>
-              <section className="twin-card twin-mobile-links" style={inAndroidApp ? { display: tab === "Участники" ? "block" : "none" } : undefined}><h3>Ссылки и материалы</h3>
+              <div className="twin-mobile-people" style={inAndroidApp ? { display: tab === "Ещё" ? "block" : "none" } : undefined}><TaskPeople details={details} locked={locked || busy} onUpdate={updateDetails} notify={notify} /></div>
+              <section className="twin-card twin-mobile-links" style={inAndroidApp ? { display: tab === "Ещё" ? "block" : "none" } : undefined}><h3>Ссылки и материалы</h3>
                 {attachments.filter(a => a.type !== 'photo').map(a => isRef(a.url, a.id) ? <div key={a.id}>{a.name}<FileAction id={a.id} name={a.name} /></div> : <p key={a.id}><a href={a.url} download={a.url.startsWith("data:") ? a.name : undefined} target="_blank" rel="noopener noreferrer">{a.name}{a.url.startsWith("data:") ? " · Скачать" : " ↗"}</a></p>)}
                 <button type="button" disabled={locked} onClick={addLink}>＋ Добавить ссылку</button>
               </section>
-              {draftMode && <section className="twin-card twin-mobile-reward" style={inAndroidApp ? { display: tab === "Награда" ? "block" : "none" } : undefined}><h3>Награда и метка</h3>
+              {draftMode && <section className="twin-card twin-mobile-reward" style={inAndroidApp ? { display: tab === "Ещё" ? "block" : "none" } : undefined}><h3>Награда и метка</h3>
                 {task.goalId && <label className="twin-required"><input type="checkbox" checked={task.required !== false}
                   onChange={e => { const required = e.target.checked; onChange(current => ({ ...current, quests: current.quests.map(q => q.id === taskId ? { ...q, required } : q) })); }} />Обязательная задача проекта</label>}
                 <label>Лайфкоины<input aria-label="Лайфкоины за задачу" type="number" min={0} max={100} step={1} value={task.rewardCoins ?? 0}
@@ -1686,7 +1702,7 @@ function TaskWindowContent({
               </section>
             </div>
           )}
-          {tab === "Описание" && (
+          {(tab === "Описание" || (inAndroidApp && tab === "Ещё")) && (
             <section className="twin-card">
               <h3>Описание</h3>
               <textarea
@@ -1825,7 +1841,7 @@ function TaskWindowContent({
               </small>
             </section>
           )}
-          {tab === "Заметки" && (
+          {(tab === "Заметки" || (inAndroidApp && tab === "Ещё")) && (
             <section className="twin-card">
               <h3>Заметки</h3>
               {(details.notes ?? []).map((n) => (

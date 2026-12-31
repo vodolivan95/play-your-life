@@ -52,17 +52,23 @@ try {
     if (draft) assert.equal(await tabs.getByRole("tab", { name: "Основные", exact: true }).getAttribute("aria-selected"), "true");
     else await tabs.getByRole("tab", { name: "Основные", exact: true }).click();
     const cover = editor.locator('.twin-cover');
-    const sphere = editor.getByRole('region', { name: 'Выбор сферы задачи' });
+    const summary = editor.locator('.twin-android-summary');
+    const description = editor.locator('.twin-android-description');
+    const relations = editor.locator('.twin-android-relations');
     await cover.waitFor();
-    await sphere.waitFor();
+    await summary.waitFor();
+    await description.waitFor();
+    await relations.waitFor();
     assert.ok(await tabs.evaluate(el => {
       const root = el.closest(".twin");
       const sequence = [root.querySelector('textarea[aria-label="Название задачи"]'),
-        root.querySelector('.twin-cover'), root.querySelector('.twin-sphere-picker'), el];
+        root.querySelector('.twin-android-summary'), root.querySelector('.twin-android-description'),
+        root.querySelector('.twin-android-relations'), el];
       return sequence.every((node, i) => i === 0 || !!(sequence[i-1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
-    }), "Android main order: name, cover, sphere, tabs");
-    assert.equal(await sphere.getByRole('button').count(), 12);
-    const expectedOrder = ['Основные', 'Планирование', 'Описание', 'Фокус', 'Вложения', 'Заметки', 'История', 'Место', 'Теги', 'Участники', 'Награда', 'TickTick'];
+    }), "Android main order: name, cover/priority, description, relations, tabs");
+    assert.equal(await summary.locator('.twin-android-summary-field').count(), 2);
+    assert.equal(await relations.locator('label').count(), 3);
+    const expectedOrder = ['Основные', 'Чек-листы', 'Фокус', 'Вложения', 'Ещё'];
     assert.deepEqual(await tabs.getByRole('tab').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))), expectedOrder);
     for (const width of [320, 360, 390, 412, 844]) {
       await page.setViewportSize({ width, height: width === 844 ? 412 : 844 });
@@ -79,7 +85,7 @@ try {
         }
         return { rows: [...rows.values()], overflow: el.scrollWidth > el.clientWidth + 1 };
       });
-      assert.deepEqual(layout, { rows: [6, 6], overflow: false }, '2×6 tiles at ' + width);
+      assert.deepEqual(layout, { rows: [5], overflow: false }, 'single row of five tabs at ' + width);
     }
     await page.setViewportSize({ width: 390, height: 844 });
     for (const title of expectedOrder) {
@@ -88,7 +94,9 @@ try {
       assert.equal(await tab.getAttribute('aria-selected'), 'true');
       assert.equal(await editor.getAttribute('data-mobile-tab'), title);
       assert.equal(await cover.count(), title === 'Основные' ? 1 : 0, 'cover only on main: ' + title);
-      assert.equal(await sphere.count(), title === 'Основные' ? 1 : 0, 'sphere picker only on main: ' + title);
+      assert.equal(await summary.count(), title === 'Основные' ? 1 : 0, 'summary only on main: ' + title);
+      assert.equal(await description.count(), title === 'Основные' ? 1 : 0, 'short description only on main: ' + title);
+      assert.equal(await relations.count(), title === 'Основные' ? 1 : 0, 'relations only on main: ' + title);
     }
     await tabs.screenshot({ path: dir + '/android-tabs-' + (draft ? 'create' : 'edit') + '.png' });
     await context.close();

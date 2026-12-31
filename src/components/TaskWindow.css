@@ -446,6 +446,10 @@
 @media (max-width: 500px) {
   .twin-tabs {
     display: grid;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     overflow: visible;
     gap: 6px;

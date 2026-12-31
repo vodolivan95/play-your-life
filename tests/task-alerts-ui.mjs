@@ -200,7 +200,7 @@ try {
       await page.evaluate(() => window.sendAlarms('local', [{ key: window.alarm.key, token: 'time', command: 'plan' }]));
       // TimeField keeps its native input hidden; force-click opens the accessible dial dialog.
       const start = page.locator('.pyl-time-field input[aria-label="Время начала"]').first();
-      await start.waitFor();
+      await start.waitFor({ state: 'attached' });
       const setStart = async (hour, minute) => {
         await start.click({ force: true });
         const picker = page.getByRole('dialog', { name: 'Время начала', exact: true });

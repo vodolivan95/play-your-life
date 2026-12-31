@@ -64,7 +64,6 @@ const legacyTabs = [
   "TickTick",
 ] as const;
 const androidTabs = legacyTabs;
-const androidTabLabels = ["Главное", "План", "Описание", "Фокус", "Файлы", "Заметки", "История", "Место", "Теги", "Люди", "Награда", "TickTick"] as const;
 const desktopTabs = legacyTabs;
 const tabs = inAndroidApp ? androidTabs : desktopTabs;
 const editorTabButtons = [
@@ -79,9 +78,6 @@ const extraEditorTabs = [
   ["Место", "location"], ["Теги", "tag"], ["Участники", "profile"],
   ["Награда", "trophy"], ["Планирование", "calendar"],
 ] as const;
-const tabIcons = inAndroidApp
-  ? ["layers", "calendar", "document", "timer", "attachment", "note", "history", "location", "tag", "profile", "trophy", "check"]
-  : ["calendar", "document", "attachment", "note", "history"];
 const planningTabs = ["Планирование", "Место", "Теги", "Участники", "Награда", "Фокус", "TickTick"] as const;
 function localValue(value?: string) {
   if (!value) return "";

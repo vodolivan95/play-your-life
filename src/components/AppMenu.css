@@ -349,3 +349,34 @@ main[class*='screen-our-'] > .page-heading { display: none; }
   }
   .pyl-menu-nav:not(.pyl-our-nav) .pyl-nav-icon { max-height: 100%; }
 }
+
+
+/* Desktop: let the visible sections share the space left by the brand, switcher
+   and city card. Do not hide navigation or the scrollbar to conceal overflow. */
+@media (min-width: 761px) {
+  .app-shell.pyl-shell .sidebar.pyl-menu .pyl-menu-nav:not(.pyl-our-nav) {
+    display: grid;
+    grid-auto-rows: minmax(0, 1fr);
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: calc(var(--pyl-menu-count) * 39px - 1px);
+    gap: 1px;
+  }
+  .app-shell.pyl-shell .sidebar.pyl-menu .pyl-menu-nav:not(.pyl-our-nav) .pyl-nav-item {
+    height: 100%;
+    min-height: 0;
+  }
+  .app-shell.pyl-shell .sidebar.pyl-menu .pyl-menu-nav:not(.pyl-our-nav) .pyl-nav-icon {
+    height: 100%;
+    max-height: 36px;
+  }
+}
+
+/* On very small or heavily zoomed windows preserve readable, reachable items. */
+@media (min-width: 761px) and (max-height: 559px) {
+  .app-shell.pyl-shell .sidebar.pyl-menu .pyl-menu-nav:not(.pyl-our-nav) {
+    flex: 0 0 auto;
+    max-height: none;
+    grid-auto-rows: 24px;
+  }
+}

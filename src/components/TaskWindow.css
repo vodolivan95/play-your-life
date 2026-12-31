@@ -2192,6 +2192,7 @@
 
 
 /* Final mobile task-tab override: keep five editor tabs in a 3+2 grid. */
+/* Active on the shared task editor fixture as well as Android. */
 @media (max-width: 600px) {
   .twin .twin-tabs {
     display: grid;

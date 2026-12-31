@@ -136,6 +136,8 @@ function TaskWindowContent({
   onUndo?: (q: Quest) => void;
   onDelete?: (q: Quest) => void;
   onDuplicate?: (q: Quest) => void;
+  /** @deprecated retained for caller compatibility; TickTick transfer is intentionally not rendered. */
+  onTransfer?: (q: Quest) => void;
   onPractice?: (q: Quest) => void;
   onOpenRelated?: (id: string) => void;
   notify: (s: string) => void;

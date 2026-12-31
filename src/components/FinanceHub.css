@@ -459,11 +459,7 @@ dialog.pyl-screen-dialog.fw-layer[open] {
   place-items: center;
   align-content: center;
   gap: 4px;
-  min-height: clamp(72px, 12dvh, 105px);
   padding: 8px;
-  font-weight: 750;
-  font-size: 15px;
-  background: linear-gradient(145deg, #5c8eff22, transparent), var(--fw-fill);
 }
 .fw-tiles img,
 .fw-tiles span {
@@ -471,10 +467,5 @@ dialog.pyl-screen-dialog.fw-layer[open] {
   height: 40px;
   font-size: 33px;
   line-height: 40px;
-  color: var(--fw-green);
   text-align: center;
-}
-.fw .fw-tiles button:hover,
-.fw .fw-tiles button:focus-visible {
-  border-color: var(--fw-blue);
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { blankPlan, budget, cents, planAt, previous, savePlan, spent, sumParts, validParts } from '../financeBook';
+import { blankPlan, budget, cents, planAt, previous, savePlan, signed, spent, sumParts, validParts } from '../financeBook';
 import { payments } from '../finance';
 import type { Plan } from '../financeBook';
 import { Amount, Meter, Parts, Sheet } from './FinanceKit';
@@ -38,7 +38,7 @@ export function Editor({
   const net = goals
     ? rows
         .filter((x) => x.date.startsWith(period))
-        .reduce((n, x) => n + (x.type === 'income' ? 1 : -1) * cents(x.amount), 0)
+        .reduce((n, x) => n + signed(x), 0)
     : 0;
   const manual = p.mode === 'manual';
   const catIds = new Set(book.plans.filter((x) => x.category && x.category !== id).map((x) => x.category));
@@ -63,7 +63,6 @@ export function Editor({
       </h3>
       {goals && (
         <section className="fw-card">
-          <h3>Накопления за месяц</h3>
           <div className="fw-line">
             Цель<b>{money(p.target)}</b>
           </div>
@@ -71,9 +70,7 @@ export function Editor({
             Доходы минус расходы<b>{money(net)}</b>
           </div>
           {p.target > 0 && <Meter value={Math.max(net, 0)} max={p.target} />}
-          <small>
-            Задайте лимит расходов и план накоплений. Остаток рассчитан по операциям, деньги не переводятся.
-          </small>
+          <small>Укажите лимит и план накоплений за месяц.</small>
         </section>
       )}
       {day && !id && (

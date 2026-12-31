@@ -197,6 +197,7 @@ export default function FinanceHub({
     [year, annual] = useState(month.slice(0, 4));
   const zenPanel = useRef<HTMLDivElement>(null);
   const [menu, open] = useState('');
+  const closeMenu = () => open('');
   const [detail, details] = useState<{ title: string; ids: Set<string> } | null>(null);
   const inspect = (title: string, list: Row[]) => details({ title, ids: new Set(list.map((x) => x.id)) });
   const money = (n: number) => (hidden ? '••• ₽' : formatRubles(n / 100));
@@ -396,11 +397,11 @@ export default function FinanceHub({
             original={original}
             owner={owner}
             update={update}
-            close={() => open('')}
+            close={closeMenu}
           />
         )}
         {menu === 'menu' && (
-          <Sheet title="Все разделы" close={() => open('')}>
+          <Sheet title="Все разделы" close={closeMenu}>
             <div className="fw-tiles">
               {shortcuts.map(([title, icon, run]) => (
                 <button className="fw-card" key={title} onClick={run}>
@@ -428,9 +429,9 @@ export default function FinanceHub({
             <button onClick={() => legacy('month')}>Импорт отчёта и прежний вид</button>
           </Sheet>
         )}
-        {menu === 'targets' && <Editor c={c} period={month} id="" goals close={() => open('')} />}
+        {menu === 'targets' && <Editor c={c} period={month} id="" goals close={closeMenu} />}
         {menu === 'categories' && (
-          <Sheet title="Категории" close={() => open('')}>
+          <Sheet title="Категории" close={closeMenu}>
             <Navigator value={month} change={change} />
             <Breakdown c={c} period={month} inspect={inspect} />
             <details>
@@ -454,13 +455,13 @@ export default function FinanceHub({
           </Sheet>
         )}
         {(menu === 'projects' || menu === 'spheres') && (
-          <Sheet title={menu === 'projects' ? 'Проекты' : 'Сферы жизни'} close={() => open('')}>
+          <Sheet title={menu === 'projects' ? 'Проекты' : 'Сферы жизни'} close={closeMenu}>
             <Navigator value={month} change={change} />
             <LifeStats c={c} period={month} inspect={inspect} initial={menu === 'projects' ? 1 : 0} />
           </Sheet>
         )}
         {(menu === 'accounts' || menu === 'transfer') && (
-          <FinanceAccounts c={c} transfer={menu === 'transfer'} close={() => open('')} />
+          <FinanceAccounts c={c} transfer={menu === 'transfer'} close={closeMenu} />
         )}
         {detail && (
           <Sheet title={detail.title} close={() => details(null)}>

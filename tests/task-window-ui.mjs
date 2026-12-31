@@ -376,7 +376,7 @@ try {
     await dialog.getByText("logo-256.png", { exact: true }).count(),
     1,
   );
-  await dialog.getByRole("tab", { name: "Планирование", exact: false }).click();
+  await dialog.getByRole("tab", { name: "Чек-листы", exact: true }).click();
   if (await dialog.getByRole("button", { name: "Готово", exact: true }).count())
     await dialog.getByRole("button", { name: "Готово", exact: true }).click();
   for (const width of [1440, 390]) {

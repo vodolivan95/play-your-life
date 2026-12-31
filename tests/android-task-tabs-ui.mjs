@@ -79,7 +79,7 @@ try {
         }
         return { rows: [...rows.values()], overflow: el.scrollWidth > el.clientWidth + 1 };
       });
-      assert.equal(layout.overflow, false, 'tabs must not overflow at ' + width);
+      assert.equal(layout.overflow, false, 'tabs layout at ' + width + ': ' + JSON.stringify(layout));
       assert.ok(layout.rows.length <= 2 && layout.rows.reduce((sum, n) => sum + n, 0) === expectedOrder.length, 'compact tab layout at ' + width);
     }
     await page.setViewportSize({ width: 390, height: 844 });

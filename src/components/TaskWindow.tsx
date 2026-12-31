@@ -148,7 +148,7 @@ function TaskWindowContent({
   const { files } = useAttachments();
   const task = state.quests.find((q) => q.id === taskId);
   const taskExists = !!task;
-  const [tab, setTab] = useState<(typeof tabs)[number]>(draftMode && inAndroidApp ? "Основные" : "Планирование");
+  const [tab, setTab] = useState<(typeof tabs)[number]>("Основные");
   const [compact, setCompact] = useState(() => !inAndroidApp && draftMode && !!onDraftText && window.matchMedia('(max-width: 760px)').matches);
   const [name, setName] = useState(task?.name ?? "");
   const [description, setDescription] = useState(task?.notes ?? "");

@@ -199,7 +199,15 @@ try {
     if (native && width === 384) {
       await page.evaluate(() => window.sendAlarms('local', [{ key: window.alarm.key, token: 'time', command: 'plan' }]));
       const start = page.locator('.pyl-time-field input[aria-label="Время начала"]').first();
-      await start.waitFor({ state: 'visible' });
+      await start.waitFor();
+      const setStart = async (hour, minute) => {
+        await start.click({ force: true });
+        const picker = page.getByRole('dialog', { name: 'Время начала', exact: true });
+        await picker.waitFor();
+        await picker.getByRole('button', { name: `${hour} часов`, exact: true }).click();
+        await picker.getByRole('button', { name: `${minute} минут`, exact: true }).click();
+        await picker.getByRole('button', { name: 'Готово', exact: true }).click();
+      };
       await page.waitForFunction(() => {
         const bounds = document.querySelector('.twin-dates')?.getBoundingClientRect();
         return bounds && bounds.top >= 0 && bounds.top < innerHeight;
@@ -208,12 +216,12 @@ try {
       assert.equal(await signal.getAttribute('aria-pressed'), 'true');
       await page.getByText(/Сигнал в 10:30 включён автоматически/).waitFor();
       await page.getByRole('button', { name: 'Разрешить уведомления' }).waitFor();
-      await start.fill('10:45');
+      await setStart('10', '45');
       await page.waitForFunction(() => window.alarm?.at === Date.parse('2026-12-22T10:45:00+03:00'));
       await signal.click();
       await page.waitForFunction(() => window.commands.filter(c => c.type === 'alarm-sync').at(-1).items.length === 0);
       assert.deepEqual((await saved()).quests[0].details.reminders, []);
-      await start.fill('10:50');
+      await setStart('10', '50');
       assert.equal(await signal.getAttribute('aria-pressed'), 'false');
       await signal.click();
       await page.waitForFunction(() => window.alarm?.at === Date.parse('2026-12-22T10:50:00+03:00'));

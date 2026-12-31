@@ -565,7 +565,7 @@ function TaskWindowContent({
   );
   const primaryTab = tab === "Основные" ? "Главное" : tab === "Планирование" ? "Чек-листы" : tab === "Фокус" ? "Фокус" : tab === "Вложения" ? "Файлы" : "Ещё";
   const tabNavigation = (
-    <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
+    <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6,overflow:"hidden",width:"calc(100% - 24px)",maxWidth:"calc(100% - 24px)",minWidth:0}}>
       {editorTabButtons.map((item, i) => (
         <button
           type="button"
@@ -576,7 +576,11 @@ function TaskWindowContent({
           aria-controls="task-tab-panel"
           id={`task-tab-${i}`}
           key={item.label}
-          style={primaryTab === item.label ? { color: "#fff", background: "#0876d9", borderColor: "#8feaff" } : undefined}
+          style={{
+            display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+            width: "100%", minWidth: 0, minHeight: 48, padding: "8px 6px", gap: 2,
+            ...(primaryTab === item.label ? { color: "#fff", background: "#0876d9", borderColor: "#8feaff" } : {}),
+          }}
           onClick={(event) => {
             setTab(item.internal);
             if (item.label === "Ещё") setMenu(false);

@@ -278,7 +278,7 @@ try {
     window.releaseTaskPhoto();
     window.restoreTaskDecode();
   });
-  await openExtra("Вложения");
+  await dialog.getByRole("tab", { name: "Файлы", exact: true }).click();
 
   await dialog
     .getByRole("button", { name: "Сделать обложкой", exact: true })
@@ -301,7 +301,7 @@ try {
   await dialog
     .getByText("Заметка во время загрузки", { exact: true })
     .waitFor();
-  await openExtra("Вложения");
+  await dialog.getByRole("tab", { name: "Файлы", exact: true }).click();
   // При повторном показе создаётся новый blob URL. Проверяем байты изображения.
   const coverBytes = () => dialog.locator(".twin-cover-image img").evaluate(async img => {
     await img.decode();
@@ -376,7 +376,7 @@ try {
       .count(),
     1,
   );
-  await openExtra("Вложения");
+  await dialog.getByRole("tab", { name: "Файлы", exact: true }).click();
   assert.equal(
     await dialog.getByText("logo-256.png", { exact: true }).count(),
     1,

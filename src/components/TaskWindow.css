@@ -2093,3 +2093,66 @@
 :root .twin .twin-tabs [aria-label="Файлы"] .task-glass-icon { --glass: #0cb9c9; }
 :root .twin .twin-tabs [aria-label="Описание"] .task-glass-icon { --glass: #20bb92; }
 :root .twin .twin-tabs .task-glass-icon svg { width: 23px; height: 23px; color: white; }
+
+
+/* Финальный макет Android редактора задачи. Главное объединяет обложку, план и время. */
+.twin.twin-android .twin-head { display: block; }
+.twin.twin-android .twin-heading { display: grid; gap: 10px; }
+.twin.twin-android .twin-android-main-block { display: grid; gap: 10px; }
+.twin.twin-android .twin-android-summary { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 10px; align-items: stretch; }
+.twin.twin-android .twin-android-cover .twin-cover { height: 100%; min-height: 164px; aspect-ratio: 1 / 1; }
+.twin.twin-android .twin-android-summary-fields { display: grid; gap: 10px; align-content: stretch; }
+.twin.twin-android .twin-android-summary-field { min-height: 0; display: grid; grid-template-columns: 25px auto; grid-template-rows: auto 1fr; align-items: center; column-gap: 8px; padding: 12px; border: 1px solid var(--tw-line); border-radius: 17px; background: linear-gradient(145deg, #173b63b8, #171d54b8); color: var(--tw-ink); }
+.twin.twin-android .twin-android-summary-field > svg { grid-row: 1 / 3; color: #ff7baf; filter: drop-shadow(0 3px 4px #ff4a9e55); }
+.twin.twin-android .twin-android-summary-field:not(.twin-priority) > svg { color: #43e6ff; filter: drop-shadow(0 3px 4px #00bfff55); }
+.twin.twin-android .twin-android-summary-field > span { color: var(--tw-mute); font-size: 12px; font-weight: 700; }
+.twin.twin-android .twin-android-summary-field select,
+.twin.twin-android .twin-android-summary-field input { min-height: 34px; border-radius: 11px; padding: 6px 8px; font-size: 14px; font-weight: 750; background: #101b43cc; }
+.twin.twin-android .twin-android-summary-field.twin-priority select { color: #ffd5e3; }
+.twin.twin-android .twin-android-description { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid #45c7f099; border-radius: 17px; background: linear-gradient(120deg, #124269aa, #22226099); }
+.twin.twin-android .twin-android-description > span { display: flex; align-items: center; gap: 8px; color: #b6d8f4; font-weight: 750; font-size: 13px; }
+.twin.twin-android .twin-android-description > span svg { color: #6de8ff; }
+.twin.twin-android .twin-android-description textarea { min-height: 42px; resize: vertical; border-color: transparent; background: #071d39aa; padding: 8px 10px; font-size: 14px; }
+.twin.twin-android .twin-android-relations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.twin.twin-android .twin-android-relations label { display: grid; grid-template-columns: 20px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 6px; padding: 8px 9px; border: 1px solid #5b92d277; border-radius: 14px; background: linear-gradient(145deg, #163d62cc, #151d4fbb); color: var(--tw-ink); }
+.twin.twin-android .twin-android-relations label > svg { grid-row: 1 / 3; color: #59e4ff; }
+.twin.twin-android .twin-android-relations label:nth-child(2) > svg { color: #b99aff; }
+.twin.twin-android .twin-android-relations label:nth-child(3) > svg { color: #ff8ee2; }
+.twin.twin-android .twin-android-relations label > span { font-size: 10px; color: var(--tw-mute); line-height: 1; }
+.twin.twin-android .twin-android-relations select { border: 0; background-color: transparent; background-image: none; padding: 2px 0; min-height: 24px; font-size: 12px; font-weight: 750; }
+.twin.twin-android .twin-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(57px, auto); gap: 6px; margin-top: 2px; }
+.twin.twin-android .twin-tabs button { min-height: 57px; border-radius: 15px; background: linear-gradient(145deg, #163b62b8, #0b1c3fb8); }
+.twin.twin-android .twin-tabs button:nth-child(1) { --android-tab-icon: #65e8ff; }
+.twin.twin-android .twin-tabs button:nth-child(2) { --android-tab-icon: #5ee6ff; }
+.twin.twin-android .twin-tabs button:nth-child(3) { --android-tab-icon: #c393ff; }
+.twin.twin-android .twin-tabs button:nth-child(4) { --android-tab-icon: #47e9ff; }
+.twin.twin-android .twin-tabs button:nth-child(5) { --android-tab-icon: #ff9add; }
+.twin.twin-android .twin-tabs button > svg { color: var(--android-tab-icon, currentColor); filter: drop-shadow(0 2px 3px #0005); }
+.twin.twin-android .twin-tabs button[aria-selected="true"] { background: linear-gradient(120deg, #08bde9, #355eff 55%, #852cff); border-color: #b9f4ff; box-shadow: 0 0 15px #1ccfff88, inset 0 0 10px #ffffff22; }
+.twin.twin-android .twin-tabs button[aria-selected="true"] > svg { color: #fff; }
+.twin.twin-android .twin-body { display: block; }
+.twin.twin-android .twin-plan-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.twin.twin-android .twin-time-card { grid-column: 1 / -1; }
+.twin.twin-android .twin-time-card h3 { font-size: 18px; }
+:root[data-theme='light'] .twin.twin-android .twin-android-summary-field,
+:root[data-theme='light'] .twin.twin-android .twin-android-relations label { background: linear-gradient(145deg, #eaf4ff, #f8f6ff); color: #13233d; }
+:root[data-theme='light'] .twin.twin-android .twin-android-description { background: linear-gradient(120deg, #eefaff, #f4f0ff); border-color: #91c9ef; }
+:root[data-theme='light'] .twin.twin-android .twin-android-description textarea { background: #fff; }
+@media (max-width: 430px) {
+  .twin.twin-android { padding: 10px; gap: 11px; }
+  .twin.twin-android .twin-android-summary { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 7px; }
+  .twin.twin-android .twin-android-cover .twin-cover { min-height: 142px; }
+  .twin.twin-android .twin-android-summary-field { padding: 8px; grid-template-columns: 21px auto; column-gap: 5px; }
+  .twin.twin-android .twin-android-summary-field > span { font-size: 10px; }
+  .twin.twin-android .twin-android-summary-field select,
+  .twin.twin-android .twin-android-summary-field input { font-size: 13px; min-height: 31px; }
+  .twin.twin-android .twin-android-relations label { padding: 6px 5px; grid-template-columns: 16px minmax(0, 1fr); column-gap: 4px; }
+  .twin.twin-android .twin-android-relations label > span { font-size: 9px; }
+  .twin.twin-android .twin-android-relations select { font-size: 10px; padding-right: 0; }
+  .twin.twin-android .twin-tabs { gap: 4px; grid-auto-rows: minmax(53px, auto); }
+  .twin.twin-android .twin-tabs button { min-height: 53px; padding: 5px 2px; gap: 3px; }
+  .twin.twin-android .twin-tabs .twin-tab-label { font-size: 10px; }
+}
+@media (max-width: 360px) {
+  .twin.twin-android .twin-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}

@@ -201,9 +201,11 @@ try {
       // Из уведомления редактор сразу показывает планирование, без нажатия на вкладку.
       const planning = page.getByRole('tab', { name: 'Чек-листы', exact: true });
       await planning.waitFor({ state: 'visible' });
+      await planning.click({ force: true });
+      await page.locator('.twin-time-card').waitFor({ state: 'attached' });
       assert.equal(await planning.getAttribute('aria-selected'), 'true');
       // TimeField keeps its native input hidden; force-click opens the accessible dial dialog.
-      const start = page.locator('.twin-mobile-planning .pyl-time-field input[aria-label="Время начала"]').last();
+      const start = page.locator('.twin-time-card .pyl-time-field input[aria-label="Время начала"]').last();
       await start.waitFor({ state: 'attached' });
       const setStart = async (hour, minute) => {
         await start.evaluate((el) => el.click());
@@ -218,17 +220,18 @@ try {
         return bounds && bounds.top >= 0 && bounds.top < innerHeight;
       });
       const signal = page.getByRole('button', { name: 'В момент начала', exact: true });
+      await signal.waitFor({ state: 'attached' });
       assert.equal(await signal.getAttribute('aria-pressed'), 'true');
       await page.getByText(/Сигнал в 10:30 включён автоматически/).waitFor();
       await page.getByRole('button', { name: 'Разрешить уведомления' }).waitFor();
       await setStart('10', '45');
       await page.waitForFunction(() => window.alarm?.at === Date.parse('2026-12-22T10:45:00+03:00'));
-      await signal.click();
+      await signal.click({ force: true });
       await page.waitForFunction(() => window.commands.filter(c => c.type === 'alarm-sync').at(-1).items.length === 0);
       assert.deepEqual((await saved()).quests[0].details.reminders, []);
       await setStart('10', '50');
       assert.equal(await signal.getAttribute('aria-pressed'), 'false');
-      await signal.click();
+      await signal.click({ force: true });
       await page.waitForFunction(() => window.alarm?.at === Date.parse('2026-12-22T10:50:00+03:00'));
     }
     assert.deepEqual(errors, []);

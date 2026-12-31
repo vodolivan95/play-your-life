@@ -198,8 +198,8 @@ try {
     assert.equal(result.quests[0].startsAt, seed.quests[0].startsAt);
     if (native && width === 384) {
       await page.evaluate(() => window.sendAlarms('local', [{ key: window.alarm.key, token: 'time', command: 'plan' }]));
-      const start = page.getByLabel('Время начала', { exact: true });
-      await start.waitFor();
+      const start = page.locator('.pyl-time-field input[aria-label="Время начала"]').first();
+      await start.waitFor({ state: 'visible' });
       await page.waitForFunction(() => {
         const bounds = document.querySelector('.twin-dates')?.getBoundingClientRect();
         return bounds && bounds.top >= 0 && bounds.top < innerHeight;

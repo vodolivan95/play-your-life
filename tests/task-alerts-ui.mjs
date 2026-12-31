@@ -198,6 +198,7 @@ try {
     assert.equal(result.quests[0].startsAt, seed.quests[0].startsAt);
     if (native && width === 384) {
       await page.evaluate(() => window.sendAlarms('local', [{ key: window.alarm.key, token: 'time', command: 'plan' }]));
+      await page.getByRole('tab', { name: 'Чек-листы', exact: true }).click();
       // TimeField keeps its native input hidden; force-click opens the accessible dial dialog.
       const start = page.locator('.pyl-time-field input[aria-label="Время начала"]').first();
       await start.waitFor({ state: 'attached' });

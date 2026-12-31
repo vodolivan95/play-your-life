@@ -200,12 +200,12 @@ try {
       await page.evaluate(() => window.sendAlarms('local', [{ key: window.alarm.key, token: 'time', command: 'plan' }]));
       await page.getByRole('tab', { name: 'Чек-листы', exact: true }).click();
       // TimeField keeps its native input hidden; force-click opens the accessible dial dialog.
-      const start = page.locator('.pyl-time-field input[aria-label="Время начала"]').first();
+      const start = page.locator('.twin-mobile-planning .pyl-time-field input[aria-label="Время начала"]').last();
       await start.waitFor({ state: 'attached' });
       const setStart = async (hour, minute) => {
-        await start.dispatchEvent('click');
-        const picker = page.getByRole('dialog', { name: 'Время начала', exact: true });
-        await picker.waitFor();
+        await start.evaluate((el) => el.click());
+        const picker = page.locator('dialog.pyl-time-dialog[aria-label="Время начала"]').last();
+        await picker.waitFor({ state: 'attached' });
         await picker.getByRole('button', { name: `${hour} часов`, exact: true }).click();
         await picker.getByRole('button', { name: `${minute} минут`, exact: true }).click();
         await picker.getByRole('button', { name: 'Готово', exact: true }).click();

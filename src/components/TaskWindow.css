@@ -2154,5 +2154,5 @@
   .twin.twin-android .twin-tabs .twin-tab-label { font-size: 10px; }
 }
 @media (max-width: 360px) {
-  .twin.twin-android .twin-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .twin.twin-android .twin-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 }

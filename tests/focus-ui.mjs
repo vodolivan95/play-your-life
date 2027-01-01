@@ -37,13 +37,15 @@ try {
       if (page.url() === `${url}#/tasks/${id}`) await page.reload();
       else await page.goto(`${url}#/tasks/${id}`);
       await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
-      await page.locator('.focus').waitFor();
+      const taskWindow = page.locator('.twin');
+      await taskWindow.getByRole('tab', { name: 'Фокус', exact: true }).click();
+      await page.locator('.focus-android:visible').waitFor();
     };
     await open();
-    const focus = page.locator('.focus');
-    await focus.getByRole('button', { name: 'Начать фокус', exact: true }).click();
+    const focus = page.locator('.focus-android:visible');
+    await focus.getByRole('button', { name: /^(Начать фокус|Запустить фокус)$/ }).click();
     await focus.getByRole('button', { name: /Секундомер/ }).click();
-    await focus.getByRole('button', { name: 'Начать фокус', exact: true }).click();
+    await focus.getByRole('button', { name: /^(Начать фокус|Запустить фокус)$/ }).click();
     await page.clock.fastForward(65000);
     await focus.getByRole('button', { name: 'Пауза', exact: true }).click();
     await page.waitForFunction(() => {

@@ -232,9 +232,8 @@ function TaskWindowContent({
       : durationMinutes >= 60
         ? `${Math.floor(durationMinutes / 60)} ч ${durationMinutes % 60} мин`
         : `${durationMinutes} мин`;
-  const descriptionImage = task.tickTickSharedAt
-    ? firstDescriptionImage(task.notes)
-    : undefined;
+  // Description images remain a local fallback for all tasks, including legacy imports.
+  const descriptionImage = firstDescriptionImage(task.notes);
   const cover =
     task.coverImage ??
     (!details.coverHidden

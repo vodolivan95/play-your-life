@@ -171,7 +171,7 @@ export default function FocusSection({
   const brandedIdleTimer = (
     <div className="pyl-brand-idle-timer" aria-label="Фирменный таймер Play Your Life">
       <BrandLogo size={48} decorative />
-      <strong>25:00</strong>
+      <strong role="timer" aria-live="off">25:00</strong>
       <span>Фокус Play Your Life</span>
     </div>
   );

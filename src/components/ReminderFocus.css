@@ -57,4 +57,7 @@ dialog.rf-dialog {
   .rf-wheel button { min-height:30px; }
 }
 
-.rf-preview-timer{margin:8px auto 14px;display:grid;place-items:center;width:min(220px,70vw);aspect-ratio:1;border-radius:50%;font-size:clamp(32px,10vw,52px);font-weight:850;letter-spacing:.03em;color:#fff;background:radial-gradient(circle at 35% 25%,#244d8f,#102b59 62%,#0a1a39);border:5px solid #6feaff;box-shadow:0 0 0 7px #ffda7c55,0 0 28px #3ddcff99,inset 0 0 28px #89eaff66;}
+.rf-preview-timer{margin:8px auto 14px;display:flex;flex-direction:column;gap:4px;place-items:center;width:min(220px,70vw);aspect-ratio:1;border-radius:50%;font-size:clamp(32px,10vw,52px);font-weight:850;letter-spacing:.03em;color:#fff;background:radial-gradient(circle at 35% 25%,#244d8f,#102b59 62%,#0a1a39);border:5px solid #6feaff;box-shadow:0 0 0 7px #ffda7c55,0 0 28px #3ddcff99,inset 0 0 28px #89eaff66;}
+
+.rf-preview-timer strong{font-size:clamp(34px,10vw,52px);font-variant-numeric:tabular-nums;line-height:1}
+.rf-preview-timer .brand-logo{width:42px;height:42px;object-fit:contain;}

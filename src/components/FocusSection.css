@@ -65,6 +65,14 @@ body:has(.twin-overlay) .focus-bar{display:none}
 .twin .focus.focus-android .focus-setup > small,
 .twin .focus.focus-android .focus-setup > label,
 .twin .focus.focus-android .focus-setup .twin-inline button:last-child { display:none; }
+.twin .focus.focus-android .focus-summary,
+.twin .focus.focus-android .focus-top,
+.twin .focus.focus-android .focus-setup .focus-android-modes,
+.twin .focus.focus-android .focus-setup .focus-minutes { display:none; }
+.twin .focus.focus-android .focus-setup .focus-android-duration-row { display:grid; grid-template-columns: 1fr 1fr; align-items:center; gap:8px; padding:10px 12px; border:1px solid #5d82bd; border-radius:14px; background:#0b2244aa; }
+.twin .focus.focus-android .focus-setup .focus-android-duration-row span { display:flex; align-items:center; gap:7px; color:#dbe8ff; font-size:13px; }
+.twin .focus.focus-android .focus-setup .focus-android-duration-row span svg { color:#6de8ff; }
+.twin .focus.focus-android .focus-setup .focus-android-duration-row select { min-height:38px; }
 .twin .focus.focus-android .focus-setup .twin-chips { order:0; }
 .twin .focus.focus-android .focus-setup .focus-minutes { order:1; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
 .twin .focus.focus-android .focus-setup .focus-minutes button { min-height:52px; border-radius:999px; font-size:17px; }
@@ -89,6 +97,7 @@ body:has(.twin-overlay) .focus-bar{display:none}
 .focus-android-dial-progress { stroke:#b8f5ff; stroke-width:5; stroke-linecap:round; }
 .focus-android-dial-content { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; color:#f4fbff; }
 .focus-android-dial-content img { width:20%; height:auto; }
+.focus-android-dial-content .focus-android-target { width:24%; height:24%; margin:-2px 0 -4px; filter:drop-shadow(0 0 7px #ff5e7a); }
 .focus-android-dial-content strong { font-size:clamp(34px,14vw,62px); font-weight:650; line-height:1; font-variant-numeric:tabular-nums; }
 .focus-android-dial-content span { font-size:15px; color:#bfdcf0; }
 .twin .focus.focus-android .focus-android-modes { display:grid; grid-template-columns:1fr 1fr; gap:7px; }

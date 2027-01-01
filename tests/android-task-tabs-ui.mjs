@@ -42,10 +42,8 @@ try {
     assert.ok(await tabs.evaluate(el => {
       const root = el.closest(".twin");
       const title = root.querySelector('textarea[aria-label="Название задачи"]');
-      const mainBlock = root.querySelector('.twin-android-main-block');
-      return !!(title.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-        !!(mainBlock.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
-    }), "Android tabs follow the main task block");
+      return !!(el.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }), "Android tabs precede the task title");
     const logo = editor.locator('.twin-toolbar img.twin-brand-logo');
     await logo.waitFor();
     assert.ok(await logo.evaluate(img => img.decode().then(() => img.naturalWidth > 0 && /brand\/emblem-.*\/logo-96\.png$/.test(img.getAttribute("src")))), "official app logo loaded");
@@ -61,14 +59,14 @@ try {
     await relations.waitFor();
     assert.ok(await tabs.evaluate(el => {
       const root = el.closest(".twin");
-      const sequence = [root.querySelector('textarea[aria-label="Название задачи"]'),
+      const sequence = [el, root.querySelector('textarea[aria-label="Название задачи"]'),
         root.querySelector('.twin-android-summary'), root.querySelector('.twin-android-description'),
-        root.querySelector('.twin-android-relations'), el];
+        root.querySelector('.twin-android-relations')];
       return sequence.every((node, i) => i === 0 || !!(sequence[i-1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
-    }), "Android main order: name, summary, description, relations, tabs");
+    }), "Android main order: tabs, name, summary, description, relations");
     assert.equal(await relations.locator('select').count(), 3);
-    assert.equal(await tabs.locator('.task-glass-icon svg').count(), 5);
-    assert.equal(await tabs.locator('[aria-label="Фокус"] .task-glass-icon circle').count(), 1);
+    assert.equal(await tabs.locator('.twin-task-tab-image').count(), 5);
+    assert.equal(await tabs.locator('[aria-label="Фокус"] .twin-task-tab-image').count(), 1);
     assert.equal(await editor.getByText(/TickTick/i).count(), 0);
     const expectedOrder = ['Главное', 'Чек-листы', 'Фокус', 'Файлы', 'Ещё'];
     assert.deepEqual(await tabs.getByRole('tab').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))), expectedOrder);
@@ -76,7 +74,7 @@ try {
       await page.setViewportSize({ width, height: width === 844 ? 412 : 844 });
       const layout = await tabs.evaluate(el => {
         const titleBox = el.closest(".twin").querySelector("textarea[aria-label='Название задачи']").getBoundingClientRect();
-        if (titleBox.bottom > el.getBoundingClientRect().top + 1) return { invalid: true, reason: "menu overlaps task name" };
+        if (el.getBoundingClientRect().bottom > titleBox.top + 1) return { invalid: true, reason: "menu overlaps task name" };
         const rows = new Map();
         for (const button of el.querySelectorAll('button')) {
           const box = button.getBoundingClientRect();
@@ -96,10 +94,21 @@ try {
       await tab.click();
       assert.equal(await tab.getAttribute('aria-selected'), 'true');
 
-      assert.equal(await cover.count(), title === 'Главное' ? 1 : 0, 'cover only on main: ' + title);
+      assert.equal(await cover.count(), title === 'Главное' || title === 'Файлы' ? 1 : 0, 'cover on main and files: ' + title);
       assert.equal(await summary.count(), title === 'Главное' ? 1 : 0, 'summary only on main: ' + title);
       assert.equal(await description.count(), title === 'Главное' ? 1 : 0, 'description only on main: ' + title);
       assert.equal(await relations.count(), title === 'Главное' ? 1 : 0, 'relations only on main: ' + title);
+      if (title === 'Чек-листы') assert.equal(await editor.locator('.twin-android-checklist-head').count(), 1, 'checklist progress panel');
+      if (title === 'Фокус' && !draft) {
+        await editor.locator('.focus-android-dial').waitFor();
+        assert.equal(await editor.locator('.focus-android-target').count(), 1, 'branded focus target');
+      }
+      if (title === 'Файлы') assert.equal(await editor.locator('.twin-android-files-heading').count(), 1, 'files heading');
+      if (title === 'Ещё') {
+        const moreLabels = await tabs.getByRole('menuitem').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+        assert.deepEqual(moreLabels, ['Описание', 'Заметки', 'История', 'Место', 'Теги', 'Люди', 'Награда', 'Комментарии', 'Связи', 'Повторение', 'Пользовательские поля', 'Архив', 'Дублировать']);
+        assert.equal(await tabs.locator('.twin-more-icon').count(), 13, 'approved colorful More icons');
+      }
     }
     await tabs.screenshot({ path: dir + '/android-tabs-' + (draft ? 'create' : 'edit') + '.png' });
     await context.close();

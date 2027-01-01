@@ -23,6 +23,8 @@ export type TaskDetails = {
   longitude?: number;
   tags?: string[];
   notes?: { id: string; text: string; updatedAt: string }[];
+  comments?: { id: string; text: string; updatedAt: string }[];
+  customFields?: { id: string; key: string; value: string }[];
   attachments?: TaskAttachment[];
 };
 export function safeWebUrl(value: string) {
@@ -104,6 +106,14 @@ export function validTaskDetails(
             typeof n.updatedAt === "string" &&
             Number.isFinite(Date.parse(n.updatedAt)),
         ))) &&
+    (d.comments === undefined ||
+      (Array.isArray(d.comments) && d.comments.length <= 50 &&
+        new Set(d.comments.map((n) => n?.id)).size === d.comments.length &&
+        d.comments.every((n) => n && text(n.id, 100) && !!n.id && typeof n.text === 'string' && !!n.text.trim() && n.text.length <= 2000 && typeof n.updatedAt === 'string' && Number.isFinite(Date.parse(n.updatedAt))))) &&
+    (d.customFields === undefined ||
+      (Array.isArray(d.customFields) && d.customFields.length <= 50 &&
+        new Set(d.customFields.map((f) => f?.id)).size === d.customFields.length &&
+        d.customFields.every((f) => f && text(f.id, 100) && !!f.id && typeof f.key === 'string' && !!f.key.trim() && f.key.length <= 100 && typeof f.value === 'string' && f.value.length <= 500))) &&
     (d.attachments === undefined ||
       (Array.isArray(d.attachments) &&
         d.attachments.length <= 10 &&

@@ -156,7 +156,7 @@ try {
       };
       await capture('pomo');
       await focus.getByText('Секундомер', { exact: true }).click();
-      await focus.getByText('00:00', { exact: true }).waitFor();
+      await focus.getByText('25:00', { exact: true }).waitFor();
       await capture('stopwatch');
       const estimate = focus.getByRole('button', { name: 'Оценка', exact: true });
       await estimate.click();

@@ -64,6 +64,7 @@ try {
     await page.goto(`${origin}/?local-preview=1#/tasks/english-1`);
     const window = page.locator("section.twin");
     await window.waitFor();
+    await window.getByRole("tab", { name: "Фокус", exact: true }).click();
     await window.locator(".focus").waitFor();
     assert.ok(
       await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
@@ -85,7 +86,19 @@ try {
       .click();
   let dialog = p.locator("section.twin");
   await dialog.waitFor();
+  const openMain = async () => {
+    await dialog.getByRole("tab", { name: "Главное", exact: true }).click();
+  };
+  const openChecklists = async () => {
+    await dialog.getByRole("tab", { name: "Чек-листы", exact: true }).click();
+  };
+  const openExtra = async (name) => {
+    await dialog.getByRole("tab", { name: "Ещё", exact: true }).click();
+    await dialog.getByRole("menuitem", { name, exact: true }).click();
+  };
+  await dialog.getByRole("tab", { name: "Фокус", exact: true }).click();
   await dialog.locator(".focus").getByRole("heading", { name: "Фокус", exact: true }).waitFor();
+  await openExtra("Описание");
   // The direct review URL uses a legacy starter task without sourceType.
   for (const level of ["Micro", "Simple", "Medium", "Hard", "Very Hard"]) {
     await dialog.getByLabel("Сложность", { exact: true }).selectOption(level);
@@ -93,6 +106,7 @@ try {
   }
   await p.reload();
   await dialog.waitFor();
+  await openExtra("Описание");
   assert.equal(await dialog.getByLabel("Сложность", { exact: true }).inputValue(), "Very Hard");
   await dialog.getByLabel("Сложность", { exact: true }).selectOption("Medium");
 
@@ -147,6 +161,7 @@ try {
   assert.equal(await favorite.getAttribute("aria-pressed"), "true");
   await favorite.click();
   assert.equal(await favorite.getAttribute("aria-pressed"), "false");
+  await openExtra("Описание");
   await dialog.getByLabel("Проект", { exact: true }).selectOption("b2");
   await dialog.getByLabel("Оценка времени", { exact: true }).selectOption("60");
   assert.equal(
@@ -154,6 +169,7 @@ try {
     "60",
   );
   // New shared controls: persisted motivation, manual/contact-picker people, deadline and calendar.
+  await openMain();
   await dialog.getByRole('button', { name: 'Изменить причину задачи', exact: true }).click();
   await dialog.getByLabel('Зачем мне эта задача', { exact: true }).fill('Освободить время для семьи');
   await dialog.getByRole('heading', { name: 'Зачем мне эта задача', exact: true }).click();
@@ -169,12 +185,16 @@ try {
   await dialog.getByLabel('Роль: Иван', { exact: true }).selectOption('assignee');
   assert.equal(await dialog.getByLabel('Роль: Анна', { exact: true }).inputValue(), 'participant', 'только один исполнитель');
   await dialog.getByRole('button', { name: 'За 1 час', exact: true }).click();
+  await openExtra("Описание");
   await dialog.getByLabel('Физический дедлайн', { exact: true }).fill('2099-11-16T18:00');
+  await openMain();
   await dialog.getByLabel('Дата окончания', { exact: true }).fill('2099-11-15');
   await dialog.getByLabel('Дата начала', { exact: true }).fill('2099-11-14');
   // Reopen: calendar starts on scheduled month, exact values survive reload.
   await p.reload(); await dialog.waitFor();
+  await openExtra("Описание");
   assert.equal(await dialog.getByLabel('Физический дедлайн', { exact: true }).inputValue(), '2099-11-16T18:00');
+  await openMain();
   assert.equal(await dialog.locator('.twin-calendar-grid [data-start="true"]').textContent(), '14');
   assert.equal(await dialog.locator('.twin-calendar-grid [data-end="true"]').textContent(), '15');
   assert.equal(await dialog.locator('.twin-calendar-grid [data-deadline="true"]').textContent(), '16');
@@ -184,11 +204,14 @@ try {
   assert.equal(await dialog.getByRole('button', { name: 'За 1 час', exact: true }).getAttribute('aria-pressed'), 'true');
   await dialog.getByLabel('Дата начала', { exact: true }).fill('');
   await dialog.getByLabel('Дата окончания', { exact: true }).fill('');
+  await openExtra("Описание");
   await dialog.getByLabel('Физический дедлайн', { exact: true }).fill('');
   await dialog.getByLabel("Статус", { exact: true }).selectOption("doing");
+  await openMain();
   await dialog
     .getByLabel("Приоритет задачи", { exact: true })
     .selectOption("critical");
+  await openChecklists();
   await dialog
     .getByRole("button", { name: "Добавить пункт", exact: true })
     .click();
@@ -202,6 +225,7 @@ try {
   await dialog
     .getByLabel("Выполнить: Проверить маршрут", { exact: true })
     .check();
+  await openExtra("Место");
   await dialog
     .getByRole("button", { name: "Настроить место выполнения", exact: true })
     .click();
@@ -222,6 +246,7 @@ try {
   const mapSrc = await dialog.locator('iframe[title="Место выполнения на Яндекс Картах"]').getAttribute('src');
   assert.equal(new URL(mapSrc).searchParams.get('text'), 'Москва, Красная площадь');
   await dialog.getByRole('button', { name: 'Скрыть карту', exact: true }).click();
+  await openExtra("Теги");
   await dialog
     .getByRole("button", { name: "Добавить тег", exact: true })
     .click();
@@ -229,10 +254,6 @@ try {
   await dialog
     .getByRole("button", { name: "Добавить тег", exact: true })
     .click();
-  const openExtra = async (name) => {
-    await dialog.getByRole("tab", { name: "Ещё", exact: true }).click();
-    await dialog.getByRole("menuitem", { name, exact: true }).click();
-  };
   await openExtra("Описание");
   await dialog
     .getByLabel("Описание задачи", { exact: true })
@@ -344,14 +365,17 @@ try {
   await p.reload();
   dialog = p.locator("section.twin");
   await dialog.waitFor();
+  await openExtra("Описание");
   assert.equal(
     await dialog.getByLabel("Проект", { exact: true }).inputValue(),
     "b2",
   );
+  await openMain();
   assert.equal(
     await dialog.getByLabel("Приоритет задачи", { exact: true }).inputValue(),
     "critical",
   );
+  await openExtra("Место");
   await dialog
     .getByRole("button", { name: "Настроить место выполнения", exact: true })
     .click();
@@ -421,10 +445,12 @@ try {
     () =>
       JSON.parse(localStorage.getItem("play-your-life-v1")).spheres.english.xp,
   );
+  await openChecklists();
   await dialog.getByLabel("Выполнить: Завершающий пункт", { exact: true }).check();
   await p.reload();
   dialog = p.locator("section.twin");
   await dialog.waitFor();
+  await openExtra("Описание");
   assert.equal(
     await dialog.getByLabel("Статус", { exact: true }).inputValue(),
     "completed",
@@ -439,6 +465,7 @@ try {
     await dialog.getByLabel("Статус", { exact: true }).inputValue(),
     "doing",
   );
+  await openMain();
   await dialog.getByRole("button", { name: "Выполнить", exact: true }).click();
   await p.reload();
   assert.equal(

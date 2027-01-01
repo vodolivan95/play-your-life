@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newAccountGame } from '../src/accountGame.ts';
+import { saveCustomQuest } from '../src/personalQuests.ts';
 import { AccountSave } from '../src/accountPersistence.ts';
 import type { SaveDriver, SaveRow } from '../src/accountPersistence.ts';
 
@@ -150,8 +151,9 @@ test('перезапуск второго устройства после офл
     },
   }, storage, 'android-restart');
   await android.start(factory);
-  const id = crypto.randomUUID();
-  android.change({ ...android.current.state!, xp: 77, quests: [...android.current.state!.quests, { id, name: 'Офлайн', sphere: 'sport', difficulty: 'Medium', rewardCoins: 0, done: false, currentValue: 0, targetValue: 1, rewardClaimed: false, rewardLocked: false, createdAt: new Date().toISOString(), sourceType: 'USER_CREATED', ownerId: 'u' }] });
+  const draft = saveCustomQuest(android.current.state!, { name: 'Офлайн', sphere: 'sport', difficulty: 'Medium', rewardCoins: 0 }, 'u');
+  const id = draft.quests[0].id;
+  android.change({ ...draft, xp: 77 });
   await android.flush();
   assert.equal(android.current.status, 'offline');
   android.dispose();

@@ -161,9 +161,10 @@ try {
   assert.equal(await favorite.getAttribute("aria-pressed"), "true");
   await favorite.click();
   assert.equal(await favorite.getAttribute("aria-pressed"), "false");
+  await openMain();
+  await dialog.locator('select[aria-label="Проект"]:visible').selectOption("b2");
   await openExtra("Описание");
-  await dialog.getByLabel("Проект", { exact: true }).waitFor();
-  await dialog.getByLabel("Проект", { exact: true }).selectOption("b2");
+  await dialog.getByLabel("Оценка времени", { exact: true }).waitFor();
   await dialog.getByLabel("Оценка времени", { exact: true }).selectOption("60");
   assert.equal(
     await dialog.getByLabel("Оценка времени", { exact: true }).inputValue(),

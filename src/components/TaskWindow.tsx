@@ -1117,7 +1117,7 @@ function TaskWindowContent({
         >
           {taskBodyTabs.includes(tab as typeof taskBodyTabs[number]) && (
             <div className="twin-plan-grid">
-              <section className="twin-card twin-mobile-planning" style={tabStyle("Планирование")}>
+              <section className="twin-card twin-mobile-planning" style={inAndroidApp ? tabStyle("Планирование") : undefined}>
                 {inAndroidApp && <div className="twin-android-checklist-head">
                   <div><span className="twin-section-kicker">Чек-листы</span><strong>Основной список</strong></div>
                   <strong>{task.subtasks?.filter((s) => s.done).length ?? 0} из {task.subtasks?.length ?? 0} ({task.subtasks?.length ? Math.round((task.subtasks.filter((s) => s.done).length / task.subtasks.length) * 100) : 0}%)</strong>
@@ -1271,7 +1271,7 @@ function TaskWindowContent({
                   ))}
                 <small className="twin-checklist-hint">Все пункты выполнены — задача завершена. Пункты не создают отдельных задач.{draftMode && " Отмечать пункты можно после сохранения."}</small>
               </section>
-              <section className="twin-card twin-mobile-planning twin-time-card" style={tabStyle("Основные", "Планирование")}>
+              <section className="twin-card twin-mobile-planning twin-time-card" style={inAndroidApp ? tabStyle("Основные", "Планирование") : undefined}>
                 <h3>
                   <Icon name="calendar" size={24} />
                   {inAndroidApp ? "Время выполнения" : "Сроки и повтор"}
@@ -1434,7 +1434,7 @@ function TaskWindowContent({
                   <AlarmSettings active={!!alarmBase && !!offsets.length && !locked} />
                 </fieldset>
               </section>
-              <section className="twin-card twin-mobile-place" style={tabStyle("Место")}>
+              <section className="twin-card twin-mobile-place" style={inAndroidApp ? tabStyle("Место") : undefined}>
                 <h3>
                   <Icon name="location" size={24} />
                   Место выполнения
@@ -1588,7 +1588,7 @@ function TaskWindowContent({
                   </div>
                 )}
               </section>
-              <section className="twin-card twin-mobile-tags" style={tabStyle("Теги")}>
+              <section className="twin-card twin-mobile-tags" style={inAndroidApp ? tabStyle("Теги") : undefined}>
                 <h3>
                   <Icon name="tag" size={24} />
                   Теги
@@ -1665,7 +1665,7 @@ function TaskWindowContent({
                   </form>
                 )}
               </section>
-              <section className="twin-card twin-motivation twin-mobile-motivation" style={tabStyle("Основные")}>
+              <section className="twin-card twin-motivation twin-mobile-motivation" style={inAndroidApp ? tabStyle("Основные") : undefined}>
                 <span className="twin-heart" aria-hidden="true">♡</span>
                 <div><h3>Зачем мне эта задача</h3>
                   {motivationEditing ? <textarea autoFocus aria-label="Зачем мне эта задача" disabled={locked}
@@ -1674,12 +1674,12 @@ function TaskWindowContent({
                     : <p>{details.motivation || 'Добавьте свою причину — она поможет двигаться.'}</p>}
                 </div><button type="button" disabled={locked} aria-label="Изменить причину задачи" onClick={() => setMotivationEditing(true)}><Icon name="pencil" size={22} /></button>
               </section>
-              <div className="twin-mobile-people" style={tabStyle("Участники")}><TaskPeople details={details} locked={locked || busy} onUpdate={updateDetails} notify={notify} /></div>
-              <section className="twin-card twin-mobile-links" style={tabStyle("Участники", "Связи")}><h3><Icon name="link" size={23} /> Ссылки и материалы</h3>
+              <div className="twin-mobile-people" style={inAndroidApp ? tabStyle("Участники") : undefined}><TaskPeople details={details} locked={locked || busy} onUpdate={updateDetails} notify={notify} /></div>
+              <section className="twin-card twin-mobile-links" style={inAndroidApp ? tabStyle("Участники", "Связи") : undefined}><h3><Icon name="link" size={23} /> Ссылки и материалы</h3>
                 {attachments.filter(a => a.type !== 'photo').map(a => isRef(a.url, a.id) ? <div key={a.id}>{a.name}<FileAction id={a.id} name={a.name} /></div> : <p key={a.id}><a href={a.url} download={a.url.startsWith("data:") ? a.name : undefined} target="_blank" rel="noopener noreferrer">{a.name}{a.url.startsWith("data:") ? " · Скачать" : " ↗"}</a></p>)}
                 <button type="button" disabled={locked} onClick={addLink}>＋ Добавить ссылку</button>
               </section>
-              {draftMode && <section className="twin-card twin-mobile-reward" style={tabStyle("Награда")}><h3>Награда и метка</h3>
+              {draftMode && <section className="twin-card twin-mobile-reward" style={inAndroidApp ? tabStyle("Награда") : undefined}><h3>Награда и метка</h3>
                 {task.goalId && <label className="twin-required"><input type="checkbox" checked={task.required !== false}
                   onChange={e => { const required = e.target.checked; onChange(current => ({ ...current, quests: current.quests.map(q => q.id === taskId ? { ...q, required } : q) })); }} />Обязательная задача проекта</label>}
                 <label>Лайфкоины<input aria-label="Лайфкоины за задачу" type="number" min={0} max={100} step={1} value={task.rewardCoins ?? 0}

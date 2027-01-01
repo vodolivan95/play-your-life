@@ -621,7 +621,7 @@ function TaskWindowContent({
   );
   const primaryTab = tab === "Основные" ? "Главное" : tab === "Планирование" ? "Чек-листы" : tab === "Фокус" ? "Фокус" : tab === "Вложения" ? "Файлы" : tab === "Ещё" ? "Ещё" : "Ещё";
   const tabNavigation = (
-    <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6,overflow:"hidden",width:"calc(100% - 24px)",maxWidth:"calc(100% - 24px)",minWidth:0}}>
+    <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
       {editorTabButtons.map((item, i) => (
         <button
           type="button"

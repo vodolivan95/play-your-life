@@ -43,6 +43,28 @@ try {
       const [r, g, b] = (getComputedStyle(document.body).backgroundImage.match(/rgba?\((\d+), (\d+), (\d+)/) ?? [0, 255, 255, 255]).slice(1).map(Number);
       return (r + g + b) / 3 > 128;
     });
+    const darkSurfaceSelectors = [
+      '.an-search', '.an-chips button', '.an-group', '.an-back',
+      '.cal-popover', '.cj-more', '.city-simulation-controls button', '.city-simulation-controls select',
+      '.coastal-controls button', '.coastal-controls select', '.dashboard-profile', '.dashboard-theme .pyl-theme',
+      '.fc-pick select', '.fc-pick-slot button', '.fc-add', '.fin-operation-menu > button', '.fin-brand-icon',
+      '.gtl-filter', '.gtl-row-tools > div', '.sn-card-tools button', '.sn-pop',
+      '.sys-card', '.update-notice', '.whats-new', '.spellcheck-popover', '.date-picker', '.pyl-date',
+      '.project-copy fieldset', '.task-reminder-alerts > div',
+    ];
+    const assertDarkSurfaces = async () => {
+      if (await theme() !== 'dark') return;
+      const leaks = await page.evaluate((selectors) => selectors.flatMap((selector) => [...document.querySelectorAll(selector)]
+        .filter((element) => {
+          const style = getComputedStyle(element);
+          const match = style.backgroundColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+          if (!match) return false;
+          const alpha = match[4] === undefined ? 1 : Number(match[4]);
+          return alpha > .8 && Number(match[1]) > 245 && Number(match[2]) > 245 && Number(match[3]) > 245;
+        })
+        .map((element) => selector + ':' + element.tagName.toLowerCase())), selectors);
+      assert.deepEqual(leaks, [], 'Белая поверхность осталась в тёмной теме');
+    };
     assert.equal(await theme(), 'dark', 'По умолчанию тёмная тема на всём приложении');
 
     for (const name of ['dark', 'light']) {
@@ -61,7 +83,7 @@ try {
         const nav = mobile ? page.locator('.pyl-tabbar') : page.locator('.sidebar');
         await nav.getByRole('button', { name: new RegExp('^' + label) }).first().click();
         await page.waitForTimeout(700);
-        await page.screenshot({ path: `work/theme/${mobile ? 'mobile' : 'desktop'}-${name}-${String(i + 1).padStart(2, '0')}.png`, fullPage: !mobile });
+        await page.screenshot({ path: `work/theme/${mobile ? 'mobile' : 'desktop'}-${name}-${String(i + 1).padStart(2, '0')}.png`, fullPage: !mobile });\n        await assertDarkSurfaces();\n        await assertDarkSurfaces();
         if (!mobile && label === 'Мои задачи') {
           await page.locator('.pyl-quest-modes').getByRole('button', { name: 'План жизни', exact: true }).click();
           await page.waitForTimeout(700);

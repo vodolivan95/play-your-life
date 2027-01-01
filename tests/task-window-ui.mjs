@@ -308,6 +308,7 @@ try {
   await dialog
     .getByRole("button", { name: "Сделать обложкой", exact: true })
     .click();
+  await dialog.getByRole("tab", { name: "Файлы", exact: true }).click();
   assert.equal(
     await dialog
       .getByRole("button", { name: "Открыть обложку", exact: true })
@@ -371,7 +372,7 @@ try {
   await dialog.waitFor();
   await openExtra("Описание");
   assert.equal(
-    await dialog.getByLabel("Проект", { exact: true }).inputValue(),
+    await dialog.locator('select[aria-label="Проект"]:visible').inputValue(),
     "b2",
   );
   await openMain();
@@ -393,6 +394,7 @@ try {
       .isChecked(),
     true,
   );
+  await dialog.getByRole("tab", { name: "Файлы", exact: true }).click();
   assert.equal(
     await dialog
       .getByRole("button", { name: "Открыть обложку", exact: true })

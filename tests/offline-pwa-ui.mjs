@@ -55,11 +55,15 @@ try {
   const nav = page.getByRole('navigation', { name: 'Быстрый доступ' });
   const search = page.locator('#dashboard-search-input');
   await search.fill('зимний маршрут');
-  await page.locator('.dashboard-search-result').filter({ hasText: 'Путеводитель' }).tap();
+  const guideResult = page.locator('.dashboard-search-result').filter({ hasText: 'Путеводитель' });
+  await guideResult.waitFor({ state: 'visible' });
+  await guideResult.click();
   await page.locator('main h1').filter({ hasText: 'Путеводитель' }).waitFor();
   await nav.getByRole('button', { name: 'Главная' }).tap();
   await search.fill('термобельё');
-  await page.locator('.dashboard-search-result').filter({ hasText: 'Список вещей' }).tap();
+  const packingResult = page.locator('.dashboard-search-result').filter({ hasText: 'Список вещей' });
+  await packingResult.waitFor({ state: 'visible' });
+  await packingResult.click();
   await page.getByLabel('Заголовок заметки').fill('Список для похода');
   await page.locator('.sn-editor').getByLabel('Закрыть', { exact: true }).tap();
   await nav.getByRole('button', { name: 'Главная' }).tap();

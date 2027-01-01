@@ -10,10 +10,29 @@ export default defineConfig({
     apply: 'build',
     generateBundle(_output, bundle) {
       if (process.env.VITE_ANDROID_APP === 'true') return;
-      const assets = Object.keys(bundle).filter(file =>
-        /\.(?:js|css)$/.test(file) || /(?:^|\/)stage-trophy-[\w-]+\.svg$/.test(file) ||
+      // Pre-cache the entry shell and its static imports. Dynamic chunks (3D rooms,
+      // reports, focus and secondary sections) are fetched on demand and cached then.
+      // Recursing through chunk.imports keeps offline reloads working for Firebase/React
+      // while avoiding a full download of every lazy section during installation.
+      const entryFiles = new Set<string>();
+      const visit = (file: string): void => {
+        if (entryFiles.has(file)) return;
+        entryFiles.add(file);
+        const item = bundle[file];
+        if (item?.type === 'chunk') item.imports.forEach(visit);
+      };
+      Object.entries(bundle).forEach(([file, item]) => {
+        if (item.type === 'chunk' && item.isEntry) visit(file);
+      });
+      const assets = Object.entries(bundle).filter(([file, item]) =>
+        // Keep all route chunks offline except the heaviest optional 3D scenes.
+        // This preserves offline navigation to notes, tasks, focus and reports
+        // while avoiding a first-install download of the 3D engine.
+        (item.type === 'chunk' && !/(?:vendor-3d|RoomScene3D|LifeCity|SportRoomDemo|RoomEngine)/.test(file)) ||
+        /\.css$/.test(file) ||
+        /(?:^|\/)stage-trophy-[\w-]+\.svg$/.test(file) ||
         /(?:^|\/)manrope-cyrillic-ext-wght-normal-[\w-]+\.woff2$/.test(file),
-      ).sort();
+      ).map(([file]) => file).sort();
       const version = createHash('sha256').update(assets.join('\n')).update(readFileSync(new URL('./index.html', import.meta.url))).digest('hex').slice(0, 12);
       const source = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8')
         .replace('/* @shell-version */ null', JSON.stringify(version))
@@ -47,6 +66,8 @@ export default defineConfig({
           if (!id.includes('node_modules')) return undefined;
           if (/node_modules\/(@firebase|firebase|idb|re2js)\//.test(id)) return 'vendor-firebase';
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
+          if (/node_modules\/(three|@react-three|zustand|camera-controls|maath)\//.test(id)) return 'vendor-3d';
+          if (/node_modules\/(nspell|typo-js)\//.test(id)) return 'vendor-spellcheck';
           return undefined;
         },
       },

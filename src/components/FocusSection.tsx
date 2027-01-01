@@ -278,6 +278,7 @@ export default function FocusSection({
           <button
             type="button"
             className="primary-button focus-start"
+            aria-label={inAndroidApp ? "Запустить фокус" : "Начать фокус"}
             onClick={() => {
               setMinutes(estimate);
               setCustom("");

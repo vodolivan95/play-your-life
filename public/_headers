@@ -1,0 +1,9 @@
+# Keep the app shell and service worker current after each release.
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+  CDN-Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  CDN-Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache, must-revalidate

@@ -97,7 +97,7 @@ try {
     await dialog.getByRole("menuitem", { name, exact: true }).click();
   };
   await dialog.getByRole("tab", { name: "Фокус", exact: true }).click();
-  await dialog.locator(".focus").getByRole("heading", { name: "Фокус", exact: true }).waitFor();
+  await dialog.locator(".focus-android-dial").waitFor();
   await openExtra("Описание");
   // The direct review URL uses a legacy starter task without sourceType.
   for (const level of ["Micro", "Simple", "Medium", "Hard", "Very Hard"]) {

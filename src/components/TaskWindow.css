@@ -2210,3 +2210,15 @@
 .twin.twin-android .twin-custom-fields label { display: grid; grid-template-columns: minmax(90px, .7fr) 1.3fr; align-items: center; gap: 8px; }
 :root[data-theme='light'] .twin.twin-android .twin-extra-tabs button,
 :root[data-theme='light'] .twin.twin-android .twin-dates > label { background: linear-gradient(145deg, #edf5ff, #f1eeff); color: #13233d; }
+
+/* The unified editor keeps all five primary tabs visible before task content. */
+.twin:not(.twin-android) .twin-tabs {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 100%;
+  margin: 4px 0 10px;
+}
+@media (max-width: 760px) {
+  .twin:not(.twin-android) .twin-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -41,7 +41,8 @@ export function registerNotificationWorker() {
     try { openedNotification(decodeURIComponent(tag)); } catch { /* invalid link */ }
   }
   if (!import.meta.env?.PROD) return;
-  navigator.serviceWorker.register(`${base()}sw.js`).catch(() => undefined);
+  const version = document.querySelector('meta[name="application-version"]')?.getAttribute('content') || 'current';
+  navigator.serviceWorker.register(`${base()}sw.js?v=${encodeURIComponent(version)}`, { updateViaCache: 'none' }).catch(() => undefined);
   // Нажатие на уведомление при открытой игре: переходим по ссылке внутри приложения.
   navigator.serviceWorker.addEventListener('message', (event) => {
     const data = event.data as { type?: string; url?: string; tag?: string } | undefined;

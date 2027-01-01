@@ -175,6 +175,7 @@ try {
   await dialog.getByRole('button', { name: 'Изменить причину задачи', exact: true }).click();
   await dialog.getByLabel('Зачем мне эта задача', { exact: true }).fill('Освободить время для семьи');
   await dialog.getByRole('heading', { name: 'Зачем мне эта задача', exact: true }).click();
+  await openExtra('Люди');
   await dialog.getByRole('button', { name: '＋ Новый контакт', exact: true }).click();
   await dialog.getByLabel('Имя', { exact: true }).fill('Анна');
   await dialog.getByLabel('Телефон', { exact: true }).fill('+79991234567');
@@ -186,6 +187,7 @@ try {
   await dialog.getByLabel('Роль: Иван', { exact: true }).waitFor();
   await dialog.getByLabel('Роль: Иван', { exact: true }).selectOption('assignee');
   assert.equal(await dialog.getByLabel('Роль: Анна', { exact: true }).inputValue(), 'participant', 'только один исполнитель');
+  await openMain();
   await dialog.getByRole('button', { name: 'За 1 час', exact: true }).click();
   await openExtra("Описание");
   await dialog.getByLabel('Физический дедлайн', { exact: true }).fill('2099-11-16T18:00');
@@ -202,7 +204,9 @@ try {
   assert.equal(await dialog.locator('.twin-calendar-grid [data-deadline="true"]').textContent(), '16');
   await dialog.locator('.twin-calendar').screenshot({ path: 'work/task-window/calendar-glass.png' });
   await dialog.getByText('Освободить время для семьи', { exact: true }).waitFor();
+  await openExtra('Люди');
   assert.equal(await dialog.getByLabel('Роль: Иван', { exact: true }).inputValue(), 'assignee');
+  await openMain();
   assert.equal(await dialog.getByRole('button', { name: 'За 1 час', exact: true }).getAttribute('aria-pressed'), 'true');
   await dialog.getByLabel('Дата начала', { exact: true }).fill('');
   await dialog.getByLabel('Дата окончания', { exact: true }).fill('');

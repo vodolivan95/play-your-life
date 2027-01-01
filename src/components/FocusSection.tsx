@@ -278,7 +278,7 @@ export default function FocusSection({
             role={inAndroidApp ? undefined : "timer"}
             aria-label="Таймер сессии"
           >
-            00:00
+            {formatFocus(estimate * 60)}
           </span>
         )}
         {!session && !task.done && !launching && (
@@ -292,7 +292,7 @@ export default function FocusSection({
             }}
           >
             <Icon name="playFill" size={20} />
-            Начать фокус
+            {inAndroidApp ? "Запустить фокус" : "Начать фокус"}
           </button>
         )}
         {(!session || !mine) && (

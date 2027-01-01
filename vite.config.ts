@@ -10,10 +10,14 @@ export default defineConfig({
     apply: 'build',
     generateBundle(_output, bundle) {
       if (process.env.VITE_ANDROID_APP === 'true') return;
-      const assets = Object.keys(bundle).filter(file =>
-        /\.(?:js|css)$/.test(file) || /(?:^|\/)stage-trophy-[\w-]+\.svg$/.test(file) ||
+      // Pre-cache only the entry shell and critical fonts/icons. Dynamic chunks (3D rooms,
+      // reports, focus and secondary sections) are cached on first use by the service worker.
+      // This keeps first install/startup from downloading the whole application.
+      const assets = Object.entries(bundle).filter(([file, item]) =>
+        (item.type === 'chunk' && item.isEntry) ||
+        /(?:^|\/)stage-trophy-[\w-]+\.svg$/.test(file) ||
         /(?:^|\/)manrope-cyrillic-ext-wght-normal-[\w-]+\.woff2$/.test(file),
-      ).sort();
+      ).map(([file]) => file).sort();
       const version = createHash('sha256').update(assets.join('\n')).update(readFileSync(new URL('./index.html', import.meta.url))).digest('hex').slice(0, 12);
       const source = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8')
         .replace('/* @shell-version */ null', JSON.stringify(version))
@@ -47,6 +51,8 @@ export default defineConfig({
           if (!id.includes('node_modules')) return undefined;
           if (/node_modules\/(@firebase|firebase|idb|re2js)\//.test(id)) return 'vendor-firebase';
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
+          if (/node_modules\/(three|@react-three|zustand|camera-controls|maath)\//.test(id)) return 'vendor-3d';
+          if (/node_modules\/(nspell|typo-js)\//.test(id)) return 'vendor-spellcheck';
           return undefined;
         },
       },

@@ -6,10 +6,6 @@ test('matchBrand находит известный бренд независим
   const youtube = matchBrand('YouTube Premium');
   assert.ok(youtube);
   assert.equal(youtube!.title, 'YouTube');
-
-  const ticktick = matchBrand('подписка ticktick');
-  assert.ok(ticktick);
-  assert.equal(ticktick!.title, 'TickTick');
 });
 
 test('matchBrand возвращает null для платежа без известного логотипа', () => {

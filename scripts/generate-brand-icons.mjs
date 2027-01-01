@@ -20,7 +20,6 @@ import * as si from 'simple-icons';
 // [имя экспорта simple-icons без 'si', regex-источник для сопоставления с названием платежа]
 const BRAND_NAMES = [
   ['Youtube', 'youtube|ютуб'],
-  ['Ticktick', 'ticktick'],
   ['Netflix', 'netflix|нетфликс'],
   ['Spotify', 'spotify|спотифай'],
   ['Applemusic', 'apple\\s*music'],

@@ -68,6 +68,24 @@ try {
       }
       assert.equal(await picker.count(),0);
     }
+    // Dynamic date inputs elsewhere in forms use the same dialog on touch.
+    await page.evaluate(()=>{
+      const sample = document.createElement('input');
+      sample.type='date';
+      sample.id='touch-day';
+      sample.value='2028-02-01';
+      sample.required=true;
+      sample.style.cssText='position:fixed;top:10px;left:10px;z-index:2147483647;background:white';
+      document.body.append(sample);
+    });
+    const sample = page.locator('#touch-day');
+    await sample.tap({timeout:5000});
+    const calendar = page.locator('dialog.pyl-date[open]');
+    assert.ok(await calendar.getByLabel('Убрать дату').isDisabled({timeout:5000}));
+    await calendar.locator('[aria-label="2028-02-29"]').tap();
+    await calendar.getByText('Готово').tap();
+    assert.equal(await sample.inputValue(),'2028-02-29');
+    await sample.evaluate(el=>el.remove());
     const cover = editor.locator('.twin-cover');
     const summary = editor.locator('.twin-android-summary');
     const description = editor.locator('.twin-android-description');

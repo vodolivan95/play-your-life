@@ -165,13 +165,38 @@ function openCalendar(field: HTMLInputElement, trigger:HTMLInputElement|HTMLButt
 // Delegation covers dynamically mounted forms and the nested TimeField dialog.
 export function installDatePicker() {
   function active() { return document.querySelector('dialog.pyl-date[open]'); }
+  function editable(input: EventTarget | null): input is HTMLInputElement {
+    return input instanceof HTMLInputElement && input.type==='date' && !input.matches(':disabled') &&
+      !input.readOnly && typeof window.HTMLDialogElement?.prototype.showModal==='function';
+  }
   function open(event:Event) {
     const input = event.target;
-    if (!(input instanceof HTMLInputElement) || input.type!=='date' || input.matches(':disabled') ||
-        input.readOnly || typeof window.HTMLDialogElement?.prototype.showModal!=='function') return;
+    if (!editable(input)) return;
     event.preventDefault();
+    event.stopPropagation();
     if (!active()) openCalendar(input);
   }
+  // Suppress native focus activation before click, including late-mounted forms.
+  document.addEventListener('pointerdown',event=>{
+    if (event.button===0 && editable(event.target)) event.preventDefault();
+  },true);
+  // A tap must not also generate a WebView picker. Leave scrolling and zoom alone.
+  let start: Touch | undefined;
+  document.addEventListener('touchstart',event=>{
+    start = editable(event.target) && event.touches.length===1 ? event.touches[0] : undefined;
+  },{capture:true, passive:true});
+  document.addEventListener('touchmove',event=>{
+    const point = event.touches[0];
+    if (start && (!point || Math.hypot(point.clientX-start.clientX,point.clientY-start.clientY)>9)) start = undefined;
+  },{capture:true, passive:true});
+  document.addEventListener('touchcancel',()=>{ start = undefined; },true);
+  document.addEventListener('touchend',event=>{
+    const point = event.changedTouches[0];
+    const tap = start && start.identifier===point.identifier && !event.touches.length &&
+      Math.hypot(point.clientX-start.clientX,point.clientY-start.clientY)<=9;
+    start = undefined;
+    if (tap && event.cancelable) open(event);
+  },{capture:true, passive:false});
   document.addEventListener('click',open,true);
   window.addEventListener('keydown',e=>{
     if (active() && e.key==='Escape') {

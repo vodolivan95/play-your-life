@@ -211,7 +211,7 @@ export function Navigator({ value, change }: { value: string; change: (key: stri
             value={value}
             onClick={(e) => {
               try {
-                e.currentTarget.showPicker?.();
+                if (!day) e.currentTarget.showPicker?.();
               } catch {
                 /* native input */
               }

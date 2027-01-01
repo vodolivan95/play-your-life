@@ -53,3 +53,8 @@ dialog.pyl-date::backdrop {background:#07162e70;backdrop-filter:blur(4px)}
   text-align:left; cursor:pointer;
 }
 :root[data-theme='dark'] button.pyl-date-trigger {background:#223552;color:#f4f7ff}
+
+@supports selector(dialog:modal) {
+  input[type="date"]:enabled:not([readonly]) {cursor:pointer}
+  input[type="date"]::-webkit-calendar-picker-indicator {pointer-events:none}
+}

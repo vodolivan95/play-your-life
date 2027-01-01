@@ -2160,6 +2160,11 @@
   .twin.twin-android .twin-tabs .twin-tab-label { font-size: 9px !important; }
   .twin.twin-android .twin-tabs .task-glass-icon { width: 30px !important; height: 30px !important; }
 }
+.twin.twin-android:not(.twin-basic) .twin-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+@media (max-width: 360px) {
+  .twin.twin-android:not(.twin-basic) .twin-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+
+}
 
 /* Final task-window alignment with the approved Android/web reference. */
 .twin.twin-android .twin-head { display: block; }

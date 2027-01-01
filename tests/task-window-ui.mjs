@@ -214,9 +214,7 @@ try {
   await dialog.getByLabel('Физический дедлайн', { exact: true }).fill('');
   await dialog.getByLabel("Статус", { exact: true }).selectOption("doing");
   await openMain();
-  await dialog
-    .getByLabel("Приоритет задачи", { exact: true })
-    .selectOption("critical");
+  await dialog.locator('select[aria-label="Приоритет задачи"]:visible').selectOption("critical");
   await openChecklists();
   await dialog
     .getByRole("button", { name: "Добавить пункт", exact: true })
@@ -378,7 +376,7 @@ try {
   );
   await openMain();
   assert.equal(
-    await dialog.getByLabel("Приоритет задачи", { exact: true }).inputValue(),
+    await dialog.locator('select[aria-label="Приоритет задачи"]:visible').inputValue(),
     "critical",
   );
   await openExtra("Место");

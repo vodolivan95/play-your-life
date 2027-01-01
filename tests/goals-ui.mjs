@@ -944,6 +944,27 @@ try {
     page.once('dialog', dialog => dialog.accept());
     await plannedTask.getByRole('button', { name: 'Отмена' }).click();
     assert.equal(errors.length, 0, errors.join('\n'));
+    await page.evaluate(async () => { await import('/tests/shared-project-fixture.jsx'); });
+    const shared = page.locator('#shared-fixture');
+    await shared.getByRole('button', { name: 'Общий ремонт' }).evaluate(button => button.click());
+    const modal = shared.getByRole('dialog');
+    const press = name => modal.getByRole('button', { name, exact: true }).click({ timeout: 5000 });
+    await press('Электрика');
+    await press('Задачи');
+    await press('Выбрать розетки');
+    assert.equal(await modal.locator('h2').textContent(), 'Выбрать розетки');
+    await press('← К этапу');
+    await press('← К проекту');
+    await press('Отделка');
+    await modal.getByText('Задач пока нет').waitFor();
+    await press('← К проекту');
+    await press('Задачи');
+    await press('Сверить смету');
+    await modal.getByText('Выполнена', { exact: true }).waitFor();
+    assert.equal(await modal.locator('input, select, textarea').count(), 0);
+    await press('Закрыть');
+    await modal.waitFor({ state: 'detached' });
+    assert.equal(errors.length, 0, errors.join('\n'));
     await context.close();
     console.log(
       `Цели, этапы и план ${width}px: URL, задачи, календарь, общая форма из цели/планировщика, 68%, награды, перезагрузка и предел 100 — OK`,

@@ -10,6 +10,7 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
 }) {
   type Rows = Parameters<Parameters<typeof subscribeSharedProjectCopies>[2]>[0];
   const [rows, setRows] = useState<Rows>([]);
+  const [withdrawError, setWithdrawError] = useState('');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [preview, setPreview] = useState<ReturnType<typeof previewAllSharedProjectCopies>>([]);
@@ -49,10 +50,12 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
       {row.createdBy === userId && <button type="button" className="secondary-button" disabled={pending} onClick={async () => {
         if (!window.confirm('Отозвать доступ к копии проекта? Исходный проект останется.')) return;
         setPending(true);
+        setWithdrawError('');
         try { await withdrawSharedProjectCopy(database, spaceId, row.id); setMessage('Доступ к копии отозван.'); }
-        catch { setMessage('Не удалось отозвать доступ. Повтори попытку.'); }
+        catch { setWithdrawError(row.id); }
         finally { setPending(false); }
       }}>Отозвать доступ</button>}
+      {withdrawError === row.id && <p role="alert">Не удалось отозвать доступ. Повтори попытку.</p>}
       </SharedProjectWorkspace>
     </SharedProjectCard>)}</div>
     {message && <p role="status">{message}</p>}

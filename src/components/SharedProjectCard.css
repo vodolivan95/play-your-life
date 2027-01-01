@@ -55,3 +55,4 @@ dialog.shared-project-content {
 .shared-project-content form { grid-template-columns: minmax(0, 1fr); }
 .shared-project-content .shared-notes { white-space: pre-wrap; }
 .shared-project-content .shared-project-row-controls { margin-top: 14px; }
+.shared-project-content .gw-stage-row { grid-template-columns: minmax(0, 1fr); }

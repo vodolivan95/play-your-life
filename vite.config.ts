@@ -24,7 +24,7 @@ export default defineConfig({
       Object.entries(bundle).forEach(([file, item]) => {
         if (item.type === 'chunk' && item.isEntry) visit(file);
       });
-      const assets = Object.entries(bundle).filter(([file, item]) =>
+      const assets = Object.entries(bundle).filter(([file]) =>
         entryFiles.has(file) ||
         /\.css$/.test(file) ||
         /(?:^|\/)stage-trophy-[\w-]+\.svg$/.test(file) ||

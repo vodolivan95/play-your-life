@@ -204,6 +204,21 @@ try {
   await dialog.getByLabel('Физический дедлайн', { exact: true }).fill('2099-11-16T18:00');
   await dialog.getByLabel('Дата окончания', { exact: true }).fill('2099-11-15');
   await dialog.getByLabel('Дата начала', { exact: true }).fill('2099-11-14');
+  const startField = dialog.getByLabel('Дата начала', {exact:true});
+  await startField.click();
+  const datePopup = p.locator('dialog.pyl-date[open]');
+  await datePopup.locator('[aria-label="2099-11-13"]').click({timeout:5000});
+  await datePopup.getByText('Готово').click();
+  assert.equal(await startField.inputValue(),'2099-11-13');
+  await startField.fill('2099-11-14');
+  await dialog.getByLabel('Физический дедлайн', {exact:true}).click();
+  const clockPopup = p.locator('dialog.pyl-time-dialog[open]');
+  await clockPopup.locator('input[type=date]').click({timeout:5000});
+  await datePopup.locator('[aria-label="2099-11-17"]').click({timeout:5000});
+  await p.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
+  assert.equal(await datePopup.count(),0);
+  assert.equal(await clockPopup.locator('input[type=date]').inputValue(),'2099-11-16');
+  await clockPopup.getByText('Отмена').click();
   // Reopen: calendar starts on scheduled month, exact values survive reload.
   await p.reload(); await dialog.waitFor();
   assert.equal(await dialog.getByLabel('Физический дедлайн', { exact: true }).inputValue(), '2099-11-16T18:00');

@@ -40,6 +40,38 @@ const browser = await chromium.launch({
 const errors = [];
 
 try {
+  for (const [theme,width] of [["dark",360],["light",1280]]) {
+    const page = await browser.newPage({viewport:{width,height:740}});
+    page.setDefaultTimeout(8000);
+    await page.goto(origin+"/?local-preview=1#/tasks/english-1");
+    await page.locator("section.twin").waitFor();
+    await page.evaluate(theme=>{
+      document.documentElement.dataset.theme = theme;
+      const field = document.createElement("input");
+      field.type = "date";
+      field.id = "date-test";
+      field.value = "2028-02-20";
+      field.min = "2028-02-02";
+      document.body.append(field);
+    },theme);
+    const field = page.locator("#date-test");
+    const open = () => field.evaluate(el=>el.click());
+    await open();
+    const modal = page.locator("dialog.pyl-date[open]");
+    assert.ok(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    assert.ok(await modal.locator('[aria-label="2028-02-01"]').isDisabled());
+    await modal.locator('[aria-label="2028-02-29"]').click();
+    await modal.getByText("Готово").click();
+    assert.equal(await field.inputValue(),"2028-02-29");
+    await open();
+    await modal.locator('[aria-label="2028-02-12"]').click();
+    await page.keyboard.press("Escape");
+    assert.equal(await field.inputValue(),"2028-02-29");
+    await open();
+    await modal.locator('[aria-label="Убрать дату"]').click();
+    assert.equal(await field.inputValue(),"");
+    await page.close();
+  }
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1200 },
     timezoneId: "Europe/Moscow",
@@ -172,6 +204,21 @@ try {
   await dialog.getByLabel('Физический дедлайн', { exact: true }).fill('2099-11-16T18:00');
   await dialog.getByLabel('Дата окончания', { exact: true }).fill('2099-11-15');
   await dialog.getByLabel('Дата начала', { exact: true }).fill('2099-11-14');
+  const startField = dialog.getByLabel('Дата начала', {exact:true});
+  await startField.click();
+  const datePopup = p.locator('dialog.pyl-date[open]');
+  await datePopup.locator('[aria-label="2099-11-13"]').click({timeout:5000});
+  await datePopup.getByText('Готово').click();
+  assert.equal(await startField.inputValue(),'2099-11-13');
+  await startField.fill('2099-11-14');
+  await dialog.getByLabel('Физический дедлайн', {exact:true}).click();
+  const clockPopup = p.locator('dialog.pyl-time-dialog[open]');
+  await clockPopup.locator('input[type=date]').click({timeout:5000});
+  await datePopup.locator('[aria-label="2099-11-17"]').click({timeout:5000});
+  await p.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
+  assert.equal(await datePopup.count(),0);
+  assert.equal(await clockPopup.locator('input[type=date]').inputValue(),'2099-11-16');
+  await clockPopup.getByText('Отмена').click();
   // Reopen: calendar starts on scheduled month, exact values survive reload.
   await p.reload(); await dialog.waitFor();
   assert.equal(await dialog.getByLabel('Физический дедлайн', { exact: true }).inputValue(), '2099-11-16T18:00');

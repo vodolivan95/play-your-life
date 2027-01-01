@@ -52,6 +52,8 @@ export default defineConfig({
           if (!id.includes('node_modules')) return undefined;
           if (/node_modules\/(@firebase|firebase|idb|re2js)\//.test(id)) return 'vendor-firebase';
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
+          if (/node_modules\/(three|@react-three|zustand|camera-controls|maath)\//.test(id)) return 'vendor-3d';
+          if (/node_modules\/(nspell|typo-js)\//.test(id)) return 'vendor-spellcheck';
           return undefined;
         },
       },

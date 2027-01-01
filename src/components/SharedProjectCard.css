@@ -25,3 +25,33 @@
 .shared-project-row-controls select,
 .shared-project-card form input,
 .shared-project-card form select { max-width: 100%; }
+
+dialog.shared-project-content {
+  width: min(760px, 96vw);
+  max-width: 96vw;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0 clamp(12px, 3vw, 24px) 24px;
+  background: var(--surface, #f5faff);
+  border: 0;
+  border-radius: 22px;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.shared-project-content::backdrop { background: #06193880; }
+.shared-project-content > header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.shared-project-content .gw-tabs { flex-wrap: wrap; }
+.shared-project-content .gw-tabs button { padding: 8px; }
+.shared-project-content :is(.gw-stage-title, .gw-task-name) { min-height: 44px; }
+.shared-project-content form, .shared-detail { display: grid; gap: 12px; margin-top: 16px; }
+.shared-project-content form { grid-template-columns: minmax(0, 1fr); }
+.shared-project-content .shared-notes { white-space: pre-wrap; }
+.shared-project-content .shared-project-row-controls { margin-top: 14px; }

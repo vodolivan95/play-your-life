@@ -1,8 +1,8 @@
+import SharedProjectWorkspace from './SharedProjectWorkspace';
 import { useEffect, useState } from 'react';
 import SharedProjectCard from './SharedProjectCard';
 import type { Firestore } from 'firebase/firestore';
 import type { ImportInput } from '../sharedProjectImport';
-import type { SharedProjectCopy } from '../sharedProjectCopyPayload';
 import { previewAllSharedProjectCopies, publishAllSharedProjectCopies, subscribeSharedProjectCopies, withdrawSharedProjectCopy } from '../sharedProjectCopies';
 
 export default function SharedProjectCopiesPanel({ database, spaceId, userId, source }: {
@@ -43,7 +43,9 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
     </div>}
     <div className="gl-list shared-project-cards">{rows.map(row => <SharedProjectCard key={row.id} name={row.name}
       done={row.tasks.filter(task => task.done).length} total={row.tasks.length} kind="copy">
-      <SnapshotContents stages={row.stages} tasks={row.tasks} />
+      <SharedProjectWorkspace project={row.name}
+        stages={row.stages.map((name, i) => ({ id: String(i), name }))}
+        tasks={row.tasks.map((task, i) => ({ ...task, id: String(i), stageId: task.stage === null ? null : String(task.stage) }))}>
       {row.createdBy === userId && <button type="button" className="secondary-button" disabled={pending} onClick={async () => {
         if (!window.confirm('Отозвать доступ к копии проекта? Исходный проект останется.')) return;
         setPending(true);
@@ -51,24 +53,8 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
         catch { setMessage('Не удалось отозвать доступ. Повтори попытку.'); }
         finally { setPending(false); }
       }}>Отозвать доступ</button>}
+      </SharedProjectWorkspace>
     </SharedProjectCard>)}</div>
     {message && <p role="status">{message}</p>}
   </section>;
 }
-
-type Content = SharedProjectCopy;
-function SnapshotContents({ stages, tasks }: Pick<Content, 'stages' | 'tasks'>) {
-  const format = (stage: number | null) => tasks.filter(task => task.stage === stage);
-  return <div className="gw-roadmap">{[...stages.map((name, i) => ({ name, index: i })), { name: 'Без этапа', index: null }].filter(group =>
-    group.index !== null || format(null).length > 0).map(group => (
-    <section className="gw-roadmap-stage" key={group.index ?? 'none'}>
-      <span className="gw-stage-marker" aria-hidden="true">{group.index === null ? '·' : group.index + 1}</span>
-      <div className="gw-stage-row"><strong className="gw-stage-title">{group.name}</strong></div>
-      <ul className="gw-stage-tasks shared-project-stage-tasks">{format(group.index).map((task, i) => <li className={`gw-task${task.done ? ' gw-task-done' : ''}`} key={i}>
-        <span className="gw-task-check" aria-label={task.done ? 'Выполнена' : 'Открыта'}>{task.done ? '✓' : ''}</span>
-        <span className="gw-task-name"><strong>{task.name}</strong></span>
-      </li>)}</ul>
-    </section>
-  ))}</div>;
-}
-

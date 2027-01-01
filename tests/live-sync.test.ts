@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newAccountGame } from '../src/accountGame.ts';
+import { saveCustomQuest } from '../src/personalQuests.ts';
 import { AccountSave } from '../src/accountPersistence.ts';
 import type { SaveDriver, SaveRow } from '../src/accountPersistence.ts';
 
@@ -117,4 +118,52 @@ test('после ошибки без черновика получаем сай�
   assert.equal(phone.knownRevision, pc.knownRevision);
   phone.dispose();
   pc.dispose();
+});
+
+
+test('быстрые последовательные правки не теряют последнюю версию между устройствами', async () => {
+  const cloud = sharedCloud();
+  const phone = new AccountSave('u', cloud, new MemoryStorage(), 'phone-fast');
+  const pc = new AccountSave('u', cloud, new MemoryStorage(), 'pc-fast');
+  await phone.start(factory);
+  await pc.start(factory);
+  for (const xp of [10, 20, 30, 40, 50]) phone.change({ ...phone.current.state!, xp });
+  await phone.flush();
+  assert.equal(phone.current.status, 'saved');
+  await pc.refresh();
+  assert.equal(pc.current.state!.xp, 50);
+  assert.equal(pc.knownRevision, phone.knownRevision);
+  phone.dispose();
+  pc.dispose();
+});
+
+test('перезапуск второго устройства после офлайн-правки сохраняет очередь и не создаёт дубль', async () => {
+  const cloud = sharedCloud();
+  const web = new AccountSave('u', cloud, new MemoryStorage(), 'web-restart');
+  await web.start(factory);
+  let online = false;
+  const storage = new MemoryStorage();
+  const android = new AccountSave('u', {
+    ...cloud,
+    async save(state, revision) {
+      if (!online) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+      return cloud.save(state, revision);
+    },
+  }, storage, 'android-restart');
+  await android.start(factory);
+  const draft = saveCustomQuest(android.current.state!, { name: 'Офлайн', sphere: 'sport', difficulty: 'Medium', rewardCoins: 0 }, 'u');
+  const id = draft.quests[0].id;
+  android.change({ ...draft, xp: 77 });
+  await android.flush();
+  assert.equal(android.current.status, 'offline');
+  android.dispose();
+  online = true;
+  const reopened = new AccountSave('u', cloud, storage, 'android-restart');
+  await reopened.start(factory);
+  await reopened.synchronize();
+  const confirmed = await cloud.load();
+  assert.equal(confirmed?.state.quests.filter(q => q.id === id).length, 1);
+  assert.equal(reopened.current.state?.xp, 77);
+  web.dispose();
+  reopened.dispose();
 });

@@ -61,7 +61,7 @@ try {
         const nav = mobile ? page.locator('.pyl-tabbar') : page.locator('.sidebar');
         await nav.getByRole('button', { name: new RegExp('^' + label) }).first().click();
         await page.waitForTimeout(700);
-        await page.screenshot({ path: `work/theme/${mobile ? 'mobile' : 'desktop'}-${name}-${String(i + 1).padStart(2, '0')}.png`, fullPage: !mobile });
+        await page.screenshot({ path: `work/theme/${mobile ? 'mobile' : 'desktop'}-${name}-${String(i + 1).padStart(2, '0')}.png`, fullPage: !mobile });\n        await assertDarkSurfaces();
         if (!mobile && label === 'Мои задачи') {
           await page.locator('.pyl-quest-modes').getByRole('button', { name: 'План жизни', exact: true }).click();
           await page.waitForTimeout(700);

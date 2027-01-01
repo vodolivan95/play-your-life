@@ -111,7 +111,7 @@ try {
     await focus.getByRole('combobox',{name:'Сфера',exact:true}).selectOption('career');
     await focus.getByRole('combobox', { name: 'Задача для фокуса', exact: true }).selectOption('test-1');
     await snap('focus');
-    await button(focus,'Начать фокус').tap();
+    await button(focus,'Запустить фокус').tap();
     await button(focus,'Пауза').tap();
     await button(nav,'Проекты').tap();
     await page.locator('.screen-goals').waitFor();
@@ -121,7 +121,7 @@ try {
     await snap('focus-paused');
     page.once('dialog',dialog=>dialog.accept());
     await button(focus,'Отменить без учёта').tap();
-    await button(focus,'Начать фокус').waitFor();
+    await button(focus,'Запустить фокус').waitFor();
     await button(nav,'Календарь').tap();
     await calendar.locator('.tcal-grid').waitFor();
     assert.equal(await page.locator('footer.footer').count(),0);

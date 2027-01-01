@@ -61,6 +61,8 @@ public final class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(WINDOW_BACKGROUND);
         WebSettings settings = web.getSettings();
+        // Keep the WebView HTTP cache across route changes/restarts; packaged assets are still served locally below.
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);

@@ -168,7 +168,7 @@ export default function FocusSection({
       : 25 * 60;
   const androidPlanned = snap?.stopwatch ? Math.max(androidSeconds, 1) : snap?.plannedSeconds ?? (chosenValid ? chosen * 60 : 25 * 60);
   const androidRatio = Math.max(0, Math.min(1, androidSeconds / Math.max(androidPlanned, 1)));
-  const androidDial = inAndroidApp ? (
+  const androidDial = (
     <div className="focus-android-dial" aria-label="Таймер фокуса">
       <svg viewBox="0 0 300 300" aria-hidden="true">
         <circle cx="150" cy="150" r="140" fill="none" className="focus-android-dial-outer" />
@@ -182,7 +182,7 @@ export default function FocusSection({
         <span>{session && mine ? (snap?.stopwatch ? "Секундомер" : "Время фокуса") : "Время фокуса"}</span>
       </div>
     </div>
-  ) : null;
+  );
 
   /** Пробный запуск на текущем состоянии решает успех; настоящий — на самом свежем (как в TaskPlanningFields). */
   function run(action: (s: GameState) => GameState): boolean {
@@ -273,19 +273,12 @@ export default function FocusSection({
         </small>
       </div>
       <div className="focus-top" hidden={!!session && mine}>
-        {!session && (
-          <span
-            className="focus-clock focus-idle"
-            role={inAndroidApp ? undefined : "timer"}
-            aria-label="Таймер сессии"
-          >
-            {formatFocus(estimate * 60)}
-          </span>
-        )}
+        {!session && !launching && androidDial}
         {!session && !task.done && !launching && (
           <button
             type="button"
             className="primary-button focus-start"
+            aria-label={inAndroidApp ? "Запустить фокус" : "Начать фокус"}
             onClick={() => {
               setMinutes(estimate);
               setCustom("");
@@ -293,7 +286,7 @@ export default function FocusSection({
             }}
           >
             <Icon name="playFill" size={20} />
-            {inAndroidApp ? "Запустить фокус" : "Начать фокус"}
+            Запустить фокус
           </button>
         )}
         {(!session || !mine) && (

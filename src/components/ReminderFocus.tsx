@@ -6,6 +6,7 @@ import { updateTaskSettings } from '../taskSettings';
 import { taskSchedule } from '../taskReminders';
 import type { TaskAlarm } from '../taskReminders';
 import FocusGlass from './FocusGlass';
+import BrandLogo from './BrandLogo';
 import Icon from './Icon';
 import './ReminderFocus.css';
 
@@ -145,7 +146,10 @@ export default function ReminderFocus({ alarm, owner, task, state, onChange, onB
         <button aria-pressed={watch} onClick={() => setWatch(true)}>Секундомер</button>
       </div>
       {watch ? <div className="rf-watch">00:00</div> : <>
-        <div className="rf-preview-timer" role="timer" aria-label="Предпросмотр таймера">{formatClock(minutes * 60)}</div>
+        <div className="rf-preview-timer" role="timer" aria-label="Предпросмотр таймера">
+          <BrandLogo size={42} decorative />
+          <strong>{formatClock(minutes * 60)}</strong>
+        </div>
         <Wheel label="Минуты помо" unit="мин" value={minutes} onChange={setMinutes} {...FOCUS_CUSTOM_MINUTES} />
       </>}
       {busy && <p role="alert">{busy.taskId === task.id ? 'Фокус по этой задаче уже начат.' : 'Сначала заверши текущую сессию фокуса.'}</p>}

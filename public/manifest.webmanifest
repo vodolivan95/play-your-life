@@ -5,7 +5,7 @@
   "description": "PLAY YOUR LIFE — игровая система развития жизни, проектов, привычек и достижений.",
   "lang": "ru",
   "dir": "ltr",
-  "start_url": "./?v=0.99.58",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],

@@ -1,3 +1,4 @@
+import type { SharedProjectCopy } from '../sharedProjectCopyPayload';
 import SharedProjectWorkspace from './SharedProjectWorkspace';
 import { useEffect, useState } from 'react';
 import SharedProjectCard from './SharedProjectCard';
@@ -61,3 +62,20 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
     {message && <p role="status">{message}</p>}
   </section>;
 }
+
+type Content = SharedProjectCopy;
+function SnapshotContents({ stages, tasks }: Pick<Content, 'stages' | 'tasks'>) {
+  const format = (stage: number | null) => tasks.filter(task => task.stage === stage);
+  return <div className="gw-roadmap">{[...stages.map((name, i) => ({ name, index: i })), { name: 'Без этапа', index: null }].filter(group =>
+    group.index !== null || format(null).length > 0).map(group => (
+    <section className="gw-roadmap-stage" key={group.index ?? 'none'}>
+      <span className="gw-stage-marker" aria-hidden="true">{group.index === null ? '·' : group.index + 1}</span>
+      <div className="gw-stage-row"><strong className="gw-stage-title">{group.name}</strong></div>
+      <ul className="gw-stage-tasks shared-project-stage-tasks">{format(group.index).map((task, i) => <li className={`gw-task${task.done ? ' gw-task-done' : ''}`} key={i}>
+        <span className="gw-task-check" aria-label={task.done ? 'Выполнена' : 'Открыта'}>{task.done ? '✓' : ''}</span>
+        <span className="gw-task-name"><strong>{task.name}</strong></span>
+      </li>)}</ul>
+    </section>
+  ))}</div>;
+}
+

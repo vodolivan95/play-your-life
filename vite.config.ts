@@ -10,11 +10,23 @@ export default defineConfig({
     apply: 'build',
     generateBundle(_output, bundle) {
       if (process.env.VITE_ANDROID_APP === 'true') return;
-      // Pre-cache only the entry shell and critical fonts/icons. Dynamic chunks (3D rooms,
-      // reports, focus and secondary sections) are cached on first use by the service worker.
-      // This keeps first install/startup from downloading the whole application.
+      // Pre-cache the entry shell and its static imports. Dynamic chunks (3D rooms,
+      // reports, focus and secondary sections) are fetched on demand and cached then.
+      // Recursing through chunk.imports keeps offline reloads working for Firebase/React
+      // while avoiding a full download of every lazy section during installation.
+      const entryFiles = new Set<string>();
+      const visit = (file: string): void => {
+        if (entryFiles.has(file)) return;
+        entryFiles.add(file);
+        const item = bundle[file];
+        if (item?.type === 'chunk') item.imports.forEach(visit);
+      };
+      Object.entries(bundle).forEach(([file, item]) => {
+        if (item.type === 'chunk' && item.isEntry) visit(file);
+      });
       const assets = Object.entries(bundle).filter(([file, item]) =>
-        (item.type === 'chunk' && item.isEntry) ||
+        entryFiles.has(file) ||
+        /\.css$/.test(file) ||
         /(?:^|\/)stage-trophy-[\w-]+\.svg$/.test(file) ||
         /(?:^|\/)manrope-cyrillic-ext-wght-normal-[\w-]+\.woff2$/.test(file),
       ).map(([file]) => file).sort();

@@ -62,7 +62,7 @@ try {
           const alpha = match[4] === undefined ? 1 : Number(match[4]);
           return alpha > .8 && Number(match[1]) > 245 && Number(match[2]) > 245 && Number(match[3]) > 245;
         })
-        .map((element) => selector + ':' + element.tagName.toLowerCase())), selectors), darkSurfaceSelectors);
+        .map((element) => selector + ':' + element.tagName.toLowerCase())), darkSurfaceSelectors);
       assert.deepEqual(leaks, [], 'Белая поверхность осталась в тёмной теме');
     };
     assert.equal(await theme(), 'dark', 'По умолчанию тёмная тема на всём приложении');

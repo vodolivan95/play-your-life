@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#070d20</item>
         <item name="android:colorAccent">#2264bc</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:statusBarColor">#070d20</item>
         <item name="android:navigationBarColor">#070d20</item>
+        <!-- WebView owns light/dark colors; prevent Android force-dark from altering the shared UI. -->
+        <item name="android:forceDarkAllowed">false</item>
     </style>
 </resources>

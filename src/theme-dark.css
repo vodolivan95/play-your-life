@@ -128,3 +128,61 @@
 :root[data-theme='dark'] .sphere-radar > svg {
   filter: drop-shadow(0 0 18px #1d5bd833);
 }
+
+
+/* Comprehensive dark-surface pass: component styles that are shared with the
+   light theme must not leave white panels, popovers or form controls behind. */
+:root[data-theme='dark'] :is(
+  .an-search, .an-chips button, .an-group, .an-back,
+  .cal-popover, .cj-more,
+  .city-simulation-controls button, .city-simulation-controls select,
+  .coastal-controls button, .coastal-controls select,
+  .coastal-building-tooltip, .city3d-dev select,
+  .dashboard-profile, .dashboard-theme .pyl-theme,
+  .fc-pick select, .fc-pick-slot button, .fc-add,
+  .fin-operation-menu > button, .fin-brand-icon,
+  .future-vision .fv-card,
+  .gtl-filter, .gtl-row-tools > div,
+  .sn-card-tools button, .sn-pop,
+  .sys-card, .update-notice, .whats-new,
+  .spellcheck-popover,
+  .date-picker, .pyl-date,
+  .project-copy fieldset,
+  .task-reminder-alerts > div
+) {
+  background: #0f1830;
+  color: #e6ecfa;
+  border-color: #2a3a66;
+}
+:root[data-theme='dark'] :is(
+  .an-search::placeholder,
+  .fc-pick select::placeholder,
+  .spellcheck-popover input::placeholder
+) { color: #7f92bd; }
+:root[data-theme='dark'] :is(
+  .an-group p, .an-group small, .sys-card small, .whats-new small,
+  .future-vision .fv-card p
+) { color: #a9b9d8; }
+:root[data-theme='dark'] .dashboard-profile:hover,
+:root[data-theme='dark'] .dashboard-theme .pyl-theme button:hover,
+:root[data-theme='dark'] .an-chips button:hover,
+:root[data-theme='dark'] .an-back:hover,
+:root[data-theme='dark'] .fc-pick-slot button:hover,
+:root[data-theme='dark'] .fc-add:hover {
+  background: #17264a;
+  color: #fff;
+}
+:root[data-theme='dark'] :is(.cal-popover button, .sn-pop button, .gtl-row-tools > div button) {
+  color: #e6ecfa;
+}
+:root[data-theme='dark'] .pyl-date input,
+:root[data-theme='dark'] .pyl-date select,
+:root[data-theme='dark'] .date-picker input {
+  background: #0b1428;
+  color: #e6ecfa;
+  border-color: #2a3a66;
+}
+:root[data-theme='dark'] .task-reminder-alerts > div {
+  background: #102642;
+  color: #fff;
+}

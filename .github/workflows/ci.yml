@@ -118,6 +118,8 @@ jobs:
         run: node tests/task-window-ui.mjs
       - name: Verify five glass tabs in the Android task editor
         run: node tests/android-task-tabs-ui.mjs
+      - name: Verify the approved task editor on the website
+        run: node tests/web-task-tabs-ui.mjs
       - run: npm run test:quests-ui
       - name: Verify quick task input and saved filters on phone and desktop
         run: node tests/smart-tasks-ui.mjs

@@ -1,3 +1,4 @@
+import DateField from './DateField';
 import { useEffect, useRef, useState } from 'react';
 import type { InputHTMLAttributes, PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -86,7 +87,7 @@ export default function TimeField({type='time',value,defaultValue='',onValueChan
       <div className="pyl-time-card">
         <header className="pyl-time-title"><span className="pyl-time-icon" aria-hidden="true">◷</span><h2>{caption}</h2>
           {!required&&current&&<button type="button" className="pyl-time-clear" onClick={()=>{commit('');setOpened(false);}}>Очистить</button>}</header>
-        {withDate&&<label className="pyl-time-date">Дата<input type="date" aria-label="Дата выбора времени" value={day} onChange={e=>setDay(e.target.value)}/></label>}
+        {withDate&&<label className="pyl-time-date">Дата<DateField label="Дата выбора времени" value={day} onValueChange={setDay}/></label>}
         <div className="pyl-time-digits">
           {(['hours','minutes'] as const).map(slot=>{
             const h=slot==='hours',n=h?hours:minutes,label=h?'Часы':'Минуты';

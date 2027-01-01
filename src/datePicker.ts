@@ -14,7 +14,15 @@ const monthName = new Intl.DateTimeFormat('ru', { month:'long' });
 const label = new Intl.DateTimeFormat('ru', { weekday:'long', day:'numeric', month:'long' });
 const capital = (s:string) => s[0].toUpperCase()+s.slice(1);
 
-function openCalendar(field: HTMLInputElement) {
+export function pickButtonDate(trigger: HTMLButtonElement, value: string, commit: (day:string)=>void) {
+  // Detached validation only. WebView cannot focus or activate this input.
+  const field = document.createElement('input');
+  field.type = 'date';
+  field.value = value;
+  openCalendar(field,trigger,commit);
+}
+
+function openCalendar(field: HTMLInputElement, trigger:HTMLInputElement|HTMLButtonElement=field, commit?:(day:string)=>void) {
   const today = iso(new Date());
   let selected = field.value || today;
   if (!field.value && field.min && selected < field.min) selected = field.min;
@@ -45,12 +53,13 @@ function openCalendar(field: HTMLInputElement) {
   function dismiss() {
     dialog.close();
     dialog.remove();
-    if (field.isConnected) field.focus({preventScroll:true});
+    if (trigger.isConnected) trigger.focus({preventScroll:true});
   }
   function apply(value:string) {
-    if (!field.isConnected || field.disabled || field.readOnly) return dismiss();
+    if (!trigger.isConnected || trigger.disabled || field.readOnly) return dismiss();
     dismiss();
     if (field.value === value) return;
+    if (commit) return commit(value);
     // Use the prototype setter so React's controlled input tracker sees the change.
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(field,value);
     field.dispatchEvent(new Event('input',{bubbles:true}));

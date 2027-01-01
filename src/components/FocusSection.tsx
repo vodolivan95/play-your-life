@@ -177,6 +177,7 @@ export default function FocusSection({
       </svg>
       <div className="focus-android-dial-content">
         <BrandLogo size={64} decorative />
+        <img className="focus-android-target" src={`${import.meta.env.BASE_URL}android-nav/goals.svg`} alt="" aria-hidden="true" />
         <strong role="timer" aria-live="off">{formatClock(androidSeconds)}</strong>
         <span>{session && mine ? (snap?.stopwatch ? "Секундомер" : "Время фокуса") : "Время фокуса"}</span>
       </div>
@@ -342,6 +343,12 @@ export default function FocusSection({
           </div>
           {way === "timer" ? (
             <>
+              {inAndroidApp && <label className="focus-android-duration-row">
+                <span><Icon name="timer" size={20} /> Продолжительность сессии</span>
+                <select aria-label="Продолжительность сессии" value={custom || String(minutes)} onChange={(e) => { setCustom(""); setMinutes(Number(e.target.value)); }}>
+                  {[15, 25, 45, 60].map((value) => <option key={value} value={value}>{value} минут</option>)}
+                </select>
+              </label>}
               <div
                 className="focus-minutes"
                 role="group"

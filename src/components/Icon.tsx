@@ -197,6 +197,7 @@ export default function Icon({
         <path d="M18 3v4h-4M6 21v-4h4" />
       </>
     ),
+    archive: <><path d="M4 7h16v13H4z" /><path d="M3 4h18v3H3zM9 12h6" /></>,
   };
   return (
     <svg

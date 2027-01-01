@@ -2156,3 +2156,48 @@
 @media (max-width: 360px) {
   .twin.twin-android .twin-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 }
+
+/* Final task-window alignment with the approved Android/web reference. */
+.twin.twin-android .twin-head { display: block; }
+.twin.twin-android .twin-head > .twin-tabs { width: 100%; max-width: 100%; margin-bottom: 8px; }
+.twin.twin-android .twin-task-tab-image { width: 28px; height: 28px; object-fit: contain; display: block; filter: drop-shadow(0 2px 3px #0006); }
+.twin.twin-android .twin-more-icon { width: 28px; height: 28px; object-fit: contain; flex: none; filter: drop-shadow(0 2px 3px #0006); }
+.twin.twin-android .twin-extra-tabs { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 8px 0 2px; border-top: 1px solid var(--tw-line); }
+.twin.twin-android .twin-extra-tabs button { display: flex; align-items: center; gap: 10px; min-height: 42px; width: 100%; padding: 6px 10px; text-align: left; border-radius: 12px; background: linear-gradient(145deg, #173b62b8, #0b1c3fb8); color: var(--tw-ink); }
+.twin.twin-android .twin-extra-tabs button::after { content: '›'; margin-left: auto; font-size: 22px; color: var(--tw-mute); }
+.twin.twin-android .twin-extra-tabs button:hover { filter: brightness(1.16); }
+.twin.twin-android .twin-android-title { display: block; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.twin.twin-android .twin-android-title .twin-name-caption,
+.twin.twin-android .twin-android-title .twin-category,
+.twin.twin-android .twin-android-title .twin-ring { display: none; }
+.twin.twin-android .twin-android-title textarea { grid-row: auto; min-height: 48px; padding: 0 4px; border: 0 !important; background: transparent !important; font-size: 24px !important; font-weight: 850; }
+.twin.twin-android .quick-task-actions { display: none; }
+.twin.twin-android .twin-android-schedule-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 3px; border: 1px solid var(--tw-line); border-radius: 22px; background: #071a37aa; margin-bottom: 10px; }
+.twin.twin-android .twin-android-schedule-mode button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 0; border-radius: 19px; padding: 8px; background: transparent; color: var(--tw-mute); }
+.twin.twin-android .twin-android-schedule-mode button[aria-pressed="true"] { color: #fff; background: linear-gradient(110deg, #09cbe8, #325fff 58%, #8231ef); box-shadow: 0 0 15px #1ccfff55; }
+.twin.twin-android .twin-dates { gap: 7px; }
+.twin.twin-android .twin-dates > label { border: 1px solid #5b92d277; border-radius: 12px; padding: 7px 9px; background: linear-gradient(145deg, #163d62cc, #151d4fbb); }
+.twin.twin-android .twin-field-caption { display: flex; align-items: center; gap: 6px; }
+.twin.twin-android .twin-field-caption svg { color: #6de8ff; }
+.twin.twin-android .twin-android-duration-field output { display: flex; align-items: center; min-height: 34px; padding: 7px 10px; border-radius: 11px; color: #9ffaff; background: linear-gradient(110deg, #0879a977, #713ae477); font-weight: 800; }
+.twin.twin-android .twin-android-checklist-head { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; margin-bottom: 14px; }
+.twin.twin-android .twin-android-checklist-head > div { display: grid; gap: 3px; }
+.twin.twin-android .twin-android-checklist-head strong { font-size: 18px; }
+.twin.twin-android .twin-section-kicker { color: var(--tw-mute); font-size: 12px; font-weight: 700; }
+.twin.twin-android .twin-android-checklist-head progress { grid-column: 1 / -1; width: 100%; height: 12px; accent-color: #9d54ff; }
+.twin.twin-android .twin-android-files-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.twin.twin-android .twin-android-files-heading img { width: 48px; height: 48px; }
+.twin.twin-android .twin-android-files-heading h3 { margin: 0; font-size: 20px; }
+.twin.twin-android .twin-android-files-heading p { margin: 3px 0 0; color: var(--tw-mute); font-size: 12px; }
+.twin.twin-android .twin-android-files-cover { display: grid; justify-items: center; gap: 8px; margin-bottom: 12px; }
+.twin.twin-android .twin-android-files-cover > div { width: min(100%, 300px); }
+.twin.twin-android .twin-android-files-cover .twin-cover { min-height: 210px; }
+.twin.twin-android .twin-android-files-cover > button { display: flex; align-items: center; gap: 7px; min-height: 40px; border-radius: 20px; background: linear-gradient(110deg, #09cbe8, #8231ef); color: #fff; }
+.twin.twin-android .twin-android-main-block .twin-cover-edit { display: none; }
+.twin.twin-android .twin-comment-list { display: grid; gap: 8px; }
+.twin.twin-android .twin-comment-list article { padding: 10px 12px; border-radius: 12px; background: #0b2244aa; border: 1px solid var(--tw-line); }
+.twin.twin-android .twin-comment-list p { margin: 0 0 4px; }
+.twin.twin-android .twin-custom-fields { display: grid; gap: 8px; }
+.twin.twin-android .twin-custom-fields label { display: grid; grid-template-columns: minmax(90px, .7fr) 1.3fr; align-items: center; gap: 8px; }
+:root[data-theme='light'] .twin.twin-android .twin-extra-tabs button,
+:root[data-theme='light'] .twin.twin-android .twin-dates > label { background: linear-gradient(145deg, #edf5ff, #f1eeff); color: #13233d; }

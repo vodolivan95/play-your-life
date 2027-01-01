@@ -14,7 +14,6 @@ export default defineConfig({
       // reports, focus and secondary sections) are cached on first use by the service worker.
       // This keeps first install/startup from downloading the whole application.
       const assets = Object.entries(bundle).filter(([file, item]) =>
-        /\.css$/.test(file) ||
         (item.type === 'chunk' && item.isEntry) ||
         /(?:^|\/)stage-trophy-[\w-]+\.svg$/.test(file) ||
         /(?:^|\/)manrope-cyrillic-ext-wght-normal-[\w-]+\.woff2$/.test(file),

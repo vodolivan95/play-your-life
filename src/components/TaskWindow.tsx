@@ -1705,7 +1705,7 @@ function TaskWindowContent({
                   onChange(current => ({ ...current, quests: current.quests.map(q => q.id === taskId ? { ...q, labelId: label.id } : q) }));
                 }}>＋ Создать метку</button>
               </section>}
-              {!draftMode && <div className="twin-mobile-focus" style={tabStyle("Фокус")}><Suspense fallback={<p>Загрузка фокуса…</p>}>
+              {!draftMode && <div className="twin-mobile-focus" style={inAndroidApp ? tabStyle("Фокус") : undefined}><Suspense fallback={<p>Загрузка фокуса…</p>}>
                 <FocusSection
                   state={state}
                   task={task}
@@ -1717,7 +1717,7 @@ function TaskWindowContent({
                   }}
                 />
               </Suspense></div>}
-              {draftMode && <section className="twin-card twin-mobile-focus" style={tabStyle("Фокус")}><h3>Фокус</h3><p>Таймер доступен после сохранения задачи.</p></section>}
+              {draftMode && <section className="twin-card twin-mobile-focus" style={inAndroidApp ? tabStyle("Фокус") : undefined}><h3>Фокус</h3><p>Таймер доступен после сохранения задачи.</p></section>}
 
             </div>
           )}

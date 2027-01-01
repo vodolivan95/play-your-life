@@ -10,7 +10,7 @@ export default defineConfig({
     apply: 'build',
     generateBundle(_output, bundle) {
       if (process.env.VITE_ANDROID_APP === 'true') return;
-      // Pre-cache only the entry shell and critical CSS/fonts. Dynamic chunks (3D rooms,
+      // Pre-cache only the entry shell and critical fonts/icons. Dynamic chunks (3D rooms,
       // reports, focus and secondary sections) are cached on first use by the service worker.
       // This keeps first install/startup from downloading the whole application.
       const assets = Object.entries(bundle).filter(([file, item]) =>

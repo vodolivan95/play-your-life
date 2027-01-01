@@ -198,8 +198,8 @@ try {
     assert.equal(result.quests[0].startsAt, seed.quests[0].startsAt);
     if (native && width === 384) {
       await page.evaluate(() => window.sendAlarms('local', [{ key: window.alarm.key, token: 'time', command: 'plan' }]));
-      // Из уведомления редактор сразу показывает планирование, без нажатия на вкладку.
-      const planning = page.getByRole('tab', { name: 'Чек-листы', exact: true });
+      // The approved editor keeps reminders and schedule on the Main tab.
+      const planning = page.getByRole('tab', { name: 'Главное', exact: true });
       await planning.waitFor({ state: 'visible' });
       await planning.click({ force: true });
       await page.locator('.twin-time-card').waitFor({ state: 'attached' });

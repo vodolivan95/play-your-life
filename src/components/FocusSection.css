@@ -176,3 +176,28 @@ body:has(.twin-overlay) .focus-bar{display:none}
   background: linear-gradient(145deg, #173e73ee, #0b2348f5 64%, #12315fdc);
 }
 .focus-android-today progress { accent-color: #6f9ff0; }
+
+
+/* Фирменный idle-таймер Play Your Life в веб-редакторе задачи. */
+.pyl-brand-idle-timer {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  flex: 0 0 100%;
+  min-width: 220px;
+  padding: 14px 18px;
+  border: 1px solid #78b9ff;
+  border-radius: 22px;
+  background: radial-gradient(circle at 50% 30%, #214d9c, #102d61 62%, #091d42);
+  box-shadow: 0 0 22px #1878ff55, inset 0 0 18px #8bd1ff2e;
+  color: #f5fbff;
+}
+.pyl-brand-idle-timer strong {
+  font-size: 42px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+.pyl-brand-idle-timer span { color: #bfe0ff; font-size: 12px; font-weight: 700; }
+:root[data-theme='light'] .pyl-brand-idle-timer { background: linear-gradient(145deg, #eaf5ff, #dceaff); color: #13305f; border-color: #75aaf0; box-shadow: 0 8px 24px #3d7bff2e, inset 0 0 16px #ffffff; }
+:root[data-theme='light'] .pyl-brand-idle-timer span { color: #426aa3; }

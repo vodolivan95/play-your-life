@@ -168,7 +168,7 @@ export default function FocusSection({
       : 25 * 60;
   const androidPlanned = snap?.stopwatch ? Math.max(androidSeconds, 1) : snap?.plannedSeconds ?? (chosenValid ? chosen * 60 : 25 * 60);
   const androidRatio = Math.max(0, Math.min(1, androidSeconds / Math.max(androidPlanned, 1)));
-  const androidDial = (
+  const brandedIdleTimer = (\n    <div className="pyl-brand-idle-timer" aria-label="Фирменный таймер Play Your Life">\n      <BrandLogo size={48} decorative />\n      <strong>25:00</strong>\n      <span>Фокус Play Your Life</span>\n    </div>\n  );\n\n  const androidDial = (
     <div className="focus-android-dial" aria-label="Таймер фокуса">
       <svg viewBox="0 0 300 300" aria-hidden="true">
         <circle cx="150" cy="150" r="140" fill="none" className="focus-android-dial-outer" />
@@ -273,7 +273,7 @@ export default function FocusSection({
         </small>
       </div>
       <div className="focus-top" hidden={!!session && mine}>
-        {!session && !launching && androidDial}
+        {!session && !launching && (inAndroidApp ? androidDial : brandedIdleTimer)}
         {!session && !task.done && !launching && (
           <button
             type="button"

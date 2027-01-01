@@ -34,7 +34,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   if (event.request.mode === 'navigate') {
     if (url.pathname !== scope.pathname && url.pathname !== new URL(entry).pathname) return;
-    event.respondWith(fetch(event.request).catch(async () => (await caches.match(entry, { cacheName: shellName })) || Response.error()));
+    event.respondWith(fetch(new Request(event.request, { cache: 'no-store' })).catch(async () => (await caches.match(entry, { cacheName: shellName })) || Response.error()));
     return;
   }
   if (!url.pathname.startsWith(`${scope.pathname}assets/`) || url.search) return;

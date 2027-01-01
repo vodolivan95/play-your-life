@@ -60,6 +60,7 @@ function Wheel({ label, unit, value, onChange, min = 0, max }: WheelProps) {
   </div>;
 }
 
+// Final reference timer is rendered in the focus dialog for the task editor.
 const maxEstimate = 43200;
 function Estimate({ initial, minutes, cancel, save }: {
   initial: number; minutes: number; cancel: () => void; save: (minutes: number) => void;

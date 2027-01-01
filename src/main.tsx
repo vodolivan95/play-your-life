@@ -12,6 +12,7 @@ import './components/PlayerAppearance.css';
 import './components/AdaptiveLayout.css';
 import './spellcheck.css';
 const SportRoomDemo = lazy(() => import('./components/room3d/SportRoomDemo'));
+installDatePicker();
 enableNativeSpellcheck();
 registerNotificationWorker();
 
@@ -30,3 +31,5 @@ import './theme-dark.css';
 import './apple-switch.css';
 import './theme-light-glass.css';
 import './theme-dark-glass.css';
+
+import { installDatePicker } from './datePicker';

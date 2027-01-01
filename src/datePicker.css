@@ -1,0 +1,47 @@
+dialog.pyl-date {
+  --ink:#101d39; --tile:#eaf1fb; --line:#cbdcf1; --bar:#dceeff; --dim:#808ca1; --red:#d73a46;
+  --primary:linear-gradient(150deg,#098cff,#0058e5);
+  box-sizing:border-box; width:min(408px,calc(100vw - 20px)); max-width:none;
+  max-height:calc(100dvh - 24px); overflow:auto; overscroll-behavior:contain;
+  margin:auto; padding:clamp(12px,4vw,20px); border:1px solid var(--line); border-radius:28px;
+  color:var(--ink); background:white; box-shadow:0 20px 70px #00143744;
+  font:600 16px/1.3 'Manrope Variable',sans-serif;
+}
+dialog.pyl-date::backdrop {background:#07162e70;backdrop-filter:blur(4px)}
+:root[data-theme='dark'] dialog.pyl-date {
+  --ink:#f4f6ff; --tile:#243552; --line:#415572; --bar:#14335d; --dim:#919bad; --red:#ff6b70;
+  background:#090f1f;
+}
+.pyl-date[open] {display:grid;gap:clamp(9px,1.8dvh,16px)}
+.pyl-date :is(header,.pd-nav,.pd-summary,.pd-quick,.pd-actions) {display:flex;align-items:center;gap:7px}
+.pyl-date button {
+  display:grid;place-items:center;color:inherit;background:var(--tile);border:0;box-shadow:none;
+  border-radius:11px;font:inherit;min-width:0;min-height:0;width:auto;height:38px;cursor:pointer;padding:0;
+}
+.pyl-date button:focus-visible {outline:2px solid #50aaff;outline-offset:1px}
+.pyl-date button:disabled {opacity:.38;cursor:default}
+.pyl-date header {font-size:clamp(18px,5.5vw,22px)}
+.pyl-date header img {width:46px;height:46px;object-fit:contain}
+.pyl-date header button {margin-left:auto;border-radius:50%;width:36px;height:36px;font-size:17px}
+.pyl-date .pd-summary {background:var(--bar);padding:12px;border-radius:14px;font-size:clamp(14px,4.2vw,18px)}
+.pd-summary span {margin-left:auto;background:#0577e4;color:white;font-size:12px;border-radius:18px;padding:5px 10px}
+.pyl-date .pd-quick button {flex:1;font-size:clamp(11px,3.3vw,14px);font-weight:750}
+.pyl-date .pd-quick button:last-child {flex:1.28}
+.pyl-date .pd-nav button {width:36px;height:34px;font-size:23px}
+.pyl-date .pd-nav button:first-child {margin-right:auto;width:auto;background:none;font-size:18px;font-weight:800}
+.pyl-date .pd-grid {display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:3px;touch-action:pan-y}
+.pyl-date .pd-grid span {font-size:13px;padding:5px 0}
+.pyl-date .pd-grid button {background:transparent;height:clamp(33px,5.3dvh,42px)}
+.pyl-date .pd-grid:not(.pd-months) :is(:nth-child(7n),:nth-child(7n-1)) {color:var(--red)}
+.pyl-date .pd-grid:not(.pd-months) button.pd-other {color:var(--dim)}
+.pyl-date .pd-grid [aria-current]:not(.pd-on) {box-shadow:inset 0 0 0 1px #148aff}
+.pyl-date .pd-months {grid-template-columns:repeat(3,1fr);font-size:14px}
+.pyl-date .pd-months button {height:52px}
+.pyl-date .pd-actions {border-top:1px solid var(--line);padding-top:13px}
+.pyl-date .pd-actions button {flex:1;height:44px;font-weight:800}
+.pyl-date .pd-actions button:first-child {flex:0 0 46px;background:none;border:1px solid var(--line);color:var(--red)}
+.pyl-date .pd-actions button:last-child {flex:1.25}
+.pyl-date button.pd-on, .pyl-date .pd-grid:not(.pd-months) button.pd-on[aria-pressed] {background:var(--primary);color:white}
+@media (hover:hover) {
+  .pyl-date button:enabled:hover {box-shadow:inset 0 0 0 2px #168cff99}
+}

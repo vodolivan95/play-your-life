@@ -281,7 +281,9 @@ try {
       await calendar.locator('.cal-add-top').tap();
       const draft=page.locator('.task-editor-draft .twin');
       await draft.getByLabel('Название задачи').waitFor();
-      await draft.getByRole('tab',{name:'Чек-листы',exact:true}).tap();
+      // The approved Android editor keeps schedule and deadline controls on the
+      // Main tab. Check-lists are the second tab and contain only checklist UI.
+      await draft.getByRole('tab',{name:'Главное',exact:true}).tap();
       const timeField=draft.getByLabel('Время окончания',{exact:true});
       await timeField.tap();
       const timeDialog=page.getByRole('dialog',{name:'Время окончания',exact:true});

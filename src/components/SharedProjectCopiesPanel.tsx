@@ -1,8 +1,9 @@
+import type { SharedProjectCopy } from '../sharedProjectCopyPayload';
+import SharedProjectWorkspace from './SharedProjectWorkspace';
 import { useEffect, useState } from 'react';
 import SharedProjectCard from './SharedProjectCard';
 import type { Firestore } from 'firebase/firestore';
 import type { ImportInput } from '../sharedProjectImport';
-import type { SharedProjectCopy } from '../sharedProjectCopyPayload';
 import { previewAllSharedProjectCopies, publishAllSharedProjectCopies, subscribeSharedProjectCopies, withdrawSharedProjectCopy } from '../sharedProjectCopies';
 
 export default function SharedProjectCopiesPanel({ database, spaceId, userId, source }: {
@@ -10,6 +11,7 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
 }) {
   type Rows = Parameters<Parameters<typeof subscribeSharedProjectCopies>[2]>[0];
   const [rows, setRows] = useState<Rows>([]);
+  const [withdrawError, setWithdrawError] = useState('');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [preview, setPreview] = useState<ReturnType<typeof previewAllSharedProjectCopies>>([]);
@@ -43,14 +45,19 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
     </div>}
     <div className="gl-list shared-project-cards">{rows.map(row => <SharedProjectCard key={row.id} name={row.name}
       done={row.tasks.filter(task => task.done).length} total={row.tasks.length} kind="copy">
-      <SnapshotContents stages={row.stages} tasks={row.tasks} />
+      <SharedProjectWorkspace project={row.name}
+        stages={row.stages.map((name, i) => ({ id: String(i), name }))}
+        tasks={row.tasks.map((task, i) => ({ ...task, id: String(i), stageId: task.stage === null ? null : String(task.stage) }))}>
       {row.createdBy === userId && <button type="button" className="secondary-button" disabled={pending} onClick={async () => {
         if (!window.confirm('Отозвать доступ к копии проекта? Исходный проект останется.')) return;
         setPending(true);
+        setWithdrawError('');
         try { await withdrawSharedProjectCopy(database, spaceId, row.id); setMessage('Доступ к копии отозван.'); }
-        catch { setMessage('Не удалось отозвать доступ. Повтори попытку.'); }
+        catch { setWithdrawError(row.id); }
         finally { setPending(false); }
       }}>Отозвать доступ</button>}
+      {withdrawError === row.id && <p role="alert">Не удалось отозвать доступ. Повтори попытку.</p>}
+      </SharedProjectWorkspace>
     </SharedProjectCard>)}</div>
     {message && <p role="status">{message}</p>}
   </section>;

@@ -27,7 +27,7 @@ export function isSyncEnvelope(value: unknown): value is SyncEnvelope {
     && ['web', 'android', 'watch'].includes(item.client ?? '')
     && Number.isSafeInteger(item.baseRevision) && (item.baseRevision ?? -1) >= 0
     && typeof item.createdAt === 'string' && Number.isFinite(Date.parse(item.createdAt))
-    && Object.hasOwn(item, 'payload');
+    && Object.hasOwn(item, 'payload') && item.payload !== undefined;
 }
 
 export function createSyncEnvelope<T>(

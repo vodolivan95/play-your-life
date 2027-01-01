@@ -792,7 +792,7 @@ function TaskWindowContent({
         </div>
         {pendingSync && <p className="score-note" role="status">На устройстве · ждёт отправки</p>}
         {tabNavigation}
-        <header className="twin-head" style={!inAndroidApp && tab !== "Основные" ? { display: "none" } : undefined}>
+        <header className="twin-head">
           {!inAndroidApp && rewardBadge}
           <div className="twin-heading">
             {inAndroidApp ? (
@@ -847,8 +847,8 @@ function TaskWindowContent({
           </div>
           {!inAndroidApp && coverBlock}
         </header>
-        {draftMode && !!onDraftText && <button type="button" className="text-button twin-options" aria-expanded={!compact} onClick={() => setCompact(!compact)} style={!inAndroidApp && tab !== "Основные" ? { display: "none" } : undefined}>{compact ? 'Дополнительные поля' : 'Основные поля'}</button>}
-        <div className="twin-info" style={inAndroidApp ? (tab !== "Описание" ? { display: "none" } : undefined) : tabStyle("Основные")}>
+        {draftMode && !!onDraftText && <button type="button" className="text-button twin-options" aria-expanded={!compact} onClick={() => setCompact(!compact)}>{compact ? 'Дополнительные поля' : 'Основные поля'}</button>}
+        <div className="twin-info" style={inAndroidApp && tab !== "Описание" ? { display: "none" } : undefined}>
           <div className="twin-card twin-sphere">
             <span className="twin-symbol">
               <Icon name="layers" size={40} />
@@ -971,7 +971,7 @@ function TaskWindowContent({
           </label>
         </div>
         {!inAndroidApp && tab === "Основные" && spherePicker && sphereBlock}
-        <section className="twin-parameters twin-card" style={inAndroidApp ? (tab !== "Описание" ? { display: "none" } : undefined) : tabStyle("Основные")}>
+        <section className="twin-parameters twin-card" style={inAndroidApp && tab !== "Описание" ? { display: "none" } : undefined}>
           <h3>Параметры задачи</h3>
           <div>
             <label

@@ -24,8 +24,11 @@ export default defineConfig({
       Object.entries(bundle).forEach(([file, item]) => {
         if (item.type === 'chunk' && item.isEntry) visit(file);
       });
-      const assets = Object.entries(bundle).filter(([file]) =>
-        entryFiles.has(file) ||
+      const assets = Object.entries(bundle).filter(([file, item]) =>
+        // Keep all route chunks offline except the heaviest optional 3D scenes.
+        // This preserves offline navigation to notes, tasks, focus and reports
+        // while avoiding a first-install download of the 3D engine.
+        (item.type === 'chunk' && !/(?:vendor-3d|RoomScene3D|LifeCity|SportRoomDemo|RoomEngine)/.test(file)) ||
         /\.css$/.test(file) ||
         /(?:^|\/)stage-trophy-[\w-]+\.svg$/.test(file) ||
         /(?:^|\/)manrope-cyrillic-ext-wght-normal-[\w-]+\.woff2$/.test(file),

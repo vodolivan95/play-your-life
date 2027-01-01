@@ -206,6 +206,7 @@ export function Navigator({ value, change }: { value: string; change: (key: stri
           <input
             aria-label="Выбрать период"
             type={day ? 'date' : 'month'}
+            required={day}
             min={year ? '1900' : day ? '1900-01-01' : '1900-01'}
             max={year ? '2200' : day ? '2200-12-31' : '2200-12'}
             value={value}

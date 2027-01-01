@@ -144,8 +144,10 @@ export default function ReminderFocus({ alarm, owner, task, state, onChange, onB
         <button aria-pressed={!watch} onClick={() => setWatch(false)}>Помо</button>
         <button aria-pressed={watch} onClick={() => setWatch(true)}>Секундомер</button>
       </div>
-      {watch ? <div className="rf-watch">00:00</div> :
-        <Wheel label="Минуты помо" unit="мин" value={minutes} onChange={setMinutes} {...FOCUS_CUSTOM_MINUTES} />}
+      {watch ? <div className="rf-watch">00:00</div> : <>
+        <div className="rf-preview-timer" role="timer" aria-label="Предпросмотр таймера">{formatClock(minutes * 60)}</div>
+        <Wheel label="Минуты помо" unit="мин" value={minutes} onChange={setMinutes} {...FOCUS_CUSTOM_MINUTES} />
+      </>}
       {busy && <p role="alert">{busy.taskId === task.id ? 'Фокус по этой задаче уже начат.' : 'Сначала заверши текущую сессию фокуса.'}</p>}
       <button className="rf-gold" disabled={!!busy} onClick={start}><Icon name="playFill" size={18}/>Начать</button>
     </>}

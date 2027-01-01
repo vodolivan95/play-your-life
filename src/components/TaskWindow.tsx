@@ -57,7 +57,7 @@ const editorTabButtons = [
 const extraEditorTabs = [
   ["Описание", "document"], ["Заметки", "note"], ["История", "history"],
   ["Место", "location"], ["Теги", "tag"], ["Участники", "profile"],
-  ["Награда", "trophy"], ["Планирование", "calendar"],
+  ["Награда", "trophy"], ["Комментарии", "note"], ["Связи", "link"], ["Архив", "bookmark"], ["Дублировать", "copy"], ["Планирование", "calendar"],
 ] as const;
 type TaskTab = (typeof editorTabButtons)[number]["internal"] | (typeof extraEditorTabs)[number][0];
 const planningTabs = ["Планирование", "Место", "Теги", "Участники", "Награда", "Фокус"] as const;
@@ -618,7 +618,7 @@ function TaskWindowContent({
       {primaryTab === "Ещё" && (
         <div className="twin-extra-tabs" role="menu" aria-label="Дополнительные разделы задачи">
           {extraEditorTabs.map(([label, icon]) => (
-            <button type="button" role="menuitem" key={label} aria-label={label} onClick={() => setTab(label)}>
+            <button type="button" role="menuitem" key={label} aria-label={label} onClick={() => { if (label === "Дублировать") { duplicate(); return; } setTab(label); }}>
               <Icon name={icon} size={20} /> {label}
             </button>
           ))}

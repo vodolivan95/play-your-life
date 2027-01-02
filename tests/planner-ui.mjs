@@ -48,8 +48,12 @@ try {
     await task.getByRole('button', { name: 'Подготовить план', exact: true }).click();
     const win = page.getByRole('dialog', { name: 'Подготовить план' });
     await win.getByLabel('Оценка времени', { exact: true }).selectOption('30');
-    await win.getByRole('heading', { name: 'Параметры задачи', exact: true }).click();
     await win.getByRole('button', { name: 'Сохранить', exact: true }).click();
+    await win.waitFor({ state: 'hidden' });
+    await task.getByRole('button', { name: 'Подготовить план', exact: true }).click();
+    assert.equal(await win.getByLabel('Оценка времени', { exact: true }).inputValue(), '30',
+      'оценка времени должна сохраняться при повторном открытии задачи');
+    await win.getByRole('button', { name: 'Закрыть', exact: true }).click();
     await page.evaluate(async () => {
       const { startFocus, finishFocus } = await import('/src/focusSessions.ts');
       let s = JSON.parse(localStorage.getItem('play-your-life-v1'));

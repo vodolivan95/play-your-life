@@ -370,12 +370,11 @@ try {
   await p.reload();
   dialog = p.locator("section.twin");
   await dialog.waitFor();
-  await openExtra("Описание");
+  await openMain();
   assert.equal(
     await dialog.locator('select[aria-label="Проект"]:visible').inputValue(),
     "b2",
   );
-  await openMain();
   assert.equal(
     await dialog.locator('select[aria-label="Приоритет задачи"]:visible').inputValue(),
     "critical",

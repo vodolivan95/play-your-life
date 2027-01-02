@@ -821,6 +821,7 @@ function TaskWindowContent({
             </div>}
             {compact && <label>Дата в плане <input type="date" aria-label="Дата задачи" value={task.dueAt?.slice(0, 10) ?? ''} onChange={event => patch({ dueAt: event.target.value || null })} /></label>}
           </div>
+          {!inAndroidApp && tab !== "Основные" && tab !== "Вложения" && coverBlock}
         </header>
         {draftMode && !!onDraftText && <button type="button" className="text-button twin-options" aria-expanded={!compact} onClick={() => setCompact(!compact)}>{compact ? 'Дополнительные поля' : 'Основные поля'}</button>}
         <div className="twin-info" style={tab !== "Основные" ? { display: "none" } : undefined}>

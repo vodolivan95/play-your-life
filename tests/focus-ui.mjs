@@ -44,7 +44,6 @@ try {
     await open();
     const focus = page.locator('.focus-android:visible');
     await page.getByRole('button', { name: /^(Начать фокус|Запустить фокус)$/ }).first().click();
-    await focus.getByRole('button', { name: /^(Начать фокус|Запустить фокус)$/ }).click();
     await page.clock.fastForward(65000);
     await focus.getByRole('button', { name: 'Пауза', exact: true }).click();
     await page.waitForFunction(() => {

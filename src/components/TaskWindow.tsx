@@ -603,14 +603,14 @@ function TaskWindowContent({
           <label className="twin-android-summary-field twin-priority" data-priority={task.priority === "high" && task.planning?.urgent ? "critical" : (task.priority ?? "normal")}>
             <Icon name="flag" size={24} />
             <span>Приоритет</span>
-            <select aria-label="Приоритет задачи" disabled={locked} value={task.priority === "high" && task.planning?.urgent ? "critical" : (task.priority ?? "normal")} onChange={(e) => patch({ priority: e.target.value === "critical" ? "high" : (e.target.value as Quest["priority"]), planning: { ...task.planning, urgent: e.target.value === "critical" } })}>
+            <select aria-label="Приоритет в шапке" disabled={locked} value={task.priority === "high" && task.planning?.urgent ? "critical" : (task.priority ?? "normal")} onChange={(e) => patch({ priority: e.target.value === "critical" ? "high" : (e.target.value as Quest["priority"]), planning: { ...task.planning, urgent: e.target.value === "critical" } })}>
               <option value="low">Низкий</option><option value="normal">Средний</option><option value="high">Высокий</option><option value="critical">Критичный</option>
             </select>
           </label>
           <label className="twin-android-summary-field">
             <Icon name="calendar" size={24} />
             <span>Дедлайн</span>
-            <TimeField pickerTitle="Дедлайн" aria-label="Дедлайн задачи" type="datetime-local" disabled={locked} value={localValue(task.deadlineAt ?? task.dueAt)} onValueChange={(value) => patch({ deadlineAt: value || null })} />
+            <TimeField pickerTitle="Дедлайн" aria-label="Дедлайн в шапке" type="datetime-local" disabled={locked} value={localValue(task.deadlineAt ?? task.dueAt)} onValueChange={(value) => patch({ deadlineAt: value || null })} />
           </label>
         </div>
       </div>

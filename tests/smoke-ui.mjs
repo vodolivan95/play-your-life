@@ -84,6 +84,15 @@ try {
     await context.addInitScript((json) => {
       try { sessionStorage.setItem('pyl-device-game', '1'); Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); if (!localStorage.getItem('play-your-life-v1')) localStorage.setItem('play-your-life-v1', json); } catch { /* хранилище недоступно */ }
     }, seedJson);
+    // Проверяем холодную загрузку проектов при медленной сети.
+    let delayedProjects = false;
+    if (!preview && !mobile && process.env.SMOKE_PLAN_ONLY !== '1') {
+      await context.route('**/src/components/GoalsBoard.tsx*', async (route) => {
+        delayedProjects = true;
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        await route.continue();
+      });
+    }
     const page = await context.newPage();
     let where = 'запуск';
     const fail = (text) => problems.push(`${device} · ${where}: ${text}`);
@@ -106,6 +115,12 @@ try {
     const shot = (name) => page.screenshot({ path: `work/smoke/${mobile ? 'mobile' : 'desktop'}-${name}.png` });
     const settle = async (pause = 250) => {
       await page.waitForTimeout(pause);
+      // Заголовок появляется раньше ленивого модуля. Ждём загрузку, но не скрываем зависание.
+      try {
+        await page.locator('main [data-section-loading="true"]').first().waitFor({ state: 'hidden', timeout: 15000 });
+      } catch {
+        fail('раздел не загрузился за 15 секунд');
+      }
       const state = await page.evaluate(() => {
         const main = document.querySelector('main');
         return {
@@ -169,6 +184,8 @@ try {
       : mobile ? [...mobileTabs, ...mobileMore] : desktopMenu;
     for (const label of sections) {
       await open(label);
+      if (label === 'Проекты' && !preview && !mobile && process.env.SMOKE_PLAN_ONLY !== '1')
+        assert.ok(delayedProjects, 'холодная загрузка проектов проверена');
       if (label === 'Город') assert.ok(cityChunkRequests.length > 0, 'городской чанк загружается при переходе в «Город»');
       if (mobile && label === 'Главная') {
         // 0.90.8: в подвале телефона вместо мини-карты — логотип, название, версия и дата обновления.

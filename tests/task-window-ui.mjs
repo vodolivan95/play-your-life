@@ -96,6 +96,7 @@ try {
     await page.goto(`${origin}/?local-preview=1#/tasks/english-1`);
     const window = page.locator("section.twin");
     await window.waitFor();
+    await window.getByRole("tab", { name: "Фокус", exact: true }).click();
     await window.locator(".focus").waitFor();
     assert.ok(
       await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),

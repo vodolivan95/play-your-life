@@ -37,6 +37,7 @@ try {
       if (page.url() === `${url}#/tasks/${id}`) await page.reload();
       else await page.goto(`${url}#/tasks/${id}`);
       await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
+      await page.getByRole('tab', { name: 'Фокус', exact: true }).click();
       await page.locator('.focus').waitFor();
     };
     await open();

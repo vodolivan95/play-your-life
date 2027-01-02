@@ -1883,6 +1883,13 @@
 .twin.twin-basic :is(.twin-ring, .twin-cover, .twin-info, .twin-sphere-picker, .twin-parameters, .twin-tabs, .twin-body) { display: none; }
 .twin-options { min-height: 44px; margin-inline-start: 12px; }
 
+/* The agreed desktop task window has no legacy
+   "Основные поля/Дополнительные поля" toggle. Keep it for narrow/mobile
+   creation flows where compact editing is still useful. */
+@media (min-width: 761px) {
+  .twin .twin-options { display: none !important; }
+}
+
 .twin-reminders .pyl-alarm-settings { flex-basis:100%; min-width:0; font-size:14px; }
 .twin-reminders .pyl-alarm-settings summary { cursor:pointer; padding:12px 0; }
 .twin-reminders .pyl-alarm-settings p { margin:8px 0; line-height:1.45; }
@@ -2098,6 +2105,31 @@
 /* Финальный макет Android редактора задачи. Главное объединяет обложку, план и время. */
 .twin.twin-android .twin-head { display: block; }
 .twin.twin-android .twin-heading { display: grid; gap: 10px; }
+.twin.twin-android .twin-unified-web-title {
+  display: grid;
+  gap: 4px;
+  padding: 2px 4px 0;
+}
+.twin.twin-android .twin-unified-web-title .twin-category {
+  font-size: 13px;
+  font-weight: 750;
+  color: #d7ecff;
+}
+.twin.twin-android .twin-unified-web-title textarea {
+  min-height: 42px;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  color: #fff;
+  font-size: clamp(24px, 3vw, 34px) !important;
+  font-weight: 800;
+  line-height: 1.05;
+  resize: none;
+}
+.twin.twin-android .twin-info,
+.twin.twin-android .twin-parameters {
+  display: none !important;
+}
 .twin.twin-android .twin-android-main-block { display: grid; gap: 10px; }
 .twin.twin-android .twin-android-summary { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 10px; align-items: stretch; }
 .twin.twin-android .twin-android-cover .twin-cover { height: 100%; min-height: 164px; aspect-ratio: 1 / 1; }

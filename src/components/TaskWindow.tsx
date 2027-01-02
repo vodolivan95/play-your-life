@@ -163,7 +163,12 @@ function TaskWindowContent({
   const [preview, setPreview] = useState<string>();
   const [filter, setFilter] = useState("Все");
   const [busy, setBusy] = useState(false);
-  const [spherePicker, setSpherePicker] = useState(draftMode);
+  // The agreed compact five-tab editor is shared by the website and Android.
+  const unifiedLayout = true;
+  // Keep the agreed task layout compact by default. The icon picker remains
+  // available from the explicit "Выбрать по иконке" control, but it must not
+  // expand the old long sphere grid as soon as a new task opens.
+  const [spherePicker, setSpherePicker] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [motivationEditing, setMotivationEditing] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -679,7 +684,7 @@ function TaskWindowContent({
       <section
         ref={dialog}
         tabIndex={-1}
-        className={`twin${compact ? ' twin-basic' : ''}${inAndroidApp ? ' twin-android' : ''}${!inAndroidApp ? ' twin-web-modern' : ''}`}
+        className={`twin${compact ? ' twin-basic' : ''} twin-android${!inAndroidApp ? ' twin-web-modern' : ''}`}
         data-mobile-tab={tab}
         role={draftMode ? undefined : "dialog"}
         aria-modal={draftMode ? undefined : true}
@@ -793,7 +798,7 @@ function TaskWindowContent({
         {pendingSync && <p className="score-note" role="status">На устройстве · ждёт отправки</p>}
         {tabNavigation}
         <header className="twin-head">
-          {!inAndroidApp && rewardBadge}
+          {inAndroidApp && rewardBadge}
           <div className="twin-heading">
             {inAndroidApp ? (
               <>
@@ -804,12 +809,17 @@ function TaskWindowContent({
                 </div>
                 {tab === "Основные" && androidMainBlock}
               </>
-            ) : titleFields}
+            ) : (
+              <>
+                <div className="twin-unified-web-title">{titleFields}</div>
+                {tab === "Основные" && androidMainBlock}
+              </>
+            )}
             {(onNewProject || onNewStage) && <div className="twin-inline">
               {onNewProject && <button type="button" onClick={() => { const title = window.prompt('Название нового проекта'); if (title) { try { onNewProject(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый проект</button>}
               {onNewStage && <button type="button" onClick={() => { const title = window.prompt('Название нового этапа'); if (title) { try { onNewStage(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый этап</button>}
             </div>}
-            <div className="twin-projects" style={inAndroidApp ? { display: "none" } : undefined}>
+            <div className="twin-projects" style={{ display: "none" }}>
               <label>
                 <Icon name="home" size={23} />
                 <select
@@ -845,7 +855,6 @@ function TaskWindowContent({
             </div>
             {compact && <label>Дата в плане <input type="date" aria-label="Дата задачи" value={task.dueAt?.slice(0, 10) ?? ''} onChange={event => patch({ dueAt: event.target.value || null })} /></label>}
           </div>
-          {!inAndroidApp && coverBlock}
         </header>
         {draftMode && !!onDraftText && <button type="button" className="text-button twin-options" aria-expanded={!compact} onClick={() => setCompact(!compact)}>{compact ? 'Дополнительные поля' : 'Основные поля'}</button>}
         <div className="twin-info" style={tab !== "Основные" ? { display: "none" } : undefined}>
@@ -1118,13 +1127,13 @@ function TaskWindowContent({
           {taskBodyTabs.includes(tab as typeof taskBodyTabs[number]) && (
             <div className="twin-plan-grid">
               <section className="twin-card twin-mobile-planning" style={tabStyle("Планирование")}>
-                {inAndroidApp && <div className="twin-android-checklist-head">
+                {unifiedLayout && <div className="twin-android-checklist-head">
                   <div><span className="twin-section-kicker">Чек-листы</span><strong>Основной список</strong></div>
                   <strong>{task.subtasks?.filter((s) => s.done).length ?? 0} из {task.subtasks?.length ?? 0} ({task.subtasks?.length ? Math.round((task.subtasks.filter((s) => s.done).length / task.subtasks.length) * 100) : 0}%)</strong>
                   <progress max={task.subtasks?.length || 1} value={task.subtasks?.filter((s) => s.done).length ?? 0} aria-label="Прогресс чек-листа" />
                 </div>}
                 <h3>
-                  <Icon name="quests" size={24} /> {inAndroidApp ? "Пункты" : "Чек-лист"}{" "}
+                  <Icon name="quests" size={24} /> {unifiedLayout ? "Пункты" : "Чек-лист"}{" "}
 
                   <i>
                     {task.subtasks?.filter((s) => s.done).length ?? 0}/
@@ -1274,9 +1283,9 @@ function TaskWindowContent({
               <section className="twin-card twin-mobile-planning twin-time-card" style={tabStyle("Основные", "Планирование")}>
                 <h3>
                   <Icon name="calendar" size={24} />
-                  {inAndroidApp ? "Время выполнения" : "Сроки и повтор"}
+                  {unifiedLayout ? "Время выполнения" : "Сроки и повтор"}
                 </h3>
-                {inAndroidApp && <div className="twin-android-schedule-mode" role="group" aria-label="Режим времени выполнения">
+                {unifiedLayout && <div className="twin-android-schedule-mode" role="group" aria-label="Режим времени выполнения">
                   <button type="button" aria-pressed={scheduleMode === "dayTime"} onClick={() => setScheduleMode("dayTime")}><Icon name="calendar" size={20} /> День и час</button>
                   <button type="button" aria-pressed={scheduleMode === "interval"} onClick={() => setScheduleMode("interval")}><Icon name="arrow" size={20} /> Промежуток</button>
                 </div>}
@@ -1386,7 +1395,7 @@ function TaskWindowContent({
                       ))}
                     </select>
                   </label>
-                  {inAndroidApp && <>
+                  {unifiedLayout && <>
                     <label className="twin-android-deadline-field">
                       <span className="twin-field-caption"><Icon name="flag" size={20} /> Дедлайн</span>
                       <TimeField pickerTitle="Дедлайн" aria-label="Дедлайн задачи в плане" type="datetime-local" disabled={locked} value={localValue(task.deadlineAt ?? task.dueAt)} onValueChange={(value) => patch({ deadlineAt: value || null })} />
@@ -1767,7 +1776,7 @@ function TaskWindowContent({
           )}
           {tab === "Вложения" && (
             <section className="twin-card">
-              {inAndroidApp && <>
+              {unifiedLayout && <>
                 <div className="twin-android-files-heading"><img src={`${import.meta.env.BASE_URL}android-nav/projects.svg`} alt="" /><div><h3>Файлы</h3><p>Материалы и вложения по задаче</p></div></div>
                 <div className="twin-android-files-cover"><div>{coverBlock}</div><button type="button" onClick={() => setCoverMenu(!coverMenu)}><Icon name="attachment" size={19} /> Сменить обложку</button></div>
               </>}

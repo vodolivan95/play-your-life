@@ -96,6 +96,7 @@ try {
     await page.goto(`${origin}/?local-preview=1#/tasks/english-1`);
     const window = page.locator("section.twin");
     await window.waitFor();
+    await window.getByRole("tab", { name: "Фокус", exact: true }).click();
     await window.locator(".focus").waitFor();
     assert.ok(
       await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
@@ -117,7 +118,9 @@ try {
       .click();
   let dialog = p.locator("section.twin");
   await dialog.waitFor();
+  await dialog.getByRole("tab", { name: "Фокус", exact: true }).click();
   await dialog.locator(".focus").getByRole("heading", { name: "Фокус", exact: true }).waitFor();
+  await dialog.getByRole("tab", { name: "Главное", exact: true }).click();
   // The direct review URL uses a legacy starter task without sourceType.
   for (const level of ["Micro", "Simple", "Medium", "Hard", "Very Hard"]) {
     await dialog.getByLabel("Сложность", { exact: true }).selectOption(level);
@@ -189,6 +192,8 @@ try {
   await dialog.getByRole('button', { name: 'Изменить причину задачи', exact: true }).click();
   await dialog.getByLabel('Зачем мне эта задача', { exact: true }).fill('Освободить время для семьи');
   await dialog.getByRole('heading', { name: 'Зачем мне эта задача', exact: true }).click();
+  await dialog.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await dialog.getByRole("menuitem", { name: "Люди", exact: true }).click();
   await dialog.getByRole('button', { name: '＋ Новый контакт', exact: true }).click();
   await dialog.getByLabel('Имя', { exact: true }).fill('Анна');
   await dialog.getByLabel('Телефон', { exact: true }).fill('+79991234567');
@@ -200,6 +205,7 @@ try {
   await dialog.getByLabel('Роль: Иван', { exact: true }).waitFor();
   await dialog.getByLabel('Роль: Иван', { exact: true }).selectOption('assignee');
   assert.equal(await dialog.getByLabel('Роль: Анна', { exact: true }).inputValue(), 'participant', 'только один исполнитель');
+  await dialog.getByRole("tab", { name: "Главное", exact: true }).click();
   await dialog.getByRole('button', { name: 'За 1 час', exact: true }).click();
   await dialog.getByLabel('Физический дедлайн', { exact: true }).fill('2099-11-16T18:00');
   await dialog.getByLabel('Дата окончания', { exact: true }).fill('2099-11-15');
@@ -263,6 +269,7 @@ try {
   await dialog
     .getByLabel("Приоритет задачи", { exact: true })
     .selectOption("critical");
+  await dialog.getByRole("tab", { name: "Чек-листы", exact: true }).click();
   await dialog
     .getByRole("button", { name: "Добавить пункт", exact: true })
     .click();
@@ -276,6 +283,8 @@ try {
   await dialog
     .getByLabel("Выполнить: Проверить маршрут", { exact: true })
     .check();
+  await dialog.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await dialog.getByRole("menuitem", { name: "Место", exact: true }).click();
   await dialog
     .getByRole("button", { name: "Настроить место выполнения", exact: true })
     .click();
@@ -296,6 +305,8 @@ try {
   const mapSrc = await dialog.locator('iframe[title="Место выполнения на Яндекс Картах"]').getAttribute('src');
   assert.equal(new URL(mapSrc).searchParams.get('text'), 'Москва, Красная площадь');
   await dialog.getByRole('button', { name: 'Скрыть карту', exact: true }).click();
+  await dialog.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await dialog.getByRole("menuitem", { name: "Теги", exact: true }).click();
   await dialog
     .getByRole("button", { name: "Добавить тег", exact: true })
     .click();
@@ -426,6 +437,8 @@ try {
     await dialog.getByLabel("Приоритет задачи", { exact: true }).inputValue(),
     "critical",
   );
+  await dialog.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await dialog.getByRole("menuitem", { name: "Место", exact: true }).click();
   await dialog
     .getByRole("button", { name: "Настроить место выполнения", exact: true })
     .click();

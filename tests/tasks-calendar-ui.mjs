@@ -143,6 +143,7 @@ try {
   await win.getByLabel("Интервал повторения", {exact:true}).fill("2");
   await win.getByLabel("Окончание повтора", {exact:true}).selectOption("count");
   await win.getByLabel("Количество повторов", {exact:true}).fill("2");
+  await win.getByRole("tab", { name: "Чек-листы", exact: true }).click();
   await win.getByRole("button", {name:"Добавить пункт",exact:true}).click();
   await win.getByLabel("Новый пункт", { exact: true }).fill("Первый шаг");
   await win.getByRole("button", { name: "Добавить", exact: true }).click();

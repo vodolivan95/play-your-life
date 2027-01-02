@@ -215,6 +215,7 @@ try {
         await picker.getByRole('button', { name: `${minute} минут`, exact: true }).click();
         await picker.getByRole('button', { name: 'Готово', exact: true }).click();
       };
+      await page.locator('.twin-dates').last().evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await page.waitForFunction(() => {
         const bounds = document.querySelector('.twin-dates')?.getBoundingClientRect();
         return bounds && bounds.top >= 0 && bounds.top < innerHeight;

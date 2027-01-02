@@ -437,6 +437,8 @@ try {
     await dialog.getByLabel("Приоритет задачи", { exact: true }).inputValue(),
     "critical",
   );
+  await dialog.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await dialog.getByRole("menuitem", { name: "Место", exact: true }).click();
   await dialog
     .getByRole("button", { name: "Настроить место выполнения", exact: true })
     .click();

@@ -86,11 +86,11 @@ export default function AndroidToday({p}:{p:TaskProps}) {
           <Group title={title} tone={tone} key={tone} hint={tone==='active'?'ещё '+(Math.min(...list.map(i=>minutesOf(i.end!)))-now)+' мин':undefined}>{list.map(row)}</Group>)}
       {!items.length && !advanced && <p className="mt-note">На этот день задач нет. Добавь первую задачу выше.</p>}
     </>}
-    {quick!==undefined && <QuickTaskForm spoken={quick} ownerId={p.ownerId} labels={p.state.taskLabels} defaultDay={day}
+    {quick!==undefined && <QuickTaskForm state={p.state} spoken={quick} ownerId={p.ownerId} labels={p.state.taskLabels} defaultDay={day}
       onClose={()=>setQuick(undefined)} onAdvanced={(task,clear)=>{setQuick(undefined);p.onCreate(task,clear);}}
-      onSave={(task,again)=>{
+      onSave={(task,again,labels)=>{
         const id=crypto.randomUUID();
-        p.onChange(s=>saveCustomQuest(s,{...task,sphere:'tasks',difficulty:'Simple'},p.ownerId,id));
+        p.onChange(s=>saveCustomQuest({...s,taskLabels:labels},task,p.ownerId,id));
         if(!again) setQuick(undefined);
         p.notify('Задача добавлена');
       }}/>}

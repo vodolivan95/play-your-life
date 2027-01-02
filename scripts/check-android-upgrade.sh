@@ -16,8 +16,8 @@ for apk in "$previous" "$candidate"; do
 done
 "$tools/aapt" dump badging "$previous" > "$RUNNER_TEMP/before.txt"
 "$tools/aapt" dump badging "$candidate" > "$RUNNER_TEMP/after.txt"
-grep -F "package: name='$package' versionCode='99033' versionName='0.99.33'" "$RUNNER_TEMP/before.txt"
-grep -F "package: name='$package' versionCode='99034' versionName='0.99.34'" "$RUNNER_TEMP/after.txt"
+grep -F "package: name='$package' versionCode='99064' versionName='0.99.64'" "$RUNNER_TEMP/before.txt"
+grep -F "package: name='$package' versionCode='99065' versionName='0.99.65'" "$RUNNER_TEMP/after.txt"
 # Только публичный Client ID. Проверяем, что его получили и JS, и нативный клиент.
 python3 - "$candidate" <<'PY'
 import os, re, sys, zipfile
@@ -66,10 +66,10 @@ adb shell wm dismiss-keyguard
 adb shell input keyevent KEYCODE_HOME
 
 adb install "$previous"
-adb shell dumpsys package "$package" | grep -F 'versionCode=99033'
+adb shell dumpsys package "$package" | grep -F 'versionCode=99064'
 adb install -r "$candidate"
-adb shell dumpsys package "$package" | grep -F 'versionCode=99034'
+adb shell dumpsys package "$package" | grep -F 'versionCode=99065'
 handler="$(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'life.playyourlife.android://oauth/onedrive' | tr -d '\r')"
 grep -F "$package/" <<<"$handler" | grep -F 'OneDriveReturn'
 printf 'PASS Microsoft Android return URI\n'
-printf 'PASS %s 99033 -> 99034, release SHA-256 %s\n' "$package" "$expected"
+printf 'PASS %s 99064 -> 99065, release SHA-256 %s\n' "$package" "$expected"

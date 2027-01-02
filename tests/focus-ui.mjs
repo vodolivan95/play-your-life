@@ -42,7 +42,7 @@ try {
     };
     await open();
     const focus = page.locator('.focus');
-    await focus.getByRole('button', { name: 'Начать фокус', exact: true }).click();
+    assert.equal(await focus.getByRole("timer").textContent(), "25:00");
     await focus.getByRole('button', { name: /Секундомер/ }).click();
     await focus.getByRole('button', { name: 'Начать фокус', exact: true }).click();
     await page.clock.fastForward(65000);

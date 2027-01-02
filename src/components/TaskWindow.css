@@ -1880,8 +1880,15 @@
 .twin .twin-required { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
 .twin .twin-required input { width: 20px; height: 20px; flex: none; }
 .twin.twin-basic .twin-head { display: block; }
-.twin.twin-basic :is(.twin-ring, .twin-cover, .twin-info, .twin-sphere-picker, .twin-parameters, .twin-tabs, .twin-body) { display: none; }
+.twin.twin-basic :is(.twin-ring, .twin-cover, .twin-info, .twin-parameters, .twin-tabs, .twin-body) { display: none; }
 .twin-options { min-height: 44px; margin-inline-start: 12px; }
+
+/* The agreed desktop task window has no legacy
+   "Основные поля/Дополнительные поля" toggle. Keep it for narrow/mobile
+   creation flows where compact editing is still useful. */
+@media (min-width: 761px) {
+  .twin .twin-options { display: none !important; }
+}
 
 .twin-reminders .pyl-alarm-settings { flex-basis:100%; min-width:0; font-size:14px; }
 .twin-reminders .pyl-alarm-settings summary { cursor:pointer; padding:12px 0; }
@@ -2098,6 +2105,27 @@
 /* Финальный макет Android редактора задачи. Главное объединяет обложку, план и время. */
 .twin.twin-android .twin-head { display: block; }
 .twin.twin-android .twin-heading { display: grid; gap: 10px; }
+.twin.twin-android .twin-unified-web-title {
+  display: grid;
+  gap: 4px;
+  padding: 2px 4px 0;
+}
+.twin.twin-android .twin-unified-web-title .twin-category {
+  font-size: 13px;
+  font-weight: 750;
+  color: #d7ecff;
+}
+.twin.twin-android .twin-unified-web-title textarea {
+  min-height: 42px;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  color: #fff;
+  font-size: clamp(24px, 3vw, 34px) !important;
+  font-weight: 800;
+  line-height: 1.05;
+  resize: none;
+}
 .twin.twin-android .twin-android-main-block { display: grid; gap: 10px; }
 .twin.twin-android .twin-android-summary { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 10px; align-items: stretch; }
 .twin.twin-android .twin-android-cover .twin-cover { height: 100%; min-height: 164px; aspect-ratio: 1 / 1; }
@@ -2180,7 +2208,7 @@
 .twin.twin-android .twin-android-title .twin-category,
 .twin.twin-android .twin-android-title .twin-ring { display: none; }
 .twin.twin-android .twin-android-title textarea { grid-row: auto; min-height: 48px; padding: 0 4px; border: 0 !important; background: transparent !important; font-size: 24px !important; font-weight: 850; }
-.twin.twin-android .quick-task-actions { display: none; }
+.twin.twin-android .quick-task-actions { display:flex; flex-wrap:wrap; gap:5px }
 .twin.twin-android .twin-android-schedule-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 3px; border: 1px solid var(--tw-line); border-radius: 22px; background: #071a37aa; margin-bottom: 10px; }
 .twin.twin-android .twin-android-schedule-mode button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 0; border-radius: 19px; padding: 8px; background: transparent; color: var(--tw-mute); }
 .twin.twin-android .twin-android-schedule-mode button[aria-pressed="true"] { color: #fff; background: linear-gradient(110deg, #09cbe8, #325fff 58%, #8231ef); box-shadow: 0 0 15px #1ccfff55; }
@@ -2202,7 +2230,7 @@
 .twin.twin-android .twin-android-files-cover > div { width: min(100%, 300px); }
 .twin.twin-android .twin-android-files-cover .twin-cover { min-height: 210px; }
 .twin.twin-android .twin-android-files-cover > button { display: flex; align-items: center; gap: 7px; min-height: 40px; border-radius: 20px; background: linear-gradient(110deg, #09cbe8, #8231ef); color: #fff; }
-.twin.twin-android .twin-android-main-block .twin-cover-edit { display: none; }
+.twin.twin-android .twin-android-main-block .twin-cover-edit { display: grid; }
 .twin.twin-android .twin-comment-list { display: grid; gap: 8px; }
 .twin.twin-android .twin-comment-list article { padding: 10px 12px; border-radius: 12px; background: #0b2244aa; border: 1px solid var(--tw-line); }
 .twin.twin-android .twin-comment-list p { margin: 0 0 4px; }
@@ -2236,3 +2264,53 @@
 @media (max-width: 520px) {
   .twin-relation-row { grid-template-columns: 24px minmax(75px, .8fr) minmax(0, 1.2fr); }
 }
+
+/* Общая карточка сайта и WebView */
+:root .twin.twin-android {
+  --tw-acc2:#238bea; gap:10px; align-content:start;
+  grid-template-columns:minmax(0,1fr); overscroll-behavior:contain;
+}
+@media(min-width:761px){:root .twin.twin-android {width:min(760px,94vw)}}
+.twin.twin-android .twin-toolbar {position:sticky; top:0; background:var(--tw-bg);z-index:15; padding:4px 0}
+:root .twin.twin-android .twin-toolbar button:is([aria-label="Сохранить изменения"],[aria-label="Удалить задачу"]) {display:inline-flex}
+:root .twin.twin-android .twin-tabs .task-glass-icon {background:none!important; border:0;box-shadow:none!important}
+:root .twin.twin-android .twin-tabs .task-glass-icon img {width:23px;height:23px;object-fit:contain}
+:root .twin.twin-android .twin-tabs button[aria-selected=true],
+:root .twin.twin-android .twin-android-schedule-mode button[aria-pressed=true],
+:root .twin.twin-android .twin-android-files-cover > button {background:linear-gradient(135deg,#00b7ea,#0755c8)!important;color:white}
+:root .twin.twin-android .twin-extra-tabs button {flex-direction:row;justify-content:flex-start; padding:5px 12px; min-height:40px}
+.twin.twin-android .twin-android-title textarea {field-sizing:content; min-height:34px; line-height:1.2}
+.twin.twin-android .twin-android-checklist-head progress {accent-color:#00bce9}
+.twin.twin-android .twin-android-relations label > svg {color:#60dfff}
+.twin.twin-android .twin-android-duration-field output {background:#075083}
+.twin.twin-android .twin-android-summary-field {grid-template-columns:20px minmax(0,1fr)}
+.twin.twin-android .twin-android-cover .twin-cover {aspect-ratio:auto}
+:root[data-theme=light] .twin.twin-android :is(.twin-android-description,.twin-android-summary-field,.twin-android-relations label,.twin-comment-list article,.twin-android-schedule-mode,.twin-extra-tabs button,.twin-android-duration-field output) {
+  background:#edf6ff; color:#123662;
+}
+:root[data-theme=light] .twin.twin-android :is(.twin-android-description span,.twin-android-summary-field select,.twin-android-relations svg,.twin-field-caption svg) {color:#135895}
+@media(max-width:370px){
+  .twin.twin-android .twin-android-relations {grid-template-columns:1fr}
+  .twin.twin-android .twin-toolbar .twin-brand-logo {display:none}
+}
+:root .twin.twin-android .twin-parameters > div { grid-template-columns:repeat(2,minmax(0,1fr)) }
+:root .twin.twin-android .twin-parameters label { grid-column:auto;grid-row:auto;display:grid;grid-template-columns:1fr;gap:4px;padding:4px }
+:root .twin.twin-android .twin-parameters label > svg {display:none}
+:root .twin.twin-android .twin-parameters h3 {display:none}
+:root .twin.twin-android .twin-parameters select {padding-left:8px!important}
+:root .twin.twin-android .twin-android-title textarea[aria-label] {font-size:23px!important;font-weight:800!important;background:transparent!important;border:0!important;padding:2px!important}
+.twin.twin-android .quick-options {display:grid;gap:5px}
+dialog.quick-task-form:not([open]) {display:none}
+.twin.twin-android .task-section-title,.twin.twin-android .twin-android-files-heading {
+  display:grid;justify-items:center;gap:4px;text-align:center
+}
+.twin .task-section-title :is(img,svg),.twin.twin-android .twin-android-files-heading img {
+  width:64px;height:64px;color:#44cdff;object-fit:contain;filter:drop-shadow(0 3px 12px #008dff55)
+}
+.twin .task-section-title strong {font-size:21px}
+.twin .task-section-title small {color:var(--tw-mute)}
+.twin.twin-android .twin-info:not(:has(.twin-goal)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+.twin.twin-android .twin-sphere .twin-ring {flex:none;width:auto;height:auto;background:none;border:0;box-shadow:none}
+.twin.twin-android .twin-sphere .twin-ring::before {display:none}
+.twin.twin-android .twin-sphere .twin-ring small {color:var(--tw-acc)}
+.twin.twin-android .twin-android-title textarea {height:auto}

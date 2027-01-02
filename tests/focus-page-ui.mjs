@@ -150,7 +150,7 @@ try {
       const click = name => focus.getByRole('button',{name,exact:true}).click();
       await click('Задача');
       await page.getByPlaceholder('Созвон завтра в 10:30').fill('Отчёт по проекту');
-      await page.locator('.quick-task-actions button[type=submit]').click();
+      await page.locator('.quick-task-form .twin-save').click();
       await focus.locator('option:checked').filter({hasText:'Отчёт по проекту'}).waitFor({state:'attached'});
       const created = await page.evaluate(()=>JSON.parse(localStorage.getItem('play-your-life-v1')).quests.find(q=>q.name==='Отчёт по проекту'));
       assert.deepEqual([created.sphere,created.goalId,created.stageId],['growth','goal1','stage1']);

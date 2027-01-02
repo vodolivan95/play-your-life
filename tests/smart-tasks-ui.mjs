@@ -49,6 +49,8 @@ try {
     await signIn();
     await button(page,'Быстрая задача').first().click();
     const quick = page.locator('.quick-task-form');
+    await quick.getByRole('tab', {name:'Главное',exact:true}).waitFor();
+    assert.equal(await quick.locator('section.twin').getByRole('tab').count(), 5);
     await quick.getByLabel('Название задачи').fill('Созвон завтра с 9:15 до 11:00 за 15 мин !! на 15 мин #Работа');
     await quick.getByText('Созвон', {exact:true}).waitFor();
     await button(quick,'Оставить всё в названии').click();
@@ -152,7 +154,7 @@ try {
     assert.ok(!saved.at(-1).subtasks);
     await page.locator('.gtl-today .gtl-row').filter({hasText:'Письмо'}).click();
     const editor = page.locator('.twin');
-    await editor.getByRole('tab',{name:'Чек-листы',exact:true}).click();
+    await editor.getByRole('tab',{name:'Главное',exact:true}).click();
     await button(editor,'Завтра').first().click();
     assert.equal(await editor.getByLabel('Дата начала',{exact:true}).inputValue(),'2026-12-23');
     assert.equal(await editor.getByLabel('Время начала',{exact:true}).inputValue(),'10:00');

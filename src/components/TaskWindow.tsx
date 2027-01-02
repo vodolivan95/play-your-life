@@ -1677,6 +1677,32 @@ function TaskWindowContent({
                 {attachments.filter(a => a.type !== 'photo').map(a => isRef(a.url, a.id) ? <div key={a.id}>{a.name}<FileAction id={a.id} name={a.name} /></div> : <p key={a.id}><a href={a.url} download={a.url.startsWith("data:") ? a.name : undefined} target="_blank" rel="noopener noreferrer">{a.name}{a.url.startsWith("data:") ? " · Скачать" : " ↗"}</a></p>)}
                 <button type="button" disabled={locked} onClick={addLink}>＋ Добавить ссылку</button>
               </section>
+          {tab === "Награда" && !draftMode && (
+            <section className="twin-card twin-extra-panel">
+              <h3><Icon name="trophy" size={23} /> Награда</h3>
+              <label>Лайфкоины
+                <input aria-label="Лайфкоины за задачу" type="number" min={0} max={100} step={1} value={task.rewardCoins ?? 0}
+                  disabled={!!task.rewardLocked || (task.currentValue ?? 0) > 0 || locked}
+                  onChange={(event) => {
+                    const value = event.target.valueAsNumber;
+                    onChange((current) => ({ ...current, quests: current.quests.map((quest) => quest.id === taskId ? { ...quest, rewardCoins: Number.isFinite(value) ? value : 0 } : quest) }));
+                  }}
+                />
+              </label>
+              <label>Дополнительная награда
+                <select aria-label="Виртуальная награда" value={task.virtualRewardId ?? ''} disabled={!!task.rewardLocked || (task.currentValue ?? 0) > 0 || locked}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    onChange((current) => ({ ...current, quests: current.quests.map((quest) => quest.id === taskId ? { ...quest, virtualRewardId: value || undefined } : quest) }));
+                  }}
+                >
+                  <option value="">Без предмета</option>
+                  {virtualRewards.map((reward) => <option key={reward.id} value={reward.id}>{reward.name}</option>)}
+                </select>
+              </label>
+              <p className="twin-save-hint">Награда блокируется после первого прогресса задачи.</p>
+            </section>
+          )}
               {draftMode && <section className="twin-card twin-mobile-reward" style={inAndroidApp ? tabStyle("Награда") : undefined}><h3>Награда и метка</h3>
                 {task.goalId && <label className="twin-required"><input type="checkbox" checked={task.required !== false}
                   onChange={e => { const required = e.target.checked; onChange(current => ({ ...current, quests: current.quests.map(q => q.id === taskId ? { ...q, required } : q) })); }} />Обязательная задача проекта</label>}
@@ -1962,6 +1988,31 @@ function TaskWindowContent({
                 {!details.comments?.length && <p className="twin-empty">Комментариев пока нет</p>}
               </div>
               {!locked && <div className="twin-inline"><textarea aria-label="Новый комментарий" rows={3} value={comment} placeholder="Добавьте комментарий" onChange={(e) => setComment(e.target.value)} /><button type="button" disabled={!comment.trim()} onClick={addComment}>Добавить</button></div>}
+            </section>
+          )}
+          {tab === "Связи" && (
+            <section className="twin-card twin-extra-panel">
+              <h3><Icon name="link" size={23} /> Связи</h3>
+              <div className="twin-relations">
+                <div className="twin-relation-row"><Icon name="home" size={20} /><span>Сфера</span><b>{spheres.find((sphere) => sphere.id === task.sphere)?.name ?? "Не указана"}</b></div>
+                {task.goalId && (
+                  <div className="twin-relation-row"><Icon name="goals" size={20} /><span>Проект</span><b>{state.goals.find((goal) => goal.id === task.goalId)?.name ?? "Не найден"}</b></div>
+                )}
+                {task.stageId && (
+                  <div className="twin-relation-row"><Icon name="layers" size={20} /><span>Этап</span><b>{state.goals.find((goal) => goal.id === task.goalId)?.stages?.find((stage) => stage.id === task.stageId)?.name ?? "Не найден"}</b></div>
+                )}
+                {task.subtasks?.length ? <div className="twin-relation-row"><Icon name="quests" size={20} /><span>Чек-листы</span><b>{task.subtasks.length}</b></div> : null}
+                {details.participants?.length ? <div className="twin-relation-row"><Icon name="profile" size={20} /><span>Люди</span><b>{details.participants.length}</b></div> : null}
+                {attachments.length ? <div className="twin-relation-row"><Icon name="attachment" size={20} /><span>Файлы и ссылки</span><b>{attachments.length}</b></div> : null}
+                {dependencyBlockers(state.quests, task).filter((blocker) => !blocker.missing).map((blocker) => (
+                  <a className="twin-relation-link" key={blocker.id} href={`#${taskRoute(blocker.id).replace(/^#/, "")}`} onClick={(event) => { if (onOpenRelated) { event.preventDefault(); onOpenRelated(blocker.id); } }}>
+                    Сначала выполнить «{blocker.name}»
+                  </a>
+                ))}
+                {!task.goalId && !task.stageId && !task.subtasks?.length && !details.participants?.length && !attachments.length && !dependencyBlockers(state.quests, task).some((blocker) => !blocker.missing) && (
+                  <p className="twin-empty">Связей пока нет</p>
+                )}
+              </div>
             </section>
           )}
           {tab === "Пользовательские поля" && (

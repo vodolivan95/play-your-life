@@ -960,7 +960,7 @@ try {
           createSharedInvite = unexpected, createSharedSpace = unexpected, createSharedTask = unexpected,
           readSharedSpaceId = unexpected, rememberSharedSpaceId = unexpected, updateSharedTask = unexpected,
           subscribeSharedHistory = unexpected, previewAllSharedProjectCopies = unexpected,
-          publishAllSharedProjectCopies = unexpected, withdrawSharedProjectCopy = unexpected,
+          activateSharedProjects = unexpected, shareProjectsForEditing = unexpected, withdrawSharedProjectCopy = unexpected,
           createSharedProjectNode = unexpected, placeSharedTask = unexpected, renameSharedProjectNode = unexpected;
         export const subscribeSharedSpace = emit({id:'pair', ownerId:'owner', memberIds:['owner','partner'], members:{}});
         export const subscribeSharedTasks = emit([{id:'t',name:'Купить кабель',done:false,subtasks:[]}]);
@@ -979,6 +979,8 @@ try {
     await pairPage.evaluate(async () => { await import('/tests/shared-project-fixture.jsx'); });
     for (const member of ['owner', 'partner']) {
       const shared = pairPage.locator(`#shared-fixture [data-member="${member}"]`);
+      await shared.getByRole('button', { name: 'Общий ремонт' }).waitFor();
+      assert.equal(await shared.getByRole('button', { name: /Включить совместную работу/ }).count(), member === 'owner' ? 1 : 0);
       await shared.getByRole('button', { name: 'Общий ремонт' }).evaluate(button => button.click());
       const modal = shared.getByRole('dialog');
       const press = name => modal.getByRole('button', { name, exact: true }).click({ timeout: 5000 });

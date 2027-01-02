@@ -82,7 +82,7 @@ export default function SharedTasksPanel({ projectsOnly = false, database, userI
           }, 'Совместная сфера подключена.')}>Принять приглашение</button>
         </>}
       </div>}
-      {space?.memberIds.length === 2 && <SharedProjectsPanel key={space.id} database={database} spaceId={space.id} userId={userId} tasks={tasks} expanded={projectsOnly} />}
+      {space?.memberIds.length === 2 && <SharedProjectsPanel key={space.id} database={database} spaceId={space.id} userId={userId} tasks={tasks} expanded />}
       {space?.memberIds.length === 2 && <SharedProjectCopiesPanel key={userId + ':' + space.id} database={database} spaceId={space.id} userId={userId} source={projectSource} />}
       {space && !projectsOnly && <>
         <div className="shared-new-task"><input aria-label="Название общей задачи" placeholder="Новая общая задача" value={taskName} maxLength={120} onChange={event => setTaskName(event.target.value)} /><button type="button" className="primary-button" disabled={busy || !taskName.trim()} onClick={() => void run(async () => { await createSharedTask(database, space.id, userId, taskName); setTaskName(current => current === taskName ? '' : current); }, 'Задача добавлена.')}>Добавить</button></div>

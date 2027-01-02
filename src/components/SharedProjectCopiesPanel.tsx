@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import SharedProjectCard from './SharedProjectCard';
 import type { Firestore } from 'firebase/firestore';
 import type { ImportInput } from '../sharedProjectImport';
-import { previewAllSharedProjectCopies, publishAllSharedProjectCopies, subscribeSharedProjectCopies, withdrawSharedProjectCopy } from '../sharedProjectCopies';
+import { previewAllSharedProjectCopies, activateSharedProjects, shareProjectsForEditing, subscribeSharedProjectCopies, withdrawSharedProjectCopy } from '../sharedProjectCopies';
 
 export default function SharedProjectCopiesPanel({ database, spaceId, userId, source }: {
   database: Firestore; spaceId: string; userId: string; source: ImportInput;
@@ -15,28 +15,38 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [preview, setPreview] = useState<ReturnType<typeof previewAllSharedProjectCopies>>([]);
+  const mine = rows.filter(row => row.createdBy === userId);
   const count = source.goals.filter(goal => goal.sphere === 'together').length;
 
   useEffect(() => subscribeSharedProjectCopies(database, spaceId, setRows,
     () => setMessage('Не получилось загрузить опубликованные проекты.')), [database, spaceId]);
 
   return <section aria-label="Проекты из совместной сферы">
-    <h3>Проекты из совместной сферы</h3>
-    {count > 0 && <p>Партнёр увидит опубликованную копию. Правки исходного проекта и перенос в другую сферу не меняют копию: доступ можно отозвать здесь.</p>}
+    {(count > 0 || rows.length > 0) && <h3>Перенос в совместные проекты</h3>}
+    {mine.length > 0 && <button type="button" className="primary-button" disabled={pending} onClick={async () => {
+      if (!window.confirm('Сделать все мои опубликованные копии общими проектами? Оба участника смогут менять этапы и задачи. Отозвать доступ как у копии уже не получится. Личные оригиналы останутся отдельно.')) return;
+      setPending(true);
+      try {
+        await activateSharedProjects(database, spaceId, userId, mine);
+        setMessage('Открой «Совместные проекты». Изменения видны обоим участникам.');
+      } catch { setMessage('Перенос не завершён. Проверь подключение и повтори перенос.'); }
+      finally { setPending(false); }
+    }}>Включить совместную работу для всех моих копий ({mine.length})</button>}
+    {count > 0 && <p>Перенеси личные проекты этой сферы один раз. Дальше вносите изменения в «Совместных проектах». Личные оригиналы сохранятся отдельно.</p>}
     {count > 0 && <button type="button" className="secondary-button" disabled={pending} onClick={() => {
       try { setPreview(previewAllSharedProjectCopies(source, userId)); setMessage(''); }
       catch (error) { setPreview([]); setMessage(error instanceof Error ? error.message : 'Не удалось подготовить проекты.'); }
-    }}>Открыть доступ ко всем проектам ({count})</button>}
+    }}>Перенести проекты этой сферы ({count})</button>}
     {preview.length > 0 && <div>
-      <p>Партнёр увидит только названия проектов, этапов, задач и отметки выполнения. Исходные данные не изменятся.</p>
+      <p>В общие проекты попадут названия проектов, этапов, задач и отметки выполнения. Оба участника смогут их изменять. Уже перенесённые проекты пропускаются. Отозвать доступ как у копии нельзя.</p>
       {preview.map(({ id, name, body }) => <details key={id}><summary>{name}</summary>
         <SnapshotContents {...JSON.parse(body) as Content} />
       </details>)}
       <button type="button" className="primary-button" disabled={pending} onClick={async () => {
         setPending(true);
         try {
-          const published = await publishAllSharedProjectCopies(database, spaceId, userId, source, preview);
-          setMessage(published ? 'Партнёр может открыть проекты из списка.' : 'Эти копии уже доступны партнёру.');
+          await shareProjectsForEditing(database, spaceId, userId, source, preview);
+          setMessage('Проекты доступны обоим участникам в «Совместных проектах».');
           setPreview([]);
         } catch (error) {
           setMessage(error instanceof Error ? error.message : 'Не удалось открыть доступ. Повтори попытку.');

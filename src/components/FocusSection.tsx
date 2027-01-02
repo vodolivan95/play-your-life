@@ -30,7 +30,7 @@ import { FOCUS_FIRST_ACTION_MAX, FOCUS_RESULT_MAX } from "../planningData";
 import { useNow } from "../useNow";
 import Icon from "./Icon";
 import BrandLogo from "./BrandLogo";
-import { inAndroidApp } from "../androidBridge";
+import { useUnifiedTaskEditor } from "../androidBridge";
 import "./FocusSection.css";
 
 type Way = "timer" | "stopwatch";
@@ -68,7 +68,7 @@ export default function FocusSection({
     task.estimateMinutes && task.estimateMinutes <= FOCUS_CUSTOM_MINUTES.max
       ? task.estimateMinutes
       : 25;
-  const [launching, setLaunching] = useState(() => inAndroidApp && !session);
+  const [launching, setLaunching] = useState(() => useUnifiedTaskEditor && !session);
   const [way, setWay] = useState<Way>("timer");
   const [minutes, setMinutes] = useState(estimate);
   const [custom, setCustom] = useState("");
@@ -260,7 +260,7 @@ export default function FocusSection({
   }
 
   return (
-    <section className={`twin-field focus${inAndroidApp ? " focus-android" : ""}`} aria-label="Фокус">
+    <section className={`twin-field focus${useUnifiedTaskEditor ? " focus-android" : ""}`} aria-label="Фокус">
       <div className="focus-summary">
         <h3>
           <Icon name="timer" size={23} /> Фокус
@@ -281,12 +281,12 @@ export default function FocusSection({
         </small>
       </div>
       <div className="focus-top" hidden={!!session && mine}>
-        {!session && !launching && (inAndroidApp ? androidDial : brandedIdleTimer)}
+        {!session && !launching && (useUnifiedTaskEditor ? androidDial : brandedIdleTimer)}
         {!session && !task.done && !launching && (
           <button
             type="button"
             className="primary-button focus-start"
-            aria-label={inAndroidApp ? "Запустить фокус" : "Начать фокус"}
+            aria-label={useUnifiedTaskEditor ? "Запустить фокус" : "Начать фокус"}
             onClick={() => {
               setMinutes(estimate);
               setCustom("");
@@ -308,6 +308,16 @@ export default function FocusSection({
           </button>
         )}
       </div>
+      {session && mine && (
+        <button
+          type="button"
+          className="focus-manual-button focus-manual-active"
+          onClick={() => openManual()}
+        >
+          <Icon name="pencil" size={18} />
+          Записать время
+        </button>
+      )}
 
       {launching && !session && (
         <div className="focus-box focus-setup">
@@ -332,19 +342,19 @@ export default function FocusSection({
               aria-pressed={way === "timer"}
               onClick={() => setWay("timer")}
             >
-              {inAndroidApp ? "⏱ Помодоро" : "⏳ Таймер"}
+              {useUnifiedTaskEditor ? "⏱ Помодоро" : "⏳ Таймер"}
             </button>
             <button
               type="button"
               aria-pressed={way === "stopwatch"}
               onClick={() => setWay("stopwatch")}
             >
-              {inAndroidApp ? "◔ Секундомер" : "⏱ Секундомер"}
+              {useUnifiedTaskEditor ? "◔ Секундомер" : "⏱ Секундомер"}
             </button>
           </div>
           {way === "timer" ? (
             <>
-              {inAndroidApp && <label className="focus-android-duration-row">
+              {useUnifiedTaskEditor && <label className="focus-android-duration-row">
                 <span><Icon name="timer" size={20} /> Продолжительность сессии</span>
                 <select aria-label="Продолжительность сессии" value={custom || String(minutes)} onChange={(e) => { setCustom(""); setMinutes(Number(e.target.value)); }}>
                   {[15, 25, 45, 60].map((value) => <option key={value} value={value}>{value} минут</option>)}
@@ -355,7 +365,7 @@ export default function FocusSection({
                 role="group"
                 aria-label="Продолжительность, минуты"
               >
-                {(inAndroidApp ? androidPresets.map((m) => ({ id: String(m), minutes: m, name: `${m} минут`, purpose: "Быстрый интервал" })) : FOCUS_MODES).map((m) => (
+                {(useUnifiedTaskEditor ? androidPresets.map((m) => ({ id: String(m), minutes: m, name: `${m} минут`, purpose: "Быстрый интервал" })) : FOCUS_MODES).map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -625,7 +635,7 @@ export default function FocusSection({
         </div>
       )}
 
-      {inAndroidApp && (
+      {useUnifiedTaskEditor && (
         <section className="focus-android-today" aria-label="Сегодня">
           <h3><Icon name="statistics" size={22} /> Сегодня</h3>
           <div className="focus-android-metrics">

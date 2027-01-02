@@ -71,6 +71,11 @@ export function androidSaveMaterial(name: string, file: Blob): Promise<void> {
 
 export const inAndroidApp = android;
 
+// The approved task editor is shared by the website and the Android app.
+// Platform-specific bridges continue to use inAndroidApp below, while the
+// editor itself uses this stable visual contract on both surfaces.
+export const useUnifiedTaskEditor = true;
+
 export type DriveToken = { access_token: string; scope: string; expires_in: number; refresh_token?: string };
 export function androidOneDrive(signal: AbortSignal): Promise<DriveToken> {
   const channel = port;

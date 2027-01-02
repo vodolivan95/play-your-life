@@ -1,5 +1,5 @@
 import SharedProjectWorkspace from './SharedProjectWorkspace';
-import { updateSharedTask } from '../sharedTasks';
+import { createSharedTask, updateSharedTask } from '../sharedTasks';
 import { useEffect, useState } from 'react';
 import SharedProjectCard from './SharedProjectCard';
 import type { FormEvent } from 'react';
@@ -11,7 +11,7 @@ import {
 } from '../sharedProjects';
 import type { SharedProjectNode, SharedTaskPlacement } from '../sharedProjects';
 
-type Props = { database: Firestore; spaceId: string; userId: string; tasks: SharedTask[] };
+type Props = { expanded?: boolean; database: Firestore; spaceId: string; userId: string; tasks: SharedTask[] };
 
 function Alert({ message }: { message: string }) {
   return message ? <p role="status">{message}</p> : null;
@@ -34,7 +34,7 @@ function NodeEditor({ node, label, save, busy }: {
   </form>;
 }
 
-export default function SharedProjectsPanel({ database, spaceId, userId, tasks }: Props) {
+export default function SharedProjectsPanel({ expanded, database, spaceId, userId, tasks }: Props) {
   const [projects, setProjects] = useState<SharedProjectNode[]>([]);
   const [relations, setRelations] = useState<SharedTaskPlacement[]>([]);
   const [selectedId, select] = useState('');
@@ -59,7 +59,7 @@ export default function SharedProjectsPanel({ database, spaceId, userId, tasks }
       return false;
     } finally { setBusy(false); }
   };
-  return <details>
+  return <details open={expanded}>
     <summary>Совместные проекты</summary>
     <p>Проекты видны только двум участникам этой сферы. Личные проекты сюда не попадают.</p>
     <NodeEditor label="Название нового общего проекта" busy={busy} save={name => run(async () => {
@@ -104,6 +104,8 @@ function ProjectStages({ database, spaceId, userId, tasks, project, relations, b
     tasks={assigned.map(task => ({
       ...task, details: task, stageId: assignment.get(task.id)?.stageId ?? null,
       controls: <div>
+        <NodeEditor key={task.id + ':' + task.revision} label="Название задачи" busy={busy} node={task}
+          save={name => run(() => updateSharedTask(database, spaceId, userId, task, { name: name.trim() }, 'Название задачи изменено'))} />
         <button type="button" className="primary-button" disabled={busy} onClick={() => void run(() =>
           updateSharedTask(database, spaceId, userId, task, { done: !task.done, completedAt: !task.done ? new Date().toISOString() : undefined },
             task.done ? 'Снята отметка выполнения' : 'Задача выполнена'))}>{task.done ? 'Вернуть в работу' : 'Выполнить'}</button>
@@ -118,6 +120,11 @@ function ProjectStages({ database, spaceId, userId, tasks, project, relations, b
     }))}>
     <NodeEditor key={project.id + ':' + project.revision} node={project} label="Название проекта" busy={busy}
       save={name => run(() => renameSharedProjectNode(database, spaceId, userId, project, name))} />
+    <NodeEditor label="Новая задача проекта" busy={busy} save={name => run(async () => {
+      const id = await createSharedTask(database, spaceId, userId, name);
+      try { await placeSharedTask(database, spaceId, userId, id, { projectId: project.id, stageId: null }); }
+      catch { throw new Error('Задача создана в общем списке. Добавь её в проект через «Добавить общую задачу».'); }
+    })} />
     <NodeEditor label="Название нового этапа" busy={busy}
       save={name => run(() => createSharedProjectNode(database, spaceId, userId, name, project.id))} />
     {!!unassigned.length && <form onSubmit={event => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, Dispatch, SetStateAction } from 'react';
+import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from 'react';
 import {
   spheres,
   dateKey,
@@ -92,6 +92,7 @@ export default function GoalsBoard({
   backLabel = '← Все проекты',
   stageId,
   onSphere,
+  sharedProjects,
   ownerId,
 }: {
   state: GameState;
@@ -103,6 +104,7 @@ export default function GoalsBoard({
   onNotify: (message: string) => void;
   backLabel?: string;
   stageId?: string;
+  sharedProjects?: ReactNode;
   ownerId: string;
   onSphere: (id: string) => void;
 }) {
@@ -605,10 +607,11 @@ export default function GoalsBoard({
         onNotify('Проект создан по образцу.');
         onSelect(id);
       }} />}
+      {!goal && sphereFilter === 'together' && sharedProjects}
       {!goal ? (
         <div className={`gl-list gl-view-${view}`}>
           <div className="gl-list-head">
-            <h3 className="gl-section-heading">{listHeading} <span className="gl-result-count">{visibleGoals.length}</span></h3>
+            <h3 className="gl-section-heading">{sphereFilter === 'together' && sharedProjects ? 'Личные проекты' : listHeading} <span className="gl-result-count">{visibleGoals.length}</span></h3>
             <button type="button" className="text-button gl-search-toggle" aria-label="Показать поиск проектов"
               aria-expanded={searchOpen} onClick={() => { if (searchOpen) setQuery(''); setSearchOpen(!searchOpen); }}><Icon name="search" size={20} /></button>
             {searchOpen && search(true)}
@@ -635,7 +638,7 @@ export default function GoalsBoard({
             <div className="panel empty">
               <span>🎯</span>
               <h3>
-                {query.trim() || metric || sphereFilter !== 'all' ? 'Подходящих проектов нет' : goalFilter === 'persistent'
+                {query.trim() || metric || sphereFilter !== 'all' ? (sphereFilter === 'together' ? 'Подходящих личных проектов нет' : 'Подходящих проектов нет') : goalFilter === 'persistent'
                   ? 'Постоянных проектов пока нет'
                   : goalFilter === 'done'
                   ? 'Твои победы ещё впереди'

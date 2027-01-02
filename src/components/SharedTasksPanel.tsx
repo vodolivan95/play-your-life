@@ -19,9 +19,9 @@ import type { ImportInput } from '../sharedProjectImport';
 import SharedProjectsPanel from './SharedProjectsPanel';
 import './SharedTasksPanel.css';
 
-type Props = { database: Firestore; userId: string; userName: string; savedId?: string; projectSource: ImportInput; onLink: (id: string) => void };
+type Props = { sync?: { owner: string; spaceId: string }; onSync: (id?: string) => void; projectsOnly?: boolean; database: Firestore; userId: string; userName: string; savedId?: string; projectSource: ImportInput; onLink: (id: string) => void };
 
-export default function SharedTasksPanel({ database, userId, userName, savedId, projectSource, onLink }: Props) {
+export default function SharedTasksPanel({ sync, onSync, projectsOnly = false, database, userId, userName, savedId, projectSource, onLink }: Props) {
   const spaceId = savedId ?? readSharedSpaceId(localStorage, userId);
   const [space, setSpace] = useState<SharedSpace | null>(null);
   const [tasks, setTasks] = useState<SharedTask[]>([]);
@@ -40,9 +40,9 @@ export default function SharedTasksPanel({ database, userId, userName, savedId, 
     const fail = (error: Error) => setMessage(error.message || 'Не удалось синхронизировать общие задачи.');
     const unsubSpace = subscribeSharedSpace(database, spaceId, setSpace, fail);
     const unsubTasks = subscribeSharedTasks(database, spaceId, list => { setTasks(list); setLoaded(true); }, fail);
-    const unsubHistory = subscribeSharedHistory(database, spaceId, setHistory, fail);
-    return () => { unsubSpace(); unsubTasks(); unsubHistory(); };
-  }, [database, spaceId]);
+    const unsubHistory = projectsOnly ? undefined : subscribeSharedHistory(database, spaceId, setHistory, fail);
+    return () => { unsubSpace(); unsubTasks(); unsubHistory?.(); };
+  }, [database, spaceId, projectsOnly]);
   async function run(action: () => Promise<void>, success: string) {
     if (actionInFlight.current) return;
     actionInFlight.current = true;
@@ -63,7 +63,7 @@ export default function SharedTasksPanel({ database, userId, userName, savedId, 
         <div><span className="profile-section-label">Сфера для двоих</span><h2>Совместные задачи</h2></div>
         {space && <span className="shared-status">{space.memberIds.length}/2 участника</span>}
       </div>
-      <p className="shared-tasks-note">Задачи из этого списка видны обоим участникам в сфере «Совместные задачи». Личные задачи, проекты и остальные сферы доступны только тебе.</p>
+      {!projectsOnly && <p className="shared-tasks-note">Задачи из этого списка видны обоим участникам в сфере «Совместные задачи». Личные задачи, проекты и остальные сферы доступны только тебе.</p>}
       {space && <div className="shared-members">{space.memberIds.map(id => <span key={id}>{space.members[id]?.name || 'Участник'}{id === space.ownerId ? ' · владелец' : ''}</span>)}</div>}
       {(!spaceId || space?.memberIds.length === 1) && <div className="shared-setup">
         <button type="button" className="primary-button" disabled={busy} onClick={() => void run(async () => {
@@ -82,7 +82,17 @@ export default function SharedTasksPanel({ database, userId, userName, savedId, 
           }, 'Совместная сфера подключена.')}>Принять приглашение</button>
         </>}
       </div>}
-      {space && <>
+      {space?.memberIds.length === 2 && <SharedProjectsPanel key={space.id} database={database} spaceId={space.id} userId={userId} tasks={tasks} expanded />}
+      {space?.memberIds.length === 2 && <details open={!sync || sync.owner !== userId || sync.spaceId !== space.id}>
+        <summary>Синхронизация проектов этой сферы</summary>
+        <p>Оба участника смогут менять все текущие и будущие проекты этой сферы. Переносятся названия, этапы, задачи и отметки выполнения. Личные оригиналы остаются отдельно. Работайте в разделе «Совместные проекты».</p>
+        <button type="button" className="secondary-button" onClick={() => {
+          if (sync?.owner === userId && sync.spaceId === space.id) onSync();
+          else if (window.confirm('Перенести мои опубликованные копии и все проекты этой сферы, включая будущие? Уже перенесённые проекты останутся у обоих даже после отключения.')) onSync(space.id);
+        }}>{sync?.owner === userId && sync.spaceId === space.id ? 'Остановить перенос новых проектов' : 'Подключить все проекты сферы'}</button>
+      </details>}
+      {space?.memberIds.length === 2 && <SharedProjectCopiesPanel key={userId + ':' + space.id} database={database} spaceId={space.id} userId={userId} source={projectSource} />}
+      {space && !projectsOnly && <>
         <div className="shared-new-task"><input aria-label="Название общей задачи" placeholder="Новая общая задача" value={taskName} maxLength={120} onChange={event => setTaskName(event.target.value)} /><button type="button" className="primary-button" disabled={busy || !taskName.trim()} onClick={() => void run(async () => { await createSharedTask(database, space.id, userId, taskName); setTaskName(current => current === taskName ? '' : current); }, 'Задача добавлена.')}>Добавить</button></div>
         <div className="shared-task-list">{tasks.filter(task => !task.archived).map(task => <article className={task.done ? 'shared-task is-done' : 'shared-task'} key={task.id}>
           <label><input type="checkbox" checked={task.done} disabled={busy} onChange={() => void run(() => updateSharedTask(database, space.id, userId, task, { done: !task.done, completedAt: !task.done ? new Date().toISOString() : undefined }, task.done ? 'Снята отметка выполнения' : 'Задача выполнена'), 'Изменение синхронизировано.')} /><strong>{task.name}</strong></label>
@@ -99,8 +109,6 @@ export default function SharedTasksPanel({ database, userId, userName, savedId, 
         </details>}
         {history.length > 0 && <details className="shared-history"><summary>Последние события общей сферы ({history.length})</summary>{history.map(item => <p key={item.id}>{item.summary} · ревизия {item.revision}</p>)}</details>}
       </>}
-      {space?.memberIds.length === 2 && <SharedProjectsPanel key={space.id} database={database} spaceId={space.id} userId={userId} tasks={tasks} />}
-      {space?.memberIds.length === 2 && <SharedProjectCopiesPanel key={userId + ':' + space.id} database={database} spaceId={space.id} userId={userId} source={projectSource} />}
       {message && <p className="shared-message" role="status">{message}</p>}
     </section>
   );

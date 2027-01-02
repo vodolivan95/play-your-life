@@ -20,7 +20,8 @@ const cleanName = (name: string) => {
 function subscribeNodes(ref: ReturnType<typeof projects>, next: (rows: SharedProjectNode[]) => void, error: (error: Error) => void): Unsubscribe {
   return onSnapshot(ref, snapshot => next(snapshot.docs.map(row => ({
     id: row.id, name: String(row.data().name), revision: Number(row.data().revision),
-  })).sort((a, b) => a.name.localeCompare(b.name, 'ru') || a.id.localeCompare(b.id))), error);
+  })).sort((a, b) => Number(/^stage_\d{2}$/.test(b.id)) - Number(/^stage_\d{2}$/.test(a.id)) ||
+    (/^stage_\d{2}$/.test(a.id) ? a.id.localeCompare(b.id) : 0) || a.name.localeCompare(b.name, 'ru') || a.id.localeCompare(b.id))), error);
 }
 
 export const subscribeSharedProjects = (db: Firestore, id: string, next: (rows: SharedProjectNode[]) => void, error: (error: Error) => void) =>

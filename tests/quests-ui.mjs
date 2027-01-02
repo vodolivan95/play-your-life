@@ -223,6 +223,20 @@ try {
     await d.getByLabel("Сложность", { exact: true }).selectOption("Very Hard");
     assert.equal(await d.getByLabel("Награда: 80 XP", { exact: true }).count(), 1);
     assert.equal(await d.getByText("+80", { exact: true }).count(), 1);
+    if (!mobile) {
+      assert.equal(
+        await d.getByRole("heading", { name: /Чек-лист/ }).isVisible(),
+        false,
+        "новая веб-задача не показывает чек-лист на вкладке Главное",
+      );
+      await d.getByRole("tab", { name: "Чек-листы", exact: true }).click();
+      assert.equal(
+        await d.getByRole("heading", { name: /Чек-лист/ }).isVisible(),
+        true,
+        "чек-лист открывается на своей вкладке",
+      );
+      await d.getByRole("tab", { name: "Главное", exact: true }).click();
+    }
     await d.evaluate((element) => { element.scrollTop = 0; });
     await d.screenshot({ path: `work/task-form-${mobile ? "mobile" : "web"}.png` });
     if (mobile) {

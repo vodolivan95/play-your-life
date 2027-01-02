@@ -140,6 +140,10 @@ try {
       if (label === 'Главная') await page.locator('.home-dashboard').waitFor({ state: 'attached' }).catch(() => fail('главная не появилась'));
       else await page.waitForFunction((text) => (document.querySelector('main h1')?.textContent ?? '').startsWith(text), label, { timeout: 5000 }).catch(() => fail('заголовок раздела не появился'));
       await settle(400);
+      // Finance is a lazy route and can finish loading after the generic settle window.
+      // Wait for its real shell instead of treating the Suspense fallback as a blank screen.
+      if (label === 'Финансы') await page.locator('.fin').waitFor({ timeout: 5000 });
+      await settle(400);
       await shot(String(Math.max(0, [...desktopMenu].indexOf(label)) + 1).padStart(2, '0'));
     };
 

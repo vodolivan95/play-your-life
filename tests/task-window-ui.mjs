@@ -189,6 +189,8 @@ try {
   await dialog.getByRole('button', { name: 'Изменить причину задачи', exact: true }).click();
   await dialog.getByLabel('Зачем мне эта задача', { exact: true }).fill('Освободить время для семьи');
   await dialog.getByRole('heading', { name: 'Зачем мне эта задача', exact: true }).click();
+  await dialog.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await dialog.getByRole("menuitem", { name: "Люди", exact: true }).click();
   await dialog.getByRole('button', { name: '＋ Новый контакт', exact: true }).click();
   await dialog.getByLabel('Имя', { exact: true }).fill('Анна');
   await dialog.getByLabel('Телефон', { exact: true }).fill('+79991234567');
@@ -200,6 +202,7 @@ try {
   await dialog.getByLabel('Роль: Иван', { exact: true }).waitFor();
   await dialog.getByLabel('Роль: Иван', { exact: true }).selectOption('assignee');
   assert.equal(await dialog.getByLabel('Роль: Анна', { exact: true }).inputValue(), 'participant', 'только один исполнитель');
+  await dialog.getByRole("tab", { name: "Главное", exact: true }).click();
   await dialog.getByRole('button', { name: 'За 1 час', exact: true }).click();
   await dialog.getByLabel('Физический дедлайн', { exact: true }).fill('2099-11-16T18:00');
   await dialog.getByLabel('Дата окончания', { exact: true }).fill('2099-11-15');

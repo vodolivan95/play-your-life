@@ -489,7 +489,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   }
   const sphere = spheres.find((s) => s.id === selected);
   const sharedPanel = userId && (
-    <Suspense fallback={<p role="status">Загружаем совместную сферу…</p>}>
+    <Suspense fallback={<p role="status" data-section-loading="true">Загружаем совместную сферу…</p>}>
       <SharedTasksPanel key={userId} database={database} userId={userId} userName={state.profile.name}
         savedId={state.profile.sharedTaskSpaceId}
         projectSource={{ goals: state.goals, quests: state.quests }}
@@ -642,7 +642,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               </div>
             )}
             <ErrorBoundary resetKey={`${page}:${sphere?.id ?? ''}`}>
-            <Suspense fallback={<p role="status">Загружаем раздел…</p>}>
+            <Suspense fallback={<p role="status" data-section-loading="true">Загружаем раздел…</p>}>
             {page === 'monthly' && (
               <KeyResults
                 state={state}
@@ -683,12 +683,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 )}
                 {sphereTab === 'skills' && <SphereSkills state={state} id={sphere.id} onTree={() => navigate('tree')} />}
                 {sphereTab === 'knowledge' && (
-                  <Suspense fallback={<p role="status">Загружаем базу знаний…</p>}>
+                  <Suspense fallback={<p role="status" data-section-loading="true">Загружаем базу знаний…</p>}>
                     <KnowledgeBase ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} photo={state.profile.photo} spheres={spheres} sphereId={sphere.id} notify={notify} />
                   </Suspense>
                 )}
                 {sphereTab === 'notes' && (
-                  <Suspense fallback={<p role="status">Загружаем заметки…</p>}>
+                  <Suspense fallback={<p role="status" data-section-loading="true">Загружаем заметки…</p>}>
                     <SphereNotes ownerId={userId ?? 'local'} sphereId={sphere.id} sphereName={sphere.name} author={state.profile.name || 'Игрок'} notify={notify} />
                   </Suspense>
                 )}
@@ -761,7 +761,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               />
             )}
             {page === 'city' && (
-              <Suspense fallback={<p role="status">Загружаем город…</p>}>
+              <Suspense fallback={<p role="status" data-section-loading="true">Загружаем город…</p>}>
                 <LifeCity
                   enter={cityEnter}
                   onEntered={() => setCityEnter(null)}
@@ -781,18 +781,18 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
               <RewardShop state={state} onChange={setState} notify={notify} />
             )}
             {page === 'psychology' && owner && (
-              <Suspense fallback={<p role="status">Загружаем «Психологию»…</p>}>
+              <Suspense fallback={<p role="status" data-section-loading="true">Загружаем «Психологию»…</p>}>
                 <PsychologyPage />
               </Suspense>
             )}
             {page === 'future' && <FutureVision state={state} />}
             {page === 'notes' && (
-              <Suspense fallback={<p role="status">Загружаем заметки…</p>}>
+              <Suspense fallback={<p role="status" data-section-loading="true">Загружаем заметки…</p>}>
                 <AllNotes key={documentHit?.key} initialNote={documentHit?.kind === 'note' && documentHit.sphereId ? { sphere: documentHit.sphereId, note: documentHit.id } : null} ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} spheres={spheres} notify={notify} />
               </Suspense>
             )}
             {page === 'knowledge' && (
-              <Suspense fallback={<p role="status">Загружаем базу знаний…</p>}>
+              <Suspense fallback={<p role="status" data-section-loading="true">Загружаем базу знаний…</p>}>
                 <KnowledgeBase ownerId={userId ?? 'local'} author={state.profile.name || 'Игрок'} photo={state.profile.photo} spheres={spheres} start="spaces" key={documentHit?.key} articleId={documentHit?.kind === 'article' ? documentHit.id : undefined} notify={notify} />
               </Suspense>
             )}
@@ -1008,7 +1008,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             )}
             {page === 'quests' && <HabitsPage state={state} onChange={setState} ownerId={userId ?? 'local'} today={today} notify={notify} initialHabitId={pendingHabit} />}
             {(page === 'focus' || state.focusSession || focusRest) && (
-              <Suspense fallback={page === 'focus' ? <p role="status">Загрузка таймера…</p> : null}><FocusPage key={ownerId} visible={page === 'focus'} onRest={setFocusRest} created={focusCreated} state={state} onChange={setState} notify={notify} onCreate={scope => { setQuickScope(scope); setModal('quick-task'); }} ownerId={ownerId}
+              <Suspense fallback={page === 'focus' ? <p role="status" data-section-loading="true">Загрузка таймера…</p> : null}><FocusPage key={ownerId} visible={page === 'focus'} onRest={setFocusRest} created={focusCreated} state={state} onChange={setState} notify={notify} onCreate={scope => { setQuickScope(scope); setModal('quick-task'); }} ownerId={ownerId}
                 onSphere={id => { navigate('spheres'); setSelected(id); }}
                 onProject={(goalId, stageId) => {
                   navigate('goals');

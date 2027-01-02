@@ -67,7 +67,7 @@ try {
     assert.equal(saved.quests[0].done, false, 'сессия не выполняет задачу');
     assert.equal(saved.xp, 0, 'фокус не начисляет XP');
     // Ручные записи входят в тот же факт и сохраняются вместе с таймером.
-    await focus.getByRole('button', { name: 'Записать время', exact: true }).click();
+    await page.getByRole('button', { name: 'Записать время', exact: true }).first().click();
     let manual = page.getByRole('dialog', { name: 'Записать потраченное время', exact: true });
     await manual.getByRole('spinbutton', { name: 'Минуты', exact: true }).fill('45');
     await manual.getByLabel('Комментарий к записи времени', { exact: true }).fill('Согласование схемы');
@@ -89,7 +89,7 @@ try {
     await open();
     await focus.getByText('Комментарий: Согласование схемы', { exact: true }).waitFor();
     assert.equal(await readMinutes(),17);
-    await focus.getByRole('button', { name: 'Записать время', exact: true }).click();
+    await page.getByRole('button', { name: 'Записать время', exact: true }).first().click();
     await page.keyboard.press('Escape');
     await page.getByRole('dialog', { name: 'Записать потраченное время', exact: true }).waitFor({state:'detached'});
     assert.equal(await page.locator('.twin').count(),1);

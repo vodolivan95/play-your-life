@@ -798,7 +798,7 @@ function TaskWindowContent({
               {onNewStage && <button type="button" onClick={() => { const title = window.prompt('Название нового этапа'); if (title) { try { onNewStage(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый этап</button>}
             </div>}
           </div>
-          {!inAndroidApp && tab !== "Основные" && tab !== "Вложения" && coverBlock}
+          {tab === "Место" && coverBlock}
         </header>
       {tab === "Ещё" && (
         <div className="twin-extra-tabs" role="menu" aria-label="Дополнительные разделы задачи">

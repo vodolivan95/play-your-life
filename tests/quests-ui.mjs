@@ -259,10 +259,8 @@ try {
     assert.ok(dimensions[0] > 0 && dimensions[1] > 0, 'сохраняемая обложка декодируется');
     page.once('dialog', dialog => dialog.accept('Тренировка'));
     await d.getByRole("tab", { name: "Ещё", exact: true }).click();
-    await d.getByRole("menuitem", { name: "Теги", exact: true }).click();
-    await d.getByRole('button', { name: '＋ Создать метку' }).click();
-    await d.getByRole("tab", { name: "Ещё", exact: true }).click();
     await d.getByRole("menuitem", { name: "Награда", exact: true }).click();
+    await d.getByRole('button', { name: '＋ Создать метку' }).click();
     await d.getByLabel("Лайфкоины за задачу").fill("101");
     await d.getByRole("button", { name: /Создать задачу/ }).click();
     assert.equal(await d.getByLabel("Лайфкоины за задачу").evaluate((input) => input.validity.rangeOverflow), true);

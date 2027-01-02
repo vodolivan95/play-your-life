@@ -36,6 +36,6 @@ dialog.pyl-date .pd-actions button.pd-confirm,
 dialog.pyl-time-dialog .pyl-time-actions button.pyl-time-confirm {
   background:linear-gradient(155deg,#ffe4a3,#dfae38 62%,#bd8b28);
   box-shadow:0 5px 12px #9a6b3440;
-  color:var(--t);
+  color:#251b03;
   border:1px solid #ffe8a3;
 }

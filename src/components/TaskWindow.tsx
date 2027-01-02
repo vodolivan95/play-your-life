@@ -1165,7 +1165,7 @@ function TaskWindowContent({
                   ))}
                 <small className="twin-checklist-hint">Все пункты выполнены — задача завершена. Пункты не создают отдельных задач.</small>
               </section>
-              <section className="twin-card twin-mobile-planning twin-time-card" style={tabStyle("Основные")}>
+              <section className="twin-card twin-mobile-planning twin-time-card" style={tabStyle("Основные", "Планирование")}>
                 <h3>
                   <Icon name="calendar" size={24} />
                   Время выполнения

@@ -19,9 +19,9 @@ import type { ImportInput } from '../sharedProjectImport';
 import SharedProjectsPanel from './SharedProjectsPanel';
 import './SharedTasksPanel.css';
 
-type Props = { projectsOnly?: boolean; database: Firestore; userId: string; userName: string; savedId?: string; projectSource: ImportInput; onLink: (id: string) => void };
+type Props = { sync?: { owner: string; spaceId: string }; onSync: (id?: string) => void; projectsOnly?: boolean; database: Firestore; userId: string; userName: string; savedId?: string; projectSource: ImportInput; onLink: (id: string) => void };
 
-export default function SharedTasksPanel({ projectsOnly = false, database, userId, userName, savedId, projectSource, onLink }: Props) {
+export default function SharedTasksPanel({ sync, onSync, projectsOnly = false, database, userId, userName, savedId, projectSource, onLink }: Props) {
   const spaceId = savedId ?? readSharedSpaceId(localStorage, userId);
   const [space, setSpace] = useState<SharedSpace | null>(null);
   const [tasks, setTasks] = useState<SharedTask[]>([]);
@@ -83,6 +83,14 @@ export default function SharedTasksPanel({ projectsOnly = false, database, userI
         </>}
       </div>}
       {space?.memberIds.length === 2 && <SharedProjectsPanel key={space.id} database={database} spaceId={space.id} userId={userId} tasks={tasks} expanded />}
+      {space?.memberIds.length === 2 && <details open={!sync || sync.owner !== userId || sync.spaceId !== space.id}>
+        <summary>Синхронизация проектов этой сферы</summary>
+        <p>Оба участника смогут менять все текущие и будущие проекты этой сферы. Переносятся названия, этапы, задачи и отметки выполнения. Личные оригиналы остаются отдельно. Работайте в разделе «Совместные проекты».</p>
+        <button type="button" className="secondary-button" onClick={() => {
+          if (sync?.owner === userId && sync.spaceId === space.id) onSync();
+          else if (window.confirm('Перенести мои опубликованные копии и все проекты этой сферы, включая будущие? Уже перенесённые проекты останутся у обоих даже после отключения.')) onSync(space.id);
+        }}>{sync?.owner === userId && sync.spaceId === space.id ? 'Остановить перенос новых проектов' : 'Подключить все проекты сферы'}</button>
+      </details>}
       {space?.memberIds.length === 2 && <SharedProjectCopiesPanel key={userId + ':' + space.id} database={database} spaceId={space.id} userId={userId} source={projectSource} />}
       {space && !projectsOnly && <>
         <div className="shared-new-task"><input aria-label="Название общей задачи" placeholder="Новая общая задача" value={taskName} maxLength={120} onChange={event => setTaskName(event.target.value)} /><button type="button" className="primary-button" disabled={busy || !taskName.trim()} onClick={() => void run(async () => { await createSharedTask(database, space.id, userId, taskName); setTaskName(current => current === taskName ? '' : current); }, 'Задача добавлена.')}>Добавить</button></div>

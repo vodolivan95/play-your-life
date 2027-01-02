@@ -207,7 +207,7 @@ export function SphereProjects({
           <span className="project-count">{active.length}</span>
         </h2>
         <button className="primary-button" onClick={onNew}>
-          <Icon name="plus" size={16} /> Добавить проект
+          <Icon name="plus" size={16} /> {id === 'together' ? 'Добавить личный проект' : 'Добавить проект'}
         </button>
       </div>
       {active.length ? (

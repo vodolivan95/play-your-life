@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDocsFromServer, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
 import type { Firestore } from 'firebase/firestore';
 import { previewSharedProjectImport, sharedProjectSourceKey } from './sharedProjectImport.ts';
 import type { ImportInput } from './sharedProjectImport.ts';
@@ -45,7 +45,10 @@ export async function publishAllSharedProjectCopies(
     const live = await Promise.all(rows.map(({ ref }) => tx.get(doc(db, 'sharedSpaces', spaceId, 'projects', 'live_' + ref.id))));
     let published = 0;
     rows.forEach(({ ref, row }, index) => {
-      if (live[index].exists()) return;
+      if (live[index].exists()) {
+        if (live[index].data()?.createdBy !== owner) throw new Error('Конфликт идентификатора проекта.');
+        return;
+      }
       const prior = previous[index];
       if (prior.exists()) {
         const data = prior.data();
@@ -61,7 +64,11 @@ export async function publishAllSharedProjectCopies(
 }
 
 export const withdrawSharedProjectCopy = (db: Firestore, spaceId: string, id: string) =>
-  deleteDoc(doc(copies(db, spaceId), id));
+  runTransaction(db, async tx => {
+    const project = await tx.get(doc(db, 'sharedSpaces', spaceId, 'projects', 'live_' + id));
+    if (project.exists()) throw new Error('Перенос уже начат. Заверши его в совместных проектах.');
+    tx.delete(doc(copies(db, spaceId), id));
+  });
 
 /** Firestore rules require existing parents before creating stages and placements.
  * Deterministic IDs let the owner resume after a disconnect without resetting edits.
@@ -137,4 +144,31 @@ export async function shareProjectsForEditing(
     id: await sharedProjectCopyId(sharedProjectSourceKey(owner, item.id)!),
   })));
   await activateSharedProjects(db, spaceId, owner, rows);
+}
+
+/** Resume unfinished transfers before adding new projects. Never overwrite joint edits. */
+export async function syncSharedSphere(db: Firestore, spaceId: string, owner: string, source: ImportInput, cancelled: () => boolean) {
+  const pending = await getDocsFromServer(copies(db, spaceId));
+  const mine = pending.docs.flatMap(snapshot => {
+    const data = snapshot.data();
+    const decoded = decodeSharedProjectCopy(data.body);
+    return data.createdBy === owner && decoded
+      ? [{ ...decoded, name: data.name, createdBy: owner, id: snapshot.id }] : [];
+  });
+  if (cancelled()) return;
+  await activateSharedProjects(db, spaceId, owner, mine);
+  const projects = source.goals.filter(goal => goal.sphere === 'together');
+  if (!projects.length || cancelled()) return;
+  const existing = await getDocsFromServer(collection(db, 'sharedSpaces', spaceId, 'projects'));
+  const ids = new Set(existing.docs.filter(row => row.data().createdBy === owner).map(row => row.id));
+  const errors: string[] = [];
+  for (const goal of projects) {
+    const key = sharedProjectSourceKey(owner, goal.id);
+    if (key && ids.has('live_' + await sharedProjectCopyId(key))) continue;
+    if (cancelled()) return;
+    const input = { goals: [goal], quests: source.quests };
+    try { await shareProjectsForEditing(db, spaceId, owner, input, previewAllSharedProjectCopies(input, owner)); }
+    catch { errors.push(goal.name); }
+  }
+  if (errors.length) throw new Error('Не перенесены проекты: ' + errors.join(', '));
 }

@@ -66,6 +66,7 @@ import DataBackup from './components/DataBackup';
 import AccountDataControls from './components/AccountDataControls';
 
 import MaintenanceNotice from './components/MaintenanceNotice';
+const SharedSphereSync = lazy(() => import('./components/SharedSphereSync'));
 const SharedTasksPanel = lazy(() => import('./components/SharedTasksPanel'));
 import { database } from './firebaseClient';
 import { stateStorageKey, recoveryStorageKey, adoptBackupOwner } from './backup';
@@ -491,6 +492,10 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
   const sharedPanel = (projectsOnly = false) => userId && (
     <Suspense fallback={<p role="status">Загружаем совместную сферу…</p>}>
       <SharedTasksPanel projectsOnly={projectsOnly} key={userId} database={database} userId={userId} userName={state.profile.name}
+        sync={state.profile.sharedProjectSync}
+        onSync={spaceId => setState(current => ({ ...current, profile: { ...current.profile,
+          ...(spaceId ? { sharedTaskSpaceId: spaceId } : {}),
+          sharedProjectSync: spaceId ? { owner: userId, spaceId } : undefined } }))}
         savedId={state.profile.sharedTaskSpaceId}
         projectSource={{ goals: state.goals, quests: state.quests }}
         onLink={id => setState(current => ({ ...current, profile: { ...current.profile, sharedTaskSpaceId: id } }))} />
@@ -1190,6 +1195,12 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
         <TaskReminders key={ownerId} ownerId={ownerId} habits={state.habits ?? []} history={state.habitCompletions ?? []} onOpenHabit={() => navigate('quests')} />
         {userId && isPairAccount(userEmail) && <Suspense fallback={null}><OurBackground userId={userId} userEmail={userEmail!} userName={state.profile.name} onAddTask={addTaskFromOur} onNotify={notify} /></Suspense>}
         {owner && <PsychologyReminder onOpen={() => navigate('psychology')} />}
+        {userId && state.profile.sharedProjectSync?.owner === userId &&
+          state.profile.sharedTaskSpaceId === state.profile.sharedProjectSync.spaceId && (
+          <Suspense fallback={null}><SharedSphereSync key={userId + ':' + state.profile.sharedProjectSync.spaceId}
+            database={database} userId={userId} spaceId={state.profile.sharedProjectSync.spaceId}
+            goals={state.goals} quests={state.quests} /></Suspense>
+        )}
         {userId && <NotifyPrompt owner={owner} />}
         {sphereTaskId && (
           <TaskWindow

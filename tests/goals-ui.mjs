@@ -944,26 +944,68 @@ try {
     page.once('dialog', dialog => dialog.accept());
     await plannedTask.getByRole('button', { name: 'Отмена' }).click();
     assert.equal(errors.length, 0, errors.join('\n'));
-    await page.evaluate(async () => { await import('/tests/shared-project-fixture.jsx'); });
-    const shared = page.locator('#shared-fixture');
-    await shared.getByRole('button', { name: 'Общий ремонт' }).evaluate(button => button.click());
-    const modal = shared.getByRole('dialog');
-    const press = name => modal.getByRole('button', { name, exact: true }).click({ timeout: 5000 });
-    await press('Электрика');
-    await press('Задачи');
-    await press('Выбрать розетки');
-    assert.equal(await modal.locator('h2').textContent(), 'Выбрать розетки');
-    await press('← К этапу');
-    await press('← К проекту');
-    await press('Отделка');
-    await modal.getByText('Задач пока нет').waitFor();
-    await press('← К проекту');
-    await press('Задачи');
-    await press('Сверить смету');
-    await modal.getByText('Выполнена', { exact: true }).waitFor();
-    assert.equal(await modal.locator('input, select, textarea').count(), 0);
-    await press('Закрыть');
-    await modal.waitFor({ state: 'detached' });
+    const pairPage = await context.newPage();
+    pairPage.on('pageerror', error => errors.push(error.message));
+    // Replace only the transport modules. Both members render the production panels.
+    await pairPage.route(/\/src\/shared(Tasks|Projects|ProjectCopies)\.ts(\?.*)?$/, route => route.fulfill({
+      contentType: 'application/javascript',
+      body: `
+        const emit = value => (_, id, next) => {
+          if (id !== 'pair') throw new Error('Wrong space');
+          next(value);
+          return () => {};
+        };
+        const unexpected = () => { throw new Error('Unexpected operation'); };
+        export const acceptSharedInvite = unexpected, addSharedComment = unexpected,
+          createSharedInvite = unexpected, createSharedSpace = unexpected, createSharedTask = unexpected,
+          readSharedSpaceId = unexpected, rememberSharedSpaceId = unexpected, updateSharedTask = unexpected,
+          subscribeSharedHistory = unexpected, previewAllSharedProjectCopies = unexpected,
+          publishAllSharedProjectCopies = unexpected, withdrawSharedProjectCopy = unexpected,
+          createSharedProjectNode = unexpected, placeSharedTask = unexpected, renameSharedProjectNode = unexpected;
+        export const subscribeSharedSpace = emit({id:'pair', ownerId:'owner', memberIds:['owner','partner'], members:{}});
+        export const subscribeSharedTasks = emit([{id:'t',name:'Купить кабель',done:false,subtasks:[]}]);
+        export const subscribeSharedProjects = emit([{id:'p',name:'Общий проект пары',revision:1}]);
+        export const subscribeSharedPlacements = emit([{projectId:'p',stageId:'s',taskId:'t'}]);
+        export const subscribeSharedStages = (_, id, project, next) => {
+          next([{id:'s',name:'Монтаж',revision:1}]);
+          return () => {};
+        };
+        export const subscribeSharedProjectCopies = emit([{id:'copy',createdBy:'owner',name:'Общий ремонт',
+          stages:['Электрика','Отделка'], tasks:[{name:'Выбрать розетки',stage:0,done:false},
+            {name:'Сверить смету',stage:null,done:true}]}]);
+      `,
+    }));
+    await pairPage.goto('http://127.0.0.1:5176/');
+    await pairPage.evaluate(async () => { await import('/tests/shared-project-fixture.jsx'); });
+    for (const member of ['owner', 'partner']) {
+      const shared = pairPage.locator(`#shared-fixture [data-member="${member}"]`);
+      await shared.getByRole('button', { name: 'Общий ремонт' }).evaluate(button => button.click());
+      const modal = shared.getByRole('dialog');
+      const press = name => modal.getByRole('button', { name, exact: true }).click({ timeout: 5000 });
+      await modal.waitFor();
+      assert.equal(await modal.getByRole('button', { name: 'Отозвать доступ' }).count(), member === 'owner' ? 1 : 0);
+      await press('Электрика');
+      await press('Задачи');
+      await press('Выбрать розетки');
+      assert.equal(await modal.locator('h2').textContent(), 'Выбрать розетки');
+      await press('← К этапу');
+      await press('← К проекту');
+      await press('Отделка');
+      await modal.getByText('Задач пока нет').waitFor();
+      await press('← К проекту');
+      await press('Задачи');
+      await press('Сверить смету');
+      await modal.getByText('Выполнена', { exact: true }).waitFor();
+      assert.equal(await modal.locator('input, select, textarea').count(), 0);
+      await press('Закрыть');
+      await modal.waitFor({ state: 'detached' });
+      await shared.getByRole('button', { name: 'Общий проект пары' }).evaluate(button => button.click());
+      await press('Монтаж');
+      await press('Купить кабель');
+      await modal.getByRole('button', { name: 'Выполнить', exact: true }).waitFor();
+      await press('Закрыть');
+      await modal.waitFor({ state: 'detached' });
+    }
     assert.equal(errors.length, 0, errors.join('\n'));
     await context.close();
     console.log(

@@ -488,9 +488,9 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
     setModal(null);
   }
   const sphere = spheres.find((s) => s.id === selected);
-  const sharedPanel = userId && (
+  const sharedPanel = (projectsOnly = false) => userId && (
     <Suspense fallback={<p role="status">Загружаем совместную сферу…</p>}>
-      <SharedTasksPanel key={userId} database={database} userId={userId} userName={state.profile.name}
+      <SharedTasksPanel projectsOnly={projectsOnly} key={userId} database={database} userId={userId} userName={state.profile.name}
         savedId={state.profile.sharedTaskSpaceId}
         projectSource={{ goals: state.goals, quests: state.quests }}
         onLink={id => setState(current => ({ ...current, profile: { ...current.profile, sharedTaskSpaceId: id } }))} />
@@ -666,7 +666,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 />
                 {sphereTab === 'overview' && <SphereFiles sphere={sphere.id} />}
                 {sphere.id === 'together' && (sphereTab === 'overview' || sphereTab === 'quests') && (
-                  sharedPanel || <p className="panel">Войди в аккаунт, чтобы пригласить второго участника и синхронизировать совместные задачи.</p>
+                  sharedPanel() || <p className="panel">Войди в аккаунт, чтобы пригласить второго участника и синхронизировать совместные задачи.</p>
                 )}
                 {sphereTab === 'overview' && (
                   <SphereOverview
@@ -692,6 +692,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                     <SphereNotes ownerId={userId ?? 'local'} sphereId={sphere.id} sphereName={sphere.name} author={state.profile.name || 'Игрок'} notify={notify} />
                   </Suspense>
                 )}
+                {sphereTab === 'projects' && sphere.id === 'together' && sharedPanel(true)}
                 {sphereTab === 'projects' && (
                   <SphereProjects
                     onMap={() => navigate('city')}
@@ -813,7 +814,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
                 <StoragePanel />
                 <AccountDataControls state={state} ownerId={ownerId} />
                 {accountTools && <section className="panel profile-account" aria-label="Аккаунт и сохранение">{accountTools}</section>}
-                {sharedPanel}
+                {sharedPanel()}
                 <WeatherSettings place={weatherPlace} onChange={setWeatherPlace} />
                 <section className="panel profile-hero">
                   <span className="player-avatar">
@@ -1049,6 +1050,7 @@ export default function App({ state: suppliedState, onChange, userId, userEmail,
             />}
             {page === 'goals' && (
               <GoalsBoard
+                sharedProjects={sharedPanel(true)}
                 ownerId={userId ?? 'local'}
                 state={state}
                 onChange={setState}

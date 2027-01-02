@@ -11,7 +11,7 @@ import {
 } from '../sharedProjects';
 import type { SharedProjectNode, SharedTaskPlacement } from '../sharedProjects';
 
-type Props = { database: Firestore; spaceId: string; userId: string; tasks: SharedTask[] };
+type Props = { expanded?: boolean; database: Firestore; spaceId: string; userId: string; tasks: SharedTask[] };
 
 function Alert({ message }: { message: string }) {
   return message ? <p role="status">{message}</p> : null;
@@ -34,7 +34,7 @@ function NodeEditor({ node, label, save, busy }: {
   </form>;
 }
 
-export default function SharedProjectsPanel({ database, spaceId, userId, tasks }: Props) {
+export default function SharedProjectsPanel({ expanded, database, spaceId, userId, tasks }: Props) {
   const [projects, setProjects] = useState<SharedProjectNode[]>([]);
   const [relations, setRelations] = useState<SharedTaskPlacement[]>([]);
   const [selectedId, select] = useState('');
@@ -59,7 +59,7 @@ export default function SharedProjectsPanel({ database, spaceId, userId, tasks }
       return false;
     } finally { setBusy(false); }
   };
-  return <details>
+  return <details open={expanded}>
     <summary>Совместные проекты</summary>
     <p>Проекты видны только двум участникам этой сферы. Личные проекты сюда не попадают.</p>
     <NodeEditor label="Название нового общего проекта" busy={busy} save={name => run(async () => {

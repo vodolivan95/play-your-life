@@ -22,7 +22,7 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
 
   return <section aria-label="Проекты из совместной сферы">
     <h3>Проекты из совместной сферы</h3>
-    <p>Партнёр увидит опубликованную копию. Правки исходного проекта и перенос в другую сферу не меняют копию: доступ можно отозвать здесь.</p>
+    {count > 0 && <p>Партнёр увидит опубликованную копию. Правки исходного проекта и перенос в другую сферу не меняют копию: доступ можно отозвать здесь.</p>}
     {count > 0 && <button type="button" className="secondary-button" disabled={pending} onClick={() => {
       try { setPreview(previewAllSharedProjectCopies(source, userId)); setMessage(''); }
       catch (error) { setPreview([]); setMessage(error instanceof Error ? error.message : 'Не удалось подготовить проекты.'); }

@@ -49,6 +49,7 @@ try {
     await signIn();
     await button(page,'Быстрая задача').first().click();
     const quick = page.locator('.quick-task-form');
+    await quick.getByRole('tab', {name:'Главное',exact:true}).waitFor();
     assert.equal(await quick.locator('section.twin').getByRole('tab').count(), 5);
     await quick.getByLabel('Название задачи').fill('Созвон завтра с 9:15 до 11:00 за 15 мин !! на 15 мин #Работа');
     await quick.getByText('Созвон', {exact:true}).waitFor();

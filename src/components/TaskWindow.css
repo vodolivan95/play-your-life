@@ -2208,7 +2208,7 @@
 .twin.twin-android .twin-android-title .twin-category,
 .twin.twin-android .twin-android-title .twin-ring { display: none; }
 .twin.twin-android .twin-android-title textarea { grid-row: auto; min-height: 48px; padding: 0 4px; border: 0 !important; background: transparent !important; font-size: 24px !important; font-weight: 850; }
-.twin.twin-android .quick-task-actions { display: none; }
+.twin.twin-android .quick-task-actions { display:flex; flex-wrap:wrap; gap:5px }
 .twin.twin-android .twin-android-schedule-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 3px; border: 1px solid var(--tw-line); border-radius: 22px; background: #071a37aa; margin-bottom: 10px; }
 .twin.twin-android .twin-android-schedule-mode button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 0; border-radius: 19px; padding: 8px; background: transparent; color: var(--tw-mute); }
 .twin.twin-android .twin-android-schedule-mode button[aria-pressed="true"] { color: #fff; background: linear-gradient(110deg, #09cbe8, #325fff 58%, #8231ef); box-shadow: 0 0 15px #1ccfff55; }
@@ -2230,7 +2230,7 @@
 .twin.twin-android .twin-android-files-cover > div { width: min(100%, 300px); }
 .twin.twin-android .twin-android-files-cover .twin-cover { min-height: 210px; }
 .twin.twin-android .twin-android-files-cover > button { display: flex; align-items: center; gap: 7px; min-height: 40px; border-radius: 20px; background: linear-gradient(110deg, #09cbe8, #8231ef); color: #fff; }
-.twin.twin-android .twin-android-main-block .twin-cover-edit { display: none; }
+.twin.twin-android .twin-android-main-block .twin-cover-edit { display: grid; }
 .twin.twin-android .twin-comment-list { display: grid; gap: 8px; }
 .twin.twin-android .twin-comment-list article { padding: 10px 12px; border-radius: 12px; background: #0b2244aa; border: 1px solid var(--tw-line); }
 .twin.twin-android .twin-comment-list p { margin: 0 0 4px; }
@@ -2293,3 +2293,24 @@
   .twin.twin-android .twin-android-relations {grid-template-columns:1fr}
   .twin.twin-android .twin-toolbar .twin-brand-logo {display:none}
 }
+:root .twin.twin-android .twin-parameters > div { grid-template-columns:repeat(2,minmax(0,1fr)) }
+:root .twin.twin-android .twin-parameters label { grid-column:auto;grid-row:auto;display:grid;grid-template-columns:1fr;gap:4px;padding:4px }
+:root .twin.twin-android .twin-parameters label > svg {display:none}
+:root .twin.twin-android .twin-parameters h3 {display:none}
+:root .twin.twin-android .twin-parameters select {padding-left:8px!important}
+:root .twin.twin-android .twin-android-title textarea[aria-label] {font-size:23px!important;font-weight:800!important;background:transparent!important;border:0!important;padding:2px!important}
+.twin.twin-android .quick-options {display:grid;gap:5px}
+dialog.quick-task-form:not([open]) {display:none}
+.twin.twin-android .task-section-title,.twin.twin-android .twin-android-files-heading {
+  display:grid;justify-items:center;gap:4px;text-align:center
+}
+.twin .task-section-title :is(img,svg),.twin.twin-android .twin-android-files-heading img {
+  width:64px;height:64px;color:#44cdff;object-fit:contain;filter:drop-shadow(0 3px 12px #008dff55)
+}
+.twin .task-section-title strong {font-size:21px}
+.twin .task-section-title small {color:var(--tw-mute)}
+.twin.twin-android .twin-info:not(:has(.twin-goal)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+.twin.twin-android .twin-sphere .twin-ring {flex:none;width:auto;height:auto;background:none;border:0;box-shadow:none}
+.twin.twin-android .twin-sphere .twin-ring::before {display:none}
+.twin.twin-android .twin-sphere .twin-ring small {color:var(--tw-acc)}
+.twin.twin-android .twin-android-title textarea {height:auto}

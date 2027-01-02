@@ -61,6 +61,7 @@ export default function AndroidList({p,search}:{p:TaskProps; search:boolean}) {
         onChange={e=>{setOptions({...options,query:e.target.value});setPicked(undefined);}}/>
       <button aria-label="Фильтры" onClick={()=>setAdvanced(true)}><Icon name="settings"/></button>
     </div>
+    {options.query.trim() && <button className="mt-link" onClick={() => p.onCreate({ name: options.query.trim() })}>＋ Создать задачу из поиска</button>}
     <div className="mt-chips">
       <button aria-pressed={filter==='all'} onClick={()=>change('all')}>Все</button>
       <button aria-pressed={filter==='overdue'} onClick={()=>change('overdue')}>Просрочено {late>0 && <span>{late}</span>}</button>

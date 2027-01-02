@@ -1,10 +1,11 @@
 import { useAttachments } from '../attachments/controller';
 import type { TaskAttachment } from '../taskDetails';
-import { useRef, useState } from 'react';
-import type { TaskLabel } from '../game';
+import { useState } from 'react';
+import type { GameState, Quest, TaskLabel } from '../game';
 import { parseQuickTask, type QuickInput } from '../quickTask';
 import { repeatLabels } from '../taskSettings';
-import ScreenDialog from './ScreenDialog';
+import TaskCreationForm, { type TaskInput } from './TaskCreationForm';
+import { validateTaskEditorFields } from '../taskEditor';
 import { useDeviceSetting } from './useDeviceSetting';
 import './QuickTaskForm.css';
 
@@ -14,12 +15,13 @@ function stamp(value: string) {
   return day.split('-').reverse().join('.') + (time ? ' в ' + time : '');
 }
 
-export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onClose, spoken, defaultDay }: {
+export default function QuickTaskForm({ state, initial, ownerId, labels, onSave, onAdvanced, onClose, spoken, defaultDay }: {
+  state: GameState; initial?: Partial<Quest>;
   spoken?: string;
   defaultDay?: string;
   ownerId: string;
   labels?: TaskLabel[];
-  onSave: (task: QuickInput, again: boolean) => void;
+  onSave: (task: TaskInput, again: boolean, labels: TaskLabel[]) => void;
   onAdvanced: (task: QuickInput, clear: () => void) => void;
   onClose: () => void;
 }) {
@@ -34,7 +36,7 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
   const [steps, setSteps] = useDeviceSetting('pyl-quick-steps:' + ownerId, '', (v): v is string => typeof v === 'string' && v.length <= 4000);
   const items = steps.split(/\r?\n/).map(s => s.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, '')).filter(Boolean);
   const invalid = loading || items.length > 30 || items.some(s => s.length > 100);
-  const input = useRef<HTMLTextAreaElement>(null);
+  const [sequence, setSequence] = useState(0);
   const [literal, setLiteral] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const parsed = parseQuickTask(name, now, labels, defaultDay);
@@ -56,10 +58,16 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
     setName(value);
     setNow(new Date());
   }
-  function commit(mode: 'save' | 'more' | 'edit') {
-    if (invalid || (!task.name && mode !== 'edit')) return;
-    const inputTask = attachments.length ? { ...task, details: { ...task.details, attachments } } : task;
-    const draft = items.length ? { ...inputTask, subtasks: items.map(title => ({ id: crypto.randomUUID(), title, done: false })) } : inputTask;
+  function commit(input: TaskInput, labels: TaskLabel[], mode?: 'more' | 'edit') {
+    if (invalid || !task.name) throw new Error('Проверьте название, вложения и пункты задачи.');
+    const draft: TaskInput = {
+      ...input, ...task,
+      details: { ...input.details, ...task.details,
+        attachments: [...(input.details?.attachments ?? []), ...attachments] },
+      subtasks: [...(input.subtasks ?? []), ...items.map(title => ({ id: crypto.randomUUID(), title, done: false }))],
+    };
+    if (!draft.subtasks?.length) delete draft.subtasks;
+    validateTaskEditorFields(draft);
     if (mode === 'edit') {
       return onAdvanced(draft, () => {
         const titleKey = 'pyl-quick-task:' + ownerId;
@@ -73,27 +81,14 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
         } catch { /* Storage is optional. */ }
       });
     }
-    onSave(draft, mode === 'more');
+    onSave(draft, mode === 'more', labels);
     setName('');
     setSteps('');
     setAttachments([]);
     setLiteral(false);
-    if (mode === 'more') input.current?.focus();
+    if (mode === 'more') setSequence(n => n + 1);
   }
-  return <ScreenDialog label="Быстрая задача" className="quick-task-dialog" onClose={onClose}>
-    <form className="panel quick-task-form" onSubmit={event => {
-      event.preventDefault();
-      commit('save');
-    }}>
-      <div className="quick-heading"><strong>Быстрая задача</strong><button type="button" className="text-button" aria-label="Закрыть" onClick={onClose}>×</button></div>
-      <label>Название задачи<textarea ref={input} required autoFocus rows={2} enterKeyHint="done" maxLength={100} value={name}
-        placeholder="Созвон завтра в 10:30" onChange={event => edit(event.target.value.replace(/[\n\r]/g, ' '))}
-        onKeyDown={event => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }
-        }} /></label>
+  const options = <>
       {name.length >= 75 && <small aria-live="polite">{name.length} из 100 символов</small>}
       {!literal && !parsed.dueAt && <div className="quick-picks">{['Сегодня', 'Завтра', 'Через 30 мин'].map(token =>
         <button key={token} type="button" disabled={!name.trim() || name.trim().length + token.length >= 100}
@@ -130,11 +125,7 @@ export default function QuickTaskForm({ ownerId, labels, onSave, onAdvanced, onC
         <p>Можно указать «5 мая», «пт в 9», «через 3 дня», «через 2 недели». Подойдут «через 2 часа», «послезавтра», «каждый день», «по будням», «каждую неделю», «каждый месяц». Для сигнала укажи время и опережение от минуты до 30 дней, например «за 10 мин». Команда «без сигнала» отключит его, «!закрепить» закрепит задачу.</p>
         <p>! низкий, !! высокий, !!! критичный. Используй существующую метку, например #«Мой дом».</p>
       </details>
-      <div className="quick-task-actions">
-        <button type="button" className="secondary-button" disabled={invalid} onClick={() => commit('edit')}>Все поля</button>
-        <button type="submit" className="primary-button" disabled={!task.name || invalid}>Сохранить</button>
-        {task.name && <button type="button" className="text-button" style={{gridColumn:'1 / -1'}} disabled={invalid} onClick={() => commit('more')}>Сохранить и добавить ещё</button>}
-      </div>
-    </form>
-  </ScreenDialog>;
+  </>;
+  return <TaskCreationForm key={sequence} state={state} initial={{ sphere: 'tasks', difficulty: 'Simple', ...initial }}
+    quick={{ name, edit, options }} submitLabel="Сохранить" onSave={commit} onClose={onClose} />;
 }

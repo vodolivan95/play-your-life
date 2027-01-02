@@ -452,13 +452,8 @@ try {
       .isChecked(),
     true,
   );
-  assert.equal(
-    await dialog
-      .getByRole("button", { name: "Открыть обложку", exact: true })
-      .count(),
-    1,
-  );
   await dialog.getByRole("tab", { name: "Файлы", exact: true }).click();
+  assert.equal(await dialog.getByRole("button", { name: "Открыть обложку", exact: true }).count(), 1);
   assert.equal(
     await dialog.getByText("logo-256.png", { exact: true }).count(),
     1,

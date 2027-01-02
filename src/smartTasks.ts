@@ -92,7 +92,7 @@ export function smartTasks(quests: Quest[], state: Pick<GameState, 'goals' | 'ta
       }
     }
     if (words.length) {
-      const haystack = normalize([q.name, q.notes, goal?.name, goal?.stages?.find(s => s.id === q.stageId)?.name,
+      const haystack = normalize([q.name, q.notes, ...(q.details?.tags ?? []).map(tag => "#" + tag), goal?.name, goal?.stages?.find(s => s.id === q.stageId)?.name,
         spheres.find(s => s.id === q.sphere)?.name, labels.get(q.labelId ?? ''), ...(q.subtasks?.map(s => s.title) ?? [])].join(' '));
       if (!words.every(word => {
         const excluded = word.startsWith('-') && word.length > 1;

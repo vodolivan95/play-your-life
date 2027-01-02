@@ -103,6 +103,7 @@ try {
     }), "Android main order: tabs, name, summary, description, relations");
     assert.equal(await relations.locator('select').count(), 3);
     assert.equal(await tabs.locator('.twin-task-tab-image').count(), 5);
+    await tabs.locator('.twin-task-tab-image').evaluateAll(images => Promise.all(images.map(image => image.decode())));
     assert.equal(await tabs.locator('[aria-label="Фокус"] .twin-task-tab-image').count(), 1);
     assert.equal(await editor.getByText(/TickTick/i).count(), 0);
     const expectedOrder = ['Главное', 'Чек-листы', 'Фокус', 'Файлы', 'Ещё'];

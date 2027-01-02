@@ -98,7 +98,7 @@ export default function QuestBoard({
   const completedWeek = completedInWeek(quests, today).length;
   const search = myTasksSearch.trim().toLocaleLowerCase("ru-RU");
   const visibleMyTasks = quests.filter(q => {
-    if (search && !q.name.toLocaleLowerCase("ru-RU").includes(search)) return false;
+    if (search && ![q.name, ...(q.details?.tags ?? []).map(tag => "#" + tag)].some(value => value.toLocaleLowerCase("ru-RU").includes(search))) return false;
     if (myTasksFilter === "all") return true;
     if (myTasksFilter === "inbox") return !q.goalId;
     if (myTasksFilter === "week") {
@@ -157,7 +157,7 @@ export default function QuestBoard({
   }
   const actions = (
     <div className="pyl-tasks-actions">
-          {mode !== "plan" && <button className="primary-button" onClick={() => onCreate()}>＋ Новая задача</button>}
+          {mode !== "plan" && <button className="primary-button" onClick={() => onCreate(mode === "list" && search ? { name: myTasksSearch.trim().slice(0, 100) } : undefined)}>＋ Новая задача</button>}
           <button type="button" className="text-button app-quick-task" onClick={onQuickTask}>Быстрая задача</button>
         </div>
   );

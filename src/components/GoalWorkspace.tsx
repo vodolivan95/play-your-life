@@ -86,6 +86,7 @@ import './ProjectWorkspace.css';
 const StageScreen = lazy(() => import('./StageScreen'));
 
 type Props = {
+  onNavigateStage?: (id?: string) => void;
   ownerId: string;
   state: GameState;
   goal: Goal;
@@ -1331,7 +1332,7 @@ export default function GoalWorkspace(p: Props) {
                   stage.id,
                 ),
               );
-              window.location.hash = goalRoute(goal.id);
+              if (p.onNavigateStage) p.onNavigateStage(); else window.location.hash = goalRoute(goal.id);
             }
           }}
         >
@@ -1736,7 +1737,7 @@ export default function GoalWorkspace(p: Props) {
                       goal={goal}
                       stageId={stage.id}
                       onOpenStage={(id) => {
-                        window.location.hash = goalRoute(goal.id, id);
+                        if (p.onNavigateStage) p.onNavigateStage(id); else window.location.hash = goalRoute(goal.id, id);
                       }}
                     />
                   </Suspense>
@@ -2001,7 +2002,7 @@ export default function GoalWorkspace(p: Props) {
               {tab === 'statistics' && (
                 <Suspense fallback={null}>
                   <FocusStats state={state} goal={goal} stageId={stage?.id}
-                    onOpenStage={(id) => { window.location.hash = goalRoute(goal.id, id); }} />
+                    onOpenStage={(id) => { if (p.onNavigateStage) p.onNavigateStage(id); else window.location.hash = goalRoute(goal.id, id); }} />
                 </Suspense>
               )}
               {tab === 'statistics' && (

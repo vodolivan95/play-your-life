@@ -1,93 +1,101 @@
-import { useState } from 'react';
-import type { ReactNode } from 'react';
-import type { SharedTask } from '../sharedTasks';
-import Icon from './Icon';
+import { useRef, useState } from 'react';
+import type { ReactNode, SetStateAction } from 'react';
+import type { GameState } from '../game';
+import { readGoalRoute } from '../goalRoutes';
+import { projectState } from '../sharedWorkspace';
+import type { ProjectData } from '../sharedWorkspace';
+import { writeProject } from '../sharedWorkspaceWrite';
+import type { SharedTarget } from '../sharedWorkspaceWrite';
+import GoalsBoard from './GoalsBoard';
 
-type Stage = { id: string; name: string; settings?: ReactNode };
-type Row = Pick<SharedTask, 'name' | 'done' | 'id'> & {
-  stageId: string | null;
-  details?: SharedTask;
-  controls?: ReactNode;
-};
-type Props = {
-  project: string;
-  stages: Stage[];
-  tasks: Row[];
-  children?: ReactNode;
+type Props = ProjectData & {
+  userId: string; spaceId: string; target?: SharedTarget;
+  onClose: () => void; children?: ReactNode;
 };
 
-function TaskDetails({ task }: { task: SharedTask }) {
-  const dates = [['Начало', task.startsAt], ['Окончание', task.dueAt], ['Крайний срок', task.deadlineAt], ['Выполнена', task.completedAt]];
-  return <>
-    {task.notes && <p className="shared-notes">{task.notes}</p>}
-    {dates.map(([label, date]) => date && <p key={label}>{label} · {Number.isNaN(Date.parse(date)) || date.length <= 10 ? date : new Date(date).toLocaleString('ru-RU')}</p>)}
-    {task.priority && <p>Приоритет · {{ low: 'Низкий', normal: 'Обычный', high: 'Высокий' }[task.priority]}</p>}
-    {task.targetValue != null && <p>{task.currentValue ?? 0} из {task.targetValue} {task.unit}</p>}
-    {!!task.subtasks?.length && <ul>{task.subtasks.map(step => <li key={step.id}>{step.done ? '✓' : '○'} {step.title}</li>)}</ul>}
-  </>;
+// Store only additional settings under the current member's key.
+function preferences(state: GameState) {
+  const goal = state.goals[0];
+  return {
+    goal: { image: goal.image, description: goal.description, motivation: goal.motivation,
+      startsAt: goal.startsAt, dueAt: goal.dueAt, paused: goal.paused, reward: goal.reward,
+      rarity: goal.rarity, achievementTitle: goal.achievementTitle, materials: goal.materials },
+    stages: goal.stages?.map(stage => ({ ...stage, name: undefined })),
+    tasks: state.quests.map(task => ({ id: task.id, details: task.details, planning: task.planning,
+      estimateMinutes: task.estimateMinutes, difficulty: task.difficulty, xp: task.xp, rewardCoins: task.rewardCoins,
+      required: task.required, coverImage: task.coverImage, labelId: task.labelId })),
+    taskLabels: state.taskLabels,
+  };
 }
 
-export default function SharedProjectWorkspace({ project, stages, tasks, children }: Props) {
-  const [stageId, setStage] = useState<string>();
-  const [taskId, setTask] = useState<string>();
-  const [projectTab, setProjectTab] = useState('Обзор');
-  const [stageTab, setStageTab] = useState('Обзор');
-  const stage = stages.find(item => item.id === stageId);
-  const task = tasks.find(item => item.id === taskId);
-  const tab = stage ? stageTab : projectTab;
-  const rows = stage ? tasks.filter(item => item.stageId === stage.id) : tasks;
-  const done = rows.filter(item => item.done).length;
-  const tabs = stage ? ['Обзор', 'Задачи', 'Статистика'] : ['Обзор', 'Этапы', 'Задачи', 'Статистика'];
-  const groups = [...stages, { id: null, name: 'Без этапа' }];
-  const taskList = (items: Row[]) => items.length ? <ul className="gw-stage-tasks shared-project-stage-tasks">
-    {items.map(item => <li key={item.id} className={item.done ? 'gw-task gw-task-done' : 'gw-task'}>
-      <span className="gw-task-check" aria-label={item.done ? 'Выполнена' : 'Открыта'}>{item.done ? '✓' : ''}</span>
-      <button type="button" className="gw-task-name" onClick={() => setTask(item.id)}>
-        <strong>{item.name}</strong>
-      </button>
-    </li>)}
-  </ul> : <p className="gw-muted">Задач пока нет</p>;
+function restore(data: ProjectData, key: string) {
+  const state = projectState(data);
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return state;
+    const saved = JSON.parse(raw) as ReturnType<typeof preferences>;
+    const goal = state.goals[0];
+    Object.assign(goal, saved.goal);
+    goal.stages = goal.stages?.map(s => ({ ...s, ...saved.stages?.find(item => item.id === s.id), name: s.name }));
+    state.quests = state.quests.map(q => ({ ...q, ...saved.tasks.find(item => item.id === q.id) }));
+    state.taskLabels = saved.taskLabels;
+    return projectState(data, state);
+  } catch { return projectState(data); }
+}
 
-  if (task) return <section className="shared-detail">
-    <button className="text-button" type="button" onClick={() => setTask(undefined)}>← {stage ? 'К этапу' : 'К проекту'}</button>
-    <p>{project} / {stages.find(item => item.id === task.stageId)?.name ?? 'Без этапа'}</p>
-    <h2>{task.name}</h2>
-    <strong>{task.done ? 'Выполнена' : 'Открыта'}</strong>
-    {task.details && <TaskDetails task={task.details} />}
-    {task.controls}
-  </section>;
-
-  return <>
-    {stage && <button className="text-button" type="button" onClick={() => setStage(undefined)}>← К проекту</button>}
-    <h2>{stage?.name ?? project}</h2>
-    <nav className="gw-tabs" aria-label={stage ? 'Разделы этапа' : 'Разделы проекта'}>
-      {tabs.map(name => <button key={name} type="button" aria-current={tab === name ? 'page' : undefined}
-        className={tab === name ? 'selected' : ''} onClick={() => (stage ? setStageTab : setProjectTab)(name)}>{name}</button>)}
-    </nav>
-    {tab === 'Статистика' ? <section className="shared-detail">
-      <h3>Выполнено {rows.length ? Math.round(done * 100 / rows.length) : 0}%</h3>
-      <progress value={done} max={rows.length || 1} aria-label="Прогресс задач" />
-      <p>Всего задач · {rows.length}</p><p>Выполнено · {done}</p><p>Осталось · {rows.length - done}</p>
-    </section> : stage || tab === 'Задачи' ? <>
-      {tab === 'Обзор' && <p>Выполнено {done} из {rows.length} задач</p>}
-      {taskList(rows)}
-      {tab === 'Обзор' && stage?.settings}
-    </> : <>
-      {!stages.length && !tasks.length && <p>В проекте пока нет этапов и задач.</p>}
-      <div className="gw-roadmap">{groups.map((group, index) => {
-        const items = tasks.filter(item => item.stageId === group.id);
-        const id = group.id;
-        if (id === null && !items.length) return null;
-        return <section className="gw-roadmap-stage" key={id ?? 'none'}>
-          <span className="gw-stage-marker" aria-hidden="true">{id === null ? '·' : index + 1}</span>
-          <div className="gw-stage-row">{id === null ? <strong>Без этапа</strong> :
-            <button type="button" className="gw-stage-title" onClick={() => { setStageTab('Обзор'); setStage(id); }}>
-              <strong>{group.name}</strong> <Icon name="arrow" size={14} />
-            </button>}</div>
-          {tab === 'Обзор' || id === null ? taskList(items) : <p>Задач · {items.length}</p>}
-        </section>;
-      })}</div>
-      {children}
-    </>}
-  </>;
+export default function SharedProjectWorkspace(props: Props) {
+  const { projectId, userId, spaceId, target, onClose } = props;
+  const key = JSON.stringify(['shared-view', userId, spaceId, projectId]);
+  const [local, setLocal] = useState(() => restore(props, key));
+  const [stageId, setStageId] = useState<string>();
+  const [message, notify] = useState('');
+  const [error, fail] = useState('');
+  const [pending, setPending] = useState(false);
+  const queue = useRef(Promise.resolve());
+  const draft = useRef<GameState | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const state = pending ? local : projectState(props, local);
+  const navigate = (id?: string) => {
+    setStageId(id);
+    root.current?.closest('dialog')?.scrollTo(0, 0);
+  };
+  const change = (action: SetStateAction<GameState>) => {
+    if (!target) { fail('Это копия для просмотра. Для редактирования владелец должен подключить совместную работу.'); return; }
+    const before = draft.current ?? state;
+    const next = typeof action === 'function' ? action(before) : action;
+    if (before === next) return;
+    draft.current = next;
+    setLocal(next);
+    setPending(true);
+    fail('');
+    const save = queue.current.then(async () => {
+      await writeProject(target, before, next);
+      try { localStorage.setItem(key, JSON.stringify(preferences(next))); }
+      catch { fail('Не удалось сохранить личные настройки на устройстве.'); }
+    });
+    queue.current = save;
+    void save.catch(reason => fail(reason instanceof Error ? reason.message : 'Изменения не сохранены.')).finally(() => {
+      if (queue.current === save) {
+        queue.current = Promise.resolve();
+        draft.current = null;
+        setPending(false);
+      }
+    });
+  };
+  return <div ref={root} onClickCapture={event => {
+    const link = (event.target as Element).closest('a');
+    const route = link && readGoalRoute(link.hash);
+    if (route && route.goalId === projectId) {
+      event.preventDefault();
+      event.stopPropagation();
+      navigate(route.stageId);
+    }
+  }}>
+    <small>{target ? 'Общие данные — названия, задачи, сроки задач, чек-листы и выполнение. Оформление и дополнительные настройки остаются на этом устройстве.' : 'Опубликованная копия доступна для просмотра.'}</small>
+    {(error || pending || message) && <div role="status" className="shared-feedback">{error || (pending ? 'Сохранение…' : message)}</div>}
+    <GoalsBoard embedded state={state} ownerId={userId} onChange={change} selectedId={projectId}
+      stageId={stageId} onNotify={notify} onSelect={(id, stage) => id ? navigate(stage) : onClose()}
+      onNew={onClose} onNewTask={onClose} onSphere={onClose} backLabel="← Совместные проекты" />
+    {!stageId && <div className="shared-tools">{props.children}</div>}
+  </div>;
 }

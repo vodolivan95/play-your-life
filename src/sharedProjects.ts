@@ -35,8 +35,9 @@ export const subscribeSharedPlacements = (
   return { taskId: row.id, projectId: String(data.projectId), stageId: data.stageId === null ? null : String(data.stageId) };
 })), error);
 
-export async function createSharedProjectNode(db: Firestore, spaceId: string, userId: string, name: string, projectId?: string) {
-  const ref = doc(projectId ? stages(db, spaceId, projectId) : projects(db, spaceId));
+export async function createSharedProjectNode(db: Firestore, spaceId: string, userId: string, name: string, projectId?: string, stageId?: string) {
+  const list = projectId ? stages(db, spaceId, projectId) : projects(db, spaceId);
+  const ref = projectId && stageId ? doc(list, stageId) : doc(list);
   await setDoc(ref, {
     name: cleanName(name), revision: 1, createdBy: userId, updatedBy: userId,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),

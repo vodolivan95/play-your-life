@@ -51,8 +51,8 @@ export default function SharedProjectCard({ name, done, total, kind, children, o
       </div></div>
     </div>
     {children && showing && <dialog ref={dialog} id={panelId} aria-label={name}
-      className="shared-project-content gw-workspace" onCancel={event => { event.preventDefault(); toggle(); }}>
-      <header><span>{kind === 'copy' ? 'Копия · просмотр' : 'Общий проект'}</span>
+      className="shared-full-screen app-page-goals" onCancel={event => { event.preventDefault(); toggle(); }}>
+      <header className="shared-screen-bar"><span>{kind === 'copy' ? 'Копия · просмотр' : 'Общий проект'}</span>
         <button type="button" className="text-button" onClick={toggle}>Закрыть</button></header>
       {children}
     </dialog>}

@@ -1,12 +1,11 @@
 import SharedProjectWorkspace from './SharedProjectWorkspace';
-import { createSharedTask, updateSharedTask } from '../sharedTasks';
 import { useEffect, useState } from 'react';
 import SharedProjectCard from './SharedProjectCard';
 import type { FormEvent } from 'react';
 import type { Firestore } from 'firebase/firestore';
 import type { SharedTask } from '../sharedTasks';
 import {
-  createSharedProjectNode, placeSharedTask, renameSharedProjectNode,
+  createSharedProjectNode, placeSharedTask,
   subscribeSharedPlacements, subscribeSharedProjects, subscribeSharedStages,
 } from '../sharedProjects';
 import type { SharedProjectNode, SharedTaskPlacement } from '../sharedProjects';
@@ -70,7 +69,7 @@ export default function SharedProjectsPanel({ expanded, database, spaceId, userI
       const projectTasks = active.filter(task => inProject.has(task.id));
       return <SharedProjectCard key={row.id} name={row.name} done={projectTasks.filter(task => task.done).length} total={projectTasks.length}
         kind="editable" open={project?.id === row.id} onOpen={() => select(project?.id === row.id ? '' : row.id)}>
-        <ProjectStages {...{ database, spaceId, userId, relations, busy, run }} project={row} tasks={active} />
+        <ProjectStages onClose={() => select('')} {...{ database, spaceId, userId, relations, busy, run }} project={row} tasks={active} />
         <Alert message={message} />
       </SharedProjectCard>;
     })}</div>
@@ -78,7 +77,8 @@ export default function SharedProjectsPanel({ expanded, database, spaceId, userI
   </details>;
 }
 
-function ProjectStages({ database, spaceId, userId, tasks, project, relations, busy, run }: Props & {
+function ProjectStages({ onClose, database, spaceId, userId, tasks, project, relations, busy, run }: Props & {
+  onClose: () => void;
   project: SharedProjectNode;
   relations: SharedTaskPlacement[];
   busy: boolean;
@@ -95,38 +95,21 @@ function ProjectStages({ database, spaceId, userId, tasks, project, relations, b
   const unassigned = tasks.filter(task => !assignment.has(task.id));
   const move = (id: string, stage: string | null) =>
     run(() => placeSharedTask(database, spaceId, userId, id, { projectId: project.id, stageId: stage }));
-  return <SharedProjectWorkspace project={project.name}
-    stages={stages.map(stage => ({
-      ...stage,
-      settings: <NodeEditor key={stage.id + ':' + stage.revision} label={'Название этапа «' + stage.name + '»'} node={stage} busy={busy}
-        save={name => run(() => renameSharedProjectNode(database, spaceId, userId, stage, name, project.id))} />,
-    }))}
-    tasks={assigned.map(task => ({
-      ...task, details: task, stageId: assignment.get(task.id)?.stageId ?? null,
-      controls: <div>
-        <NodeEditor key={task.id + ':' + task.revision} label="Название задачи" busy={busy} node={task}
-          save={name => run(() => updateSharedTask(database, spaceId, userId, task, { name: name.trim() }, 'Название задачи изменено'))} />
-        <button type="button" className="primary-button" disabled={busy} onClick={() => void run(() =>
-          updateSharedTask(database, spaceId, userId, task, { done: !task.done, completedAt: !task.done ? new Date().toISOString() : undefined },
-            task.done ? 'Снята отметка выполнения' : 'Задача выполнена'))}>{task.done ? 'Вернуть в работу' : 'Выполнить'}</button>
-        <div className="shared-project-row-controls"><label>Этап <select aria-label={'Этап задачи «' + task.name + '»'}
-            value={assignment.get(task.id)?.stageId ?? ''} disabled={busy} onChange={event => void move(task.id, event.target.value || null)}>
-            <option value="">Без этапа</option>
-            {stages.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select></label>
-          <button type="button" className="text-button" disabled={busy}
-            onClick={() => void run(() => placeSharedTask(database, spaceId, userId, task.id, null))}>Убрать из проекта</button></div>
-      </div>,
-    }))}>
-    <NodeEditor key={project.id + ':' + project.revision} node={project} label="Название проекта" busy={busy}
-      save={name => run(() => renameSharedProjectNode(database, spaceId, userId, project, name))} />
-    <NodeEditor label="Новая задача проекта" busy={busy} save={name => run(async () => {
-      const id = await createSharedTask(database, spaceId, userId, name);
-      try { await placeSharedTask(database, spaceId, userId, id, { projectId: project.id, stageId: null }); }
-      catch { throw new Error('Задача создана в общем списке. Добавь её в проект через «Добавить общую задачу».'); }
-    })} />
-    <NodeEditor label="Название нового этапа" busy={busy}
-      save={name => run(() => createSharedProjectNode(database, spaceId, userId, name, project.id))} />
+  return <SharedProjectWorkspace projectId={project.id} project={project.name} stages={stages}
+    userId={userId} spaceId={spaceId} onClose={onClose}
+    target={{ database, spaceId, userId, project, stages, tasks: assigned }}
+    tasks={assigned.map(task => ({ id: task.id, name: task.name, done: task.done, details: task, stageId: assignment.get(task.id)?.stageId ?? null }))}>
+    {!!assigned.length && <details><summary>Распределение задач по этапам</summary>
+      {assigned.map(task => <div key={task.id} className="shared-project-row-controls">
+        <label>{task.name} <select aria-label={'Этап задачи «' + task.name + '»'} value={assignment.get(task.id)?.stageId ?? ''}
+          disabled={busy} onChange={event => void move(task.id,event.target.value || null)}>
+          <option value="">Без этапа</option>
+          {stages.map(stage => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
+        </select></label>
+        <button type="button" className="text-button" disabled={busy}
+          onClick={() => void run(() => placeSharedTask(database, spaceId, userId, task.id, null))}>Убрать из проекта</button>
+      </div>)}
+    </details>}
     {!!unassigned.length && <form onSubmit={event => {
       event.preventDefault();
       if (!unassigned.some(task => task.id === taskId) || busy) return;

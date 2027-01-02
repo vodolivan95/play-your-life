@@ -10,6 +10,7 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
   database: Firestore; spaceId: string; userId: string; source: ImportInput;
 }) {
   type Rows = Parameters<Parameters<typeof subscribeSharedProjectCopies>[2]>[0];
+  const [openId, setOpenId] = useState('');
   const [rows, setRows] = useState<Rows>([]);
   const [withdrawError, setWithdrawError] = useState('');
   const [withdrawMessage, setWithdrawMessage] = useState('');
@@ -55,8 +56,8 @@ export default function SharedProjectCopiesPanel({ database, spaceId, userId, so
       }}>Подтвердить доступ ({preview.length})</button>
     </div>}
     <div className="gl-list shared-project-cards">{rows.map(row => <SharedProjectCard key={row.id} name={row.name}
-      done={row.tasks.filter(task => task.done).length} total={row.tasks.length} kind="copy">
-      <SharedProjectWorkspace project={row.name}
+      done={row.tasks.filter(task => task.done).length} total={row.tasks.length} kind="copy" open={openId === row.id} onOpen={() => setOpenId(openId === row.id ? '' : row.id)}>
+      <SharedProjectWorkspace project={row.name} projectId={'copy_' + row.id} spaceId={spaceId} userId={userId} onClose={() => setOpenId('')}
         stages={row.stages.map((name, i) => ({ id: String(i), name }))}
         tasks={row.tasks.map((task, i) => ({ ...task, id: String(i), stageId: task.stage === null ? null : String(task.stage) }))}>
       {row.createdBy === userId && <button type="button" className="secondary-button" disabled={pending} onClick={async () => {

@@ -1,3 +1,4 @@
+import SharedListEditor from './SharedListEditor';
 import { useEffect, useRef, useState } from 'react';
 import type { Firestore } from 'firebase/firestore';
 import {
@@ -24,6 +25,7 @@ type Props = { sync?: { owner: string; spaceId: string }; onSync: (id?: string) 
 export default function SharedTasksPanel({ sync, onSync, projectsOnly = false, database, userId, userName, savedId, projectSource, onLink }: Props) {
   const spaceId = savedId ?? readSharedSpaceId(localStorage, userId);
   const [space, setSpace] = useState<SharedSpace | null>(null);
+  const [openedTask, openTask] = useState('');
   const [tasks, setTasks] = useState<SharedTask[]>([]);
   const [history, setHistory] = useState<SharedHistory[]>([]);
   const [message, setMessage] = useState('');
@@ -95,7 +97,9 @@ export default function SharedTasksPanel({ sync, onSync, projectsOnly = false, d
       {space && !projectsOnly && <>
         <div className="shared-new-task"><input aria-label="Название общей задачи" placeholder="Новая общая задача" value={taskName} maxLength={120} onChange={event => setTaskName(event.target.value)} /><button type="button" className="primary-button" disabled={busy || !taskName.trim()} onClick={() => void run(async () => { await createSharedTask(database, space.id, userId, taskName); setTaskName(current => current === taskName ? '' : current); }, 'Задача добавлена.')}>Добавить</button></div>
         <div className="shared-task-list">{tasks.filter(task => !task.archived).map(task => <article className={task.done ? 'shared-task is-done' : 'shared-task'} key={task.id}>
-          <label><input type="checkbox" checked={task.done} disabled={busy} onChange={() => void run(() => updateSharedTask(database, space.id, userId, task, { done: !task.done, completedAt: !task.done ? new Date().toISOString() : undefined }, task.done ? 'Снята отметка выполнения' : 'Задача выполнена'), 'Изменение синхронизировано.')} /><strong>{task.name}</strong></label>
+          <div><input type="checkbox" aria-label={'Выполнение: ' + task.name} checked={task.done} disabled={busy} onChange={() => void run(() => updateSharedTask(database, space.id, userId, task, { done: !task.done, completedAt: !task.done ? new Date().toISOString() : undefined }, task.done ? 'Снята отметка выполнения' : 'Задача выполнена'), 'Изменение синхронизировано.')} /><button className="shared-open-task" type="button" onClick={() => openTask(task.id)}><strong>{task.name}</strong></button></div>
+          {task.id === openedTask && <SharedListEditor database={database} userId={userId} spaceId={space.id}
+            task={task} onClose={() => openTask('')} notify={setMessage} />}
           <small>Изменено участником · ревизия {task.revision}</small>
           {space.memberIds.length === 2 && <button type="button" className="secondary-button" disabled={busy} aria-label={`В корзину: ${task.name}`} onClick={() => toggleArchive(task)}>В корзину</button>}
           <div className="shared-comment"><input aria-label={`Комментарий к ${task.name}`} placeholder="Комментарий" value={comment[task.id] ?? ''} onChange={event => setComment(current => ({ ...current, [task.id]: event.target.value }))} /><button type="button" disabled={busy || !comment[task.id]?.trim()} onClick={() => void run(async () => { await addSharedComment(database, space.id, task.id, userId, comment[task.id]); setComment(current => current[task.id] === comment[task.id] ? { ...current, [task.id]: '' } : current); }, 'Комментарий отправлен.')}>Добавить</button></div>

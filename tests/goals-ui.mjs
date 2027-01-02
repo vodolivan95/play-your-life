@@ -984,31 +984,50 @@ try {
       await shared.getByRole('button', { name: 'Общий ремонт' }).waitFor();
       assert.equal(await shared.getByRole('button', { name: /Включить совместную работу/ }).count(), member === 'owner' ? 1 : 0);
       await shared.getByRole('button', { name: 'Общий ремонт' }).evaluate(button => button.click());
-      const modal = shared.getByRole('dialog');
-      const press = name => modal.getByRole('button', { name, exact: true }).click({ timeout: 5000 });
-      await modal.waitFor();
+      const modal = shared.locator('dialog.shared-full-screen');
+      const projectTabs = modal.locator('nav[aria-label="Разделы проекта"]');
+      const stageTabs = modal.locator('nav[aria-label="Разделы этапа"]');
+      async function openStage(name) {
+        await projectTabs.waitFor();
+        assert.equal(await projectTabs.locator('button').count(), 6);
+        await modal.locator('a.gw-stage-title').filter({ hasText: name }).first().click();
+        await stageTabs.waitFor();
+        assert.equal(await stageTabs.locator('button').count(), 5);
+        for (const label of ['Фокус дня', 'Психология', 'Прогресс', 'Настройки', 'Задачи']) {
+          await stageTabs.getByRole('button', { name: label, exact: true }).click();
+        }
+      }
+      async function openTask(name) {
+        await modal.locator('.ss-task-main').filter({ hasText: name }).first().click();
+        const editor = modal.locator('section.twin');
+        await editor.waitFor();
+        assert.equal(await editor.getByLabel('Название задачи', { exact: true }).inputValue(), name);
+        assert.equal(await editor.getByRole('tab').count(), 5);
+        await editor.getByRole('button', { name: 'Закрыть', exact: true }).first().click();
+        await editor.waitFor({ state: 'detached' });
+        await stageTabs.waitFor();
+      }
+      const closeProject = async () => {
+        await modal.locator('.shared-screen-bar button').click();
+        await modal.waitFor({ state: 'detached' });
+      };
+      await projectTabs.waitFor();
       assert.equal(await modal.getByRole('button', { name: 'Отозвать доступ' }).count(), member === 'owner' ? 1 : 0);
-      await press('Электрика');
-      await press('Задачи');
-      await press('Выбрать розетки');
-      assert.equal(await modal.locator('h2').textContent(), 'Выбрать розетки');
-      await press('← К этапу');
-      await press('← К проекту');
-      await press('Отделка');
-      await modal.getByText('Задач пока нет').waitFor();
-      await press('← К проекту');
-      await press('Задачи');
-      await press('Сверить смету');
-      await modal.getByText('Выполнена', { exact: true }).waitFor();
-      assert.equal(await modal.locator('input, select, textarea').count(), 0);
-      await press('Закрыть');
-      await modal.waitFor({ state: 'detached' });
+      await openStage('Электрика');
+      await openTask('Выбрать розетки');
+      await modal.locator('a.ss-eyebrow').first().click();
+      await openStage('Отделка');
+      await modal.getByText(/На этом этапе пока нет задач/).first().waitFor();
+      await modal.locator('a.ss-eyebrow').first().click();
+      await projectTabs.getByRole('button', { name: 'Задачи', exact: true }).click();
+      await modal.locator('.gw-task-name').filter({hasText:'Сверить смету'}).first().click();
+      await modal.locator('section.twin').waitFor();
+      await modal.locator('section.twin').getByRole('button', {name:'Закрыть',exact:true}).first().click();
+      await closeProject();
       await shared.getByRole('button', { name: 'Общий проект пары' }).evaluate(button => button.click());
-      await press('Монтаж');
-      await press('Купить кабель');
-      await modal.getByRole('button', { name: 'Выполнить', exact: true }).waitFor();
-      await press('Закрыть');
-      await modal.waitFor({ state: 'detached' });
+      await openStage('Монтаж');
+      await openTask('Купить кабель');
+      await closeProject();
     }
     assert.equal(errors.length, 0, errors.join('\n'));
     await context.close();

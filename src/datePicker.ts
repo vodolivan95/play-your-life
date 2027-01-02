@@ -43,7 +43,7 @@ function openCalendar(field: HTMLInputElement, trigger:HTMLInputElement|HTMLButt
     <div class="pd-nav"><button aria-label="Месяц и год"></button>
       <button aria-label="Назад">‹</button><button aria-label="Вперёд">›</button></div>
     <div class="pd-grid"></div>
-    <div class="pd-actions"><button aria-label="Убрать дату"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M8 3v4m8-4v4M9 13h6"/></svg></button><button>Отмена</button><button class="pd-on">✓ Готово</button></div>`;
+    <div class="pd-actions"><button aria-label="Убрать дату"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M8 3v4m8-4v4M9 13h6"/></svg></button><button>Отмена</button><button class="pd-confirm">✓ Готово</button></div>`;
   dialog.querySelector('img')!.src = crown;
   const [close, heading, prev, next, clear, cancel, done] = dialog.querySelectorAll('button');
   const grid = dialog.querySelector<HTMLElement>('.pd-grid')!;

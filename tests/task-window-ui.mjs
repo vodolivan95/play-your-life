@@ -214,6 +214,33 @@ try {
   await dialog.getByLabel('Физический дедлайн', {exact:true}).click();
   const clockPopup = p.locator('dialog.pyl-time-dialog[open]');
   await clockPopup.locator('input[type=date]').click({timeout:5000});
+  await datePopup.waitFor();
+  await p.evaluate(async () => {
+    const root = document.documentElement;
+    const original = root.getAttribute('data-theme');
+    const bg = selector => {
+      const style = getComputedStyle(document.querySelector(selector));
+      return style.backgroundColor + ' ' + style.backgroundImage;
+    };
+    try {
+      for (const theme of ['light', 'dark']) {
+        root.dataset.theme = theme;
+        await new Promise(resolve => setTimeout(resolve, 400));
+        for (const [date, time] of [
+          ['dialog.pyl-date', 'dialog.pyl-time-dialog'],
+          ['.pd-actions .pd-confirm', '.pyl-time-confirm'],
+          ['.pd-actions button:nth-child(2)', '.pyl-time-cancel'],
+          ['.pd-grid .pd-on', '.pyl-time-digits button[aria-pressed=true]'],
+        ]) {
+          if (bg(date) !== bg(time)) throw new Error(theme+' '+date+' '+bg(date)+' / '+bg(time));
+        }
+        if (!bg('.pd-confirm').includes('255, 228, 163')) throw new Error('Нет золотого градиента');
+      }
+    } finally {
+      if (original === null) root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', original);
+    }
+  });
   await datePopup.locator('[aria-label="2099-11-17"]').click({timeout:5000});
   await p.evaluate(()=>window.dispatchEvent(new Event('pyl-android-back',{cancelable:true})));
   assert.equal(await datePopup.count(),0);

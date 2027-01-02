@@ -1,0 +1,41 @@
+/* Shared by both dialogs, including a calendar opened above the clock. */
+:root dialog:is(.pyl-date,.pyl-time-dialog) {
+  --t:#102657;
+  --soft:#425c86;
+  --line:#8aaee64d;
+  --card:linear-gradient(145deg,#f3f8ff,#d6e5fa);
+  --face:radial-gradient(circle at 30% 20%,#f2f8ff,#d0e2fa);
+  --tile:#dceafd;
+  --active:linear-gradient(145deg,#198dff,#0959d9);
+  --blue:#075ef1;
+  color:var(--t);
+  background:var(--card);
+  border:1px solid var(--line);
+  box-shadow:0 24px 70px #112c5b61;
+  color-scheme:light;
+}
+:root[data-theme='dark'] dialog:is(.pyl-date,.pyl-time-dialog) {
+  --t:#f2f6ff;
+  --soft:#9fb9dc;
+  --line:#7bb5ff40;
+  --card:#0f1830;
+  background:var(--card);
+  color:var(--t);
+  border-color:var(--line);
+  --face:radial-gradient(circle at 35% 20%,#304f78,#122643);
+  --tile:#2c4364;
+  --active:linear-gradient(145deg,#33aaff,#0755c7);
+  --blue:#39aaff;
+  color-scheme:dark;
+}
+dialog:is(.pyl-date,.pyl-time-dialog)::backdrop {
+  background:#0c1a356e;
+  backdrop-filter:blur(5px);
+}
+dialog.pyl-date .pd-actions button.pd-confirm,
+dialog.pyl-time-dialog .pyl-time-actions button.pyl-time-confirm {
+  background:linear-gradient(155deg,#ffe4a3,#dfae38 62%,#bd8b28);
+  box-shadow:0 5px 12px #9a6b3440;
+  color:#251b03;
+  border:1px solid #ffe8a3;
+}

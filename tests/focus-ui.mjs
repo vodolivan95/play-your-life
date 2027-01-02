@@ -67,6 +67,9 @@ try {
     assert.equal(saved.quests[0].done, false, 'сессия не выполняет задачу');
     assert.equal(saved.xp, 0, 'фокус не начисляет XP');
     // Ручные записи входят в тот же факт и сохраняются вместе с таймером.
+    // Перезагружаем вкладку фокуса после завершения сессии, чтобы проверить
+    // именно видимую кнопку согласованного редактора.
+    await open();
     await page.getByRole('button', { name: 'Записать время', exact: true }).first().click();
     let manual = page.getByRole('dialog', { name: 'Записать потраченное время', exact: true });
     await manual.getByRole('spinbutton', { name: 'Минуты', exact: true }).fill('45');

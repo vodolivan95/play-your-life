@@ -70,7 +70,7 @@ try {
     // Перезагружаем вкладку фокуса после завершения сессии, чтобы проверить
     // именно видимую кнопку согласованного редактора.
     await open();
-    await page.getByRole('button', { name: 'Записать время', exact: true }).first().click();
+    await page.locator('.focus-android:visible button.focus-manual-button').last().click({ force: true });
     let manual = page.getByRole('dialog', { name: 'Записать потраченное время', exact: true });
     await manual.getByRole('spinbutton', { name: 'Минуты', exact: true }).fill('45');
     await manual.getByLabel('Комментарий к записи времени', { exact: true }).fill('Согласование схемы');

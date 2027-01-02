@@ -217,6 +217,7 @@ try {
       .first()
       .click();
     let d = page.locator(".task-editor-draft section.twin");
+    await d.getByRole("tab", { name: "Главное", exact: true }).click();
     await d.getByLabel("Название задачи").fill("Пробежать 10 км");
     if (mobile) await d.getByRole("button", { name: "Дополнительные поля", exact: true }).click();
     await d.locator('select[aria-label="Сфера жизни"]:visible').selectOption("sports");

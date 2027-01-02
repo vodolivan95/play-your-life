@@ -819,40 +819,6 @@ function TaskWindowContent({
               {onNewProject && <button type="button" onClick={() => { const title = window.prompt('Название нового проекта'); if (title) { try { onNewProject(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый проект</button>}
               {onNewStage && <button type="button" onClick={() => { const title = window.prompt('Название нового этапа'); if (title) { try { onNewStage(title); } catch (e) { notify((e as Error).message); } } }}>＋ Новый этап</button>}
             </div>}
-            <div className="twin-projects" style={{ display: "none" }}>
-              <label>
-                <Icon name="home" size={23} />
-                <select
-                  aria-label="Проект"
-                  disabled={locked}
-                  value={task.goalId ?? ""}
-                  onChange={(e) => patch({ goalId: e.target.value || null })}
-                >
-                  <option value="">Проект: не выбран</option>
-                  {state.goals.filter(g => !scopeSphere || g.sphere === scopeSphere).map((g) => (
-                    <option key={g.id} value={g.id}>
-                      Проект: {g.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <Icon name="flag" size={22} />
-                <select
-                  aria-label="Этап"
-                  disabled={locked || !c.goal}
-                  value={task.stageId ?? ""}
-                  onChange={(e) => patch({ stageId: e.target.value || null })}
-                >
-                  <option value="">Этап: не выбран</option>
-                  {c.goal?.stages?.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      Этап: {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
             {compact && <label>Дата в плане <input type="date" aria-label="Дата задачи" value={task.dueAt?.slice(0, 10) ?? ''} onChange={event => patch({ dueAt: event.target.value || null })} /></label>}
           </div>
         </header>

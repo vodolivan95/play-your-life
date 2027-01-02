@@ -93,6 +93,7 @@ export default function GoalsBoard({
   stageId,
   onSphere,
   sharedProjects,
+  embedded = false,
   ownerId,
 }: {
   state: GameState;
@@ -105,6 +106,7 @@ export default function GoalsBoard({
   backLabel?: string;
   stageId?: string;
   sharedProjects?: ReactNode;
+  embedded?: boolean;
   ownerId: string;
   onSphere: (id: string) => void;
 }) {
@@ -508,7 +510,7 @@ export default function GoalsBoard({
         {goal ? <button className="text-button back-link" type="button" onClick={() => onSelect(null)}>{backLabel}</button>
           : <><h1>Проекты</h1>{search(false)}</>}
         <div className="gl-topbar-actions">
-          <button type="button" className="secondary-button" aria-label="Быстрая задача" onClick={onNewTask}><Icon name="plus" size={16} /> Задача</button>
+          <button type="button" className="secondary-button" aria-label="Быстрая задача" onClick={embedded && goal ? () => setTaskDraft({ sphere: goal.sphere, goalId: goal.id, stageId }) : onNewTask}><Icon name="plus" size={16} /> Задача</button>
           <button type="button" className="primary-button" aria-label="Новый проект" onClick={() => onNew(goalFilter === 'persistent')}><Icon name="plus" size={16} /> <span><span className="gl-wide-label">Новый </span>проект</span></button>
         </div>
       </div>
@@ -657,7 +659,7 @@ export default function GoalsBoard({
           )}
         </div>
       ) : (
-        <GoalWorkspace ownerId={ownerId} key={`${goal.id}:${stageId ?? 'goal'}`} state={state} goal={goal} stageId={stageId} onChange={onChange}
+        <GoalWorkspace onNavigateStage={embedded && goal ? id => onSelect(goal.id, id) : undefined} ownerId={ownerId} key={`${goal.id}:${stageId ?? 'goal'}`} state={state} goal={goal} stageId={stageId} onChange={onChange}
           onEditGoal={() => setEditor({ kind: 'goal' })} onEditStage={stage => setEditor({ kind: 'stage', stage })}
           onAddTask={stageId => setTaskDraft({ sphere: goal.sphere, goalId: goal.id, stageId })} onEditTask={task => setEditor({ kind: 'task', task })}
           onNotify={onNotify} onSelect={onSelect} onSphere={onSphere} />

@@ -26,33 +26,26 @@
 .shared-project-card form input,
 .shared-project-card form select { max-width: 100%; }
 
-dialog.shared-project-content {
-  width: min(760px, 96vw);
-  max-width: 96vw;
-  max-height: 90dvh;
-  margin: auto;
-  padding: 0 clamp(12px, 3vw, 24px) 24px;
-  background: var(--surface, #f5faff);
-  border: 0;
-  border-radius: 22px;
+
+dialog.shared-full-screen {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: max(8px, env(safe-area-inset-top)) clamp(10px, 2vw, 36px) max(32px, env(safe-area-inset-bottom));
+  border: none;
+  border-radius: 0;
+  background: var(--bg, #eef6ff);
+  color: inherit;
+  overflow: auto;
   overscroll-behavior: contain;
-  overflow-wrap: anywhere;
 }
-.shared-project-content::backdrop { background: #06193880; }
-.shared-project-content > header {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  background: inherit;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.shared-project-content .gw-tabs { flex-wrap: wrap; }
-.shared-project-content .gw-tabs button { padding: 8px; }
-.shared-project-content :is(.gw-stage-title, .gw-task-name) { min-height: 44px; }
-.shared-project-content form, .shared-detail { display: grid; gap: 12px; margin-top: 16px; }
-.shared-project-content form { grid-template-columns: minmax(0, 1fr); }
-.shared-project-content .shared-notes { white-space: pre-wrap; }
-.shared-project-content .shared-project-row-controls { margin-top: 14px; }
-.shared-project-content .gw-stage-row { grid-template-columns: minmax(0, 1fr); }
+.shared-screen-bar { display:flex; align-items:center; justify-content:space-between; }
+.shared-full-screen .shared-feedback { position:sticky; top:0; z-index:12; padding:10px; background:var(--surface, #edf7ff); color:var(--text, #123654); }
+.shared-full-screen .shared-tools { margin-top:20px; padding:12px; }
+.shared-full-screen .shared-tools form { display:flex; gap:10px; flex-wrap:wrap; }
+.shared-task button.shared-open-task { background:none; color:inherit; border:0; text-align:left; overflow-wrap:anywhere; cursor:pointer; }

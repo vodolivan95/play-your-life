@@ -799,6 +799,8 @@ try {
     await editTask
       .getByLabel('Название задачи', { exact: true })
       .fill('Изменённая задача');
+    await editTask.getByRole('tab', { name: 'Ещё', exact: true }).click();
+    await editTask.getByRole('menuitem', { name: 'Награда', exact: true }).click();
     page.once('dialog', dialog => dialog.accept('Проверка проекта'));
     await editTask.getByRole('button', { name: '＋ Создать метку' }).click();
     await editTask.getByLabel('Обязательная задача проекта').uncheck();

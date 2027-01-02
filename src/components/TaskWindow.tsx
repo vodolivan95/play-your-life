@@ -621,7 +621,7 @@ function TaskWindowContent({
     </div>
   );
   const primaryTab = tab === "Основные" ? "Главное" : tab === "Планирование" ? "Чек-листы" : tab === "Фокус" ? "Фокус" : tab === "Вложения" ? "Файлы" : tab === "Ещё" ? "Ещё" : "Ещё";
-  const tabStyle = (...visibleTabs: readonly string[]) => (!inAndroidApp && draftMode) || visibleTabs.includes(tab) ? undefined : { display: "none" as const };
+  const tabStyle = (...visibleTabs: readonly string[]) => visibleTabs.includes(tab) ? undefined : { display: "none" as const };
   const tabNavigation = (
     <nav className="twin-tabs" role="tablist" aria-label="Разделы задачи">
       {editorTabButtons.map((item, i) => (

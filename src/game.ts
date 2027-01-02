@@ -400,6 +400,7 @@ export const avatars = [
 ];
 export type PlayerProfile = {
   sharedTaskSpaceId?: string;
+  sharedProjectSync?: { owner: string; spaceId: string };
   name: string;
   avatar: string;
   /** Своё фото: маленький квадратный JPEG (data URL), см. projectImage.ts. */

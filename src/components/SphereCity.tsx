@@ -203,18 +203,18 @@ export function SphereProjects({
       {id === 'sport' && <button className="secondary-button" onClick={onMap}>Открыть общую карту →</button>}
       <div className="section-heading">
         <h2>
-          Активные проекты{' '}
+          {id === 'together' ? 'Личные активные проекты' : 'Активные проекты'}{' '}
           <span className="project-count">{active.length}</span>
         </h2>
         <button className="primary-button" onClick={onNew}>
-          <Icon name="plus" size={16} /> Добавить проект
+          <Icon name="plus" size={16} /> {id === 'together' ? 'Добавить личный проект' : 'Добавить проект'}
         </button>
       </div>
       {active.length ? (
         <div className="district-project-grid">{active.map(card)}</div>
       ) : (
         <div className="district-empty">
-          <h3>Здесь начинается развитие этой сферы</h3>
+          <h3>{id === 'together' ? 'Личных активных проектов пока нет' : 'Здесь начинается развитие этой сферы'}</h3>
           <p>
             Создай свой проект или выбери идею ниже. Внутри можно добавлять
             этапы и конкретные задачи.

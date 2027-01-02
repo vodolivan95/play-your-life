@@ -24,7 +24,7 @@ import { newAccountGame } from "../src/accountGame.ts";
 import { quickPlanningTask, moveTaskToDay, logTaskTime, savePlanningSettings, setTaskDependencies } from '../src/planner.ts';
 import { acceptSharedInvite, createSharedInvite, createSharedSpace, createSharedTask, subscribeSharedTasks, updateSharedTask } from '../src/sharedTasks.ts';
 import { createSharedProjectNode, renameSharedProjectNode, placeSharedTask } from '../src/sharedProjects.ts';
-import { previewAllSharedProjectCopies, publishAllSharedProjectCopies, withdrawSharedProjectCopy } from '../src/sharedProjectCopies.ts';
+import { syncSharedSphere, activateSharedProjects, shareProjectsForEditing, previewAllSharedProjectCopies, publishAllSharedProjectCopies, withdrawSharedProjectCopy } from '../src/sharedProjectCopies.ts';
 import { actualMinutes, moveCount, planningSettings } from '../src/planningData.ts';
 const env = await initializeTestEnvironment({
   projectId: "demo-play-your-life",
@@ -879,5 +879,60 @@ test('общая корзина: оба участника могут убрат
     assert.equal(restored.archived, false);
     assert.equal(restored.name, original.name);
     assert.equal(restored.revision, original.revision + 2);
+  }
+});
+
+test('оба участника видят все перенесённые проекты и получают изменения задач без перезагрузки', async () => {
+  const a = env.authenticatedContext('first').firestore();
+  const b = env.authenticatedContext('second').firestore();
+  const id = await createSharedSpace(a, 'first', 'Ремонт', 'Автор');
+  await acceptSharedInvite(b, await createSharedInvite(a, id, 'first'), 'second', 'Партнёр');
+  const source = {
+    goals: [{id:'one',name:'Ремонт',sphere:'together', stages:[{id:'s',name:'Старт'}]},
+      {id:'two',name:'Мебель',sphere:'together'}, {id:'private',name:'Личное',sphere:'health'}],
+    quests: Array.from({length:6}, (_, i) => ({id:'t'+i,goalId:'one',stageId:i ? 's' : undefined,
+      ownerId:'first',sphere:'together',name:'Работа '+i,done:false,notes:'Личное'})),
+  };
+  const approved = previewAllSharedProjectCopies(source, 'first');
+  const list = (db, path) => getDocs(collection(db, 'sharedSpaces', id, path));
+  await publishAllSharedProjectCopies(a,id,'first',source,approved);
+  const copies = (await list(a,'projectCopies')).docs.map(d => ({...d.data(),id:d.id,...JSON.parse(d.data().body)}));
+  await assert.rejects(activateSharedProjects(b,id,'second',copies));
+  // Simulate a disconnect after creating the empty project, before linking stages.
+  const empty = copies.find(row => row.name === 'Мебель');
+  await setDoc(doc(a,'sharedSpaces',id,'projects','live_'+empty.id), {
+    name:empty.name, revision:1, createdBy:'first',updatedBy:'first',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),
+  });
+  await assert.rejects(withdrawSharedProjectCopy(a,id,empty.id), /Перенос уже начат/);
+  await activateSharedProjects(a,id,'first',copies);
+  await shareProjectsForEditing(a,id,'first',source,approved);
+  assert.equal((await list(b,'projectCopies')).size,0);
+  const projects = await list(b,'projects');
+  assert.equal(projects.size,2);
+  const later = {...source,goals:[...source.goals,{id:'new',name:'Новый проект',sphere:'together'}]};
+  await syncSharedSphere(a,id,'first',later,() => false);
+  await syncSharedSphere(a,id,'first',later,() => false);
+  assert.deepEqual((await list(b,'projects')).docs.map(row => row.data().name).sort(),['Мебель','Новый проект','Ремонт']);
+  const project = projects.docs.find(d => d.data().name === 'Ремонт');
+  assert.equal((await list(b,'projects/'+project.id+'/stages')).size,1);
+  const placements = await list(b,'taskPlacements');
+  assert.equal(placements.size,6);
+  assert.equal(placements.docs.filter(d => d.data().stageId === null).length,1);
+  const tasks = await list(b,'tasks');
+  assert.equal(tasks.size,6);
+  assert.ok(tasks.docs.every(d => !d.data().notes));
+  const taskId = tasks.docs[0].id;
+  for (const [writer, reader, uid, done] of [[b,a,'second',true],[a,b,'first',false]]) {
+    const current = await getDoc(doc(writer,'sharedSpaces',id,'tasks',taskId));
+    let stop, timer;
+    const received = new Promise((resolve,reject) => {
+      timer = setTimeout(() => reject(new Error('Нет события обновления')),8000);
+      stop = subscribeSharedTasks(reader,id,rows => {
+        if (rows.some(t => t.id === taskId && t.done === done && t.revision === current.data().revision + 1)) resolve();
+      },reject);
+    });
+    try {
+      await Promise.all([received,updateSharedTask(writer,id,uid,{id:taskId,...current.data()},{done},'Обновление')]);
+    } finally { stop(); clearTimeout(timer); }
   }
 });

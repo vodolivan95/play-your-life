@@ -117,7 +117,9 @@ try {
       .click();
   let dialog = p.locator("section.twin");
   await dialog.waitFor();
+  await dialog.getByRole("tab", { name: "Фокус", exact: true }).click();
   await dialog.locator(".focus").getByRole("heading", { name: "Фокус", exact: true }).waitFor();
+  await dialog.getByRole("tab", { name: "Главное", exact: true }).click();
   // The direct review URL uses a legacy starter task without sourceType.
   for (const level of ["Micro", "Simple", "Medium", "Hard", "Very Hard"]) {
     await dialog.getByLabel("Сложность", { exact: true }).selectOption(level);

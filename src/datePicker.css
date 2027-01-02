@@ -45,3 +45,16 @@ dialog.pyl-date::backdrop {background:#07162e70;backdrop-filter:blur(4px)}
 @media (hover:hover) {
   .pyl-date button:enabled:hover {box-shadow:inset 0 0 0 2px #168cff99}
 }
+
+.twin .twin-dates button.pyl-date-trigger, .pyl-time-dialog button.pyl-date-trigger {
+  box-sizing:border-box; display:block; min-width:0; width:100%; min-height:42px;
+  padding:10px 6px; border-radius:12px; border:1px solid #8da7c880;
+  background:#f4f8ff; color:#122b50; font:600 13px/1.35 'Manrope Variable',sans-serif;
+  text-align:left; cursor:pointer;
+}
+:root[data-theme='dark'] button.pyl-date-trigger {background:#223552;color:#f4f7ff}
+
+@supports selector(dialog:modal) {
+  input[type="date"]:enabled:not([readonly]) {cursor:pointer}
+  input[type="date"]::-webkit-calendar-picker-indicator {pointer-events:none}
+}

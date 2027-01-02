@@ -14,7 +14,15 @@ const monthName = new Intl.DateTimeFormat('ru', { month:'long' });
 const label = new Intl.DateTimeFormat('ru', { weekday:'long', day:'numeric', month:'long' });
 const capital = (s:string) => s[0].toUpperCase()+s.slice(1);
 
-function openCalendar(field: HTMLInputElement) {
+export function pickButtonDate(trigger: HTMLButtonElement, value: string, commit: (day:string)=>void) {
+  // Detached validation only. WebView cannot focus or activate this input.
+  const field = document.createElement('input');
+  field.type = 'date';
+  field.value = value;
+  openCalendar(field,trigger,commit);
+}
+
+function openCalendar(field: HTMLInputElement, trigger:HTMLInputElement|HTMLButtonElement=field, commit?:(day:string)=>void) {
   const today = iso(new Date());
   let selected = field.value || today;
   if (!field.value && field.min && selected < field.min) selected = field.min;
@@ -45,12 +53,13 @@ function openCalendar(field: HTMLInputElement) {
   function dismiss() {
     dialog.close();
     dialog.remove();
-    if (field.isConnected) field.focus({preventScroll:true});
+    if (trigger.isConnected) trigger.focus({preventScroll:true});
   }
   function apply(value:string) {
-    if (!field.isConnected || field.disabled || field.readOnly) return dismiss();
+    if (!trigger.isConnected || trigger.disabled || field.readOnly) return dismiss();
     dismiss();
     if (field.value === value) return;
+    if (commit) return commit(value);
     // Use the prototype setter so React's controlled input tracker sees the change.
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(field,value);
     field.dispatchEvent(new Event('input',{bubbles:true}));
@@ -156,13 +165,38 @@ function openCalendar(field: HTMLInputElement) {
 // Delegation covers dynamically mounted forms and the nested TimeField dialog.
 export function installDatePicker() {
   function active() { return document.querySelector('dialog.pyl-date[open]'); }
+  function editable(input: EventTarget | null): input is HTMLInputElement {
+    return input instanceof HTMLInputElement && input.type==='date' && !input.matches(':disabled') &&
+      !input.readOnly && typeof window.HTMLDialogElement?.prototype.showModal==='function';
+  }
   function open(event:Event) {
     const input = event.target;
-    if (!(input instanceof HTMLInputElement) || input.type!=='date' || input.matches(':disabled') ||
-        input.readOnly || typeof window.HTMLDialogElement?.prototype.showModal!=='function') return;
+    if (!editable(input)) return;
     event.preventDefault();
+    event.stopPropagation();
     if (!active()) openCalendar(input);
   }
+  // Suppress native focus activation before click, including late-mounted forms.
+  document.addEventListener('pointerdown',event=>{
+    if (event.button===0 && editable(event.target)) event.preventDefault();
+  },true);
+  // A tap must not also generate a WebView picker. Leave scrolling and zoom alone.
+  let start: Touch | undefined;
+  document.addEventListener('touchstart',event=>{
+    start = editable(event.target) && event.touches.length===1 ? event.touches[0] : undefined;
+  },{capture:true, passive:true});
+  document.addEventListener('touchmove',event=>{
+    const point = event.touches[0];
+    if (start && (!point || Math.hypot(point.clientX-start.clientX,point.clientY-start.clientY)>9)) start = undefined;
+  },{capture:true, passive:true});
+  document.addEventListener('touchcancel',()=>{ start = undefined; },true);
+  document.addEventListener('touchend',event=>{
+    const point = event.changedTouches[0];
+    const tap = start && start.identifier===point.identifier && !event.touches.length &&
+      Math.hypot(point.clientX-start.clientX,point.clientY-start.clientY)<=9;
+    start = undefined;
+    if (tap && event.cancelable) open(event);
+  },{capture:true, passive:false});
   document.addEventListener('click',open,true);
   window.addEventListener('keydown',e=>{
     if (active() && e.key==='Escape') {

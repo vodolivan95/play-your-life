@@ -11,6 +11,8 @@ await writeFile(fixture + '.html', '<!doctype html><meta charset="utf-8"><meta n
 await writeFile(fixture + '.tsx', `
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { installDatePicker } from '../../src/datePicker';
+installDatePicker();
 import TaskWindow from '../../src/components/TaskWindow';
 import { initialState } from '../../src/game';
 import '../../src/styles.css';
@@ -49,6 +51,41 @@ try {
     assert.ok(await logo.evaluate(img => img.decode().then(() => img.naturalWidth > 0 && /brand\/emblem-.*\/logo-96\.png$/.test(img.getAttribute("src")))), "official app logo loaded");
     if (draft) assert.equal(await tabs.getByRole("tab", { name: "Главное", exact: true }).getAttribute("aria-selected"), "true");
     else await tabs.getByRole("tab", { name: "Главное", exact: true }).click();
+    await editor.getByRole('button',{name:'Промежуток'}).tap({timeout:6000});
+    for (const label of ['Дата начала','Дата окончания']) {
+      const field = editor.getByRole('button',{name:label,exact:true});
+      const before = await field.textContent({timeout:5000});
+      await field.tap({timeout:5000});
+      const picker = page.locator('dialog.pyl-date[open]');
+      await picker.getByText('Завтра').tap({timeout:5000});
+      if (label === 'Дата начала') {
+        const selected = await picker.locator('.pd-grid .pd-on').getAttribute('aria-label');
+        await picker.getByText('Готово').tap();
+        assert.equal(await field.textContent(), selected.split('-').reverse().join('.'));
+      } else {
+        await picker.getByText('Отмена').tap();
+        assert.equal(await field.textContent(),before);
+      }
+      assert.equal(await picker.count(),0);
+    }
+    // Dynamic date inputs elsewhere in forms use the same dialog on touch.
+    await page.evaluate(()=>{
+      const sample = document.createElement('input');
+      sample.type='date';
+      sample.id='touch-day';
+      sample.value='2028-02-01';
+      sample.required=true;
+      sample.style.cssText='position:fixed;top:10px;left:10px;z-index:2147483647;background:white';
+      document.body.append(sample);
+    });
+    const sample = page.locator('#touch-day');
+    await sample.tap({timeout:5000});
+    const calendar = page.locator('dialog.pyl-date[open]');
+    assert.ok(await calendar.getByLabel('Убрать дату').isDisabled({timeout:5000}));
+    await calendar.locator('[aria-label="2028-02-29"]').tap();
+    await calendar.getByText('Готово').tap();
+    assert.equal(await sample.inputValue(),'2028-02-29');
+    await sample.evaluate(el=>el.remove());
     const cover = editor.locator('.twin-cover');
     const summary = editor.locator('.twin-android-summary');
     const description = editor.locator('.twin-android-description');

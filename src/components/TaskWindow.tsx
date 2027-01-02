@@ -1,3 +1,4 @@
+import DateField from './DateField';
 import TimeField from './TimeField';
 import { TASK_LABEL_LIMIT, TASK_LABEL_NAME_LIMIT, validTaskLabels } from '../taskLabels';
 import AlarmSettings from './AlarmSettings';
@@ -1288,15 +1289,14 @@ function TaskWindowContent({
                 <div className="twin-dates">
                   <label>
                     Дата начала
-                    <input
-                      aria-label="Дата начала"
+                    <DateField
+                      label="Дата начала"
                       disabled={locked}
-                      type="date"
                       value={localValue(task.startsAt).slice(0, 10)}
-                      onChange={(e) =>
+                      onValueChange={(day) =>
                         patch({
-                          startsAt: e.target.value
-                            ? e.target.value +
+                          startsAt: day
+                            ? day +
                               (task.startsAt?.includes("T")
                                 ? "T" + localValue(task.startsAt).slice(11)
                                 : "")
@@ -1327,15 +1327,14 @@ function TaskWindowContent({
                   </label>
                   <label>
                     Дата окончания
-                    <input
-                      aria-label="Дата окончания"
+                    <DateField
+                      label="Дата окончания"
                       disabled={locked}
-                      type="date"
                       value={localValue(task.dueAt).slice(0, 10)}
-                      onChange={(e) =>
+                      onValueChange={(day) =>
                         patch({
-                          dueAt: e.target.value
-                            ? e.target.value +
+                          dueAt: day
+                            ? day +
                               (task.dueAt?.includes("T")
                                 ? "T" + localValue(task.dueAt).slice(11)
                                 : "")

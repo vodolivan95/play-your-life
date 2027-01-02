@@ -308,6 +308,16 @@ export default function FocusSection({
           </button>
         )}
       </div>
+      {session && mine && (
+        <button
+          type="button"
+          className="focus-manual-button focus-manual-active"
+          onClick={() => openManual()}
+        >
+          <Icon name="pencil" size={18} />
+          Записать время
+        </button>
+      )}
 
       {launching && !session && (
         <div className="focus-box focus-setup">

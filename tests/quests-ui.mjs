@@ -219,7 +219,7 @@ try {
     let d = page.locator(".task-editor-draft section.twin");
     await d.getByLabel("Название задачи").fill("Пробежать 10 км");
     if (mobile) await d.getByRole("button", { name: "Дополнительные поля", exact: true }).click();
-    await d.getByRole("button", { name: /Спорт/ }).click();
+    await d.locator('select[aria-label="Сфера жизни"]:visible').selectOption("sports");
     await d.getByLabel("Сложность", { exact: true }).selectOption("Very Hard");
     assert.equal(await d.getByLabel("Награда: 80 XP", { exact: true }).count(), 1);
     assert.equal(await d.getByText("+80", { exact: true }).count(), 1);

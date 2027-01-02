@@ -2264,3 +2264,32 @@
 @media (max-width: 520px) {
   .twin-relation-row { grid-template-columns: 24px minmax(75px, .8fr) minmax(0, 1.2fr); }
 }
+
+/* Общая карточка сайта и WebView */
+:root .twin.twin-android {
+  --tw-acc2:#238bea; gap:10px; align-content:start;
+  grid-template-columns:minmax(0,1fr); overscroll-behavior:contain;
+}
+@media(min-width:761px){:root .twin.twin-android {width:min(760px,94vw)}}
+.twin.twin-android .twin-toolbar {position:sticky; top:0; background:var(--tw-bg);z-index:15; padding:4px 0}
+:root .twin.twin-android .twin-toolbar button:is([aria-label="Сохранить изменения"],[aria-label="Удалить задачу"]) {display:inline-flex}
+:root .twin.twin-android .twin-tabs .task-glass-icon {background:none!important; border:0;box-shadow:none!important}
+:root .twin.twin-android .twin-tabs .task-glass-icon img {width:23px;height:23px;object-fit:contain}
+:root .twin.twin-android .twin-tabs button[aria-selected=true],
+:root .twin.twin-android .twin-android-schedule-mode button[aria-pressed=true],
+:root .twin.twin-android .twin-android-files-cover > button {background:linear-gradient(135deg,#00b7ea,#0755c8)!important;color:white}
+:root .twin.twin-android .twin-extra-tabs button {flex-direction:row;justify-content:flex-start; padding:5px 12px; min-height:40px}
+.twin.twin-android .twin-android-title textarea {field-sizing:content; min-height:34px; line-height:1.2}
+.twin.twin-android .twin-android-checklist-head progress {accent-color:#00bce9}
+.twin.twin-android .twin-android-relations label > svg {color:#60dfff}
+.twin.twin-android .twin-android-duration-field output {background:#075083}
+.twin.twin-android .twin-android-summary-field {grid-template-columns:20px minmax(0,1fr)}
+.twin.twin-android .twin-android-cover .twin-cover {aspect-ratio:auto}
+:root[data-theme=light] .twin.twin-android :is(.twin-android-description,.twin-android-summary-field,.twin-android-relations label,.twin-comment-list article,.twin-android-schedule-mode,.twin-extra-tabs button,.twin-android-duration-field output) {
+  background:#edf6ff; color:#123662;
+}
+:root[data-theme=light] .twin.twin-android :is(.twin-android-description span,.twin-android-summary-field select,.twin-android-relations svg,.twin-field-caption svg) {color:#135895}
+@media(max-width:370px){
+  .twin.twin-android .twin-android-relations {grid-template-columns:1fr}
+  .twin.twin-android .twin-toolbar .twin-brand-logo {display:none}
+}

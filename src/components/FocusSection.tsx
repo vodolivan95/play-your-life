@@ -13,7 +13,7 @@ import {
   finishFocus,
   FOCUS_CUSTOM_MINUTES,
   FOCUS_EXTENSIONS,
-  FOCUS_MODES,
+  dayFocus,
   focusModeLabel,
   focusModeName,
   focusSnapshot,
@@ -30,7 +30,7 @@ import { FOCUS_FIRST_ACTION_MAX, FOCUS_RESULT_MAX } from "../planningData";
 import { useNow } from "../useNow";
 import Icon from "./Icon";
 import BrandLogo from "./BrandLogo";
-import { inAndroidApp } from "../androidBridge";
+
 import "./FocusSection.css";
 
 type Way = "timer" | "stopwatch";
@@ -50,27 +50,27 @@ export default function FocusSection({
   task,
   onChange,
   notify,
-  onOpenTask,
+  onOpenTask, draft, onReturn,
 }: {
   state: GameState;
   task: Quest;
   onChange: Dispatch<SetStateAction<GameState>>;
   notify: (text: string) => void;
+  draft?: boolean;
+  onReturn?: () => void;
   onOpenTask?: (id: string) => void;
 }) {
   const session = state.focusSession;
   const mine = session?.taskId === task.id;
-  const now = useNow(!!session);
+  const [rest, setRest] = useState(false);
+  const [breakEnd, setBreakEnd] = useState<number>();
+  const [paused, setPaused] = useState<number>();
+  const [customOpen, setCustomOpen] = useState(false);
+  const historyRef = useRef<HTMLDivElement>(null);
+  const now = useNow(!!session || !!breakEnd);
   const snap = session ? focusSnapshot(session, now) : undefined;
-  const goal = state.goals.find((g) => g.id === task.goalId);
-  const stage = goal?.stages?.find((s) => s.id === task.stageId);
-  const estimate =
-    task.estimateMinutes && task.estimateMinutes <= FOCUS_CUSTOM_MINUTES.max
-      ? task.estimateMinutes
-      : 25;
-  const [launching, setLaunching] = useState(() => inAndroidApp && !session);
   const [way, setWay] = useState<Way>("timer");
-  const [minutes, setMinutes] = useState(estimate);
+  const [minutes, setMinutes] = useState(25);
   const [custom, setCustom] = useState("");
   const [firstAction, setFirstAction] = useState("");
   const [finishing, setFinishing] = useState(false);
@@ -149,45 +149,40 @@ export default function FocusSection({
     Number.isInteger(chosen) &&
     chosen >= FOCUS_CUSTOM_MINUTES.min &&
     chosen <= FOCUS_CUSTOM_MINUTES.max;
-  const preset = FOCUS_MODES.find((m) => m.minutes === chosen);
   const otherTask =
     session && !mine
       ? state.quests.find((q) => q.id === session.taskId)
       : undefined;
-  const androidPresets = [25, 45, 60];
-  const todayFocusSeconds = records
-    .filter((record) => dateKey(new Date(record.endedAt)) === dateKey(new Date()))
-    .reduce((sum, record) => sum + record.seconds, 0);
-  const todayProgress = Math.min(100, Math.floor(todayFocusSeconds / (120 * 60) * 100));
-  const androidSeconds = snap
-    ? snap.stopwatch
-      ? snap.focusedSeconds
-      : snap.remainingSeconds
-    : chosenValid
-      ? chosen * 60
-      : 25 * 60;
-  const androidPlanned = snap?.stopwatch ? Math.max(androidSeconds, 1) : snap?.plannedSeconds ?? (chosenValid ? chosen * 60 : 25 * 60);
-  const androidRatio = Math.max(0, Math.min(1, androidSeconds / Math.max(androidPlanned, 1)));
-  const brandedIdleTimer = (
-    <div className="pyl-brand-idle-timer" aria-label="Фирменный таймер Play Your Life">
-      <BrandLogo size={48} decorative />
-      <strong role="timer" aria-live="off">25:00</strong>
-      <span>Фокус Play Your Life</span>
-    </div>
-  );
-
+  const today = dayFocus(state, dateKey(now));
+  const todayProgress = Math.min(100, Math.floor(today.totalSeconds / 72));
+  const cycle = today.sessions % 4 + 1;
+  const breakLength = today.sessions && cycle === 1 ? 900 : 300;
+  const remaining = breakEnd ? Math.max(0, Math.ceil((breakEnd - now.getTime()) / 1000)) : paused ?? breakLength;
+  const stopwatch = snap ? snap.stopwatch : way === "stopwatch";
+  const seconds = snap ? (stopwatch ? snap.focusedSeconds : snap.remainingSeconds)
+    : rest ? remaining : stopwatch ? 0 : (chosenValid ? chosen : 25) * 60;
+  const ratio = snap ? (stopwatch ? seconds % 60 / 60 : snap.focusedSeconds / snap.plannedSeconds)
+    : rest ? 1 - remaining / breakLength : 0;
+  function resetBreak() {
+    setRest(false);
+    setBreakEnd(undefined);
+    setPaused(undefined);
+  }
+  function showHistory() {
+    setHistoryOpen(true);
+    historyRef.current?.scrollIntoView({ block: "center" });
+  }
   const androidDial = (
     <div className="focus-android-dial" aria-label="Таймер фокуса">
       <svg viewBox="0 0 300 300" aria-hidden="true">
         <circle cx="150" cy="150" r="140" fill="none" className="focus-android-dial-outer" />
         <circle cx="150" cy="150" r="133" fill="none" className="focus-android-dial-inner" />
-        <circle cx="150" cy="150" r="133" fill="none" className="focus-android-dial-progress" pathLength="100" strokeDasharray={`${androidRatio * 100} 100`} transform="rotate(-90 150 150)" />
+        <circle cx="150" cy="150" r="133" fill="none" className="focus-android-dial-progress" pathLength="100" strokeDasharray={`${Math.max(0, Math.min(1, ratio)) * 100} 100`} transform="rotate(-90 150 150)" />
       </svg>
       <div className="focus-android-dial-content">
-        <BrandLogo size={64} decorative />
-        <img className="focus-android-target" src={`${import.meta.env.BASE_URL}android-nav/goals.svg`} alt="" aria-hidden="true" />
-        <strong role="timer" aria-live="off">{formatClock(androidSeconds)}</strong>
-        <span>{session && mine ? (snap?.stopwatch ? "Секундомер" : "Время фокуса") : "Время фокуса"}</span>
+        <BrandLogo size={96} decorative />
+        <strong role="timer" aria-live="off">{formatClock(seconds).padStart(5, "0")}</strong>
+        <span>{stopwatch ? "Секундомер" : rest && !session ? "Время перерыва" : "Время фокуса"}</span>
       </div>
     </div>
   );
@@ -233,7 +228,7 @@ export default function FocusSection({
             ),
           );
     if (ok) {
-      setLaunching(false);
+      if (way === "timer") setMinutes(chosen);
       setFirstAction("");
       setCustom("");
     }
@@ -260,180 +255,49 @@ export default function FocusSection({
   }
 
   return (
-    <section className={`twin-field focus${inAndroidApp ? " focus-android" : ""}`} aria-label="Фокус">
-      <div className="focus-summary">
-        <h3>
-          <Icon name="timer" size={23} /> Фокус
-        </h3>
-        <div className="focus-plan-fact">
-          План:{" "}
-          <span>
-            {task.estimateMinutes
-              ? formatFocus(task.estimateMinutes * 60)
-              : "Не задан"}
-          </span>
-          <span className="focus-divider">|</span>Факт:{" "}
-          <strong>{formatFocus(total)}</strong>
+    <section className="twin-field focus" aria-label="Фокус">
+      {!session && <div className="focus-setup">
+        <div className="focus-switch" role="group" aria-label="Способ работы">
+          <button aria-pressed={way === "timer"} onClick={() => setWay("timer")}><Icon name="timer" size={18} />Помодоро</button>
+          <button aria-pressed={way === "stopwatch"} onClick={() => { resetBreak(); setWay("stopwatch"); }}><Icon name="history" size={18} />Секундомер</button>
         </div>
-        <small className="focus-breakdown">
-          Таймер: {formatFocus(total - manualSeconds)} · Вручную:{" "}
-          {formatFocus(manualSeconds)}
-        </small>
-      </div>
-      <div className="focus-top" hidden={!!session && mine}>
-        {!session && !launching && (inAndroidApp ? androidDial : brandedIdleTimer)}
-        {!session && !task.done && !launching && (
-          <button
-            type="button"
-            className="primary-button focus-start"
-            aria-label={inAndroidApp ? "Запустить фокус" : "Начать фокус"}
-            onClick={() => {
-              setMinutes(estimate);
-              setCustom("");
-              setLaunching(true);
-            }}
-          >
-            <Icon name="playFill" size={20} />
-            Запустить фокус
-          </button>
-        )}
-        {(!session || !mine) && (
-          <button
-            type="button"
-            className="focus-manual-button"
-            onClick={() => openManual()}
-          >
-            <Icon name="pencil" size={18} />
-            Записать время
-          </button>
-        )}
-      </div>
-
-      {launching && !session && (
-        <div className="focus-box focus-setup">
-          {androidDial}
-          <dl className="focus-context">
-            <div>
-              <dt>Задача</dt>
-              <dd>{task.name}</dd>
-            </div>
-            <div>
-              <dt>Этап</dt>
-              <dd>{stage?.name ?? "Без этапа"}</dd>
-            </div>
-            <div>
-              <dt>Проект</dt>
-              <dd>{goal?.name ?? "Вне проекта"}</dd>
-            </div>
-          </dl>
-          <div className="twin-chips focus-android-modes" role="group" aria-label="Способ работы">
-            <button
-              type="button"
-              aria-pressed={way === "timer"}
-              onClick={() => setWay("timer")}
-            >
-              {inAndroidApp ? "⏱ Помодоро" : "⏳ Таймер"}
-            </button>
-            <button
-              type="button"
-              aria-pressed={way === "stopwatch"}
-              onClick={() => setWay("stopwatch")}
-            >
-              {inAndroidApp ? "◔ Секундомер" : "⏱ Секундомер"}
-            </button>
+        {!stopwatch && !rest && <>
+          <div className="focus-presets" role="group" aria-label="Продолжительность, минуты">
+            {[25,45,60].map(value => <button key={value} aria-pressed={!customOpen && minutes === value}
+              onClick={() => { setCustomOpen(false); setCustom(""); setMinutes(value); }}>{value} мин</button>)}
+            <button aria-label="Своя продолжительность" aria-pressed={customOpen} onClick={() => { setCustomOpen(!customOpen); setCustom(""); }}>＋</button>
           </div>
-          {way === "timer" ? (
-            <>
-              {inAndroidApp && <label className="focus-android-duration-row">
-                <span><Icon name="timer" size={20} /> Продолжительность сессии</span>
-                <select aria-label="Продолжительность сессии" value={custom || String(minutes)} onChange={(e) => { setCustom(""); setMinutes(Number(e.target.value)); }}>
-                  {[15, 25, 45, 60].map((value) => <option key={value} value={value}>{value} минут</option>)}
-                </select>
-              </label>}
-              <div
-                className="focus-minutes"
-                role="group"
-                aria-label="Продолжительность, минуты"
-              >
-                {(inAndroidApp ? androidPresets.map((m) => ({ id: String(m), minutes: m, name: `${m} минут`, purpose: "Быстрый интервал" })) : FOCUS_MODES).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    title={`${m.name}: ${m.purpose}`}
-                    aria-pressed={!custom && minutes === m.minutes}
-                    onClick={() => {
-                      setMinutes(m.minutes);
-                      setCustom("");
-                    }}
-                  >
-                    <b>{m.minutes}</b>
-                    <small>мин</small>
-                  </button>
-                ))}
-              </div>
-              <label className="focus-custom">
-                Своя продолжительность, мин
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={FOCUS_CUSTOM_MINUTES.min}
-                  max={FOCUS_CUSTOM_MINUTES.max}
-                  step={1}
-                  value={custom}
-                  placeholder={`${FOCUS_CUSTOM_MINUTES.min}–${FOCUS_CUSTOM_MINUTES.max}`}
-                  onChange={(e) => setCustom(e.target.value)}
-                />
-              </label>
-              <small>
-                {chosenValid
-                  ? `${chosen} мин · ${preset ? `${preset.name}: ${preset.purpose.toLowerCase()}` : "своя продолжительность"}`
-                  : `Укажи от ${FOCUS_CUSTOM_MINUTES.min} до ${FOCUS_CUSTOM_MINUTES.max} минут.`}
-              </small>
-            </>
-          ) : (
-            <small>
-              Отсчёт идёт вверх, без заданного времени. Результат попадёт в тот
-              же отчёт, что и таймер.
-            </small>
-          )}
-          <label>
-            Первое действие (необязательно)
-            <input
-              value={firstAction}
-              maxLength={FOCUS_FIRST_ACTION_MAX}
-              placeholder="С чего начну прямо сейчас"
-              onChange={(e) => setFirstAction(e.target.value)}
-            />
-          </label>
-          <div className="twin-inline">
-            <button
-              type="button"
-              className="primary-button"
-              disabled={way === "timer" && !chosenValid}
-              onClick={start}
-            >
-              Начать фокус
-            </button>
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => setLaunching(false)}
-            >
-              Отмена
-            </button>
-          </div>
+          {customOpen && <label>Своя продолжительность, мин
+            <input autoFocus type="number" inputMode="numeric" min={FOCUS_CUSTOM_MINUTES.min} max={FOCUS_CUSTOM_MINUTES.max}
+              value={custom} placeholder={String(minutes)} onChange={e => setCustom(e.target.value)} />
+            {!chosenValid && <small>От {FOCUS_CUSTOM_MINUTES.min} до {FOCUS_CUSTOM_MINUTES.max} минут</small>}
+          </label>}
+        </>}
+        {androidDial}
+        {!stopwatch && <div className="focus-cycle">
+          <button aria-pressed={!rest} onClick={resetBreak}>Фокус</button>
+          <button aria-pressed={rest} onClick={() => setRest(true)}>Перерыв</button>
+          <span>{cycle} из 4</span>
+        </div>}
+        <div className="focus-start-row">
+          {rest ? <>
+            {remaining > 0 && <button aria-pressed="true" onClick={() => {
+              if (breakEnd) { setPaused(remaining); setBreakEnd(undefined); }
+              else setBreakEnd(Date.now() + remaining * 1000);
+            }}>{breakEnd ? "Пауза" : paused ? "Продолжить" : "Начать перерыв"}</button>}
+            {(breakEnd || paused) && <button onClick={resetBreak}>Завершить перерыв</button>}
+          </> : <button aria-pressed="true" disabled={draft || task.done || (!stopwatch && !chosenValid)} onClick={start}>
+            <Icon name="playFill" size={18} />Начать фокус
+          </button>}
+          <button aria-label="История сессий" onClick={showHistory}><Icon name="history" size={21} /></button>
         </div>
-      )}
+        {draft && <small>Сохраните задачу для запуска фокуса.</small>}
+      </div>}
 
       {session && mine && snap && (
         <div className="focus-box focus-live" data-status={snap.status}>
           {androidDial}
           <div className="focus-clock-row">
-            <span className="focus-clock" role="timer" aria-live="off">
-              {formatClock(
-                snap.stopwatch ? snap.focusedSeconds : snap.remainingSeconds,
-              )}
-            </span>
             <span className="focus-state">
               <b>{statusText[snap.status]}</b>
               <small>
@@ -625,18 +489,42 @@ export default function FocusSection({
         </div>
       )}
 
-      {inAndroidApp && (
-        <section className="focus-android-today" aria-label="Сегодня">
-          <h3><Icon name="statistics" size={22} /> Сегодня</h3>
-          <div className="focus-android-metrics">
-            <div><strong>{records.filter((record) => dateKey(new Date(record.endedAt)) === dateKey(new Date())).length}</strong><span>сессии</span></div>
-            <div><strong>{Math.round(todayFocusSeconds / 60)}</strong><span>мин</span></div>
-            <div><span>Цель</span><strong>{todayProgress}%</strong></div>
-          </div>
-          <progress value={todayProgress} max={100} aria-label="Дневная цель" />
-        </section>
-      )}
-
+      <section className="focus-android-today" aria-label="Сегодня">
+        <h3><Icon name="statistics" size={20} /> Сегодня</h3>
+        <div className="focus-android-metrics">
+          <div><strong>{today.sessions}</strong><span>сессии</span></div>
+          <div><strong>{Math.floor(today.totalSeconds / 60)}</strong><span>мин</span></div>
+          <div><span>Цель</span><strong>{todayProgress}%</strong></div>
+        </div>
+        <progress value={todayProgress} max={100} aria-label="Дневная цель" />
+      </section>
+      <div className="focus-top">
+        <button onClick={onReturn}>К задаче</button>
+        {!draft && !session && <button onClick={() => openManual()}>Записать время</button>}
+      </div>
+      {!session && !draft && <label>Первое действие (необязательно)
+        <input value={firstAction} maxLength={FOCUS_FIRST_ACTION_MAX} placeholder="С чего начну прямо сейчас" onChange={e => setFirstAction(e.target.value)} />
+      </label>}
+      <div className="focus-summary">
+        <h3>
+          <Icon name="timer" size={23} /> Фокус
+        </h3>
+        <div className="focus-plan-fact">
+          План:{" "}
+          <span>
+            {task.estimateMinutes
+              ? formatFocus(task.estimateMinutes * 60)
+              : "Не задан"}
+          </span>
+          <span className="focus-divider">|</span>Факт:{" "}
+          <strong>{formatFocus(total)}</strong>
+        </div>
+        <small className="focus-breakdown">
+          Таймер: {formatFocus(total - manualSeconds)} · Вручную:{" "}
+          {formatFocus(manualSeconds)}
+        </small>
+      </div>
+      <div ref={historyRef}><b>История сессий задачи</b></div>
       {history.length === 0 ? (
         <small>
           Записей пока нет. Запустите таймер или запишите время вручную.

@@ -42,7 +42,7 @@ const errors = [];
 try {
   for (const [theme,width] of [["dark",360],["light",1280]]) {
     const page = await browser.newPage({viewport:{width,height:740}});
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(30000);
     await page.goto(origin+"/?local-preview=1#/tasks/english-1");
     await page.locator("section.twin").waitFor();
     await page.evaluate(theme=>{

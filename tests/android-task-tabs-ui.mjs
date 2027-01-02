@@ -136,15 +136,15 @@ try {
       assert.equal(await description.count(), title === 'Главное' ? 1 : 0, 'description only on main: ' + title);
       assert.equal(await relations.count(), title === 'Главное' ? 1 : 0, 'relations only on main: ' + title);
       if (title === 'Чек-листы') assert.equal(await editor.locator('.twin-android-checklist-head').count(), 1, 'checklist progress panel');
-      if (title === 'Фокус' && !draft) {
+      if (title === 'Фокус') {
         await editor.locator('.focus-android-dial').waitFor();
-        assert.equal(await editor.locator('.focus-android-target').count(), 1, 'branded focus target');
+        assert.equal(await editor.locator('.focus-android-dial img.brand-logo').count(), 1, 'branded focus target');
       }
       if (title === 'Файлы') assert.equal(await editor.locator('.twin-android-files-heading').count(), 1, 'files heading');
       if (title === 'Ещё') {
-        const moreLabels = await tabs.getByRole('menuitem').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+        const moreLabels = await editor.getByRole('menuitem').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
         assert.deepEqual(moreLabels, ['Описание', 'Заметки', 'История', 'Место', 'Теги', 'Люди', 'Награда', 'Комментарии', 'Связи', 'Повторение', 'Пользовательские поля', 'Архив', 'Дублировать']);
-        assert.equal(await tabs.locator('.twin-more-icon').count(), 13, 'approved colorful More icons');
+        assert.equal(await editor.locator('.twin-more-icon').count(), 13, 'approved colorful More icons');
       }
     }
     await tabs.screenshot({ path: dir + '/android-tabs-' + (draft ? 'create' : 'edit') + '.png' });

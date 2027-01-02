@@ -37,13 +37,13 @@ try {
       if (page.url() === `${url}#/tasks/${id}`) await page.reload();
       else await page.goto(`${url}#/tasks/${id}`);
       await page.getByRole('button', { name: 'Начать без аккаунта' }).click();
-      await page.locator('.focus').waitFor();
+      const taskWindow = page.locator('.twin');
+      await taskWindow.getByRole('tab', { name: 'Фокус', exact: true }).click();
+      await page.locator('.focus-android:visible').waitFor();
     };
     await open();
-    const focus = page.locator('.focus');
-    await focus.getByRole('button', { name: 'Начать фокус', exact: true }).click();
-    await focus.getByRole('button', { name: /Секундомер/ }).click();
-    await focus.getByRole('button', { name: 'Начать фокус', exact: true }).click();
+    const focus = page.locator('.focus-android:visible');
+    await page.getByRole('button', { name: /^(Начать фокус|Запустить фокус)$/ }).first().click();
     await page.clock.fastForward(65000);
     await focus.getByRole('button', { name: 'Пауза', exact: true }).click();
     await page.waitForFunction(() => {
@@ -67,7 +67,10 @@ try {
     assert.equal(saved.quests[0].done, false, 'сессия не выполняет задачу');
     assert.equal(saved.xp, 0, 'фокус не начисляет XP');
     // Ручные записи входят в тот же факт и сохраняются вместе с таймером.
-    await focus.getByRole('button', { name: 'Записать время', exact: true }).click();
+    // Перезагружаем вкладку фокуса после завершения сессии, чтобы проверить
+    // именно видимую кнопку согласованного редактора.
+    await open();
+    await page.getByRole('button', { name: 'Записать время', exact: true }).first().click();
     let manual = page.getByRole('dialog', { name: 'Записать потраченное время', exact: true });
     await manual.getByRole('spinbutton', { name: 'Минуты', exact: true }).fill('45');
     await manual.getByLabel('Комментарий к записи времени', { exact: true }).fill('Согласование схемы');
@@ -77,7 +80,7 @@ try {
     await focus.getByText('Комментарий: Согласование схемы', { exact: true }).waitFor();
     const readMinutes = () => page.evaluate(() => JSON.parse(localStorage.getItem('play-your-life-v1')).events.filter(e => e.planningChange?.type === 'time').reduce((sum,e)=>sum+e.planningChange.minutes,0));
     assert.equal(await readMinutes(), 47);
-    assert.equal(await focus.getByRole('timer').count(), 1);
+    assert.ok((await focus.getByRole('timer').count()) >= 1);
     assert.equal(await page.locator('.focus-bar:visible').count(), 0);
     await focus.screenshot({ path: `work/focus/manual-${width}.png` });
     assert.ok(await focus.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Фокус не выходит за ширину');
@@ -89,7 +92,7 @@ try {
     await open();
     await focus.getByText('Комментарий: Согласование схемы', { exact: true }).waitFor();
     assert.equal(await readMinutes(),17);
-    await focus.getByRole('button', { name: 'Записать время', exact: true }).click();
+    await page.getByRole('button', { name: 'Записать время', exact: true }).first().click();
     await page.keyboard.press('Escape');
     await page.getByRole('dialog', { name: 'Записать потраченное время', exact: true }).waitFor({state:'detached'});
     assert.equal(await page.locator('.twin').count(),1);

@@ -1,12 +1,8 @@
+@import '../pickerPalette.css';
 .pyl-time-field{display:block;width:100%;min-width:0}
 .pyl-time-field>input{width:100%;min-width:0;cursor:pointer}
 .pyl-time-dialog{
- --t:#102657;--soft:#425c86;--line:#8aaee64d;--card:linear-gradient(145deg,#f3f8ff,#d6e5fa);--face:radial-gradient(circle at 30% 20%,#f2f8ff,#d0e2fa);--tile:#dceafd;--active:linear-gradient(145deg,#198dff,#0959d9);--blue:#075ef1;
- color:var(--t);background:var(--card);border:1px solid var(--line);border-radius:26px;padding:0;width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 24px);margin:auto;box-shadow:0 24px 70px #112c5b61;overflow:auto;color-scheme:light
-}
-.pyl-time-dialog::backdrop{background:#0c1a356e;backdrop-filter:blur(5px)}
-:root[data-theme='dark'] .pyl-time-dialog{
- --t:#f2f6ff;--soft:#9fb9dc;--line:#7bb5ff40;--card:linear-gradient(145deg,#233e65,#101f39);--face:radial-gradient(circle at 35% 20%,#304f78,#122643);--tile:#2c4364;--active:linear-gradient(145deg,#33aaff,#0755c7);--blue:#39aaff;color-scheme:dark
+ border-radius:26px;padding:0;width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 24px);margin:auto;overflow:auto
 }
 .pyl-time-dialog :is(button,input){box-sizing:border-box;color:inherit}
 .pyl-time-card{display:grid;gap:12px;padding:16px}
@@ -32,7 +28,6 @@
 .pyl-time-actions button{min-height:44px;border-radius:12px;padding:8px;white-space:nowrap;font-size:14px;font-weight:650}
 .pyl-time-key{text-align:left}
 .pyl-time-cancel{background:var(--tile);border:1px solid var(--line)}
-.pyl-time-confirm{background:linear-gradient(155deg,#ffe4a3,#dfae38 62%,#bd8b28);box-shadow:0 5px 12px #9a6b3440;color:#251b03;border:1px solid #ffe8a3}
 .pyl-time-confirm:disabled{opacity:.5}
 .pyl-time-error{margin:0;color:#d34343;font-size:13px}
 .pyl-time-dialog :is(button,input):focus-visible{outline:2px solid var(--blue);outline-offset:3px}

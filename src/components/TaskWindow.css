@@ -2222,3 +2222,17 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+
+/* Extra task sections: connections remain readable in both themes and layouts. */
+.twin-relations { display: grid; gap: 8px; }
+.twin-relation-row { display: grid; grid-template-columns: 24px minmax(90px, .7fr) minmax(0, 1.3fr); align-items: center; gap: 8px; min-height: 42px; padding: 8px 10px; border: 1px solid var(--tw-line, var(--border)); border-radius: 12px; background: var(--panel, rgba(127, 142, 174, .08)); }
+.twin-relation-row svg { color: var(--accent, #5b8def); }
+.twin-relation-row b { overflow-wrap: anywhere; text-align: right; }
+.twin-relation-link { display: block; padding: 10px 12px; border-radius: 12px; color: var(--accent, #426bd4); background: var(--chip-bg, rgba(127, 142, 174, .1)); text-decoration: none; }
+.twin-relation-link:hover, .twin-relation-link:focus-visible { text-decoration: underline; }
+:root[data-theme='dark'] .twin-relation-row { background: rgba(20, 34, 61, .72); }
+:root[data-theme='dark'] .twin-relation-link { color: #9fc3ff; background: rgba(43, 75, 124, .42); }
+@media (max-width: 520px) {
+  .twin-relation-row { grid-template-columns: 24px minmax(75px, .8fr) minmax(0, 1.2fr); }
+}

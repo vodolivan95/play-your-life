@@ -190,14 +190,14 @@ try {
   await openMain();
   await dialog.getByRole('button', { name: 'За 1 час', exact: true }).click();
   await openExtra("Описание");
-  await dialog.getByLabel('Физический дедлайн', { exact: true }).fill('2099-11-16T18:00');
+  await dialog.locator('input[aria-label="Физический дедлайн"]:visible').fill('2099-11-16T18:00');
   await openMain();
   await dialog.getByLabel('Дата окончания', { exact: true }).fill('2099-11-15');
   await dialog.getByLabel('Дата начала', { exact: true }).fill('2099-11-14');
   // Reopen: calendar starts on scheduled month, exact values survive reload.
   await p.reload(); await dialog.waitFor();
   await openExtra("Описание");
-  assert.equal(await dialog.getByLabel('Физический дедлайн', { exact: true }).inputValue(), '2099-11-16T18:00');
+  assert.equal(await dialog.locator('input[aria-label="Физический дедлайн"]:visible').inputValue(), '2099-11-16T18:00');
   await openMain();
   assert.equal(await dialog.locator('.twin-calendar-grid [data-start="true"]').textContent(), '14');
   assert.equal(await dialog.locator('.twin-calendar-grid [data-end="true"]').textContent(), '15');
@@ -211,7 +211,7 @@ try {
   await dialog.getByLabel('Дата начала', { exact: true }).fill('');
   await dialog.getByLabel('Дата окончания', { exact: true }).fill('');
   await openExtra("Описание");
-  await dialog.getByLabel('Физический дедлайн', { exact: true }).fill('');
+  await dialog.locator('input[aria-label="Физический дедлайн"]:visible').fill('');
   await dialog.getByLabel("Статус", { exact: true }).selectOption("doing");
   await openMain();
   await dialog.locator('select[aria-label="Приоритет задачи"]:visible').selectOption("critical");
